@@ -52,6 +52,20 @@ export const sinAcentos = (s: string) => s.normalize('NFD').replace(/[\u0300-\u0
 
 export const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('es-MX', { maximumFractionDigits: 2 }) : '—')
 export const segundos = (ms: unknown) => (typeof ms === 'number' ? `${(ms / 1000).toLocaleString('es-MX', { maximumFractionDigits: 1 })} s` : '—')
+/** Lo dictado: «45 s», «12 min», «1 h 05 min». */
+export function minutos(s: unknown): string {
+  if (typeof s !== 'number' || !Number.isFinite(s)) return '—'
+  if (s < 60) return `${Math.round(s)} s`
+  const m = Math.round(s / 60)
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`
+}
+/** Dólares con sus centavos: «$4.27». */
+export const usd = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—')
+/** Un día del cobro (`YYYY-MM-DD`, UTC): «28 nov». */
+export function diaCorto(d: string): string {
+  const t = new Date(`${d}T12:00:00Z`)
+  return Number.isNaN(t.getTime()) ? d : t.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', '')
+}
 export function fecha(v: unknown): string {
   const t = typeof v === 'string' || typeof v === 'number' ? new Date(v) : undefined
   return t && !Number.isNaN(t.getTime()) ? t.toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'

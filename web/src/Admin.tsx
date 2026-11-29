@@ -2,6 +2,7 @@ import { type KeyboardEvent as TeclaReact, memo, type ReactNode, type Ref, useCa
 import { api } from './api'
 import { Icono, type NombreIcono } from './Iconos'
 import { coincide, type Cuenta, explicar, fechaCorta, hace, num, planCorto, planLargo, segundos, sinAcentos, STATUS } from './admin-formato'
+import { DictadoAdmin } from './DictadoAdmin'
 import { FondoAdmin } from './FondoAdmin'
 import { RifaAdmin } from './RifaAdmin'
 
@@ -15,8 +16,9 @@ import './Admin.css'
  * Se abre al instante con lo último que se leyó (lo guarda el servidor en `data/voz/admin.json`, y aquí en memoria) y se
  * vuelve a leer de fondo: el cobro tarda unos segundos en preguntar a cada llave. Arriba, el buscador (ya enfocado; «/»
  * vuelve a él) y las cifras que importan en una fila; debajo, pestañas en vez de una página larga: Usuarios, Llamadas,
- * Rifa (`RifaAdmin.tsx`), Fondo (`FondoAdmin.tsx`: el reparto del fondo de la comunidad), Créditos mensuales, Llaves y lo que
- * responde Voices Cloning tal cual (`#/admin/<pestaña>`).
+ * Rifa (`RifaAdmin.tsx`), Fondo (`FondoAdmin.tsx`: el reparto del fondo de la comunidad), Dictado (`DictadoAdmin.tsx`:
+ * cuánto se usa Deepgram), Créditos mensuales, Llaves y lo que responde Voices Cloning tal cual (`#/admin/<pestaña>`).
+ * Rifa, Fondo y Dictado leen lo suyo: se ven aunque Voices Cloning no conteste.
  *
  * Con el teclado: escribir filtra, ↑↓ eligen la fila, Enter abre su ficha con el cursor en «créditos»; ahí Enter suma
  * (un número negativo quita) y Esc vuelve al buscador. Cada cambio de créditos o de estado se deshace: en el aviso que
@@ -132,11 +134,14 @@ const PESTANAS = [
   { id: 'llamadas', nombre: 'Llamadas', icono: 'sonido' },
   { id: 'rifa', nombre: 'Rifa', icono: 'boleto' },
   { id: 'fondo', nombre: 'Fondo', icono: 'corona' },
+  { id: 'dictado', nombre: 'Dictado', icono: 'microfono' },
   { id: 'mensuales', nombre: 'Créditos mensuales', icono: 'calendario' },
   { id: 'llaves', nombre: 'Llaves', icono: 'escudo' },
   { id: 'tal-cual', nombre: 'Tal cual', icono: 'hilo' }
 ] as const satisfies readonly { id: string; nombre: string; icono: NombreIcono }[]
 export type PestanaAdmin = (typeof PESTANAS)[number]['id']
+/** Las pestañas que leen lo suyo, sin el panel de Voices Cloning. */
+const PROPIAS = new Set<PestanaAdmin>(['rifa', 'fondo', 'dictado'])
 export const esPestanaAdmin = (x: string | undefined): x is PestanaAdmin => PESTANAS.some((p) => p.id === x)
 
 // ── Lo leído, en memoria: volver a la sección la pinta en el primer cuadro ─────────────────────────────────────────
@@ -381,23 +386,28 @@ export const Admin = memo(function Admin({ activa, pestana = 'usuarios', onPesta
           ))}
         </nav>
 
-        {panel && (
+        {(panel || PROPIAS.has(pestanaActual.id)) && (
           <div className="admin-cuerpo" role="tabpanel" aria-label={pestanaActual.nombre}>
-            {pestanaActual.id === 'usuarios' && (
-              <>
-                {llaves.find((l) => l.usuarios.status >= 400) && <Fallo r={llaves.find((l) => l.usuarios.status >= 400)!.usuarios} />}
-                <Usuarios filas={filas} buscar={buscar} abierto={abierto} onAbrir={setAbierto} soloCreador={panel.soloCreador} onAlta={alDarDeAlta} />
-                {!panel.todasLasPaginas && <Paginas r={mayor('usuarios')} pagina={panel.pagina} cargando={cargando} onPagina={setPagina} />}
-              </>
-            )}
-            {pestanaActual.id === 'llamadas' && (
-              <Llamadas panel={panel} buscar={buscar} quien={quien} soloFallas={soloFallas} onSoloFallas={setSoloFallas} onAbrir={setAbierto} />
-            )}
             {pestanaActual.id === 'rifa' && <RifaAdmin />}
             {pestanaActual.id === 'fondo' && <FondoAdmin />}
-            {pestanaActual.id === 'mensuales' && <Mensuales panel={panel} quien={quien} onAbrir={setAbierto} />}
-            {pestanaActual.id === 'llaves' && <Llaves panel={panel} quien={quien} cargando={cargando} onConsumo={setConsumo} />}
-            {pestanaActual.id === 'tal-cual' && <TalCual panel={panel} />}
+            {pestanaActual.id === 'dictado' && <DictadoAdmin activa={activa} />}
+            {panel && (
+              <>
+                {pestanaActual.id === 'usuarios' && (
+                  <>
+                    {llaves.find((l) => l.usuarios.status >= 400) && <Fallo r={llaves.find((l) => l.usuarios.status >= 400)!.usuarios} />}
+                    <Usuarios filas={filas} buscar={buscar} abierto={abierto} onAbrir={setAbierto} soloCreador={panel.soloCreador} onAlta={alDarDeAlta} />
+                    {!panel.todasLasPaginas && <Paginas r={mayor('usuarios')} pagina={panel.pagina} cargando={cargando} onPagina={setPagina} />}
+                  </>
+                )}
+                {pestanaActual.id === 'llamadas' && (
+                  <Llamadas panel={panel} buscar={buscar} quien={quien} soloFallas={soloFallas} onSoloFallas={setSoloFallas} onAbrir={setAbierto} />
+                )}
+                {pestanaActual.id === 'mensuales' && <Mensuales panel={panel} quien={quien} onAbrir={setAbierto} />}
+                {pestanaActual.id === 'llaves' && <Llaves panel={panel} quien={quien} cargando={cargando} onConsumo={setConsumo} />}
+                {pestanaActual.id === 'tal-cual' && <TalCual panel={panel} />}
+              </>
+            )}
           </div>
         )}
       </div>

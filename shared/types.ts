@@ -1638,6 +1638,23 @@ export interface SorteoRifa {
   ganadores: { externo: string; nombre: string; premio: string }[]
 }
 
+/** `GET /api/admin/dictado`, solo el creador: cuánto se dicta con Deepgram (`licencias/src/dictado.ts`), de los últimos 30 días (UTC). */
+export interface PanelDictado {
+  /** El tope de cada quien al día, en minutos (el creador no tiene). */
+  tope: number
+  /** El primer día del periodo y hoy (`YYYY-MM-DD`). */
+  desde: string
+  hoy: string
+  /** Los dictados abiertos ahora mismo. */
+  enCurso: number
+  /** Cada llave: su saldo en dólares, desde cuándo está agotada y lo que Deepgram cuenta en el periodo; `null` si no se pudo leer. */
+  llaves: { nombre: string; fin: string; saldo: number | null; agotada: string | null; segundos: number | null; peticiones: number | null }[]
+  /** Los días con algo dictado, del más nuevo al más viejo. */
+  dias: { dia: string; segundos: number; personas: number }[]
+  /** Quien dictó, de quien más a quien menos; el creador es `creador`, sin correo. */
+  personas: { externo: string; email: string | null; segundos: number; hoy: number; dias: number; ultimo: string }[]
+}
+
 /** `/api/comunidad/liberar`, solo del creador: la última versión de un sistema y, mientras es solo de quien apoya, desde cuándo será de todos. */
 export interface VersionLiberable {
   so: 'windows' | 'mac' | 'mac-arm64' | 'mac12' | 'linux'

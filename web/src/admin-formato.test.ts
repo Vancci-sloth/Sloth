@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { coincide, explicar, fechaCorta, planCorto, planLargo, sinAcentos } from './admin-formato.ts'
+import { coincide, diaCorto, explicar, fechaCorta, minutos, planCorto, planLargo, sinAcentos, usd } from './admin-formato.ts'
 
 test('buscar: sin acentos ni mayúsculas, cada palabra en cualquier parte y orden', () => {
   const buscable = sinAcentos('María.López@correo.mx Apoyo mensual · 15 USD · activo')
@@ -32,4 +32,14 @@ test('las fechas en una línea, con la hora en 24 h', () => {
   const f = fechaCorta(new Date(new Date().getFullYear(), 10, 7, 21, 36).toISOString())
   assert.match(f, /^7 nov 21:36$/)
   assert.equal(fechaCorta('no es fecha'), '—')
+})
+
+test('lo dictado en minutos, el saldo en dólares y el día del cobro', () => {
+  assert.equal(minutos(45), '45 s')
+  assert.equal(minutos(720), '12 min')
+  assert.equal(minutos(3900), '1 h 05 min')
+  assert.equal(minutos(null), '—')
+  assert.equal(usd(4.271), '$4.27')
+  assert.equal(usd(1234.5), '$1,234.50')
+  assert.equal(diaCorto('2026-11-28'), '28 nov')
 })
