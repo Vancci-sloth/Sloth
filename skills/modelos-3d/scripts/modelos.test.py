@@ -1,8 +1,12 @@
-"""Contrato público: modelos sin iconos no requieren Phosphor; pedir un icono sí."""
+"""Contrato público: modelos sin iconos no requieren Phosphor; pedir un icono sí. Los de la comunidad llegan de Sloth."""
+import base64
+import http.server
 import json
+import os
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -34,10 +38,80 @@ class ModelosCLI(unittest.TestCase):
         (self.modelo / "modelo.json").write_text(
             json.dumps({"usa": [], "iconos": iconos, "exporta": ["Pieza"]}), encoding="utf-8")
 
-    def ejecutar(self, *args):
+    def ejecutar(self, *args, sloth=""):
+        entorno = {k: v for k, v in os.environ.items() if k != "SLOTH_URL"}
+        if sloth:
+            entorno["SLOTH_URL"] = sloth
         return subprocess.run(
             [sys.executable, "-B", "-X", "utf8", str(self.script), *args],
-            cwd=self.proyecto, capture_output=True, text=True, encoding="utf-8")
+            cwd=self.proyecto, capture_output=True, text=True, encoding="utf-8", env=entorno)
+
+    def sloth(self, modelos, cerrados=(), dentro=None):
+        """
+        Un Sloth de mentira con esos modelos de la comunidad instalados: {id: (ficha, {ruta: texto})}. `dentro`: los que
+        vienen en el paquete de otro (no se listan, pero se dan).
+        """
+        todos = {**modelos, **(dentro or {})}
+
+        class Api(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/api/modelos3d/comunidad/fichas":
+                    cuerpo = {"modelos": [{"id": i, "ficha": f, "principal": True, "autor": "Ana"} for i, (f, _) in modelos.items()], "cerrados": list(cerrados)}
+                elif self.path.startswith("/api/modelos3d/comunidad/modelo/") and self.path.rsplit("/", 1)[1] in todos:
+                    ficha, archivos = todos[self.path.rsplit("/", 1)[1]]
+                    cuerpo = {"ficha": ficha, "archivos": {r: base64.b64encode(t.encode()).decode() for r, t in archivos.items()}}
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                datos = json.dumps(cuerpo).encode()
+                self.send_response(200)
+                self.send_header("content-type", "application/json")
+                self.end_headers()
+                self.wfile.write(datos)
+
+            def log_message(self, *args):
+                pass
+
+        servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Api)
+        threading.Thread(target=servidor.serve_forever, daemon=True).start()
+        self.addCleanup(servidor.server_close)
+        self.addCleanup(servidor.shutdown)
+        return f"http://127.0.0.1:{servidor.server_address[1]}"
+
+    def test_los_de_la_comunidad_llegan_de_sloth_y_no_se_guardan_en_la_biblioteca(self):
+        ficha = {"nombre": "Caja de Ana", "descripcion": "Una caja que se abre.", "etiquetas": ["caja"], "exporta": ["CajaAna"], "usa": ["bisagra"], "iconos": []}
+        bisagra = {"nombre": "Bisagra", "descripcion": "La de la caja.", "etiquetas": [], "exporta": ["Bisagra"], "usa": [], "iconos": []}
+        url = self.sloth(
+            {"caja-ana": (ficha, {"caja-ana.tsx": "// Una caja.\nexport const CajaAna = () => null;\n", "archivos/tapa.png": "png"})},
+            ["cerrada"],
+            {"bisagra": (bisagra, {"bisagra.tsx": "export const Bisagra = () => null;\n"})},
+        )
+        (self.modelo / "modelo.json").write_text(json.dumps({**ficha, "nombre": "Pieza", "etiquetas": ["pieza"], "exporta": ["Pieza"]}), encoding="utf-8")
+        r = self.ejecutar("buscar", "caja", sloth=url)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("caja-ana · Caja de Ana", r.stdout)
+        self.assertIn("de la comunidad (lo compartió Ana)", r.stdout)
+        r = self.ejecutar("usar", "caja-ana", sloth=url)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('caja-ana: import { CajaAna } from "../modelos/caja-ana";', r.stdout)
+        self.assertEqual((self.proyecto / "src/modelos/caja-ana.tsx").read_text(encoding="utf-8"), "// Una caja.\nexport const CajaAna = () => null;\n")
+        self.assertEqual((self.proyecto / "public/modelos/caja-ana/tapa.png").read_text(encoding="utf-8"), "png")
+        # Lo que usa viene en su mismo paquete, aunque no salga al buscar.
+        self.assertEqual((self.proyecto / "src/modelos/bisagra.tsx").read_text(encoding="utf-8"), "export const Bisagra = () => null;\n")
+        # Lo que se le cambie en el video no pasa a la biblioteca, ni siendo uno que se cerró.
+        for id_ in ("caja-ana", "cerrada"):
+            r = self.ejecutar("guardar", id_, "--sin-vista", sloth=url)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("es un modelo de la comunidad", r.stderr)
+        self.assertFalse((self.biblioteca / "modelos" / "caja-ana").exists())
+        r = self.ejecutar("usar", "cerrada", sloth=url)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("se cerró al acabarse el apoyo", r.stderr)
+        # Sin Sloth, no hay comunidad: solo la biblioteca.
+        r = self.ejecutar("usar", "caja-ana")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("No hay «caja-ana» en la biblioteca", r.stderr)
 
     def test_usar_sin_iconos(self):
         archivos = self.modelo / "archivos"

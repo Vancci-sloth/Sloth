@@ -96,6 +96,25 @@
 .m3d-procedencia.importado { color: var(--acento-codex); border-color: color-mix(in srgb, var(--acento-codex) 55%, var(--line)); }
 .m3d-procedencia.video { color: var(--suave); }
 .m3d-procedencia.editado { top: 36px; color: var(--amber-2); border-color: color-mix(in srgb, var(--amber) 55%, var(--line)); }
+.m3d-procedencia.comunidad { color: var(--acento-imagen); border-color: color-mix(in srgb, var(--acento-imagen) 55%, var(--line)); }
+
+/* Los de la comunidad (`Modelos3DComunidad.tsx`): debajo de tu biblioteca, con el mismo cartel, quien lo compartió e «Instalar». */
+.m3d-comunidad { display: grid; gap: 12px; margin-top: 12px; padding-top: 22px; border-top: 1px solid var(--line); }
+.m3d-comunidad h2 { margin: 0; font-size: 24px; letter-spacing: -.03em; }
+.m3d-comunidad > .m3d-rejilla { margin-top: 6px; padding-bottom: 24px; }
+.m3d-comunidad-nota { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--suave); font-size: 14.5px; }
+.m3d-comunidad-nota svg { width: 15px; height: 15px; flex: none; }
+.m3d-cartel-comunidad:hover { transform: none; }
+.m3d-ver-mas { justify-self: center; margin-bottom: 24px; }
+.m3d-autor { color: var(--suave); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m3d-comunidad-acciones { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 13.5px; }
+.m3d-comunidad-acciones .m3d-boton { padding: 5px 11px; font-size: 13.5px; }
+.m3d-instalado { display: inline-flex; align-items: center; gap: 5px; color: var(--ok); font-weight: 600; }
+.m3d-instalado svg { width: 13px; height: 13px; }
+.m3d-compartir { width: min(560px, calc(100vw - 32px)); }
+.m3d-compartir-texto { display: grid; gap: 6px; margin-top: 12px; color: var(--suave); font-size: 13px; }
+.m3d-compartir-texto textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 14.5px; line-height: 1.45; }
+.m3d-compartir-texto textarea:focus { outline: none; border-color: var(--amber); }
 /* El chat vacío: un título corto y centrado que invita a escribir arriba del compositor. */
 .m3d-editor-vacio { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 180px; text-align: center; color: var(--muted); }
 .m3d-editor-vacio-icono { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 6px; border-radius: 14px; background: color-mix(in srgb, var(--acento-imagen) 14%, transparent); }

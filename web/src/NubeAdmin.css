@@ -1,0 +1,44 @@
+/* Administrador → Nube (NubeAdmin.tsx): cómo va Cloudflare y cuánto sale al mes. */
+.admin-nube-cabeza { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 28px; }
+.admin-nube-cabeza > div { flex: 1; min-width: 240px; }
+.admin-nube-cabeza label { display: flex; flex-direction: column; gap: 4px; }
+.admin-nube-cabeza h3 { margin: 4px 0; font-size: 22px; font-weight: 750; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.admin-nube-cabeza h3 .muted { font-size: 14px; font-weight: 500; letter-spacing: 0; }
+.admin-nube-cabeza p { margin: 0; }
+.admin-nube-cabeza .admin-boton .ico { width: 14px; height: 14px; }
+
+.admin-nube-alerta { display: flex; align-items: flex-start; gap: 8px; border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.admin-nube-alerta .ico { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--bad); }
+
+/* Un medidor por tope: la cifra, su barra (a ras del inicio, punta redonda) y qué pasa al llegar. */
+.admin-nube-medidores { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.admin-nube-medidor { gap: 4px; padding: 10px 12px; }
+.admin-nube-medidor small { color: var(--suave); font-size: 12.5px; line-height: 1.4; }
+.admin-nube-barra { display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.admin-nube-barra > span { display: block; height: 100%; min-width: 2px; border-radius: 3px; background: var(--ok); }
+.admin-nube-medidor.cerca .admin-nube-barra > span { background: var(--amber); }
+.admin-nube-medidor.pasado .admin-nube-barra > span { background: var(--bad); }
+.admin-nube-estado { display: flex; align-items: center; gap: 5px; margin-top: 2px; color: var(--text); font-weight: 600; }
+.admin-nube-estado .ico { width: 13px; height: 13px; }
+.admin-nube-medidor.cerca .admin-nube-estado .ico { color: var(--amber); }
+.admin-nube-medidor.pasado .admin-nube-estado .ico { color: var(--bad); }
+
+.admin-nube-bloque { display: flex; flex-direction: column; gap: 8px; }
+.admin-nube-bloque h4 { margin: 8px 0 0; font-size: 15px; font-weight: 650; }
+.admin-nube-bloque p { margin: 0; }
+.admin-nube-bloque details { display: flex; flex-direction: column; gap: 8px; }
+.admin-nube-bloque summary { cursor: pointer; }
+
+/* Las barras de cada día: un solo color, la raya del tope recesiva. */
+.admin-nube-barras svg { display: block; width: 100%; height: 120px; }
+.admin-nube-barras rect { fill: var(--amber); }
+.admin-nube-barras rect:hover { fill: var(--amber-2); }
+.admin-nube-barras line { stroke: var(--suave); stroke-width: 1; stroke-dasharray: 4 3; }
+.admin-nube-eje { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; color: var(--suave); font-size: 12.5px; }
+
+.admin-nube-pasos { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; }
+.admin-nube-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-nube-form input { flex: 1 1 220px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font-size: 14px; }
+.admin-nube-form input:focus { outline: none; border-color: var(--amber); }
+.admin-nube-olvidar { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.admin-nube-olvidar:hover { color: var(--bad); }

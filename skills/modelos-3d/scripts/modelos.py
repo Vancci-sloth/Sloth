@@ -21,10 +21,16 @@ src/modelos/<id>.tsx (con src/modelos/comun.tsx) y sus archivos en public/modelo
 modelos/<id>/ con su modelo.json y su vista (vista.webp, la foto; vista.webm, la cámara que se mece; y vuelta.webm, la vuelta entera). Cada proyecto lleva su copia: guardar una versión nueva no rompe
 los videos ya hechos. La biblioteca de cada quien empieza vacía: los que trae la plantilla del explicativo (la moneda, con
 lo que usa) están en plantilla/<id>/, que `usar` encuentra y `buscar` y Sloth no enseñan.
+
+Los que el usuario instaló de la comunidad no están en esta carpeta: viven en la memoria de Sloth mientras apoya, y se
+le piden por su API (SLOTH_URL). `buscar`, `lista` y `usar` los encuentran como a los tuyos; `guardar` no los mete en la
+biblioteca. Sin Sloth abierta, o sin apoyo, no hay.
 """
 
 import argparse
+import base64
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -34,6 +40,8 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+import urllib.error
+import urllib.request
 from datetime import date
 from pathlib import Path
 
@@ -61,15 +69,111 @@ def carpeta(id_: str) -> Path:
     for base in (MODELOS, PLANTILLA):
         if (base / id_ / "modelo.json").exists():
             return base / id_
+    comunidad()
+    if id_ in _cerrados:
+        sys.exit(f"«{id_}» es un modelo de la comunidad y se cerró al acabarse el apoyo a Sloth: elige otro o haz uno nuevo.")
     sys.exit(f"No hay «{id_}» en la biblioteca. Mira lo que hay: python -B -X utf8 {Path(__file__).name} buscar")
 
 
 def ficha(id_: str) -> dict:
+    if de_comunidad(id_):
+        # La completa (con sus íconos) llega con su código; antes, la pública, que alcanza para buscar.
+        return _completas.get(id_) or comunidad()[id_]["ficha"]
     return json.loads((carpeta(id_) / "modelo.json").read_text("utf-8"))
+
+
+def fuente(id_: str) -> str:
+    """El código del modelo (su .tsx)."""
+    if de_comunidad(id_):
+        return archivos_de_comunidad(id_)[f"{id_}.tsx"].decode("utf-8")
+    return (carpeta(id_) / f"{id_}.tsx").read_text("utf-8")
 
 
 def todos() -> list[str]:
     return sorted(p.parent.name for p in MODELOS.glob("*/modelo.json"))
+
+
+# ── Los de la comunidad: en la memoria de Sloth, no aquí ──────────────────────────────────────────────────────────────
+
+SLOTH = os.environ.get("SLOTH_URL", "").rstrip("/")
+_comunidad: dict[str, dict] | None = None
+_cerrados: list[str] = []
+_archivos: dict[str, dict[str, bytes]] = {}
+# Las fichas completas de los que ya se trajeron, y los modelos que usan, que vienen en su mismo paquete.
+_completas: dict[str, dict] = {}
+_extra: set[str] = set()
+
+
+def comunidad() -> dict[str, dict]:
+    """Los que el usuario instaló de la comunidad, por id ({ficha, principal, autor, vista}). Sin Sloth o sin apoyo, ninguno."""
+    global _comunidad, _cerrados
+    if _comunidad is None:
+        _comunidad = {}
+        if SLOTH:
+            try:
+                with urllib.request.urlopen(f"{SLOTH}/api/modelos3d/comunidad/fichas", timeout=90) as r:
+                    datos = json.load(r)
+                _comunidad = {m["id"]: m for m in datos.get("modelos", [])}
+                _cerrados = datos.get("cerrados", [])
+            except (OSError, ValueError, KeyError):
+                pass
+    return _comunidad
+
+
+def local(id_: str) -> bool:
+    return any((b / id_ / "modelo.json").exists() for b in (MODELOS, PLANTILLA))
+
+
+def de_comunidad(id_: str) -> bool:
+    """Si es de la comunidad (o lo usa uno de la comunidad). Uno tuyo con el mismo nombre manda."""
+    return not local(id_) and (id_ in comunidad() or id_ in _extra)
+
+
+def con_comunidad() -> list[str]:
+    """Los tuyos y, después, los de la comunidad."""
+    return todos() + sorted(i for i in comunidad() if not local(i))
+
+
+def archivos_de_comunidad(id_: str) -> dict[str, bytes]:
+    """Los archivos de uno de la comunidad, que da Sloth: «<id>.tsx» y «archivos/…»."""
+    if id_ not in _archivos:
+        try:
+            with urllib.request.urlopen(f"{SLOTH}/api/modelos3d/comunidad/modelo/{id_}", timeout=60) as r:
+                datos = json.load(r)
+        except urllib.error.HTTPError as e:
+            sys.exit(json.loads(e.read() or b"{}").get("error") or f"Sloth no dio «{id_}».")
+        except (OSError, ValueError):
+            sys.exit(f"No pude pedirle a Sloth «{id_}», que es de la comunidad: ¿sigue abierta?")
+        _archivos[id_] = {ruta: base64.b64decode(b) for ruta, b in datos["archivos"].items()}
+        _completas[id_] = datos["ficha"]
+        _extra.update(u for u in datos["ficha"].get("usa", []) if not local(u))
+    return _archivos[id_]
+
+
+def vista_de(id_: str) -> str:
+    """Dónde mirar su foto. La de uno de la comunidad se baja a la carpeta temporal (es pública, como en la comunidad)."""
+    if not de_comunidad(id_):
+        v = MODELOS / id_ / "vista.webp"
+        return str(v) if v.exists() else "(sin vista)"
+    url = comunidad()[id_].get("vista")
+    if not url:
+        return "(sin vista)"
+    destino = Path(tempfile.gettempdir()) / "sloth-vistas-3d" / f"{id_}-{hashlib.sha1(url.encode()).hexdigest()[:8]}.webp"
+    if not destino.exists():
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                datos = r.read()
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            destino.write_bytes(datos)
+        except OSError:
+            return "(sin vista)"
+    return str(destino)
+
+
+def origen_de(id_: str, m: dict) -> str:
+    if de_comunidad(id_):
+        return f"la comunidad (lo compartió {comunidad().get(id_, {}).get('autor') or 'alguien'})"
+    return m.get("origen", "?")
 
 
 def plano(texto: str) -> str:
@@ -86,7 +190,8 @@ def raiz(palabra: str) -> str:
 def buscar(palabras: list[str]) -> None:
     raices = [raiz(p) for p in palabras]
     filas = []
-    for id_ in todos():
+    ids = con_comunidad()
+    for id_ in ids:
         m = ficha(id_)
         texto = plano(" ".join([id_, m["nombre"], m.get("resumen", ""), m.get("categoria", ""), m["descripcion"], *m.get("hace", []), *m["etiquetas"], *m["exporta"]]))
         puntos = sum(r in texto for r in raices)
@@ -95,22 +200,21 @@ def buscar(palabras: list[str]) -> None:
         filas.append((-puntos, id_, m))
     if not filas:
         print(f"Ninguno con «{' '.join(palabras)}». Hazlo con el formato de la biblioteca y guárdalo (SKILL.md, «Uno nuevo»).")
-        print(f"Los que hay: {', '.join(todos())}")
+        print(f"Los que hay: {', '.join(ids)}")
         return
-    for _, id_, m in sorted(filas):
+    for _, id_, m in sorted(filas, key=lambda f: (f[0], f[1])):
         print(f"{id_} · {m['nombre']} · {m.get('categoria', '?')}  ({', '.join(m['exporta'])})")
         print(f"  {m['descripcion']}")
         if m.get("hace"):
             print(f"  hace: {'; '.join(m['hace'])}")
-        print(f"  etiquetas: {', '.join(m['etiquetas'])}")
-        vista = MODELOS / id_ / "vista.webp"
-        print(f"  vista: {vista if vista.exists() else '(sin vista)'}  · de {m.get('origen', '?')}")
-    print(f"\n{len(filas)} de {len(todos())}. Para traerlo: python -B -X utf8 {Path(__file__).name} usar <id>")
+        print(f"  etiquetas: {', '.join(m.get('etiquetas', []))}")
+        print(f"  vista: {vista_de(id_)}  · de {origen_de(id_, m)}")
+    print(f"\n{len(filas)} de {len(ids)}. Para traerlo: python -B -X utf8 {Path(__file__).name} usar <id>")
 
 
 def props_de(id_: str) -> str:
     """Las props del componente de un modelo con su valor por omisión («abierto=0, nivel=0.85»), sin gris, apaga ni fondo."""
-    texto = (carpeta(id_) / f"{id_}.tsx").read_text("utf-8")
+    texto = fuente(id_)
     nombre = next((n for n in ficha(id_)["exporta"] if not n.endswith("Props") and n != "Muestra"), "")
     m = re.search(rf"export const {nombre}\s*:[^=]*=\s*\(\{{([^}}]*)\}}", texto)
     if not m:
@@ -127,10 +231,10 @@ def props_de(id_: str) -> str:
 
 def lista() -> None:
     """Una línea por modelo: su id, qué es y sus props. Para elegir de una vez los de un video (hacer.py los trae)."""
-    for id_ in todos():
+    for id_ in con_comunidad():
         m = ficha(id_)
         props = props_de(id_)
-        print(f"{id_}: {m.get('resumen') or m['nombre']}" + (f" ({props})" if props else "") + (f" · ACTÚA con `{m['actua']}`" if m.get("actua") else ""))
+        print(f"{id_}: {m.get('resumen') or m['nombre']}" + (f" ({props})" if props else "") + (f" · ACTÚA con `{m['actua']}`" if m.get("actua") else "") + (" · de la comunidad" if de_comunidad(id_) else ""))
 
 
 # ── Un modelo sin video: el proyecto de prueba, el andamio y los .glb hechos fuera ─────────────────────────────────────
@@ -373,12 +477,16 @@ def proyecto() -> Path:
 
 
 def copia(origen: Path, destino: Path, pisa: bool) -> None:
-    if destino.exists() and destino.read_bytes() != origen.read_bytes():
+    copia_bytes(origen.read_bytes(), destino, pisa)
+
+
+def copia_bytes(datos: bytes, destino: Path, pisa: bool) -> None:
+    if destino.exists() and destino.read_bytes() != datos:
         if not pisa:
             print(f"  {destino.relative_to(Path.cwd())} ya existe y es distinto al de la biblioteca: se deja el tuyo (con --pisa, el de la biblioteca)")
             return
     destino.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(origen, destino)
+    destino.write_bytes(datos)
 
 
 def iconos(nombres: list[str]) -> None:
@@ -403,6 +511,8 @@ def usar(ids: list[str], pisa: bool = False, callado: bool = False) -> None:
     def junta(id_: str) -> None:
         if id_ in orden:
             return
+        if de_comunidad(id_):
+            archivos_de_comunidad(id_)  # trae su ficha completa: lo que usa y sus íconos
         for otro in ficha(id_)["usa"]:
             junta(otro)
         orden.append(id_)
@@ -413,18 +523,27 @@ def usar(ids: list[str], pisa: bool = False, callado: bool = False) -> None:
     copia(BIBLIOTECA / "comun.tsx", src / "comun.tsx", pisa)
     for id_ in orden:
         m = ficha(id_)
-        copia(carpeta(id_) / f"{id_}.tsx", src / f"{id_}.tsx", pisa)
-        archivos = carpeta(id_) / "archivos"
-        if archivos.exists():
-            for a in archivos.rglob("*"):
-                if a.is_file():
-                    copia(a, raiz_ / "public" / "modelos" / id_ / a.relative_to(archivos), pisa)
-        if m["iconos"]:
+        if de_comunidad(id_):
+            # Uno de la comunidad llega de la memoria de Sloth. Su copia en el proyecto se queda, como la de cualquiera.
+            for ruta, datos in archivos_de_comunidad(id_).items():
+                partes = Path(ruta).parts
+                if ruta == f"{id_}.tsx":
+                    copia_bytes(datos, src / ruta, pisa)
+                elif len(partes) > 1 and partes[0] == "archivos" and ".." not in partes:
+                    copia_bytes(datos, raiz_ / "public" / "modelos" / id_ / Path(*partes[1:]), pisa)
+        else:
+            copia(carpeta(id_) / f"{id_}.tsx", src / f"{id_}.tsx", pisa)
+            archivos = carpeta(id_) / "archivos"
+            if archivos.exists():
+                for a in archivos.rglob("*"):
+                    if a.is_file():
+                        copia(a, raiz_ / "public" / "modelos" / id_ / a.relative_to(archivos), pisa)
+        if m.get("iconos"):
             iconos(m["iconos"])
         if not callado:
-            print(f'{id_}: import {{ {", ".join(m["exporta"])} }} from "../modelos/{id_}";')
+            print(f'{id_}: import {{ {", ".join(m["exporta"])} }} from "../modelos/{id_}";' + (f"  · de {origen_de(id_, m)}" if de_comunidad(id_) else ""))
             # Su cabecera (qué es, cuánto mide, dónde está su origen y sus props): así no hay que abrir el archivo.
-            for linea in (carpeta(id_) / f"{id_}.tsx").read_text("utf-8").splitlines():
+            for linea in fuente(id_).splitlines():
                 if not linea.startswith("//"):
                     break
                 print("   " + linea[2:].strip())
@@ -551,6 +670,9 @@ def guardar(id_: str, dados: dict[str, str | None], cuadro: int | None, sin_vist
     fuente = raiz_ / "src" / "modelos" / f"{id_}.tsx"
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", id_):
         sys.exit("El id va en minúsculas con guiones: «caja-fuerte».")
+    # Uno de la comunidad es de quien apoya, mientras apoya: lo que le cambiaste vale en este video, no en tu biblioteca.
+    if de_comunidad(id_) or id_ in _cerrados:
+        sys.exit(f"«{id_}» es un modelo de la comunidad: lo que le cambiaste se queda en este proyecto y no se guarda en tu biblioteca.")
     if not fuente.exists():
         sys.exit(f"No está {fuente}: el modelo va en src/modelos/<id>.tsx.")
     texto = fuente.read_text("utf-8")

@@ -28,6 +28,11 @@
  * app les enseña entonces la invitación a apoyar. El suyo sí lo baja cada quien, que compartir un estilo es de cualquiera.
  * Los que ya instaló quien deja de apoyar los cierra su app, con lo que dice su licencia firmada (`apoyaHoy`, `index.ts`).
  *
+ * En Modelos 3D, igual con un modelo de la biblioteca de su autor (`server/modelos3d-comunidad.ts`): su paquete
+ * (`.modelo`), su ficha (que se ve sin bajarlo), su foto y su vuelta. También espera al creador, que lo aprueba a mano, y
+ * su paquete solo lo baja quien apoya. La app que lo instala lo tiene en la memoria, no en el disco: al acabarse el apoyo
+ * ya no está. `GET /comunidad/modelos` los da todos de una vez.
+ *
  * - `GET /comunidad?categoria=&orden=&antes=`: quién eres, los números de la comunidad y una página del feed: las fijadas
  *   y luego lo que tuvo actividad más reciente, lo último publicado o, para el creador, lo que no ha contestado
  *   (`consultaFeed`).
@@ -43,6 +48,7 @@
  * - `/comunidad/rifa*`: la rifa del creador (`rifa.ts`).
  * - `GET /comunidad/fondo`: lo que este mes se lleva la comunidad, la mitad de los apoyos que cobra Stripe (`fondo.ts`).
  * - `GET /comunidad/estilos` y `POST /comunidad/estilos/uso`: la tienda de estilos y lo que se mide de cada uno (`tienda.ts`).
+ * - `GET /comunidad/modelos`: la sección Modelos 3D entera (`seccionModelos`).
  * - `/comunidad/fondo/*`: participar en el fondo con tu Binance ID, y su reparto, que cierra y paga el creador (`reparto.ts`).
  * - `POST /comunidad/roadmap` `{meta}`: tu voto de qué sigue (uno por miembro; el de un Fundador vale dos). Da la votación.
  * - `POST /comunidad/perfil` `{nombre?, foto?, creditos?}`: `creditos`, solo un Fundador (sale en `GET /creditos`).
@@ -52,19 +58,23 @@
  * - `GET /comunidad/liberar`, solo el creador: la última versión de cada sistema y si aún es solo de quien apoya.
  *   `POST` la da a todos ya (`liberar` en `index.ts`), cuando el chat de un live cumple su meta.
  */
-import type { AdjuntoComunidad, Autor, AvisoComunidad, CategoriaComunidad, ComentarioComunidad, FeedComunidad, GuiaEstilo, OrdenComunidad, PublicacionComunidad, RifaGanada, RoadmapComunidad } from '../../shared/types.ts'
+import type { AdjuntoComunidad, Autor, AvisoComunidad, CategoriaComunidad, ComentarioComunidad, FeedComunidad, Ficha3DComunidad, GuiaEstilo, OrdenComunidad, PublicacionComunidad, RifaGanada, RoadmapComunidad } from '../../shared/types.ts'
 import { acentosBien } from '../../shared/acentos.ts'
+import { juntarPaquetes } from '../../shared/paquetes.ts'
 import { AVISO_BINANCE, COMO_PONER_BINANCE } from '../../shared/fondo.ts'
 import { faltaEnEstilo, guiaConSuPrueba, guiaDe, pruebaDe, TIPO_HILO } from '../../shared/guia.ts'
 import { fondo } from './fondo.ts'
 import { cerrar, mio, pagado, participar, reparto, salir } from './reparto.ts'
 import { descartar, olvidarNumeros, pruebas, tienda, usos } from './tienda.ts'
 import { ganada, rifa } from './rifa.ts'
-import { guardado } from './guardado.ts'
+import { guardado, olvidar } from './guardado.ts'
+import { almacen } from './almacen.ts'
 import { DE_APOYO } from './planes.ts'
 import { BLOQUEADA, CLAVE, EQUIPO, cupo, delCreador, esFundador, type Env, type Fila, Rechazo, cuerpo, json, letras, liberar, servir, vigencia, vigilar } from './index.ts'
 
-export const CATEGORIAS: CategoriaComunidad[] = ['general', 'hice', 'ayuda', 'mejoras', 'estilos', 'anuncios']
+export const CATEGORIAS: CategoriaComunidad[] = ['general', 'hice', 'ayuda', 'mejoras', 'estilos', 'modelos', 'anuncios']
+/** Las secciones donde va un paquete que corre en la computadora de quien lo instala: esperan a que el creador las apruebe. */
+export const conPaquete = (c: CategoriaComunidad) => c === 'estilos' || c === 'modelos'
 const ORDENES = ['actividad', 'recientes', 'sin-contestar'] as const satisfies readonly OrdenComunidad[]
 
 /** Las metas del roadmap que se votan: las mismas de sloth.vancci.org («Lo que viene»). Si cambian allá, cambian aquí. */
@@ -85,9 +95,11 @@ const FOTOS_COMENTARIO = 4
  * Lo más que pesa un archivo. Un video son sus primeros segundos, unos pocos MB, o el de un estilo, entero: hasta 45 MB
  * (`PESO_ENTERO` en `server/comunidad.ts`). Un estilo, lo que topa `server/estilos.ts`.
  */
-const PESO = { imagen: 10 * 1024 * 1024, video: 50 * 1024 * 1024, estilo: 15 * 1024 * 1024, hilo: 4 * 1024 * 1024 }
+const PESO = { imagen: 10 * 1024 * 1024, video: 50 * 1024 * 1024, estilo: 15 * 1024 * 1024, modelo: 10 * 1024 * 1024, hilo: 4 * 1024 * 1024 }
 const TIPOS: Record<string, { tipo: AdjuntoComunidad['tipo'] | 'hilo'; ext: string }> = {
   'application/x-sloth-estilo': { tipo: 'estilo', ext: 'estilo' },
+  // Un modelo 3D de la biblioteca de su autor (`server/modelos3d-comunidad.ts`).
+  'application/x-sloth-modelo': { tipo: 'modelo', ext: 'modelo' },
   // La evidencia de la prueba de un estilo: el hilo donde se hizo su video (`server/prueba-estilo.ts`).
   [TIPO_HILO]: { tipo: 'hilo', ext: 'hilo' },
   'image/png': { tipo: 'imagen', ext: 'png' },
@@ -98,9 +110,12 @@ const TIPOS: Record<string, { tipo: AdjuntoComunidad['tipo'] | 'hilo'; ext: stri
   'video/webm': { tipo: 'video', ext: 'webm' },
   'video/quicktime': { tipo: 'video', ext: 'mov' }
 }
-const LLAVE = /^[a-z0-9]{20}\.(png|jpg|webp|gif|mp4|webm|mov|estilo|hilo)$/
+const LLAVE = /^[a-z0-9]{20}\.(png|jpg|webp|gif|mp4|webm|mov|estilo|modelo|hilo)$/
 const IMAGEN = /\.(png|jpg|webp|gif)$/
 const ESTILO = /\.estilo$/
+const MODELO = /\.modelo$/
+/** El id de un modelo 3D, como en su biblioteca (`modelos.py`). */
+const ID_MODELO = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const HILO = /\.hilo$/
 const ID = /^[a-z0-9]+$/
 /**
@@ -202,7 +217,7 @@ interface ComentarioGuardado {
 }
 
 /** Un adjunto como se guarda: sin URLs, que dependen de `ORIGEN`. */
-type Adjunto = Pick<AdjuntoComunidad, 'tipo' | 'llave' | 'poster' | 'previa' | 'vertical' | 'nombre' | 'de' | 'guia' | 'prueba'>
+type Adjunto = Pick<AdjuntoComunidad, 'tipo' | 'llave' | 'poster' | 'previa' | 'vertical' | 'nombre' | 'de' | 'guia' | 'prueba' | 'modelo'>
 
 export async function comunidad(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const ruta = url.pathname
@@ -249,6 +264,12 @@ export async function comunidad(req: Request, env: Env, url: URL, ctx: Execution
   if (ruta === '/comunidad/fondo/cerrar' && req.method === 'POST') return json(await cerrar(env, yo, await cuerpo(req)))
   if (ruta === '/comunidad/fondo/pagado' && req.method === 'POST') return json(await pagado(env, yo, await cuerpo(req)))
   if (ruta === '/comunidad/estilos' && req.method === 'GET') return json(await tienda(env, yo, url))
+  if (ruta === '/comunidad/modelos' && req.method === 'GET') return json(await seccionModelos(env, yo))
+  if (ruta === '/comunidad/modelos/paquetes' && req.method === 'POST') return paquetesDeModelos(env, yo, await cuerpo(req))
+  if (ruta === '/comunidad/almacen' && req.method === 'GET') {
+    if (!esCreador(yo)) throw new Rechazo(403, 'Eso solo lo ve el creador de Sloth.')
+    return json(await almacen(env, url.searchParams.has('fresco')))
+  }
   if (ruta === '/comunidad/estilos/uso' && req.method === 'POST') return json(await usos(req, env, yo))
   if (ruta === '/comunidad/estilos/pruebas' && req.method === 'GET') return json(await pruebas(env, yo, url))
   if (ruta === '/comunidad/estilos/descartar' && req.method === 'POST') return json(await descartar(req, env, yo))
@@ -360,6 +381,8 @@ export const esCreador = (m: Miembro) => m.clave === CREADOR
 export const apoya = (m: Miembro) => esCreador(m) || !!m.insignia
 /** Lo que oye quien quiere instalar un estilo sin apoyar: la app lo cambia por la invitación a apoyar. */
 export const SOLO_APOYO = 'Instalar los estilos de la comunidad es para quienes apoyan a Sloth. Apoya y instala los que quieras.'
+/** Lo mismo, de un modelo 3D. */
+export const SOLO_APOYO_MODELO = 'Los modelos 3D de la comunidad son para quienes apoyan a Sloth. Apoya y usa los que quieras.'
 /** Quién pide una consulta. */
 export interface Quien {
   id: string
@@ -657,15 +680,45 @@ function categoriaDe(valor: unknown, yo: Miembro): CategoriaComunidad {
   return c
 }
 
-/** Los adjuntos que se pueden guardar: archivos de la comunidad, a lo más 10, un solo video y un solo estilo. */
+/**
+ * La ficha de un modelo 3D (`Ficha3DComunidad`), limpia y recortada: lo que se ve de él sin bajar su paquete. Sin su id
+ * ni lo que es, no es una ficha.
+ */
+export function fichaDe(valor: unknown): Ficha3DComunidad | undefined {
+  if (!valor || typeof valor !== 'object') return
+  const f = valor as Record<string, unknown>
+  const lista = (v: unknown, n: number) => (Array.isArray(v) ? v.map((x) => texto(x, 80)).filter(Boolean).slice(0, n) : [])
+  const id = String(f.id ?? '')
+  const descripcion = texto(f.descripcion, 600)
+  if (!ID_MODELO.test(id) || id.length > 60 || !descripcion) return
+  const resumen = texto(f.resumen, 60)
+  const categoria = texto(f.categoria, 40)
+  return {
+    id,
+    ...(resumen ? { resumen } : {}),
+    ...(categoria ? { categoria } : {}),
+    descripcion,
+    hace: lista(f.hace, 20),
+    etiquetas: lista(f.etiquetas, 40),
+    exporta: lista(f.exporta, 20).filter((n) => /^\w+$/.test(n)),
+    ...(Array.isArray(f.usa) ? { usa: lista(f.usa, 20).filter((u) => ID_MODELO.test(u)) } : {}),
+    ...(f.vuelta === true ? { vuelta: true } : {})
+  }
+}
+
+/** Los adjuntos que se pueden guardar: archivos de la comunidad, a lo más 10, un solo video, un solo estilo y un solo modelo 3D. */
 export function adjuntosDe(valor: unknown): Adjunto[] {
   if (!Array.isArray(valor)) return []
   const lista = valor.flatMap((a): Adjunto[] => {
     if (!a || typeof a !== 'object') return []
-    const { tipo, llave, poster, previa, vertical, nombre, de, guia, prueba } = a as Record<string, unknown>
-    if ((tipo !== 'imagen' && tipo !== 'video' && tipo !== 'estilo') || typeof llave !== 'string' || !LLAVE.test(llave)) return []
+    const { tipo, llave, poster, previa, vertical, nombre, de, guia, prueba, modelo } = a as Record<string, unknown>
+    if ((tipo !== 'imagen' && tipo !== 'video' && tipo !== 'estilo' && tipo !== 'modelo') || typeof llave !== 'string' || !LLAVE.test(llave)) return []
     // El hilo de una prueba no es un adjunto: va dentro de la prueba de su estilo.
-    if ((tipo === 'imagen') !== IMAGEN.test(llave) || (tipo === 'estilo') !== ESTILO.test(llave) || HILO.test(llave)) return []
+    if ((tipo === 'imagen') !== IMAGEN.test(llave) || (tipo === 'estilo') !== ESTILO.test(llave) || (tipo === 'modelo') !== MODELO.test(llave) || HILO.test(llave)) return []
+    if (tipo === 'modelo') {
+      const ficha = fichaDe(modelo)
+      return ficha ? [{ tipo, llave, nombre: texto(nombre, 80) || ficha.id, modelo: ficha }] : []
+    }
     if (tipo === 'estilo') {
       const p = pruebaDe(prueba)
       // Lo que su prueba demuestra va en su guía: no se le devuelve a su autor para que lo marque.
@@ -685,7 +738,8 @@ export function adjuntosDe(valor: unknown): Adjunto[] {
   })
   const video = lista.findIndex((a) => a.tipo === 'video')
   const estilo = lista.findIndex((a) => a.tipo === 'estilo')
-  return lista.filter((a, i) => a.tipo === 'imagen' || i === video || i === estilo).slice(0, 10)
+  const modelo = lista.findIndex((a) => a.tipo === 'modelo')
+  return lista.filter((a, i) => a.tipo === 'imagen' || i === video || i === estilo || i === modelo).slice(0, 10)
 }
 
 /**
@@ -696,6 +750,15 @@ export function adjuntosDe(valor: unknown): Adjunto[] {
  */
 export function estiloEnSuSitio(categoria: CategoriaComunidad, adjuntos: Adjunto[], cuerpoTexto: string) {
   const estilo = adjuntos.find((a) => a.tipo === 'estilo')
+  // Un modelo 3D va en Modelos 3D, con su foto (la vista de su biblioteca), y en Modelos 3D va siempre uno.
+  const modelo = adjuntos.find((a) => a.tipo === 'modelo')
+  if (categoria === 'modelos') {
+    if (estilo) throw new Rechazo(400, 'Un estilo se comparte en la sección Estilos.')
+    if (!modelo) throw new Rechazo(400, 'En Modelos 3D se comparte un modelo: usa «Compartir» en su ficha, en Modelos 3D.')
+    if (!adjuntos.some((a) => a.tipo === 'imagen')) throw new Rechazo(400, 'Al modelo le falta su foto: vuelve a compartirlo desde su ficha, en Modelos 3D.')
+    return
+  }
+  if (modelo) throw new Rechazo(400, 'Un modelo 3D se comparte en la sección Modelos 3D.')
   if (categoria !== 'estilos') {
     if (estilo) throw new Rechazo(400, 'Un estilo se comparte en la sección Estilos.')
     return
@@ -713,14 +776,16 @@ export function estiloEnSuSitio(categoria: CategoriaComunidad, adjuntos: Adjunto
 export const FALTA_BINANCE = `SELECT 1 FROM miembros m WHERE m.id = ?1 AND m.binance IS NULL AND m.clave != 'admin'
   AND NOT EXISTS (SELECT 1 FROM comentarios c JOIN publicaciones p ON p.id = c.publicacion WHERE p.autor = ?1 AND substr(c.texto, 1, length(?2)) = ?2)`
 
-const llaveDelEstilo = (adjuntos: string) => (JSON.parse(adjuntos) as Adjunto[]).find((a) => a.tipo === 'estilo')?.llave
+/** El paquete de una publicación: su estilo o su modelo 3D. */
+const llaveDelPaquete = (adjuntos: string) => (JSON.parse(adjuntos) as Adjunto[]).find((a) => a.tipo === 'estilo' || a.tipo === 'modelo')?.llave
 
-/** Un aviso al creador: hay un estilo que aprobar. */
-const porAprobar = (env: Env, de: Miembro, publicacion: string) =>
-  env.DB.prepare("INSERT INTO avisos (id, para, de, tipo, publicacion, creado) SELECT ?, id, ?, 'estilo', ?, ? FROM miembros WHERE clave = ? AND id != ?").bind(
+/** Un aviso al creador: hay un estilo (o un modelo 3D, con `texto` «modelo») que aprobar. */
+const porAprobar = (env: Env, de: Miembro, publicacion: string, categoria: CategoriaComunidad) =>
+  env.DB.prepare("INSERT INTO avisos (id, para, de, tipo, publicacion, texto, creado) SELECT ?, id, ?, 'estilo', ?, ?, ? FROM miembros WHERE clave = ? AND id != ?").bind(
     nuevoId(),
     de.id,
     publicacion,
+    categoria === 'modelos' ? 'modelo' : '',
     new Date().toISOString(),
     CREADOR,
     de.id
@@ -746,8 +811,8 @@ async function publicar(env: Env, yo: Miembro, c: Record<string, unknown>): Prom
   if (!esCreador(yo) && !(await conCupo(env, yo, 'publicaciones')))
     throw new Rechazo(429, `Ya publicaste ${AL_DIA.publicaciones} veces hoy. Mañana sigues.`)
   const ahora = new Date().toISOString()
-  // Un estilo de alguien más espera a que el creador lo apruebe.
-  const aprobada = categoria === 'estilos' && !esCreador(yo) ? 0 : 1
+  // Un estilo o un modelo 3D de alguien más espera a que el creador lo apruebe.
+  const aprobada = conPaquete(categoria) && !esCreador(yo) ? 0 : 1
   const f: Guardada = { id: nuevoId(), autor: yo.id, categoria, titulo, texto: cuerpoTexto, adjuntos: JSON.stringify(adjuntos), fijada: 0, estado: null, creada: ahora, editada: null, actividad: ahora, comentarios: 0, likes: 0, reportes: 0, ultimo_comentario: null, aprobada }
   await env.DB.batch([
     env.DB.prepare('INSERT INTO publicaciones (id, autor, categoria, titulo, texto, adjuntos, creada, actividad, aprobada) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(
@@ -761,7 +826,7 @@ async function publicar(env: Env, yo: Miembro, c: Record<string, unknown>): Prom
       f.actividad,
       f.aprobada
     ),
-    ...(aprobada ? [] : [porAprobar(env, yo, f.id)]),
+    ...(aprobada ? [] : [porAprobar(env, yo, f.id, categoria)]),
     // Un anuncio les llega a todos.
     ...(categoria === 'anuncios'
       ? [
@@ -774,6 +839,7 @@ async function publicar(env: Env, yo: Miembro, c: Record<string, unknown>): Prom
         ]
       : [])
   ])
+  if (categoria === 'modelos') await olvidar(env, MODELOS_GUARDADOS)
   return (await armar(env, yo, [f]))[0]
 }
 
@@ -810,15 +876,15 @@ async function cambiar(env: Env, yo: Miembro, f: Guardada, c: Record<string, unk
     nueva.adjuntos = JSON.stringify((JSON.parse(nueva.adjuntos) as Adjunto[]).map((a) => (a.tipo === 'estilo' ? { ...a, ...alDia(a.guia, a.prueba) } : a)))
   }
   if (contenido) estiloEnSuSitio(nueva.categoria, JSON.parse(nueva.adjuntos) as Adjunto[], nueva.texto)
-  // Lo que se aprobó es ese paquete: otro (o el mismo, al pasar a Estilos) vuelve a esperar.
-  const otroPaquete = nueva.categoria === 'estilos' && (f.categoria !== 'estilos' || llaveDelEstilo(nueva.adjuntos) !== llaveDelEstilo(f.adjuntos))
+  // Lo que se aprobó es ese paquete: otro (o el mismo, al pasar a Estilos o a Modelos 3D) vuelve a esperar.
+  const otroPaquete = conPaquete(nueva.categoria) && (f.categoria !== nueva.categoria || llaveDelPaquete(nueva.adjuntos) !== llaveDelPaquete(f.adjuntos))
   if (otroPaquete && !creador) {
     // La primera vez, lo que ya veía la comunidad se guarda tal cual; si ya había uno esperando, lo de antes se queda.
     if (f.aprobada && !f.publica) nueva.publica = JSON.stringify({ titulo: f.titulo, texto: f.texto, adjuntos: f.adjuntos, aprobada: f.aprobada } satisfies Publica)
     nueva.aprobada = 0
   }
   // Se aprueba el paquete que se revisó (`llave`, la que manda la revisión automática): si su autor ya puso otro, no.
-  if (c.aprobada && typeof c.llave === 'string' && llaveDelEstilo(nueva.adjuntos) !== c.llave) throw new Rechazo(409, 'El estilo cambió mientras se revisaba: se revisa de nuevo.')
+  if (c.aprobada && typeof c.llave === 'string' && llaveDelPaquete(nueva.adjuntos) !== c.llave) throw new Rechazo(409, 'El estilo cambió mientras se revisaba: se revisa de nuevo.')
   // Ni el creador aprueba uno de otro al que le falta lo que lleva todo estilo: no sale en la tienda hasta que lo complete.
   if (c.aprobada && nueva.categoria === 'estilos' && !suya) {
     const falta = faltaEnEstilo(JSON.parse(nueva.adjuntos) as Adjunto[], nueva.texto)
@@ -826,7 +892,7 @@ async function cambiar(env: Env, yo: Miembro, f: Guardada, c: Record<string, unk
   }
   // Aprobado, pre-aprobado o quitado, ya no hay otra versión a la vista: queda esta, o ninguna.
   if (c.aprobada !== undefined) (nueva.aprobada = c.aprobada === PREAPROBADA ? PREAPROBADA : c.aprobada ? 1 : 0), (nueva.publica = null)
-  if (nueva.categoria !== 'estilos') (nueva.aprobada = 1), (nueva.publica = null)
+  if (!conPaquete(nueva.categoria)) (nueva.aprobada = 1), (nueva.publica = null)
   // Al aprobarse un estilo de alguien que no ha puesto su Binance ID, se le dice cómo: una vez por autor.
   const ahora = new Date().toISOString()
   const comoCobrar = nueva.aprobada && !f.aprobada && nueva.categoria === 'estilos' && !suya && !!(await env.DB.prepare(FALTA_BINANCE).bind(f.autor, AVISO_BINANCE).first()) ? nuevoId() : ''
@@ -844,9 +910,9 @@ async function cambiar(env: Env, yo: Miembro, f: Guardada, c: Record<string, unk
       f.id
     ),
     ...(nueva.estado && nueva.estado !== f.estado ? aviso(env, f.autor, yo, 'estado', f.id, { texto: nueva.estado }) : []),
-    ...(nueva.aprobada === 1 && !f.aprobada ? aviso(env, f.autor, yo, 'aprobado', f.id) : []),
+    ...(nueva.aprobada === 1 && !f.aprobada ? aviso(env, f.autor, yo, 'aprobado', f.id, nueva.categoria === 'modelos' ? { texto: 'modelo' } : {}) : []),
     ...(nueva.aprobada === PREAPROBADA && f.aprobada !== PREAPROBADA ? aviso(env, f.autor, yo, 'preaprobado', f.id) : []),
-    ...(!nueva.aprobada && f.aprobada ? [porAprobar(env, yo, f.id)] : []),
+    ...(!nueva.aprobada && f.aprobada ? [porAprobar(env, yo, f.id, nueva.categoria)] : []),
     ...(comoCobrar
       ? [
           env.DB.prepare("INSERT INTO comentarios (id, publicacion, autor, texto, creada, responde, adjuntos) VALUES (?, ?, ?, ?, ?, NULL, '[]')").bind(comoCobrar, f.id, yo.id, COMO_PONER_BINANCE, ahora),
@@ -857,10 +923,86 @@ async function cambiar(env: Env, yo: Miembro, f: Guardada, c: Record<string, unk
   ])
   // Un estilo que entra o sale de la tienda: sus números se vuelven a contar.
   if (nueva.aprobada !== f.aprobada || nueva.categoria !== f.categoria) await olvidarNumeros(env)
+  // Y la sección Modelos 3D que se guarda para todos: que la siguiente visita la vuelva a armar.
+  if (nueva.categoria === 'modelos' || f.categoria === 'modelos') await olvidar(env, MODELOS_GUARDADOS)
   // Lo que se quitó al editar ya no se usa: ni en lo nuevo ni en lo que sigue a la vista.
   const siguen = usadas(nueva)
   await quitarArchivos(env, usadas(f).filter((l) => !siguen.includes(l)))
   return (await armar(env, yo, [nueva]))[0]
+}
+
+/** Lo más que da `GET /comunidad/modelos` de una vez: los más nuevos. */
+const MODELOS_DE_UNA = 500
+/** Lo que se guarda de la sección Modelos 3D (`guardado`): lo que ve todo el mundo. Se olvida al publicar, cambiar o borrar uno. */
+const MODELOS_GUARDADOS = 'modelos:publicos'
+/**
+ * Los paquetes que da `POST /comunidad/modelos/paquetes` de una vez. En el plan gratis, cada petición hace a lo más 50
+ * subpeticiones (R2 y D1 cuentan): 40 paquetes y lo que se lee de quién eres caben.
+ */
+export const PAQUETES_DE_UNA = 40
+
+/**
+ * Un modelo de la sección como lo ve quien no es su autor (o, con `suya`, su autor y el creador): sin lo que la app no usa
+ * (el texto, los me gusta de cada quien, quién comentó), que costaría leer más filas.
+ */
+function modeloComoSeVe(env: Env, g: Guardada, autores: Map<string, Autor>, suya: boolean): PublicacionComunidad {
+  const publica = !g.aprobada ? publicaDe(g) : undefined
+  const f = publica && !suya ? { ...g, ...publica } : g
+  return {
+    id: f.id,
+    autor: autores.get(f.autor) ?? { id: f.autor, nombre: '' },
+    categoria: f.categoria,
+    titulo: acentosBien(f.titulo),
+    texto: '',
+    adjuntos: conUrls(env, f.adjuntos),
+    fijada: false,
+    creada: f.creada,
+    ...(f.editada ? { editada: f.editada } : {}),
+    actividad: f.actividad,
+    likes: f.likes,
+    megusta: false,
+    comentarios: f.comentarios,
+    comentaron: [],
+    ...(!f.aprobada ? { porAprobar: true as const } : {})
+  }
+}
+
+/**
+ * `GET /comunidad/modelos`: la sección Modelos 3D entera, de una vez (la app la enseña junto a tu biblioteca y deja
+ * «Instalar todos»): los que ve toda la comunidad y, de los demás, los tuyos; el creador los ve todos. `apoya`: si `yo`
+ * puede bajar sus paquetes. Lo que ve todo el mundo es igual para todos: se arma una vez cada 10 minutos (`guardado`) y
+ * cada quien solo suma los suyos, por su índice. Así cien personas abriendo «Modelos 3D» no leen cien veces la tabla.
+ */
+export async function seccionModelos(env: Env, yo: Miembro): Promise<{ publicaciones: PublicacionComunidad[]; apoya: boolean }> {
+  const lista = async (sql: string, valores: (string | number)[], suya: boolean) => {
+    const { results } = await env.DB.prepare(sql).bind(...valores).all<Guardada>()
+    const autores = await miembros(env, results.map((g) => g.autor))
+    return results.map((g) => modeloComoSeVe(env, g, autores, suya))
+  }
+  const todas = `SELECT * FROM publicaciones WHERE categoria = 'modelos'`
+  if (esCreador(yo)) return { publicaciones: await lista(`${todas} ORDER BY creada DESC LIMIT ${MODELOS_DE_UNA}`, [], true), apoya: true }
+  const [publicas, suyas] = await Promise.all([
+    guardado(env, MODELOS_GUARDADOS, () => lista(`${todas} AND reportes < ? AND ${aLaVista()} ORDER BY creada DESC LIMIT ${MODELOS_DE_UNA}`, [OCULTAR], false)),
+    lista(`SELECT * FROM publicaciones WHERE autor = ? AND categoria = 'modelos'`, [yo.id], true)
+  ])
+  const deYo = new Map(suyas.map((p) => [p.id, p]))
+  return { publicaciones: [...suyas.filter((p) => !publicas.some((x) => x.id === p.id)), ...publicas.map((p) => deYo.get(p.id) ?? p)], apoya: apoya(yo) }
+}
+
+/**
+ * `POST /comunidad/modelos/paquetes` `{llaves}`: hasta `PAQUETES_DE_UNA` paquetes de modelos, juntos (`shared/paquetes.ts`):
+ * la app de quien apoya baja así los que usa, en una petición en vez de una por modelo. Solo quien apoya.
+ */
+async function paquetesDeModelos(env: Env, yo: Miembro, c: Record<string, unknown>): Promise<Response> {
+  if (!apoya(yo)) throw new Rechazo(402, SOLO_APOYO_MODELO)
+  const llaves = [...new Set((Array.isArray(c.llaves) ? c.llaves : []).filter((l): l is string => typeof l === 'string' && LLAVE.test(l) && MODELO.test(l)))].slice(0, PAQUETES_DE_UNA)
+  const partes = await Promise.all(
+    llaves.map(async (llave) => {
+      const o = await env.DESCARGAS.get(`comunidad/${llave}`)
+      return o ? { llave, bytes: new Uint8Array(await o.arrayBuffer()) } : null
+    })
+  )
+  return new Response(juntarPaquetes(partes.filter((p) => !!p)), { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'private, no-store' } })
 }
 
 /** Los archivos de una publicación: los suyos y los de la versión que sigue a la vista. */
@@ -888,6 +1030,7 @@ async function borrar(env: Env, yo: Miembro, f: Guardada): Promise<{ ok: true }>
     env.DB.prepare('DELETE FROM publicaciones WHERE id = ?').bind(f.id)
   ])
   if (f.categoria === 'estilos') await olvidarNumeros(env)
+  if (f.categoria === 'modelos') await olvidar(env, MODELOS_GUARDADOS)
   await quitarArchivos(env, [...usadas(f), ...fotos])
   return { ok: true }
 }
@@ -975,7 +1118,7 @@ async function reportar(env: Env, yo: Miembro, tabla: 'publicaciones' | 'comenta
   const publicacion = x.publicacion ?? x.id
   // Para ocultar solo cuentan los reportes de quien ya lleva `REPORTA_DESDE` en la comunidad: tres cuentas gratis recién
   // hechas no esconden nada. Lo del creador y los estilos aprobados no se ocultan solos: le llega el aviso y él decide.
-  const intocable = `autor IN (SELECT id FROM miembros WHERE clave = '${CREADOR}')${tabla === 'publicaciones' ? " OR (categoria = 'estilos' AND aprobada != 0)" : ''}`
+  const intocable = `autor IN (SELECT id FROM miembros WHERE clave = '${CREADOR}')${tabla === 'publicaciones' ? " OR (categoria IN ('estilos', 'modelos') AND aprobada != 0)" : ''}`
   await env.DB.batch([
     env.DB.prepare(
       `UPDATE ${tabla} SET reportes = MIN(
@@ -1084,9 +1227,10 @@ export function creditos(env: Env): Promise<string[]> {
 function aceptar(contentType: string, bytes: number): { tipo: AdjuntoComunidad['tipo'] | 'hilo'; llave: string; contentType: string } {
   const ct = contentType.split(';')[0].trim().toLowerCase()
   const t = TIPOS[ct]
-  if (!t) throw new Rechazo(415, 'Solo se suben imágenes (PNG, JPG, WebP, GIF), videos (MP4, WebM, MOV) y estilos de Sloth.')
+  if (!t) throw new Rechazo(415, 'Solo se suben imágenes (PNG, JPG, WebP, GIF), videos (MP4, WebM, MOV), estilos y modelos 3D de Sloth.')
   if (!bytes) throw new Rechazo(411, 'Falta el tamaño del archivo.')
-  if (bytes > PESO[t.tipo]) throw new Rechazo(413, `${t.tipo === 'video' ? 'El video' : t.tipo === 'estilo' ? 'El estilo' : t.tipo === 'hilo' ? 'El hilo de la prueba' : 'La imagen'} pesa más de ${pesoLegible(PESO[t.tipo])}.`)
+  const cual = { video: 'El video', estilo: 'El estilo', modelo: 'El modelo 3D', hilo: 'El hilo de la prueba', imagen: 'La imagen' }[t.tipo]
+  if (bytes > PESO[t.tipo]) throw new Rechazo(413, `${cual} pesa más de ${pesoLegible(PESO[t.tipo])}.`)
   return { tipo: t.tipo, llave: `${letras(20).toLowerCase()}.${t.ext}`, contentType: ct }
 }
 const pesoLegible = (b: number) => `${b / 1024 ** 2} MB`
@@ -1148,7 +1292,7 @@ export async function olvidarSueltos(env: Env, ahora = Date.now()) {
 }
 
 /** Las llaves de la comunidad que aparecen en `texto` (un JSON de adjuntos, un texto con enlaces o una foto). */
-export const llavesEn = (texto: string) => [...texto.matchAll(/[a-z0-9]{20}\.(?:png|jpg|webp|gif|mp4|webm|mov|estilo)/g)].map((m) => m[0])
+export const llavesEn = (texto: string) => [...texto.matchAll(/[a-z0-9]{20}\.(?:png|jpg|webp|gif|mp4|webm|mov|estilo|modelo)/g)].map((m) => m[0])
 
 /** De `viejas`, las que nada usa. */
 export const sueltos = (viejas: string[], usadas: Set<string>) => viejas.filter((l) => !usadas.has(l))
@@ -1159,10 +1303,11 @@ async function servirArchivo(req: Request, env: Env, llave: string): Promise<Res
   // El paquete de un estilo no es libre como las imágenes ni como su publicación, que ve cualquiera: se pide con la
   // cuenta, y lo baja quien apoya o quien lo subió.
   // Su autor también baja el que Sloth le arregló al pre-aprobarlo, que subió el creador: está en su publicación.
-  const estilo = ESTILO.test(llave)
+  // El de un modelo 3D, igual: la app de quien apoya lo tiene en la memoria, y al acabarse el apoyo ya no lo vuelve a bajar.
+  const estilo = ESTILO.test(llave) || MODELO.test(llave)
   if (estilo) {
     const yo = await quien(req, env)
-    if (!apoya(yo) && !esDe(cabeza.customMetadata, yo.id) && !(await enLoSuyo(env, yo, llave))) throw new Rechazo(402, SOLO_APOYO)
+    if (!apoya(yo) && !esDe(cabeza.customMetadata, yo.id) && !(await enLoSuyo(env, yo, llave))) throw new Rechazo(402, MODELO.test(llave) ? SOLO_APOYO_MODELO : SOLO_APOYO)
   }
   // El hilo donde se hizo el video de una prueba es de quien lo subió: lo leen él y el creador, nadie más.
   const hilo = HILO.test(llave)

@@ -608,7 +608,8 @@ export function comunidad(app: string, o: Opciones) {
     })
   }
 
-  return { api, usos, prueba, estiloDe, instalarDe, porAprobar, comentar, aprobar, evidencia }
+  // `nube`: los modelos 3D de la comunidad hablan con el Worker con la misma credencial (`server/modelos3d-comunidad.ts`).
+  return { api, usos, prueba, estiloDe, instalarDe, porAprobar, comentar, aprobar, evidencia, nube }
 }
 
 /**

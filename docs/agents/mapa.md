@@ -171,6 +171,9 @@ Este es el mapa:
   de `admin-fichas.json`; solo se deshace lo cambiado aquí (`admin-cambios.json`). «Dictado» (`DictadoAdmin.tsx`) dice
   cuánto se usa Deepgram (`docs/DEEPGRAM-SERVICIO.md`). Pestañas en
   `#/admin/<pestaña>`, buscador con «/» y la ficha de cada quien con el teclado. Sus textos: `web/src/admin-formato.ts`.
+  Nube (`server/nube-costos.ts`, `web/src/NubeAdmin.tsx`): lo usado de Cloudflare frente a sus topes, lo que cuesta el
+  mes y al cierre, y qué ocupa R2 por tipo (`/comunidad/almacen`, `licencias/src/almacen.ts`). Lee la analítica de
+  Cloudflare con un token de solo lectura que se pega ahí y se guarda en `%APPDATA%\sloth\licencias\cloudflare.json`.
 - `server/flow/` y `web/src/Flow.tsx`: imágenes (Nano Banana) y videos (Veo) de Google Flow, con la cuenta de la voz (en
   su Edge y su turno, `voz().google`) y las que se agregan en Opciones (`cuentas.ts`, cada una en su Edge), hasta dos a la
   vez y con ritmo. `elegirCuenta`, el ritmo y los descansos están en `shared/flow.ts`. `pagina.ts` maneja la página, por sus iconos: texto,
@@ -238,7 +241,16 @@ Este es el mapa:
   su editor (`#/modelos-3d/editar/<id>`): el visor con su chat (el de sus variantes, junto), las operaciones para pedirle al
   agente (`OPERACIONES_3D`, con su ayuda), el formulario de `BorradorModelo3D.tsx` y mover, girar o escalar sus piezas a
   mano, que se guarda aparte (`server/modelos3d-ediciones.ts`, `data/modelos3d-ediciones/<id>.json`) y solo lo aplica el
-  visor: los videos usan el modelo como está en la skill.
+  visor: los videos usan el modelo como está en la skill. Los de la comunidad (`server/modelos3d-comunidad.ts`,
+  `web/src/Modelos3DComunidad.tsx`, ADR 0031): «Compartir» en la ficha de uno tuyo lo publica en la sección Modelos 3D
+  (paquete `.sloth-modelo` con los que usa, su foto y su vuelta), donde espera a que el creador lo apruebe a mano; quien
+  apoya los instala uno a uno o todos, en «De la comunidad», bajo su biblioteca. Su código vive en la memoria de Sloth,
+  nunca en el disco (al disco va solo la lista con lo público, `data/modelos3d-comunidad.json`): al acabarse el apoyo sale
+  de ella y el cobro ya no da su paquete. Para no gastar el tope del plan gratis, instalar y abrir Sloth no bajan nada:
+  los paquetes se bajan la primera vez que un agente usa uno, de 40 en 40 por petición (`/comunidad/modelos/paquetes`,
+  `shared/paquetes.ts`), y la sección se arma una vez para todos cada 10 minutos (`guardado`). `modelos.py` los pide por
+  `SLOTH_URL`; la copia que `usar` deja en un proyecto se queda, y `guardar` no lo mete a la biblioteca. Sin editor; su
+  código no puede usar red ni lo guardado del navegador (`RIESGO`).
 - Los subtítulos (`server/subtitulos.ts`, `web/src/Subtitulos.tsx`): en la Entrega de un hilo (`Final.tsx`), gratis y sin
   agente. `video-base/scripts/subtitulos.py` transcribe el video terminado con el transcriptor local; el servidor arma los
   renglones, el .srt y un .ass, y FFmpeg graba una copia en `<carpeta del video>/subtitulos/<video>/`, fuera de `out/`

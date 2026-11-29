@@ -7,7 +7,7 @@ import { createServer as servidorTcp } from 'node:net'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer, type WebSocket } from 'ws'
-import type { Card, Model, ServerPush } from '../shared/types.ts'
+import type { AlmacenR2, Card, Model, ServerPush } from '../shared/types.ts'
 import { VENTA } from '../shared/venta.ts'
 import { cambiarAcceso } from './acceso.ts'
 import { dictado, dictadoAdmin } from './dictado.ts' // dictado con Deepgram
@@ -32,6 +32,8 @@ import { cerrarVigilantesOciosos, etapasApi, folderOf, mismaCwd, queFalta, video
 import { cerrarMotoresOciosos } from './motor.ts'
 import { modelos3d } from './modelos3d.ts' // modelos 3D
 import { modelos3dAcciones } from './modelos3d-acciones.ts' // modelos 3D
+import { modelos3dComunidad } from './modelos3d-comunidad.ts' // modelos 3D de la comunidad
+import { nubeCostos } from './nube-costos.ts' // costos de la nube
 import { subtitulos } from './subtitulos.ts' // subtítulos
 import { miniaturas } from './miniaturas.ts' // panel de etapas
 import { guardarMeta, guardarYoutube, opciones } from './opciones.ts'
@@ -133,10 +135,14 @@ if (VENTA) {
 // (`Card.bloqueada`) hasta que vuelve. En la del creador, nunca.
 let sinApoyo = false
 const SIN_APOYO = 'Este estilo es de la comunidad, que es para quienes apoyan a Sloth. Vuelve a apoyar y sigue donde lo dejaste.'
+/** Los modelos 3D de la comunidad, en la memoria (`server/modelos3d-comunidad.ts`); se arma junto a la comunidad. */
+let comunidad3d: ReturnType<typeof modelos3dComunidad> | undefined
 const suscripcion = licencia(APP, (cerrado) => {
   sinApoyo = cerrado && !llaveDelCreador()
   broadcast({ type: 'cards', cards: cards() })
   alinearComunidad()
+  // Y los modelos 3D que instaló de la comunidad salen de la memoria.
+  comunidad3d?.alCambiarApoyo(sinApoyo)
 }) // La clave de Sloth también conecta las voces en la copia de desarrollo.
 
 const clients = new Set<WebSocket>()
@@ -300,7 +306,8 @@ const idear = VENTA ? undefined : ideas(APP, sessions, broadcast, subirLargos?.l
 const biblioteca3d = modelos3d(carpetaSkill('modelos-3d') ?? join(APP, 'skills', 'modelos-3d'), {
   python: () => rutaPythonSloth() ?? (process.platform === 'win32' ? 'python' : 'python3'),
   sesiones: () => sessions.list(),
-  editado: (id) => ediciones3d.tiene(id)
+  editado: (id) => ediciones3d.tiene(id),
+  comunidad: () => comunidad3d?.enLaBiblioteca() ?? []
 }) // modelos 3D
 // Las piezas que se movieron a mano en el visor, por modelo (`data/modelos3d-ediciones`).
 const ediciones3d = edicionesModelos3d(join(APP, 'data', 'modelos3d-ediciones')) // modelos 3D
@@ -393,6 +400,25 @@ async function conSuSkill(card: Card | undefined): Promise<string | undefined> {
     return `No se pudo bajar «${card.title}» de la comunidad: ${e instanceof Error ? e.message : e}`
   }
 }
+// Los modelos 3D de la comunidad: los que instalaste viven en la memoria mientras apoyas. Abrir Sloth no baja nada: se
+// bajan juntos la primera vez que un agente usa uno.
+comunidad3d = modelos3dComunidad({
+  app: APP,
+  biblioteca: carpetaSkill('modelos-3d') ?? join(APP, 'skills', 'modelos-3d'),
+  sloth: (JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')) as { version: string }).version,
+  sinApoyo: () => sinApoyo,
+  nube: comunidadApi.nube
+}) // modelos 3D de la comunidad
+// Administrador → Nube: cómo va Cloudflare y cuánto sale al mes, con la analítica de Cloudflare y lo que cuenta el cobro.
+const costosNube = nubeCostos({
+  creador: () => !!llaveDelCreador(),
+  almacen: async (fresco) => {
+    const r = await comunidadApi.nube(`/comunidad/almacen${fresco ? '?fresco' : ''}`)
+    const j = (await r.json().catch(() => ({}))) as AlmacenR2 & { error?: string }
+    if (!r.ok) throw new Error(j.error ?? `El cobro respondió ${r.status}.`)
+    return j
+  }
+}) // costos de la nube
 // En la computadora del creador, su Claude lee cada estilo que llega y deja dicho si se puede aprobar y qué le falta.
 // Se abre en el trabajo, fuera de las skills: ahí nadie lo usa. Lo ya leído se apunta junto a su llave, que comparten la
 // Sloth instalada y la del repo: así no lo leen las dos.
@@ -1027,10 +1053,12 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (idear && (await idear.api(req, res, url))) return true // ideas
   if (await ediciones3d.api(req, res, url)) return true // modelos 3D: piezas movidas a mano
   if (await acciones3d.api(req, res, url)) return true // modelos 3D
+  if (comunidad3d && (await comunidad3d.api(req, res, url))) return true // modelos 3D de la comunidad
   if (await biblioteca3d.api(req, res, url)) return true // modelos 3D
   if (await subtitular.api(req, res, url)) return true // subtítulos
   if (await noticias.api(req, res, url)) return true // radar
   if (await comunidadApi.api(req, res, url)) return true // comunidad
+  if (await costosNube.api(req, res, url)) return true // Administrador → Nube, solo en la computadora del creador
   if (await narrar.admin(req, res, url)) return true // Administrador, solo en la computadora del creador
   if (await estilosLocal.api(req, res, url)) return true // estilos compartidos
   if (await copia.api(req, res, url)) return true // tu Sloth en otra computadora

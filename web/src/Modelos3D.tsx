@@ -20,6 +20,8 @@ import { Confirm } from './Confirm'
 import { ANGOSTO, useVisor3D, type ListoVisor, type Visor3D, type VistaVisor } from './Visor3D'
 import { LIMITE_MARCAS } from '../../shared/estilos-imagen'
 import { LienzoZonas, puntosSvg } from './LienzoZonas'
+import { CompartirModelo, SeccionComunidad3D } from './Modelos3DComunidad'
+import { abrirPublicacion } from './Comunidad'
 import './Modelos3D.css'
 import './EstudioCreacion.css'
 
@@ -51,7 +53,7 @@ const PRIMEROS = 12
 
 const fecha = (iso?: string) => (iso ? new Date(`${iso}T12:00`).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 /** De dónde sale cada modelo, como se lee en la tarjeta y en el editor. */
-const PROCEDENCIA = { video: 'De video', creado: 'Creado por ti', importado: 'Importado' } as const
+const PROCEDENCIA = { video: 'De video', creado: 'Creado por ti', importado: 'Importado', comunidad: 'De la comunidad' } as const
 const etiquetaProcedencia = (m: Modelo3D) => `${PROCEDENCIA[m.procedencia ?? 'video']}${m.editado ? ' · editado' : ''}`
 const porNombre = (a: Modelo3D, b: Modelo3D) => a.nombre.localeCompare(b.nombre, 'es')
 /** ¿Hay una ventana a la vista (la ficha, «Nuevo modelo», «Importar .glb» o un aviso de la app)? Menos `salvo`. */
@@ -183,9 +185,14 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
       (b) => { setError(''); setBiblioteca((guardada = b)) },
       (e) => setError(e.message)
     ), [])
-  const borrarModelo = useCallback(async (id: string) => {
-    await api('/api/modelos3d/borrar', { id })
+  /** Lo que cambió en la sección de la comunidad (quitar uno de los suyos): se vuelve a pedir. */
+  const [cambiosComunidad, setCambiosComunidad] = useState(0)
+  /** Borra uno tuyo; uno de la comunidad solo sale de tu biblioteca (y de la memoria de Sloth). */
+  const borrarModelo = useCallback(async (m: Modelo3D) => {
+    if (m.comunidad) await api('/api/modelos3d/comunidad/quitar', { publicacion: m.comunidad.publicacion })
+    else await api('/api/modelos3d/borrar', { id: m.id })
     setAbierto(null)
+    if (m.comunidad) setCambiosComunidad((n) => n + 1)
     await cargar()
   }, [cargar])
   const grupoChat = modeloId ? chats.get(modeloId) : undefined
@@ -341,6 +348,19 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
     nuevoBorrador((n) => n + 1)
     setZonasMarcadas([])
     location.hash = sesion.modelo3d ? rutaEditor3D(modeloId ?? sesion.modelo3d.resultado) : `#/s/${sesion.id}`
+  }
+
+  // Uno de la comunidad es de quien lo compartió: no tiene editor (su copia en un video sí se cambia, ahí).
+  if (modeloId && enEditor?.procedencia === 'comunidad') {
+    return (
+      <section className="m3d m3d-editor">
+        <Vacio titulo="Los modelos de la comunidad no se editan aquí" texto="Son de quien los compartió. Pídele a tu agente que lo use en tu video y que ahí le cambie lo que necesites.">
+          <a className="m3d-enlace" href="#/modelos-3d">
+            Volver a Modelos 3D
+          </a>
+        </Vacio>
+      </section>
+    )
   }
 
   if (modeloId) {
@@ -541,6 +561,8 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
         </div>
       )}
 
+      {biblioteca && <SeccionComunidad3D busca={busca} tipo={tipo} tipoDe={tipoDe} version={cambiosComunidad} onCambio={() => void cargar()} />}
+
       <Trabajos3D trabajos={trabajos.slice(0, 6)} modelos={modelos} titulo="Actividad reciente" />
 
       {marco}
@@ -552,7 +574,7 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
           tipo={tipoDe(ficha)}
           todos={modelos}
           onCerrar={cerrar}
-          onBorrar={() => borrarModelo(ficha.id)}
+          onBorrar={() => borrarModelo(ficha)}
           onIr={(id) => setAbierto(id)}
           onPaso={(paso) => {
             const lista = enOrden.some((m) => m.id === ficha.id) ? enOrden : modelos
@@ -1108,6 +1130,9 @@ function Ficha({
 }) {
   const [copiado, copiar] = useCopiar()
   const [confirmarBorrado, setConfirmarBorrado] = useState(false)
+  const [compartiendo, setCompartiendo] = useState(false)
+  /** Uno instalado de la comunidad: se ve, se usa y se quita; no se edita ni se comparte. */
+  const deLaComunidad = modelo.procedencia === 'comunidad' ? modelo.comunidad : undefined
   const dialogo = useRef<HTMLDivElement>(null)
   // Al abrir, el foco entra a la ficha: lo que se teclea ya no va al buscador ni a la rejilla de atrás.
   useEffect(() => {
@@ -1228,9 +1253,9 @@ function Ficha({
                 </dd>
               </>
             )}
-            <dt>Salió de</dt>
+            <dt>{deLaComunidad ? 'Lo compartió' : 'Salió de'}</dt>
             <dd>
-              {modelo.origen ?? '—'}
+              {deLaComunidad ? deLaComunidad.autor.nombre || 'Alguien de la comunidad' : (modelo.origen ?? '—')}
               {modelo.creado && <span className="m3d-suave"> · {fecha(modelo.creado)}</span>}
             </dd>
             {modelo.actualizado && modelo.actualizado !== modelo.creado && (
@@ -1242,7 +1267,13 @@ function Ficha({
           </dl>
 
           <div className="m3d-usar">
-            <a className="boton" href={rutaEditor3D(modelo.id)} onClick={onCerrar}><Icono de="lapiz" /> Abrir editor 3D</a>
+            {deLaComunidad ? (
+              <button className="boton" title="Su publicación: su vuelta entera y sus comentarios" onClick={() => abrirPublicacion(deLaComunidad.publicacion)}>
+                <Icono de="personas" /> Ver en la comunidad
+              </button>
+            ) : (
+              <a className="boton" href={rutaEditor3D(modelo.id)} onClick={onCerrar}><Icono de="lapiz" /> Abrir editor 3D</a>
+            )}
             <span>
               Para usarlo, pídeselo al agente por su nombre: <code>{modelo.id}</code>
             </span>
@@ -1250,23 +1281,34 @@ function Ficha({
               <Icono de={copiado ? 'palomita' : 'copiar'} />
               {copiado ? 'Copiado' : 'Copiar'}
             </button>
-            <button className="m3d-boton m3d-boton-peligro" title="Borrar este modelo de la biblioteca" onClick={() => setConfirmarBorrado(true)}>
+            {!deLaComunidad && (
+              <button className="m3d-boton" title="Publicarlo en Modelos 3D de la comunidad, para que otros lo usen" onClick={() => setCompartiendo(true)}>
+                <Icono de="compartir" />
+                Compartir
+              </button>
+            )}
+            <button className="m3d-boton m3d-boton-peligro" title={deLaComunidad ? 'Quitarlo de tu biblioteca' : 'Borrar este modelo de la biblioteca'} onClick={() => setConfirmarBorrado(true)}>
               <Icono de="basura" />
-              Borrar
+              {deLaComunidad ? 'Quitar' : 'Borrar'}
             </button>
           </div>
         </div>
       </div>
       {confirmarBorrado && <Confirm
-        title={`¿Borrar «${modelo.nombre}»?`}
-        action="Borrar modelo"
+        title={deLaComunidad ? `¿Quitar «${modelo.nombre}» de tu biblioteca?` : `¿Borrar «${modelo.nombre}»?`}
+        action={deLaComunidad ? 'Quitar' : 'Borrar modelo'}
         danger
         enfocarCancelar
         onClose={() => setConfirmarBorrado(false)}
         onConfirm={onBorrar}
       >
-        <p>Se quitarán de la biblioteca su ficha, sus archivos y sus previews regenerables. Los videos que ya lo copiaron a un proyecto no cambian.</p>
+        <p>
+          {deLaComunidad
+            ? 'Tu agente ya no lo encuentra. Los videos que ya lo usan no cambian, y lo vuelves a instalar cuando quieras, desde «De la comunidad».'
+            : 'Se quitarán de la biblioteca su ficha, sus archivos y sus previews regenerables. Los videos que ya lo copiaron a un proyecto no cambian.'}
+        </p>
       </Confirm>}
+      {compartiendo && <CompartirModelo modelo={modelo} onCerrar={() => setCompartiendo(false)} />}
     </div>
   )
 }

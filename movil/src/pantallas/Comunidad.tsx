@@ -22,6 +22,7 @@ export const SECCIONES: { id: CategoriaComunidad; nombre: string; icono: NombreI
   { id: 'ayuda', nombre: 'Ayuda', icono: 'pregunta' },
   { id: 'mejoras', nombre: 'Mejoras', icono: 'flechaArriba' },
   { id: 'estilos', nombre: 'Estilos', icono: 'claqueta' },
+  { id: 'modelos', nombre: 'Modelos 3D', icono: 'cubo' },
   { id: 'anuncios', nombre: 'Anuncios', icono: 'megafono' }
 ]
 

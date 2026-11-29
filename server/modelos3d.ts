@@ -12,9 +12,13 @@ import { ejecutar } from './modelos3d-acciones.ts'
  * giro, qué es y qué puede hacer, sus etiquetas y de qué video salió, y los tipos en que se agrupan (`categorias.json`); y
  * el visor 3D de todos (`visor/`, que arma `modelos.py visor`), donde la ficha gira el modelo de verdad. Solo se lee:
  * los videos la llenan con `modelos.py guardar` y el agente busca en ella antes de hacer uno. Quitarlo es borrar este archivo, sus líneas en `server/index.ts` y las marcadas
- * «modelos 3D» en `web/src`.
+ * «modelos 3D» en `web/src`. Junto a los de la carpeta van los que instalaste de la comunidad (`comunidad`, que viven en la
+ * memoria: `server/modelos3d-comunidad.ts`).
  */
-export function modelos3d(raiz: string, opciones: { python?: () => string; sesiones?: () => { cardId?: string; modelo3d?: { resultado?: string } }[]; editado?: (id: string) => boolean } = {}) {
+export function modelos3d(
+  raiz: string,
+  opciones: { python?: () => string; sesiones?: () => { cardId?: string; modelo3d?: { resultado?: string } }[]; editado?: (id: string) => boolean; comunidad?: () => Modelo3D[] } = {}
+) {
   const dir = join(raiz, 'modelos')
   /** La URL de un archivo de la vista, con su fecha: si se vuelve a sacar, cambia y el navegador no usa la vieja. */
   function url(id: string, archivo: string) {
@@ -117,7 +121,7 @@ export function modelos3d(raiz: string, opciones: { python?: () => string; sesio
    * cuántos hay (un modelo nuevo o importado, por si el aviso de la carpeta llega tarde), también: contarlos es una sola
    * lectura de la carpeta.
    */
-  let armada: string | null = null
+  let armada: { b: Biblioteca3D; texto: string } | null = null
   let cuantos = -1
   let vigilante: FSWatcher | null = null
   function respuesta() {
@@ -135,9 +139,13 @@ export function modelos3d(raiz: string, opciones: { python?: () => string; sesio
     const ahora = existsSync(dir) ? readdirSync(dir).length : 0
     if (ahora !== cuantos) armada = null
     cuantos = ahora
-    const texto = armada ?? JSON.stringify({ categorias: categorias(), modelos: lista() } satisfies Biblioteca3D)
-    if (vigilante) armada = texto
-    return texto
+    const local = armada ?? ((b: Biblioteca3D) => ({ b, texto: JSON.stringify(b) }))({ categorias: categorias(), modelos: lista() })
+    if (vigilante) armada = local
+    // Los de la comunidad cambian sin tocar la carpeta (al instalar, al acabarse el apoyo): se suman en cada pedido. Uno
+    // tuyo con el mismo id manda, como en `modelos.py`.
+    const tuyos = new Set(local.b.modelos.map((m) => m.id))
+    const deLaComunidad = (opciones.comunidad?.() ?? []).filter((m) => !tuyos.has(m.id))
+    return deLaComunidad.length ? JSON.stringify({ ...local.b, modelos: [...local.b.modelos, ...deLaComunidad] } satisfies Biblioteca3D) : local.texto
   }
 
   /** `GET /api/modelos3d`: los tipos y todos los modelos. `GET /api/modelos3d/<id>/vista.webp` (o `.webm`, o `vuelta.webm`): la foto, el vaivén o la vuelta entera de uno. */
