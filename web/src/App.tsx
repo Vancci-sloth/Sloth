@@ -1382,6 +1382,34 @@ const Carteles = memo(function Carteles({ cards, activa, sessions, acciones }: {
   const desplazar = (direccion: number) => {
     if (cards.length > 1) acciones.elegir(cards[(indice + direccion + cards.length) % cards.length])
   }
+  // La rueda pasa de estilo, una muesca cada uno (hacia abajo o a la derecha, el siguiente). Con escucha propia: la
+  // `onWheel` de React es pasiva y no deja parar el desplazamiento. Un panel táctil manda muchos avisos chicos: se suman
+  // hasta dar un paso, y la pausa entre pasos evita que su inercia se lleve diez estilos de un jalón.
+  const carrusel = useRef<HTMLDivElement>(null)
+  const desplazarRef = useRef(desplazar)
+  desplazarRef.current = desplazar
+  useEffect(() => {
+    const el = carrusel.current!
+    let suma = 0
+    let ultimo = 0
+    let paso = 0
+    const rueda = (e: WheelEvent) => {
+      // Ctrl+rueda es el zoom de la ventana: se deja pasar.
+      if (e.ctrlKey || e.metaKey) return
+      e.preventDefault()
+      const delta = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 33 : 1)
+      if (e.timeStamp - ultimo > 250 || Math.sign(delta) !== Math.sign(suma)) suma = 0
+      ultimo = e.timeStamp
+      if (e.timeStamp - paso < 90) return
+      suma += delta
+      if (Math.abs(suma) < 40) return
+      paso = e.timeStamp
+      desplazarRef.current(Math.sign(suma))
+      suma = 0
+    }
+    el.addEventListener('wheel', rueda, { passive: false })
+    return () => el.removeEventListener('wheel', rueda)
+  }, [])
   return (
     <div className="estilos-carrusel" role="region" aria-label="Carrusel de estilos" aria-roledescription="carrusel">
       <div className="estilos-carrusel-controles">
@@ -1389,7 +1417,7 @@ const Carteles = memo(function Carteles({ cards, activa, sessions, acciones }: {
         <button className="boton" aria-label="Estilo anterior" disabled={cards.length < 2} onClick={() => desplazar(-1)}><Icono de="izquierda" /></button>
         <button className="boton" aria-label="Estilo siguiente" disabled={cards.length < 2} onClick={() => desplazar(1)}><span className="carrusel-siguiente"><Icono de="izquierda" /></span></button>
       </div>
-    <div className="cards cards-carrusel"
+    <div ref={carrusel} className="cards cards-carrusel"
       onKeyDown={(e) => {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault()
