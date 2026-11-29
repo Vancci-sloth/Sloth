@@ -9,6 +9,7 @@
  * El texto de cada aviso vive aquí, en `AVISOS`, con su id; uno nuevo es otra entrada.
  */
 import { correo, cuerpo, delCreador, json, Rechazo, type Env } from './index.ts'
+import { DE_APOYO } from './planes.ts'
 
 export const AVISOS: Record<string, { asunto: string; parrafos: string[] }> = {
   'terminos-2026-11-24': {
@@ -29,7 +30,7 @@ export const AVISOS: Record<string, { asunto: string; parrafos: string[] }> = {
  */
 export const DESTINATARIOS = `SELECT DISTINCT lower(email) AS email FROM licencias
   WHERE modo = 'produccion' AND email IS NOT NULL AND email NOT LIKE '%@sloth.vancci.org'
-    AND ((plan IN ('mensual', 'anual', 'unico') AND autorizada IS NOT NULL AND julianday(pagado_hasta) > julianday('now'))
+    AND ((plan IN (${DE_APOYO}) AND autorizada IS NOT NULL AND julianday(pagado_hasta) > julianday('now'))
       OR (plan = 'gratis' AND estado = 'gratis'))`
 
 /** A quiénes les falta el aviso `aviso`, en orden. */

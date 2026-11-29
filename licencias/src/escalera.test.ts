@@ -16,10 +16,11 @@ test('el apoyo sube $5 por cada 50 personas que apoyan', () => {
   assert.equal(precioDe(10, 0, 50, 500), 10)
   assert.equal(precioDe(10, 5, 0, 500), 10)
   // En `/precio`: el de hoy, hasta dónde baja y de cuánto en cuánto; en pesos, de $100 en $100.
-  const env = { ...tarifas, FUNDADORES: 25, PRECIO_ANUAL: 100, APOYO_MINIMO: 1, APOYO_GRANDE: 30, PRECIO_ANUAL_MXN: 1990, APOYO_MINIMO_MXN: 20, APOYO_GRANDE_MXN: 599 }
+  const env = { ...tarifas, FUNDADORES: 25, PRECIO_ANUAL: 120, PRECIO_SEMESTRAL: 60, APOYO_MINIMO: 10, APOYO_GRANDE: 30, PRECIO_ANUAL_MXN: 2388, PRECIO_SEMESTRAL_MXN: 1194, APOYO_MINIMO_MXN: 199, APOYO_GRANDE_MXN: 599 }
   const t = tarifa({ fundadores: 25, apoyan: 120 }, env, true)
-  assert.deepEqual([t.mensual, t.base, t.paso, t.cada, t.anual], [20, 10, 5, 50, 100])
-  assert.deepEqual([t.mxn?.mensual, t.mxn?.base, t.mxn?.paso], [399, 199, 100])
+  // Los de 12 y 6 meses no suben con la escalera.
+  assert.deepEqual([t.mensual, t.base, t.paso, t.cada, t.anual, t.semestral], [20, 10, 5, 50, 120, 60])
+  assert.deepEqual([t.mxn?.mensual, t.mxn?.base, t.mxn?.paso, t.mxn?.anual, t.mxn?.semestral], [399, 199, 100, 2388, 1194])
   assert.deepEqual([tarifa({ fundadores: 0, apoyan: 49 }, env).mensual, tarifa({ fundadores: 0, apoyan: 50 }, env).mensual], [10, 15])
 })
 
@@ -93,8 +94,9 @@ function preparar(t: { after(fn: () => void): void }) {
   const env = {
     DB: { prepare: (sql: string) => consulta(sql, []) },
     ...tarifas,
-    PRECIO_ANUAL: 100,
-    APOYO_MINIMO: 1,
+    PRECIO_ANUAL: 120,
+    PRECIO_SEMESTRAL: 60,
+    APOYO_MINIMO: 10,
     APOYO_GRANDE: 30,
     APOYO_MINIMO_MXN: 20,
     APOYO_GRANDE_MXN: 599,
@@ -236,4 +238,34 @@ test('quien elige su monto se queda con él, y la app de antes, que no manda mon
   // Con el apoyo ya en su piso no hay nada que bajar.
   await suscribir('gil@example.com', { monto: 10, sugerido: true })
   assert.deepEqual([fila('gil@example.com').monto, fila('gil@example.com').piso], [10, null])
+})
+
+test('los 6 y los 12 meses son un solo pago a su precio aunque suba el de cada mes, y con menos de $10 ya no se apoya', async (t) => {
+  const { db, env, apoyan, suscribir, fila, pedidos } = preparar(t)
+  apoyan(50)
+  // El monto que mande la página no cuenta: los 6 meses cuestan $60, sin cobro automático ni Fundador.
+  await suscribir('hugo@example.com', { plan: 'semestral', monto: 1 })
+  const seis = pedidos.at(-1)!.cuerpo
+  assert.deepEqual(
+    [seis.mode, seis['line_items[0][price_data][unit_amount]'], seis['line_items[0][price_data][product_data][name]'], seis['line_items[0][price_data][recurring][interval]']],
+    ['payment', '6000', 'Sloth - plan de 6 meses', undefined]
+  )
+  assert.deepEqual([fila('hugo@example.com').plan, fila('hugo@example.com').monto, fila('hugo@example.com').piso, fila('hugo@example.com').fundador], ['semestral', 60, null, 0])
+  await suscribir('ivan@example.com', { plan: 'anual' })
+  assert.deepEqual([pedidos.at(-1)!.cuerpo['line_items[0][price_data][unit_amount]'], fila('ivan@example.com').monto], ['12000', 120])
+  // «Lo que gustes», desde $1, ya no: ni cada mes ni de una vez.
+  for (const mas of [{ monto: 1 }, { plan: 'unico', monto: 5 }]) assert.match((await suscribir('juan@example.com', mas)).error ?? '', /de \$10 a \$1,000 USD/)
+  assert.equal(fila('juan@example.com'), undefined)
+  // Quien ya apoyó una vez con $1 no lo repite: mientras le dure, se le dice hasta cuándo; acabado, va a la página.
+  const hasta = new Date(Date.now() + 10 * DIA).toISOString()
+  db.prepare("INSERT INTO licencias (id, clave, email, plan, monto, moneda, fundador, estado, autorizada, pagado_hasta, creada, modo, stripe) VALUES ('00000000-0000-4000-8000-000000000001', 'K-UNO', 'uno@example.com', 'unico', 1, 'USD', 0, 'pagado', '2026-11-20', ?, '2026-11-20', 'produccion', 'cs_viejo')").run(hasta)
+  const renovar = () => worker.fetch(new Request('https://sloth.test/renovar?s=00000000-0000-4000-8000-000000000001'), env, { waitUntil() {} } as never)
+  const antes = pedidos.length
+  const vigente = await renovar()
+  assert.equal(vigente.status, 409)
+  assert.match(((await vigente.json()) as { error: string }).error, /El apoyo de \$1 USD ya no se ofrece/)
+  db.prepare("UPDATE licencias SET pagado_hasta = '2026-11-01T00:00:00.000Z' WHERE id = '00000000-0000-4000-8000-000000000001'").run()
+  const acabado = await renovar()
+  assert.deepEqual([acabado.status, acabado.headers.get('location')], [303, 'https://sloth.vancci.org/#pago'])
+  assert.equal(pedidos.length, antes)
 })

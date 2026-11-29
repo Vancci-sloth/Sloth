@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
-import { CUPO, VIGILAR, comunidadCaida, deTodos, esFundador, faltaAvisar, firmaDeMercadoPago, firmaDeNowpayments, esTopeDeD1, hastaAMano, instaladorDe, leerPagos, leerPaypal, liberada, mensualRechazado, montoDe, rangoDe, reenviarClaves, sistema, sistemaDelYml, sobran, tarifa, vigencia } from './index.ts'
+import { CUPO, NOMBRE_DE_PAGO, VIGILAR, comunidadCaida, deTodos, esFundador, faltaAvisar, firmaDeMercadoPago, firmaDeNowpayments, esTopeDeD1, hastaAMano, instaladorDe, leerPagos, leerPaypal, liberada, menosDelMinimo, mensualRechazado, montoDe, rangoDe, reenviarClaves, sistema, sistemaDelYml, sobran, tarifa, vigencia } from './index.ts'
 import { DE_LA_APP } from './comunidad.ts'
 
 test('un apoyo a mano suma sus meses desde lo ya pagado, o desde hoy si ya se acabó', () => {
@@ -85,6 +85,36 @@ test('cada pago del año que vale suma un año desde que se aprobó, o desde que
   assert.equal(leerPagos([pago('approved', '2026-10-30T16:00:00Z', 150, 'MXN')], enDolares).estado, 'pending')
 })
 
+test('los 12 y los 6 meses pagados de una vez valen sus meses por pago, y el siguiente empieza al acabarse', () => {
+  const pago = (date_approved: string, transaction_amount: number) => ({ status: 'approved', date_approved, transaction_amount, currency_id: 'USD' })
+  const anual = { monto: 120, moneda: 'USD', plan: 'anual' as const }
+  assert.deepEqual(leerPagos([pago('2026-11-28T16:00:00Z', 120)], anual), { estado: 'pagado', hasta: '2027-11-28T16:00:00.000Z' })
+  assert.equal(leerPagos([pago('2026-11-28T16:00:00Z', 60)], anual).estado, 'pending')
+  const seis = { monto: 60, moneda: 'USD', plan: 'semestral' as const }
+  assert.deepEqual(leerPagos([pago('2026-11-28T16:00:00Z', 60)], seis), { estado: 'pagado', hasta: '2027-05-28T16:00:00.000Z' })
+  assert.equal(leerPagos([pago('2026-11-28T16:00:00Z', 60), pago('2027-05-01T16:00:00Z', 60)], seis).hasta, '2027-11-28T16:00:00.000Z')
+  assert.equal(leerPagos([pago('2026-11-28T16:00:00Z', 59)], seis).estado, 'pending')
+  // Del 31 de agosto, 6 meses después se pasa al 3 de marzo (febrero no tiene 31): como el mes del apoyo de una vez.
+  assert.equal(leerPagos([pago('2026-08-31T16:00:00Z', 60)], seis).hasta, '2027-03-03T16:00:00.000Z')
+})
+
+test('un mes de una vez de menos de lo que hoy se apoya ya no se repite; los de 6 y 12 meses, sí', () => {
+  const env = { APOYO_MINIMO: 10, APOYO_MINIMO_MXN: 199 }
+  assert.equal(menosDelMinimo(env, { plan: 'unico', monto: 1, moneda: 'USD' }), true)
+  assert.equal(menosDelMinimo(env, { plan: 'unico', monto: 10, moneda: 'USD' }), false)
+  assert.equal(menosDelMinimo(env, { plan: 'unico', monto: 150, moneda: 'MXN' }), true)
+  assert.equal(menosDelMinimo(env, { plan: 'unico', monto: 199, moneda: 'MXN' }), false)
+  assert.equal(menosDelMinimo(env, { plan: 'mensual', monto: 3, moneda: 'USD' }), true)
+  // El anual de antes (de $100) se renueva con su precio.
+  assert.equal(menosDelMinimo({ APOYO_MINIMO: 200, APOYO_MINIMO_MXN: 4000 }, { plan: 'anual', monto: 100, moneda: 'USD' }), false)
+  assert.equal(menosDelMinimo({ APOYO_MINIMO: 200, APOYO_MINIMO_MXN: 4000 }, { plan: 'semestral', monto: 1194, moneda: 'MXN' }), false)
+})
+
+test('lo que se paga se llama sin acentos ni «·», que Mercado Pago rechaza', () => {
+  for (const nombre of Object.values(NOMBRE_DE_PAGO)) assert.match(nombre, /^[A-Za-z0-9 -]+$/)
+  assert.equal(NOMBRE_DE_PAGO.semestral, 'Sloth - plan de 6 meses')
+})
+
 test('el apoyo de una vez vale un mes por pago, con el monto que se eligió', () => {
   const f = { monto: 7, moneda: 'USD', plan: 'unico' as const }
   const pago = (date_approved: string, transaction_amount = 7) => ({ status: 'approved', date_approved, transaction_amount, currency_id: 'USD' })
@@ -112,20 +142,23 @@ test('acepta el aviso firmado por NOWPayments, con las llaves en orden, también
   assert.equal(await firmaDeNowpayments(aviso, firma, undefined), false)
 })
 
-test('el mensual va con el de hoy o con el monto que se elija; el anual, siempre con su precio', () => {
-  const p = { mensual: 15, anual: 150, minimo: 1, maximo: 1000, moneda: 'USD' }
+test('el mensual va con el de hoy o con un monto desde el de Fundador; los de 12 y 6 meses, siempre con su precio', () => {
+  const p = { mensual: 15, anual: 120, semestral: 60, minimo: 10, maximo: 1000, moneda: 'USD' }
   assert.equal(montoDe('mensual', undefined, p), 15)
   assert.equal(montoDe('mensual', 30, p), 30)
-  assert.equal(montoDe('mensual', '1', p), 1)
+  assert.equal(montoDe('mensual', '10', p), 10)
   assert.equal(montoDe('unico', 250, p), 250)
-  assert.equal(montoDe('anual', 5, p), 150)
-  for (const malo of [0, 0.5, 2.5, -3, 1001, 'diez', null, undefined]) assert.throws(() => montoDe('unico', malo, p), /monto entero de \$1 a \$1,000 USD/)
-  assert.throws(() => montoDe('mensual', 0, p))
-  // En pesos, con Mercado Pago: desde $20 hasta $20,000.
-  const mxn = { mensual: 299, anual: 2990, minimo: 20, maximo: 20000, moneda: 'MXN' }
+  assert.equal(montoDe('anual', 5, p), 120)
+  assert.equal(montoDe('semestral', undefined, p), 60)
+  // «Lo que gustes», desde $1, ya no se ofrece: de $10 en adelante.
+  for (const malo of [1, 9, 0, 0.5, 12.5, -3, 1001, 'diez', null, undefined]) assert.throws(() => montoDe('unico', malo, p), /monto entero de \$10 a \$1,000 USD/)
+  assert.throws(() => montoDe('mensual', 1, p))
+  // En pesos, con Mercado Pago: desde $199 hasta $20,000.
+  const mxn = { mensual: 299, anual: 2388, semestral: 1194, minimo: 199, maximo: 20000, moneda: 'MXN' }
   assert.equal(montoDe('mensual', undefined, mxn), 299)
+  assert.equal(montoDe('semestral', 5, mxn), 1194)
   assert.equal(montoDe('unico', 5000, mxn), 5000)
-  assert.throws(() => montoDe('unico', 19, mxn), /monto entero de \$20 a \$20,000 MXN/)
+  assert.throws(() => montoDe('unico', 20, mxn), /monto entero de \$199 a \$20,000 MXN/)
 })
 
 test('una suscripción de PayPal se lee con los estados de Mercado Pago; solo activa dice su próximo cobro', () => {
@@ -153,23 +186,25 @@ test('el precio es el mismo para todos; las 25 primeras personas que apoyan son 
     FUNDADORES: 25,
     PRECIO_MENSUAL: 15,
     PRECIO_ANUAL: 150,
+    PRECIO_SEMESTRAL: 80,
     APOYO_MINIMO: 1,
     APOYO_GRANDE: 30,
     MONEDA: 'USD',
     PRECIO_MENSUAL_MXN: 299,
     PRECIO_ANUAL_MXN: 2990,
+    PRECIO_SEMESTRAL_MXN: 1590,
     APOYO_MINIMO_MXN: 20,
     APOYO_GRANDE_MXN: 599
   }
   // Sin escalera (`PRECIO_CADA`, en escalera.test.ts), el precio no cambia con las personas que apoyan.
-  const precio = { mensual: 15, base: 15, paso: 0, anual: 150, minimo: 1, grande: 30, maximo: 1000, moneda: 'USD', cada: 0 }
+  const precio = { mensual: 15, base: 15, paso: 0, anual: 150, semestral: 80, minimo: 1, grande: 30, maximo: 1000, moneda: 'USD', cada: 0 }
   assert.deepEqual(tarifa({ fundadores: 0, apoyan: 0 }, env), { quedan: 25, ...precio, apoyan: 0 })
   assert.deepEqual(tarifa({ fundadores: 3, apoyan: 2 }, env), { quedan: 22, ...precio, apoyan: 2 })
   assert.deepEqual(tarifa({ fundadores: 25, apoyan: 80 }, env), { quedan: 0, ...precio, apoyan: 80 })
   // Con la fecha de fundadores ya pasada, no queda ninguno.
   assert.equal(tarifa({ fundadores: 0, apoyan: 0 }, { ...env, FUNDADORES_HASTA: '2026-01-01T00:00:00Z' }).quedan, 0)
   // Con Mercado Pago, los mismos en pesos.
-  assert.deepEqual(tarifa({ fundadores: 0, apoyan: 0 }, env, true).mxn, { mensual: 299, base: 299, paso: 0, anual: 2990, minimo: 20, grande: 599, maximo: 20000, moneda: 'MXN' })
+  assert.deepEqual(tarifa({ fundadores: 0, apoyan: 0 }, env, true).mxn, { mensual: 299, base: 299, paso: 0, anual: 2990, semestral: 1590, minimo: 20, grande: 599, maximo: 20000, moneda: 'MXN' })
 })
 
 test('un lugar gratis abre siempre; quitado (cancelled, sin nada pagado), ya no', () => {

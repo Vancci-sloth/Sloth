@@ -9,6 +9,7 @@
  * más (`daCreditos`, la regla de la rifa) y la cuenta de cuánto saldo queda libre para rifar o regalar.
  */
 import type { Env } from './index.ts'
+import { DE_APOYO } from './planes.ts'
 
 export const APERTURA_VOZ = 'voz-mensual.json'
 
@@ -32,16 +33,16 @@ export const desdeCuanto = (env: Env) => ({
 /**
  * La licencia `t` es de quien paga activamente el apoyo sugerido o más (una expresión SQL; `ahora`, la fecha con que se
  * compara). Es un apoyo de producción, con pago confirmado (`autorizada`) y sin vencer: el mensual o el de una vez (que
- * vale ese mes) de al menos `PRECIO_MENSUAL` en `MONEDA` o `PRECIO_MENSUAL_MXN` en los de pesos, o el anual. No lo son
+ * vale ese mes) de al menos `PRECIO_MENSUAL` en `MONEDA` o `PRECIO_MENSUAL_MXN` en los de pesos, o el de 12 o 6 meses. No lo son
  * las cuentas gratis, los apoyos de menos (el monto que cada quien elige, desde $1), los vencidos, los de prueba, los
  * que aún no pagan ni los lugares gratis de Fundador de por vida. El Fundador que pagó por transferencia es un `unico`
  * de `PRECIO_MENSUAL`: sí. Era la regla de los créditos de cada mes; hoy la usa la rifa (`rifa.ts`) para dejarlos fuera.
  */
 export function daCreditos(env: Env, t: string, ahora: string): string {
   const d = desdeCuanto(env)
-  return `(${t}.plan IN ('mensual', 'anual', 'unico') AND ${t}.modo = 'produccion' AND ${t}.autorizada IS NOT NULL
+  return `(${t}.plan IN (${DE_APOYO}) AND ${t}.modo = 'produccion' AND ${t}.autorizada IS NOT NULL
     AND julianday(${t}.pagado_hasta) > julianday(${ahora})
-    AND (${t}.plan = 'anual' OR (${t}.moneda = '${d.moneda}' AND ${t}.monto >= ${d.monto}) OR (${t}.moneda = 'MXN' AND ${t}.monto >= ${d.pesos})))`
+    AND (${t}.plan IN ('anual', 'semestral') OR (${t}.moneda = '${d.moneda}' AND ${t}.monto >= ${d.monto}) OR (${t}.moneda = 'MXN' AND ${t}.monto >= ${d.pesos})))`
 }
 
 /** Para sumarle créditos a alguien (la rifa): `preparar` encuentra o crea su cuenta con 0 y `sumar` usa esa misma llave y registra el movimiento. */
