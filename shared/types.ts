@@ -1703,10 +1703,15 @@ export interface Licencia {
   clave?: string
   email?: string
   /**
-   * `mensual`, `anual` o `unico` (de una vez, vale un mes): un apoyo; `gratis`: uno de los lugares gratis de por vida
-   * (de cuando Sloth se vendía); `cuenta`: una cuenta gratis.
+   * `mensual`, `anual` (pagado de una vez, por `meses`) o `unico` (de una vez, vale un mes): un apoyo; `gratis`: uno de
+   * los lugares gratis de por vida (de cuando Sloth se vendía); `cuenta`: una cuenta gratis.
    */
   plan?: 'mensual' | 'anual' | 'unico' | 'gratis' | 'cuenta'
+  /**
+   * Cuántos meses vale el anual: 12, o 6 el de 6 meses, que el cobro manda como `anual` para que la app de antes, que no
+   * lo conoce, lo enseñe como un apoyo pagado de una vez. Un cobro de antes no lo dice: 12.
+   */
+  meses?: number
   /** Lo que se cobra cada mes o cada año, en la moneda con que empezó el apoyo. */
   monto?: number
   /**

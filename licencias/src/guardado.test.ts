@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import worker, { type Env } from './index.ts'
 import { GUARDADO, guardado } from './guardado.ts'
+import { DE_APOYO } from './planes.ts'
 
 /** D1 sobre SQLite con las migraciones reales, que anota cada consulta que corre. */
 function preparar(t: { after(fn: () => void): void }) {
@@ -45,7 +46,7 @@ function preparar(t: { after(fn: () => void): void }) {
     db.prepare("INSERT INTO licencias (id, clave, email, plan, monto, moneda, fundador, estado, autorizada, pagado_hasta, creada, modo) VALUES (?, ?, ?, 'mensual', 10, 'USD', 1, 'authorized', '2026-11-01', ?, '2026-11-01', 'produccion')")
       .run(id, id, `${id}@x.mx`, new Date(Date.now() + 864e5).toISOString())
   /** Cuántas veces se recorrió `licencias` para contar. */
-  const recorridos = () => corridas.filter((sql) => sql.includes("FROM licencias WHERE plan IN ('mensual', 'anual', 'unico')")).length
+  const recorridos = () => corridas.filter((sql) => sql.includes(`FROM licencias WHERE plan IN (${DE_APOYO})`)).length
   return { db, env, pedir, precio, apoya, fundador, recorridos, corridas }
 }
 

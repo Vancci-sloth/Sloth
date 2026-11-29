@@ -61,6 +61,7 @@ import { cerrar, mio, pagado, participar, reparto, salir } from './reparto.ts'
 import { descartar, olvidarNumeros, pruebas, tienda, usos } from './tienda.ts'
 import { ganada, rifa } from './rifa.ts'
 import { guardado } from './guardado.ts'
+import { DE_APOYO } from './planes.ts'
 import { BLOQUEADA, CLAVE, EQUIPO, cupo, delCreador, esFundador, type Env, type Fila, Rechazo, cuerpo, json, letras, liberar, servir, vigencia, vigilar } from './index.ts'
 
 export const CATEGORIAS: CategoriaComunidad[] = ['general', 'hice', 'ayuda', 'mejoras', 'estilos', 'anuncios']
@@ -335,7 +336,7 @@ const insignia = (env: Env) => `(SELECT CASE WHEN MAX(${esFundador('li')}) THEN 
     AND ((li.moneda = '${env.MONEDA.replace(/[^A-Z]/g, '')}' AND li.monto >= ${Number(env.APOYO_GRANDE) || 30})
       OR (li.moneda = 'MXN' AND li.monto >= ${Number(env.APOYO_GRANDE_MXN) || 599}))) THEN 'grande'
   WHEN MAX(julianday(li.pagado_hasta) > julianday('now')) THEN 'apoya' END
-  FROM licencias li WHERE li.plan IN ('mensual', 'anual', 'unico', 'gratis') AND li.modo = 'produccion'
+  FROM licencias li WHERE li.plan IN (${DE_APOYO}, 'gratis') AND li.modo = 'produccion'
   AND li.email = (SELECT lc.email FROM licencias lc WHERE lc.clave = m.clave)) AS insignia`
 
 const nuevoId = () => letras(12).toLowerCase()

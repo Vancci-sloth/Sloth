@@ -290,7 +290,7 @@ export function SuscripcionOpciones() {
   const renovar = () => api<{ enlace: string }>('/api/licencia/pago', {}).then((r) => window.open(r.enlace, '_blank'), (e) => setError(e.message))
   const cada = l.plan === 'anual' ? 'al año' : 'al mes'
   const pagado = l.plan === 'mensual' || l.plan === 'anual' || l.plan === 'unico'
-  const titulo = `${l.plan === 'gratis' ? 'Gratis de por vida' : l.plan === 'unico' ? 'Apoyo de una vez' : pagado ? `Apoyo ${l.plan}` : 'Sin apoyo'}${l.fundador ? ' · Fundador' : ''}`
+  const titulo = `${l.plan === 'gratis' ? 'Gratis de por vida' : l.plan === 'unico' ? 'Apoyo de una vez' : l.plan === 'anual' && l.meses && l.meses !== 12 ? `Apoyo de ${l.meses} meses` : pagado ? `Apoyo ${l.plan}` : 'Sin apoyo'}${l.fundador ? ' · Fundador' : ''}`
   const resumen =
     l.plan === 'gratis'
       ? l.activa

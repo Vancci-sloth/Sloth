@@ -1,5 +1,5 @@
 /**
- * El cobro de Sloth: el apoyo mensual o anual con PayPal, las cuentas gratis y la clave que revisa la app
+ * El cobro de Sloth: el apoyo mensual, de 6 meses o anual con PayPal, las cuentas gratis y la clave que revisa la app
  * (`server/licencia.ts`). Sloth es gratis: el apoyo es opcional y quita el recordatorio de la app. La página
  * (sloth.vancci.org) suscribe desde el navegador (`POST /suscribir`, que da el enlace de pago de PayPal) y,
  * pagada, `/gracias` enseña la clave y el instalador; la clave llega también por correo. La
@@ -13,8 +13,8 @@
  * lugar gratis) y `equipos` (las computadoras de cada clave, `EQUIPOS` como mucho). El mensual es una suscripción
  * (`paypal`) a un plan de su monto, que se crea la primera vez (`paypal_ids`).
  *
- * El anual es una orden de PayPal (`orden`) que se cobra una vez: no se renueva sola (estado `pagado`). Cada cobro de la
- * fila suma un año, y el cron avisa antes de que se acabe con un enlace para pagar el siguiente (`/renovar`), con la
+ * El anual (12 meses) y el semestral (6 meses) son una orden de PayPal (`orden`) que se cobra una vez: no se renuevan
+ * solos (estado `pagado`). Cada cobro de la fila suma sus meses (`mesesDe`), y el cron avisa antes de que se acabe con un enlace para pagar el siguiente (`/renovar`), con la
  * misma clave. Lo cobrado de cada orden se guarda en `paypal_pagos`, así que un aviso repetido no suma dos veces. La
  * orden aprobada hay que cobrarla (`capture`): lo hace quien se entere primero, `/gracias` o el aviso.
  *
@@ -33,9 +33,11 @@
  * del siguiente. Cada aviso (`POST /webhook/cripto`) trae un pago, que se vuelve a leer de su API y se guarda en
  * `cripto_pagos`.
  *
- * El apoyo sugerido cuesta lo mismo para todos (`PRECIO_MENSUAL` o `PRECIO_ANUAL`). Desde el 4 de noviembre de 2026 el
- * mensual también va con el monto que elija cada quien (desde `APOYO_MINIMO`; con `APOYO_GRANDE` o más, la insignia
- * de apoyo grande), y hay un apoyo de una vez (`unico`): una orden como la del año, de cualquier monto, que vale un mes.
+ * El apoyo sugerido cuesta lo mismo para todos (`PRECIO_MENSUAL`, `PRECIO_SEMESTRAL` o `PRECIO_ANUAL`). Desde el 4 de
+ * noviembre de 2026 el mensual también va con el monto que elija cada quien (desde `APOYO_MINIMO`; con `APOYO_GRANDE` o
+ * más, la insignia de apoyo grande), y hay un apoyo de una vez (`unico`): una orden como la del año, que vale un mes.
+ * Desde el 28 de noviembre de 2026 `APOYO_MINIMO` es el precio de Fundador: ya no se apoya con menos (antes, desde $1), y
+ * un apoyo de una vez de menos no se repite (`renovar`). Vuelve el anual, a $120, y llega el semestral, a $60.
  * Ser Fundador (`fundador`) da más beneficios que a quien llega después. Lo es quien paga el precio de Fundador
  * (`PRECIO_MENSUAL`) o más, cada mes o una vez, mientras lo pagado no vence (`esFundador`): al vencer, el lugar se libera.
  * Por la página son `FUNDADORES` lugares como mucho (llenos, la página solo enseña el grande y «Lo que gustes»); con un enlace
@@ -87,6 +89,8 @@ import { escapar, htmlDeCorreo } from './plantilla-correo.ts'
 import { LOGO_PNG } from './logo-correo.ts'
 import { HOST_ENTRADA, olvidarWeb, web } from './web.ts'
 import { youtube } from './youtube.ts'
+import { DE_APOYO, mesesDe, porMeses } from './planes.ts'
+export { DE_APOYO, mesesDe } from './planes.ts'
 
 export interface Env {
   DB: D1Database
@@ -127,7 +131,9 @@ export interface Env {
   ORIGEN: string
   /** El apoyo de cada mes con menos de `PRECIO_CADA` personas, y hasta donde le baja a cada quien (`escalera.ts`). */
   PRECIO_MENSUAL: number
+  /** El de 12 y el de 6 meses, pagados de una vez. */
   PRECIO_ANUAL: number
+  PRECIO_SEMESTRAL: number
   /** La escalera: cuánto sube el apoyo por cada `PRECIO_CADA` personas que apoyan, y cuánto le baja a cada quien cada mes. Sin ellos, no hay. */
   PRECIO_SUBE?: number
   PRECIO_SUBE_MXN?: number
@@ -141,6 +147,7 @@ export interface Env {
   /** Los mismos, en pesos, para quien paga con Mercado Pago (solo cobra en MXN). */
   PRECIO_MENSUAL_MXN: number
   PRECIO_ANUAL_MXN: number
+  PRECIO_SEMESTRAL_MXN: number
   APOYO_MINIMO_MXN: number
   APOYO_GRANDE_MXN: number
   /** Con cripto, lo menos que se apoya con el monto elegido: NOWPayments no acepta menos en las redes más usadas. */
@@ -182,10 +189,10 @@ export interface Env {
 }
 
 /**
- * `unico`: un apoyo de una vez, que vale un mes; `gratis`: un lugar gratis de por vida, de cuando Sloth se vendía;
- * `cuenta`: una cuenta gratis, sin apoyo.
+ * `anual` y `semestral`: 12 y 6 meses pagados de una vez; `unico`: un apoyo de una vez, que vale un mes; `gratis`: un
+ * lugar gratis de por vida, de cuando Sloth se vendía; `cuenta`: una cuenta gratis, sin apoyo.
  */
-type Plan = 'mensual' | 'anual' | 'unico' | 'gratis' | 'cuenta'
+type Plan = 'mensual' | 'anual' | 'semestral' | 'unico' | 'gratis' | 'cuenta'
 /**
  * Los de Mercado Pago, `gratis` para un lugar gratis de por vida o una cuenta (para quitárselos, `cancelled`) y
  * `pagado` para un año pagado de una vez, que vale hasta `pagado_hasta` sin renovarse.
@@ -269,6 +276,7 @@ type Tarifas = Pick<
   | 'FUNDADORES_HASTA'
   | 'PRECIO_MENSUAL'
   | 'PRECIO_ANUAL'
+  | 'PRECIO_SEMESTRAL'
   | 'PRECIO_SUBE'
   | 'PRECIO_SUBE_MXN'
   | 'PRECIO_CADA'
@@ -277,10 +285,11 @@ type Tarifas = Pick<
   | 'MONEDA'
   | 'PRECIO_MENSUAL_MXN'
   | 'PRECIO_ANUAL_MXN'
+  | 'PRECIO_SEMESTRAL_MXN'
   | 'APOYO_MINIMO_MXN'
   | 'APOYO_GRANDE_MXN'
 >
-/** Lo que cuesta el apoyo en una moneda: el sugerido al mes y al año, y de cuánto a cuánto se elige. */
+/** Lo que cuesta el apoyo en una moneda: el sugerido al mes, los 6 y los 12 meses, y de cuánto a cuánto se elige. */
 export interface Precios {
   /** El apoyo de hoy, con las personas que apoyan: lo que paga el primer mes quien entra. */
   mensual: number
@@ -289,6 +298,7 @@ export interface Precios {
   /** Cuánto sube por cada `cada` personas y cuánto baja cada mes; 0 sin escalera. */
   paso: number
   anual: number
+  semestral: number
   minimo: number
   grande: number
   maximo: number
@@ -476,7 +486,7 @@ export function esFundador(t: string) {
  */
 export async function apoyaHoy(env: Env, email: string): Promise<boolean> {
   return !!(await env.DB.prepare(
-    `SELECT 1 FROM licencias l WHERE l.email = ? AND l.plan IN ('mensual', 'anual', 'unico', 'gratis') AND l.modo = 'produccion'
+    `SELECT 1 FROM licencias l WHERE l.email = ? AND l.plan IN (${DE_APOYO}, 'gratis') AND l.modo = 'produccion'
      AND (${esFundador('l')} OR julianday(l.pagado_hasta) > julianday('now')) LIMIT 1`
   )
     .bind(email)
@@ -697,7 +707,7 @@ async function ultimaLigera(req: Request, env: Env, ctx: ExecutionContext, so: S
 
 /**
  * Si quien pregunta apoya hoy: la app manda su clave y su computadora (`x-sloth-clave`, `x-sloth-equipo`); la clave vale
- * en esa computadora y su correo tiene un apoyo vigente (mensual, anual o de una vez) o un lugar gratis de por vida. Va
+ * en esa computadora y su correo tiene un apoyo vigente (mensual, de 6 o 12 meses o de una vez) o un lugar gratis de por vida. Va
  * por el correo, como la insignia de la comunidad: quien apoyó desde la tienda de estilos sigue con la clave de su cuenta
  * gratis, y con solo mirar el plan de esa clave no recibía lo nuevo antes.
  */
@@ -710,7 +720,7 @@ export async function apoya(req: Request, env: Env): Promise<boolean> {
     .bind(clave, equipo)
     .first<Pick<Fila, 'email' | 'estado' | 'pagado_hasta'>>()
   if (!suya || !vigencia(suya, ahora).activa) return false
-  const { results } = await env.DB.prepare("SELECT estado, pagado_hasta FROM licencias WHERE email = ? AND plan IN ('mensual', 'anual', 'unico', 'gratis')")
+  const { results } = await env.DB.prepare(`SELECT estado, pagado_hasta FROM licencias WHERE email = ? AND plan IN (${DE_APOYO}, 'gratis')`)
     .bind(suya.email)
     .all<Pick<Fila, 'estado' | 'pagado_hasta'>>()
   return results.some((f) => vigencia(f, ahora).activa)
@@ -862,7 +872,7 @@ async function precios(env: Env, codigo?: unknown, alDia = false) {
     env.DB.prepare(
       `SELECT COUNT(CASE WHEN ${esFundador('licencias')} THEN 1 END) AS fundadores,
               COUNT(CASE WHEN julianday(pagado_hasta) > julianday('now') AND ((moneda = ? AND monto >= ?) OR (moneda = 'MXN' AND monto >= ?)) THEN 1 END) AS apoyan
-       FROM licencias WHERE plan IN ('mensual', 'anual', 'unico') AND modo = 'produccion'`
+       FROM licencias WHERE plan IN (${DE_APOYO}) AND modo = 'produccion'`
     )
       .bind(env.MONEDA, Number(env.PRECIO_MENSUAL), Number(env.PRECIO_MENSUAL_MXN))
       .first<Cuenta>()
@@ -873,7 +883,7 @@ async function precios(env: Env, codigo?: unknown, alDia = false) {
   // elegido va desde `APOYO_MINIMO_CRIPTO`.
   const conCripto = !!(env.NOWPAYMENTS_API_KEY && env.NOWPAYMENTS_IPN_SECRET)
   const t = tarifa(c ?? { fundadores: 0, apoyan: 0 }, env, conMp)
-  const cripto: Precios = { mensual: t.mensual, base: t.base, paso: t.paso, anual: t.anual, minimo: Number(env.APOYO_MINIMO_CRIPTO), grande: t.grande, maximo: t.maximo, moneda: t.moneda }
+  const cripto: Precios = { mensual: t.mensual, base: t.base, paso: t.paso, anual: t.anual, semestral: t.semestral, minimo: Number(env.APOYO_MINIMO_CRIPTO), grande: t.grande, maximo: t.maximo, moneda: t.moneda }
   const fundador = codigo !== undefined && (await enlaceFundador(env, codigo))
   // La tarjeta, con Stripe y la clave de sus avisos, a los mismos precios en `MONEDA`.
   const conTarjeta = !!(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET)
@@ -914,6 +924,7 @@ export function tarifa(c: Cuenta, env: Tarifas, conMp = false, ahora = Date.now(
   const mxn: Precios = {
     ...escalera(Number(env.PRECIO_MENSUAL_MXN), env.PRECIO_SUBE_MXN),
     anual: Number(env.PRECIO_ANUAL_MXN),
+    semestral: Number(env.PRECIO_SEMESTRAL_MXN),
     minimo: Number(env.APOYO_MINIMO_MXN),
     grande: Number(env.APOYO_GRANDE_MXN),
     maximo: APOYO_MAXIMO.MXN,
@@ -923,6 +934,7 @@ export function tarifa(c: Cuenta, env: Tarifas, conMp = false, ahora = Date.now(
     quedan: abierto ? Math.max(0, Number(env.FUNDADORES) - c.fundadores) : 0,
     ...escalera(Number(env.PRECIO_MENSUAL), env.PRECIO_SUBE),
     anual: Number(env.PRECIO_ANUAL),
+    semestral: Number(env.PRECIO_SEMESTRAL),
     minimo: Number(env.APOYO_MINIMO),
     grande: Number(env.APOYO_GRANDE),
     maximo: APOYO_MAXIMO[env.MONEDA] ?? APOYO_MAXIMO.USD,
@@ -934,13 +946,14 @@ export function tarifa(c: Cuenta, env: Tarifas, conMp = false, ahora = Date.now(
 }
 
 /**
- * Cuánto se cobra: el anual, su precio; el mensual, el de hoy si no se elige otro; el de una vez, el que se elija.
+ * Cuánto se cobra: el anual y el semestral, su precio; el mensual, el de hoy si no se elige otro; el de una vez, el que se elija.
  * El elegido va en enteros de su moneda, de `minimo` a `maximo`: cada monto mensual de PayPal es un plan. Sin monto lo
  * pide la app de antes de la escalera (su tienda dice «$10 USD al mes»): también paga el de hoy, por decisión del
  * creador, y el monto y cómo baja los ve en la página de pago de Stripe antes de pagar.
  */
-export function montoDe(plan: 'mensual' | 'anual' | 'unico', elegido: unknown, p: Pick<Precios, 'mensual' | 'anual' | 'minimo' | 'maximo' | 'moneda'>): number {
+export function montoDe(plan: 'mensual' | 'anual' | 'semestral' | 'unico', elegido: unknown, p: Pick<Precios, 'mensual' | 'anual' | 'semestral' | 'minimo' | 'maximo' | 'moneda'>): number {
   if (plan === 'anual') return p.anual
+  if (plan === 'semestral') return p.semestral
   if (elegido === undefined && plan === 'mensual') return p.mensual
   const monto = Number(elegido)
   if (!Number.isInteger(monto) || monto < p.minimo || monto > p.maximo)
@@ -958,7 +971,7 @@ export function montoDe(plan: 'mensual' | 'anual' | 'unico', elegido: unknown, p
 async function suscribir(env: Env, c: Record<string, unknown>, desde: string): Promise<Response> {
   const email = String(c.email ?? '').trim().toLowerCase()
   if (!EMAIL.test(email) || email.length > 254) throw new Rechazo(400, 'Escribe un correo válido.')
-  const plan: Plan = c.plan === 'gratis' ? 'gratis' : c.plan === 'anual' ? 'anual' : c.plan === 'unico' ? 'unico' : 'mensual'
+  const plan: Plan = c.plan === 'gratis' || c.plan === 'anual' || c.plan === 'semestral' || c.plan === 'unico' ? c.plan : 'mensual'
   if (plan !== 'gratis' && c.equipo !== undefined)
     throw new Rechazo(409, 'Para apoyar, entra a sloth.vancci.org: tu clave te llega por correo al confirmarse el pago. Luego escríbela en Opciones de Sloth, en «Ya apoyo».')
   const equipo = plan === 'gratis' ? equipoDe(c) : undefined
@@ -1002,8 +1015,8 @@ async function suscribir(env: Env, c: Record<string, unknown>, desde: string): P
 
   // Fundador, cada mes o una vez, con el precio de Fundador de su moneda (`base`) o más: con un enlace de Fundador que
   // nadie ha usado (aunque no queden lugares; el enlace queda usado con su pago), o en uno de los lugares públicos libres.
-  const conEnlace = !!t.fundador && plan !== 'anual' && monto >= p.base
-  const deFundador = conEnlace || (t.quedan > 0 && plan !== 'anual' && monto >= p.base)
+  const conEnlace = !!t.fundador && !porMeses(plan) && monto >= p.base
+  const deFundador = conEnlace || (t.quedan > 0 && !porMeses(plan) && monto >= p.base)
   // El mensual al precio del día baja cada mes hasta su piso (`escalera.ts`); con cripto, no menos de lo que acepta
   // NOWPayments. Quien elige otro monto se queda con él. La página y la app dicen cuál es (`sugerido`) con el monto que
   // enseñaron: si el precio cambió mientras tanto, paga ese y le baja igual, que es lo que aceptó. La página y la app
@@ -1042,7 +1055,7 @@ async function suscribir(env: Env, c: Record<string, unknown>, desde: string): P
   await env.DB.prepare('INSERT INTO licencias (id, clave, email, plan, monto, moneda, fundador, enlace_fundador, estado, creada, acepto, terminos, modo, piso) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(fila.id, fila.clave, email, plan, fila.monto, fila.moneda, fila.fundador, fila.enlace_fundador, fila.estado, fila.creada, acepto, terminos, fila.modo, fila.piso ?? null)
     .run()
-  // Dónde se paga y en qué columna queda: la suscripción mensual, o el pago del año o del apoyo de una vez.
+  // Dónde se paga y en qué columna queda: la suscripción mensual, o el pago de los 12 o 6 meses o del apoyo de una vez.
   let abierto: { columna: 'orden' | 'paypal' | 'preapproval' | 'preferencia' | 'cripto' | 'stripe'; id: string; enlace: string }
   try {
     if (pasa === 'cripto') abierto = { columna: 'cripto', ...(await facturaCripto(env, fila)) }
@@ -1086,9 +1099,13 @@ async function suscripcionPaypal(env: Env, f: Fila): Promise<{ id: string; enlac
   return { id: s.id, enlace: enlacePaypal(s.links, 'approve') }
 }
 
-/** Un año, o un apoyo de una vez: una orden de PayPal con la fila en `custom_id`, que se cobra cuando el cliente la aprueba. */
+/** Lo que se paga, como lo ven las pasarelas: sin acentos ni «·» (con ellos, Mercado Pago contesta «Parameters passed are invalid»). */
+export const NOMBRE_DE_PAGO = { mensual: 'Sloth - apoyo mensual', anual: 'Sloth - plan anual', semestral: 'Sloth - plan de 6 meses', unico: 'Sloth - apoyo de una vez' }
+export const nombreDePago = (plan: string) => NOMBRE_DE_PAGO[plan as keyof typeof NOMBRE_DE_PAGO] ?? NOMBRE_DE_PAGO.unico
+
+/** Los 12 o 6 meses, o un apoyo de una vez: una orden de PayPal con la fila en `custom_id`, que se cobra cuando el cliente la aprueba. */
 async function ordenPaypal(env: Env, f: Fila): Promise<{ id: string; enlace: string }> {
-  const description = f.plan === 'unico' ? 'Sloth - apoyo de una vez' : 'Sloth - plan anual'
+  const description = nombreDePago(f.plan)
   const o = await paypal<OrdenPaypal>(env, 'POST', '/v2/checkout/orders', {
     intent: 'CAPTURE',
     purchase_units: [{ custom_id: f.id, description, soft_descriptor: 'SLOTH', amount: { currency_code: f.moneda, value: f.monto.toFixed(2) } }],
@@ -1135,27 +1152,27 @@ async function pagoStripe(env: Env, f: Fila): Promise<{ id: string; enlace: stri
 }
 
 /**
- * Un año, o un apoyo de una vez, en Checkout Pro de Mercado Pago: con todos sus medios (tarjeta, OXXO, SPEI, meses sin
- * intereses en el año). Sus pagos se buscan por la fila (`external_reference`).
+ * Los 12 o 6 meses, o un apoyo de una vez, en Checkout Pro de Mercado Pago: con todos sus medios (tarjeta, OXXO, SPEI,
+ * meses sin intereses en los de varios meses). Sus pagos se buscan por la fila (`external_reference`).
  */
 async function preferenciaMp(env: Env, f: Fila): Promise<{ id: string; enlace: string }> {
   const vuelta = `${env.ORIGEN}/gracias?s=${f.id}`
-  const unico = f.plan === 'unico'
   const p = await mp<{ id: string; init_point: string }>(env, 'POST', '/checkout/preferences', {
-    items: [{ id: unico ? 'sloth-una-vez' : 'sloth-anual', title: unico ? 'Sloth - apoyo de una vez' : 'Sloth - plan anual', quantity: 1, unit_price: f.monto, currency_id: f.moneda }],
+    items: [{ id: { anual: 'sloth-anual', semestral: 'sloth-6-meses' }[f.plan as 'anual'] ?? 'sloth-una-vez', title: nombreDePago(f.plan), quantity: 1, unit_price: f.monto, currency_id: f.moneda }],
     payer: { email: f.email },
     external_reference: f.id,
     back_urls: { success: vuelta, pending: vuelta, failure: vuelta },
     auto_return: 'approved',
-    // El año, hasta 12 meses; sin intereses, los que se ofrezcan en «Comisiones y MSI» del panel de Mercado Pago.
-    payment_methods: { installments: unico ? 1 : 12 },
+    // Hasta tantas mensualidades como meses vale (el año, 12); sin intereses, las que se ofrezcan en «Comisiones y MSI» del
+    // panel de Mercado Pago.
+    payment_methods: { installments: f.plan === 'unico' ? 1 : mesesDe(f.plan) },
     statement_descriptor: 'SLOTH'
   })
   return { id: p.id, enlace: p.init_point }
 }
 
 /**
- * Un mes, un año o un apoyo de una vez, con cripto: una factura de NOWPayments en `MONEDA`, donde el cliente elige con
+ * Un mes, 12 o 6 meses o un apoyo de una vez, con cripto: una factura de NOWPayments en `MONEDA`, donde el cliente elige con
  * qué moneda paga. Lleva la fila en `order_id`, y sus pagos avisan a `/webhook/cripto`.
  */
 async function facturaCripto(env: Env, f: Fila): Promise<{ id: string; enlace: string }> {
@@ -1164,7 +1181,7 @@ async function facturaCripto(env: Env, f: Fila): Promise<{ id: string; enlace: s
     price_amount: f.monto,
     price_currency: f.moneda.toLowerCase(),
     order_id: f.id,
-    order_description: { mensual: 'Sloth - un mes de apoyo', anual: 'Sloth - plan anual', unico: 'Sloth - apoyo de una vez' }[f.plan as 'mensual' | 'anual' | 'unico'],
+    order_description: f.plan === 'mensual' ? 'Sloth - un mes de apoyo' : nombreDePago(f.plan),
     ipn_callback_url: `${env.ORIGEN}/webhook/cripto`,
     success_url: vuelta,
     cancel_url: vuelta
@@ -1212,11 +1229,19 @@ async function guardarIdPaypal(env: Env, llave: string, id: string): Promise<str
 }
 
 /**
- * Abre el pago del año siguiente de un año pagado de una vez (o de otro mes, el de una vez), con la misma pasarela: la
- * misma fila y la misma clave. Uno de Mercado Pago que ya se renovó con PayPal sigue con PayPal. Antes guarda lo
+ * Abre el pago del año siguiente de un año pagado de una vez (de los 6 meses siguientes, o de otro mes, el de una vez),
+ * con la misma pasarela: la misma fila y la misma clave. Un mes de un monto que ya no se ofrece (`menosDelMinimo`) no
+ * se repite: lleva a elegir el apoyo en la página, o dice que se elige ahí cuando se acabe. Uno de Mercado Pago que ya se renovó con PayPal sigue con PayPal. Antes guarda lo
  * cobrado de la orden que deja de ser la última. Da adónde ir a pagar.
  */
 async function renovar(env: Env, f: Fila): Promise<string> {
+  if (menosDelMinimo(env, f)) {
+    if (!vigencia(f, Date.now()).activa) return 'https://sloth.vancci.org/#pago'
+    throw new Rechazo(
+      409,
+      `El apoyo de $${f.monto.toLocaleString('es-MX')} ${f.moneda} ya no se ofrece. Cuando se acabe el tuyo, el ${fecha(f.pagado_hasta!)}, elige tu apoyo en sloth.vancci.org: cada mes, 6 o 12 meses.`
+    )
+  }
   // Cada vez abre un cobro nuevo en la pasarela: un enlace del correo pedido sin parar (un escáner, o quien lo tenga)
   // los apilaría, y los de Stripe pendientes se vuelven a leer en cada `refrescar`.
   if (!(await cupo(env, f.id, 'renovar', 10))) throw new Rechazo(429, 'Ya pediste muchos enlaces para pagar hoy. Usa el último que abriste o intenta mañana.')
@@ -1670,8 +1695,8 @@ async function pagosMp(env: Env, f: Fila, avisado?: PagoMp): Promise<PagoMp[]> {
 }
 
 /**
- * Un año pagado de una vez, como lo guarda el cobro: cada pago que vale, en su moneda y de su monto, suma un año (un
- * mes, el apoyo de una vez y el mensual con cripto) desde que se aprobó, o desde que acaba lo ya pagado si se renovó antes. Sin ninguno que
+ * Un año pagado de una vez, como lo guarda el cobro: cada pago que vale, en su moneda y de su monto, suma sus meses
+ * (`mesesDe`: 12, 6, o uno el apoyo de una vez y el mensual con cripto) desde que se aprobó, o desde que acaba lo ya pagado si se renovó antes. Sin ninguno que
  * valga: reembolsado o con contracargo, se acabó; si no, espera el pago.
  */
 export function leerPagos(pagos: Pick<PagoMp, 'status' | 'transaction_amount' | 'currency_id' | 'date_approved'>[], f: Pick<Fila, 'monto' | 'moneda' | 'plan'>): Lectura {
@@ -1682,7 +1707,7 @@ export function leerPagos(pagos: Pick<PagoMp, 'status' | 'transaction_amount' | 
   let fin = 0
   for (const aprobado of aprobados) {
     const d = new Date(Math.max(fin, aprobado))
-    fin = f.plan === 'anual' ? d.setUTCFullYear(d.getUTCFullYear() + 1) : d.setUTCMonth(d.getUTCMonth() + 1)
+    fin = d.setUTCMonth(d.getUTCMonth() + mesesDe(f.plan))
   }
   if (fin) return { estado: 'pagado', hasta: new Date(fin).toISOString() }
   return { estado: pagos.some((p) => p.status === 'refunded' || p.status === 'charged_back') ? 'cancelled' : 'pending' }
@@ -1739,7 +1764,7 @@ export function masDias(iso: string, dias: number): string {
 async function sigueDeFundador(env: Env, f: Fila): Promise<boolean> {
   if (f.enlace_fundador && (await env.DB.prepare('UPDATE enlaces_fundador SET usado = ? WHERE codigo = ? AND usado IS NULL').bind(f.id, f.enlace_fundador).run()).meta.changes) return true
   if (f.modo !== 'produccion') return true
-  const otros = await env.DB.prepare(`SELECT COUNT(*) AS n FROM licencias WHERE plan IN ('mensual', 'anual', 'unico') AND modo = 'produccion' AND id != ? AND ${esFundador('licencias')}`)
+  const otros = await env.DB.prepare(`SELECT COUNT(*) AS n FROM licencias WHERE plan IN (${DE_APOYO}) AND modo = 'produccion' AND id != ? AND ${esFundador('licencias')}`)
     .bind(f.id)
     .first<{ n: number }>()
   return (otros?.n ?? 0) < Number(env.FUNDADORES)
@@ -1796,6 +1821,13 @@ function bienvenida(env: Env, f: Fila) {
     'Sloth trabaja con la IA que ya tengas: Claude, ChatGPT, OpenCode (que tiene modelos gratis) y otros agentes. Con uno basta, y Sloth no te cobra aparte: lo conectas en Opciones, en Agentes. Si tienes dudas, responde a este correo.'
   ])
 }
+
+/**
+ * Un mes pagado de una vez de menos de lo que hoy se apoya (`APOYO_MINIMO`, o `APOYO_MINIMO_MXN` en pesos): los de
+ * «Lo que gustes», desde $1, que dejaron de ofrecerse el 28 de noviembre de 2026. Los de 6 y 12 meses van con su precio.
+ */
+export const menosDelMinimo = (env: Pick<Env, 'APOYO_MINIMO' | 'APOYO_MINIMO_MXN'>, f: Pick<Fila, 'plan' | 'monto' | 'moneda'>) =>
+  !porMeses(f.plan) && f.monto < Number(f.moneda === 'MXN' ? env.APOYO_MINIMO_MXN : env.APOYO_MINIMO)
 
 /** Un apoyo de Fundador que el creador dio a mano (una transferencia): ninguna pasarela lo lee ni lo cancela. */
 export const deAMano = (f: Pick<Fila, 'plan' | 'paypal' | 'orden' | 'preapproval' | 'preferencia' | 'cripto' | 'stripe'>) =>
@@ -1865,7 +1897,10 @@ async function firmada(env: Env, f: Fila, equipo: string, ahora: number): Promis
     clave: f.clave,
     equipo,
     email: f.email,
-    plan: f.plan,
+    // La app de antes solo conoce el mensual, el anual y el de una vez: los 6 meses le llegan como el anual, que también
+    // se paga de una vez y no se renueva solo, y `meses` dice cuántos son.
+    plan: f.plan === 'semestral' ? 'anual' : f.plan,
+    meses: porMeses(f.plan) ? mesesDe(f.plan) : undefined,
     monto: f.monto,
     estado,
     activa,
@@ -2111,8 +2146,8 @@ export async function avisarCobros(env: Env, ahora = Date.now()) {
     const f = await refrescar(env, vieja).catch(() => null)
     if (!f || !faltaAvisar(f, ahora)) continue
     const cada = f.plan === 'anual' ? 'anual' : 'mensual'
-    // Pagado de una vez: el año, o el mes con cripto.
-    const lapso = f.plan === 'anual' ? 'año' : 'mes'
+    // Pagado de una vez: el año, los 6 meses (el semestre), o el mes con cripto.
+    const lapso = f.plan === 'anual' ? 'año' : f.plan === 'semestral' ? 'semestre' : 'mes'
     const con = f.stripe ? 'tarjeta, en Stripe' : f.cripto ? 'cripto, con NOWPayments' : f.preferencia && !f.orden ? 'Mercado Pago' : 'PayPal'
     const seQueda = f.estado === 'authorized' && f.plan === 'mensual' && pasoEn(env, f.moneda) ? [tuPrecioSeQueda(env, f, (hoy ??= await apoyoDeHoy(env))(f.moneda))] : []
     const enviado = await (f.estado === 'pagado'

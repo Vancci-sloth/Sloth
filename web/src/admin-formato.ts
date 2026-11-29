@@ -29,7 +29,7 @@ export const CODIGOS: Record<string, string> = {
   text_too_long: 'Texto muy largo'
 }
 export const STATUS: Record<number, string> = { 400: 'Pedido mal hecho', 401: 'Sin permiso', 402: 'Sin créditos', 403: 'Sin permiso', 404: 'No existe', 409: 'En conflicto', 429: 'Demasiadas a la vez', 500: 'Falló el proveedor', 502: 'Sin conexión con el proveedor', 503: 'Proveedor caído', 504: 'Tardó demasiado' }
-const PLANES: Record<string, string> = { mensual: 'Apoyo mensual', anual: 'Apoyo anual', unico: 'Pago único', cuenta: 'Cuenta gratis' }
+const PLANES: Record<string, string> = { mensual: 'Apoyo mensual', anual: 'Apoyo anual', semestral: 'Apoyo de 6 meses', unico: 'Pago único', cuenta: 'Cuenta gratis' }
 const ESTADOS_PLAN: Record<string, string> = { authorized: 'activo', pagado: 'pagado', pending: 'pendiente', cancelled: 'cancelado', gratis: '' }
 
 /** El porqué de una llamada fallida, en español. */

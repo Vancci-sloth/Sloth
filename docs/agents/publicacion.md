@@ -228,6 +228,15 @@ Cómo va cada una: `monto` es lo que cobra su siguiente mes, `piso` hasta dónde
 no deja cambiar el monto (PayPal en revisión), queda en el registro como «Bajar el apoyo del mes» y se reintenta en cada
 lectura; el aviso de cobro dice siempre lo que de verdad se va a cobrar.
 
+Desde el 28 de noviembre de 2026 (pedido del creador) la página ofrece cada mes, un mes de una vez, **6 meses por $60**
+(plan `semestral`) y **12 meses por $120** (`anual`; antes $100 y escondido): `PRECIO_SEMESTRAL` y `PRECIO_ANUAL`, en
+pesos 1,194 y 2,388. Son un solo pago sin cobro automático, no suben con la escalera, no hacen Fundador y el cron avisa
+antes de que se acaben, como el año. «Lo que gustes» (desde $1) ya no se ofrece a nadie: `APOYO_MINIMO` es $10 (199
+MXN), y un apoyo de una vez de menos no se repite desde «Apoyar otra vez» (`menosDelMinimo`). Las suscripciones de menos
+que ya cobraban siguen con su monto. La app de antes no conoce `semestral`: la licencia firmada se lo manda como `anual`
+con `meses: 6`. El cobro va antes que la página: la de antes no manda `semestral`, pero el cobro de antes lo tomaría
+por mensual.
+
 Cuando el usuario pida un link de Fundador, dale uno nuevo con `npm run fundador -- nuevo <para quién>`. Es de una sola
 persona: quien apoya con $10 o más con él es Fundador aunque los 25 lugares públicos estén ocupados; sin link, lo es
 mientras quede alguno de los 25. Con `lista` ves los que se han dado y quién usó cada uno, y con `revocar <código>` uno deja de servir.

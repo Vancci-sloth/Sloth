@@ -3,14 +3,14 @@
  * Apple Pay, Google Pay y Link, según su panel). Sin su SDK: su API se habla con `fetch` y formularios.
  *
  * Cada pago nace en una sesión de Stripe Checkout (`stripe` en la fila: `cs_…`). El mensual es una suscripción: pagada,
- * la fila guarda la suscripción (`sub_…`) y se lee de ahí. El año y el apoyo de una vez son un pago suelto: cada sesión
+ * la fila guarda la suscripción (`sub_…`) y se lee de ahí. Los 12 o 6 meses y el apoyo de una vez son un pago suelto: cada sesión
  * (la primera y cada renovación) queda en `stripe_pagos` y cuenta como los pagos de PayPal o de cripto. Con Adaptive
  * Pricing, quien paga desde otro país lo ve y lo paga en su moneda; lo que se guarda es lo cobrado en `MONEDA`.
  *
  * `npm run stripe` lo deja listo con la llave secreta: activa los medios de pago, crea el webhook (a
  * `<ORIGEN>/webhook/stripe`) y guarda `STRIPE_SECRET_KEY` y `STRIPE_WEBHOOK_SECRET` en el Worker.
  */
-import { Rechazo, iguales, type Env, type Estado, type Fila, type Lectura } from './index.ts'
+import { Rechazo, iguales, nombreDePago, type Env, type Estado, type Fila, type Lectura } from './index.ts'
 
 const API = 'https://api.stripe.com'
 /** Cuánto puede tardar en llegar un aviso firmado antes de rechazarlo por viejo (lo que recomienda Stripe). */
@@ -96,13 +96,13 @@ export function pagoDeSesion(s: SesionStripe): PagoStripe {
 }
 
 /**
- * La sesión de pago de una fila: el mensual, una suscripción; el año o el apoyo de una vez, un pago suelto. Su `url` es
+ * La sesión de pago de una fila: el mensual, una suscripción; los 12 o 6 meses o el apoyo de una vez, un pago suelto. Su `url` es
  * adonde va el cliente; al pagar, vuelve a `/gracias`, y si sale, a la página de Sloth. `nota` sale bajo el nombre de lo
  * que se paga: cómo baja el apoyo que baja cada mes (`escalera.ts`), porque Stripe solo enseña el monto del primero.
  */
 export function sesionStripe(env: Env, f: Pick<Fila, 'id' | 'email' | 'plan' | 'monto' | 'moneda'>, nota?: string): Promise<SesionStripe> {
   const mensual = f.plan === 'mensual'
-  const nombre = { mensual: 'Sloth - apoyo mensual', anual: 'Sloth - plan anual', unico: 'Sloth - apoyo de una vez' }[f.plan as 'mensual' | 'anual' | 'unico']
+  const nombre = nombreDePago(f.plan)
   return stripe(env, 'POST', '/v1/checkout/sessions', {
     mode: mensual ? 'subscription' : 'payment',
     customer_email: f.email,
