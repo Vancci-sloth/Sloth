@@ -10,7 +10,7 @@ import { WebSocketServer, type WebSocket } from 'ws'
 import type { Card, Model, ServerPush } from '../shared/types.ts'
 import { VENTA } from '../shared/venta.ts'
 import { cambiarAcceso } from './acceso.ts'
-import { dictado } from './dictado.ts' // dictado con Deepgram
+import { dictado, dictadoAdmin } from './dictado.ts' // dictado con Deepgram
 import { dictadoVivo } from './dictado-vivo.ts'
 import { cuerpo as body, json as send } from './http.ts'
 import { ideas } from './ideas/index.ts' // ideas
@@ -616,6 +616,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   const path = url.pathname
   const method = req.method ?? 'GET'
   if (path === '/api/dictado') return dictado(credencialDictado, req, res) // dictado con Deepgram, por el cobro
+  if (path === '/api/admin/dictado') return dictadoAdmin(llaveDelCreador(), req, res) // Administrador → Dictado
 
   if (path === '/api/state' && method === 'GET') {
     if (!cargandoModelos && (['claude', 'codex', 'opencode'] as const).some((p) => rutaAgente(p) && !modelos.some((m) => proveedorDe(m.id) === p))) pedirModelos()

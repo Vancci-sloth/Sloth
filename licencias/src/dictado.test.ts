@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Env } from './index.ts'
-import { MAX_BYTES, SOLO_APOYO, abrirDeepgram, dictado, enOrden, impedimento, llavesDe, puente, saldoDe, topeDe, type Tubo } from './dictado.ts'
+import { MAX_BYTES, SOLO_APOYO, abrirDeepgram, dictado, enOrden, impedimento, llavesDe, puente, resumenDictado, saldoDe, topeDe, type Tubo, usoDe } from './dictado.ts'
 
 /** Sin poder leer el saldo: decide solo lo que conteste Deepgram al abrir. */
 const sinSaldo = async () => undefined
@@ -113,6 +113,47 @@ test('dicta solo quien apoya hoy: a una cuenta gratis o sin cuenta ni le sale el
   await assert.rejects(pedir({ cuenta: true }, '/dictado/vivo'), (e: Error & { status?: number }) => e.status === 403 && e.message === SOLO_APOYO)
   await assert.rejects(pedir({}, '/dictado/vivo'), (e: Error & { status?: number }) => e.status === 403)
   assert.deepEqual(await (await pedir({ cuenta: true, apoyo: true }, '/dictado')).json(), { disponible: true, minutos: 30 })
+  // Lo de Administrador es solo del creador, aunque apoye.
+  await assert.rejects(pedir({ cuenta: true, apoyo: true }, '/dictado/admin'), (e: Error & { status?: number }) => e.status === 403)
+  await assert.rejects(pedir({}, '/dictado/admin'), (e: Error & { status?: number }) => e.status === 403)
+})
+
+test('Administrador → Dictado junta lo de cada día y cada persona; lo abierto cuenta en curso y aún no suma', () => {
+  const ahora = Date.parse('2026-11-28T12:00:00Z')
+  const r = resumenDictado(
+    [
+      { externo: 'ana', email: 'ana@ejemplo.com', dia: '2026-11-27', segundos: 300, abierto: 0 },
+      { externo: 'ana', email: 'ana@ejemplo.com', dia: '2026-11-28', segundos: 120, abierto: ahora - 5000 },
+      { externo: 'creador', email: null, dia: '2026-11-28', segundos: 900, abierto: 0 },
+      // Uno que se abrió y nunca dictó nada (se cayó hace mucho): ni suma ni cuenta en curso.
+      { externo: 'beto', email: 'beto@ejemplo.com', dia: '2026-11-20', segundos: 0, abierto: ahora - 8 * 24 * 3600_000 }
+    ],
+    '2026-11-28',
+    ahora
+  )
+  assert.equal(r.enCurso, 1)
+  assert.deepEqual(r.dias, [
+    { dia: '2026-11-28', segundos: 1020, personas: 2 },
+    { dia: '2026-11-27', segundos: 300, personas: 1 }
+  ])
+  assert.deepEqual(r.personas, [
+    { externo: 'creador', email: null, segundos: 900, hoy: 900, dias: 1, ultimo: '2026-11-28' },
+    { externo: 'ana', email: 'ana@ejemplo.com', segundos: 420, hoy: 120, dias: 2, ultimo: '2026-11-28' }
+  ])
+})
+
+test('el uso según Deepgram suma las horas y peticiones del dictado del periodo; sin permiso no se sabe', async () => {
+  const [l] = await llavesDe({ DEEPGRAM_API_KEY: 'llave-uso' } as unknown as Env)
+  const pedidos: string[] = []
+  const pedir = (async (url: string) => {
+    pedidos.push(url)
+    if (url.endsWith('/v1/projects')) return Response.json({ projects: [{ project_id: 'p3' }] })
+    return Response.json({ start: '2026-10-30', end: '2026-11-28', resolution: { units: 'day', amount: 1 }, results: [{ hours: 0.5, requests: 40 }, { hours: 0.25, requests: 10 }] })
+  }) as typeof fetch
+  assert.deepEqual(await usoDe(l, '2026-10-30', '2026-11-28', pedir), { segundos: 2700, peticiones: 50 })
+  assert.equal(pedidos[1], 'https://api.deepgram.com/v1/projects/p3/usage/breakdown?start=2026-10-30&end=2026-11-28&endpoint=listen')
+  const sinPermiso = (async () => Response.json({ err_code: 'INSUFFICIENT_PERMISSIONS' }, { status: 403 })) as typeof fetch
+  assert.equal(await usoDe(l, '2026-10-30', '2026-11-28', sinPermiso), undefined)
 })
 
 test('el puente pasa el audio y «fin» a Deepgram, sus mensajes a la app, y anota una vez lo que duró', () => {

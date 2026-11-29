@@ -14,11 +14,14 @@
  * - `GET /dictado`: `{disponible, minutos}`, si puedes dictar y cuántos minutos te quedan hoy (`null`: sin tope). Al
  *   creador también le dice cada llave (`llaves`: su secreto, sus últimas cuatro letras, su saldo en dólares si se
  *   pudo leer y desde cuándo está agotada).
+ * - `GET /dictado/admin`: solo el creador, para Administrador → Dictado (`PanelDictado`): lo dictado en los últimos 30
+ *   días, por día y por persona, y de cada llave su saldo y lo que Deepgram cuenta en ese tiempo (`usoDe`).
  * - `GET /dictado/vivo` (WebSocket): el puente. Llegan los trozos de audio y «fin»; salen los mensajes de Deepgram tal
  *   cual, o `{error}` antes de cerrar. Uno a la vez por persona, 80 s y 12 MB como mucho.
  *
  * `DICTADO_MINUTOS` (30 si no se pone) es el tope de cada quien al día (UTC); el creador no tiene. Sin llaves, nadie dicta.
  */
+import type { PanelDictado } from '../../shared/types.ts'
 import { type Env, Rechazo, apoya, json } from './index.ts'
 import { idDe, quien } from './voz.ts'
 
@@ -29,6 +32,8 @@ export const MAX_BYTES = 12 * 1024 * 1024
 /** Un dictado marcado abierto hace más que esto se da por perdido (se cayó el Worker que lo llevaba). */
 const ABIERTO_MS = (MAX_SEGUNDOS + 10) * 1000
 const GUARDAR_DIAS = 35
+/** Los días que enseña Administrador → Dictado (hoy incluido). */
+const DIAS_PANEL = 30
 /** El nombre del secreto de una llave: `DEEPGRAM_API_KEY`, `DEEPGRAM_API_KEY_2`… */
 export const NOMBRE_LLAVE = /^DEEPGRAM_API_KEY(?:_(\d+))?$/
 /** Lo que contesta Deepgram cuando la llave ya no sirve: sin saldo, o revocada o sin permiso. */
@@ -95,6 +100,24 @@ const proyectos = new Map<string, string>()
  * que contesta no se reenvía.
  */
 export async function saldoDe(l: Llave, pedir: typeof fetch = fetch): Promise<number | undefined> {
+  const balances = (await delProyecto<{ balances?: { amount?: unknown }[] }>(l, 'balances', 'el saldo', pedir))?.balances
+  return Array.isArray(balances) ? balances.reduce((n, b) => n + (Number(b.amount) || 0), 0) : undefined
+}
+
+/**
+ * Lo que Deepgram cuenta del dictado de la llave entre dos días (`YYYY-MM-DD`, ambos incluidos): los segundos de audio y
+ * las peticiones (`/v1/projects/{id}/usage/breakdown`, solo `listen`), o nada si no se pudo saber. Es lo que cobra, y
+ * cuenta también lo que se haga con la llave fuera de Sloth.
+ */
+export async function usoDe(l: Llave, desde: string, hasta: string, pedir: typeof fetch = fetch): Promise<{ segundos: number; peticiones: number } | undefined> {
+  const q = new URLSearchParams({ start: desde, end: hasta, endpoint: 'listen' })
+  const results = (await delProyecto<{ results?: { hours?: unknown; requests?: unknown }[] }>(l, `usage/breakdown?${q}`, 'el uso', pedir))?.results
+  if (!Array.isArray(results)) return undefined
+  return { segundos: Math.round(results.reduce((n, x) => n + (Number(x.hours) || 0), 0) * 3600), peticiones: results.reduce((n, x) => n + (Number(x.requests) || 0), 0) }
+}
+
+/** Lo que contesta Deepgram en `/v1/projects/{id}/<ruta>` del proyecto de la llave, o nada si no se pudo leer (`que`, para el registro). */
+async function delProyecto<T>(l: Llave, ruta: string, que: string, pedir: typeof fetch): Promise<T | undefined> {
   const init = { headers: { Authorization: `Token ${l.valor}` }, signal: AbortSignal.timeout(5000) }
   try {
     let proyecto = proyectos.get(l.id)
@@ -105,13 +128,12 @@ export async function saldoDe(l: Llave, pedir: typeof fetch = fetch): Promise<nu
       if (!proyecto) return undefined
       proyectos.set(l.id, proyecto)
     }
-    const r = await pedir(`${PROYECTOS}/${encodeURIComponent(proyecto)}/balances`, init)
+    const r = await pedir(`${PROYECTOS}/${encodeURIComponent(proyecto)}/${ruta}`, init)
     if (!r.ok) {
       if (r.status === 404) proyectos.delete(l.id)
-      return console.error(`Dictado: no se leyó el saldo de ${l.nombre} (${r.status})`), undefined
+      return console.error(`Dictado: no se leyó ${que} de ${l.nombre} (${r.status})`), undefined
     }
-    const balances = ((await r.json()) as { balances?: { amount?: unknown }[] }).balances
-    return Array.isArray(balances) ? balances.reduce((n, b) => n + (Number(b.amount) || 0), 0) : undefined
+    return (await r.json()) as T
   } catch {
     return undefined
   }
@@ -170,14 +192,80 @@ export async function abrirDeepgram(
   throw new Rechazo(503, lleno ? 'El dictado está lleno ahora mismo. Intenta en un momento.' : 'El dictado no está disponible ahora. Intenta más tarde.')
 }
 
+/** Una fila de `dictado_uso` con el correo de quien dictó (ninguno para el creador). */
+export interface FilaUso {
+  externo: string
+  email: string | null
+  dia: string
+  segundos: number
+  abierto: number
+}
+
+/** Lo dictado, por día y por persona (`PanelDictado`), de las filas de `dictado_uso`; un dictado abierto aún no suma. */
+export function resumenDictado(filas: FilaUso[], hoy: string, ahora: number): Pick<PanelDictado, 'dias' | 'personas' | 'enCurso'> {
+  const dias = new Map<string, PanelDictado['dias'][number]>()
+  const personas = new Map<string, PanelDictado['personas'][number]>()
+  let enCurso = 0
+  for (const f of filas) {
+    if (f.abierto && ahora - f.abierto < ABIERTO_MS) enCurso++
+    if (!(f.segundos > 0)) continue
+    const d = dias.get(f.dia) ?? { dia: f.dia, segundos: 0, personas: 0 }
+    d.segundos += f.segundos
+    d.personas++
+    dias.set(f.dia, d)
+    const p = personas.get(f.externo) ?? { externo: f.externo, email: f.email ?? null, segundos: 0, hoy: 0, dias: 0, ultimo: f.dia }
+    p.segundos += f.segundos
+    p.dias++
+    if (f.dia === hoy) p.hoy = f.segundos
+    if (f.dia > p.ultimo) p.ultimo = f.dia
+    personas.set(f.externo, p)
+  }
+  return {
+    enCurso,
+    dias: [...dias.values()].sort((a, b) => b.dia.localeCompare(a.dia)),
+    personas: [...personas.values()].sort((a, b) => b.segundos - a.segundos || b.ultimo.localeCompare(a.ultimo))
+  }
+}
+
+/** Administrador → Dictado: lo dictado en los últimos `DIAS_PANEL` días y cómo va cada llave. */
+export async function panelDictado(env: Env, llaves: Llave[], ahora = Date.now(), pedir: typeof fetch = fetch): Promise<PanelDictado> {
+  const hoy = dia(ahora)
+  const desde = dia(ahora - (DIAS_PANEL - 1) * 24 * 3600_000)
+  const [{ results }, agotadas, deLlaves] = await Promise.all([
+    env.DB.prepare('SELECT u.externo, l.email, u.dia, u.segundos, u.abierto FROM dictado_uso u LEFT JOIN licencias l ON l.id = u.externo WHERE u.dia >= ?').bind(desde).all<FilaUso>(),
+    agotadasDe(env),
+    // El saldo antes que el uso: el primero deja sabido el proyecto de la llave.
+    Promise.all(llaves.map(async (l) => ({ l, saldo: await saldoDe(l, pedir), uso: await usoDe(l, desde, hoy, pedir) })))
+  ])
+  return {
+    tope: topeDe(env) / 60,
+    desde,
+    hoy,
+    ...resumenDictado(results, hoy, ahora),
+    llaves: deLlaves.map(({ l, saldo, uso }) => ({
+      nombre: l.nombre,
+      fin: l.fin,
+      saldo: saldo ?? null,
+      agotada: agotadas.has(l.id) ? new Date(agotadas.get(l.id)!).toISOString() : null,
+      segundos: uso?.segundos ?? null,
+      peticiones: uso?.peticiones ?? null
+    }))
+  }
+}
+
 export async function dictado(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
-  if (url.pathname !== '/dictado' && url.pathname !== '/dictado/vivo') return json({ error: 'No existe' }, 404)
+  if (url.pathname !== '/dictado' && url.pathname !== '/dictado/vivo' && url.pathname !== '/dictado/admin') return json({ error: 'No existe' }, 404)
   // Sin cuenta es lo mismo que sin apoyo: no dicta.
   const q = await quien(req, env, 'pidió el dictado de Sloth').catch((e) => {
     if (e instanceof Rechazo && e.status === 401) return undefined
     throw e
   })
   const llaves = await llavesDe(env)
+  if (url.pathname === '/dictado/admin') {
+    if (req.method !== 'GET') return json({ error: 'No existe' }, 404)
+    if (!q?.creador) throw new Rechazo(403, 'Esto solo lo ve el creador de Sloth.')
+    return json(await panelDictado(env, llaves))
+  }
   const deQuienApoya = !!q && (q.creador || (await apoya(req, env)))
   if (url.pathname === '/dictado') {
     if (req.method !== 'GET') return json({ error: 'No existe' }, 404)

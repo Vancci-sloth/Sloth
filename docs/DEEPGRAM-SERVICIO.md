@@ -36,8 +36,11 @@ tenía saldo, se prueban todas de todos modos (una cuenta con pago por uso puede
 final; si una vuelve a servir (la recargaron), se le quita la marca. Si Deepgram está lleno (429), se prueba la
 siguiente sin marcar nada. Un dictado ya abierto no cambia de llave: el mínimo cuida que alcance.
 
-Para ver cómo van: `GET /dictado` con la llave del creador dice cada llave (`llaves`: su secreto, sus últimas cuatro
-letras, su saldo en dólares si se pudo leer y desde cuándo está agotada).
+Para ver cómo van: Administrador → Dictado (`web/src/DictadoAdmin.tsx`, `/api/admin/dictado` → `GET /dictado/admin`,
+solo con la llave del creador). Enseña lo dictado en los últimos 30 días (hoy, cada día y cada quien, de `dictado_uso`),
+los dictados abiertos y, de cada llave, su saldo, lo que Deepgram cuenta en esos días (`usoDe`:
+`/v1/projects/{id}/usage/breakdown`, solo `listen`, que es lo que cobra) y si está agotada. El saldo y el uso de
+Deepgram solo se leen con rol Admin u Owner. `GET /dictado` también le da al creador cada llave (`llaves`).
 
 Nunca van en la app, en el navegador, en los errores, en los registros ni en este documento.
 
