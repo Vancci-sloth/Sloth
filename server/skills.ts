@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, symlinkSync, unlinkSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,7 +17,34 @@ import { cambiosDe, nombreCopia, respaldar, restaurar } from './originales.ts'
  */
 /** Donde la app que se vende enlaza sus skills (`enlazarSkills`, `enlazarSkillsCodex`): la carpeta de Claude del usuario. */
 const CASA = join(homedir(), '.claude', 'skills')
-export const SKILLS = process.env.SLOTH_SKILLS || (VENTA ? CASA : resolve(dirname(fileURLToPath(import.meta.url)), '..', 'skills'))
+/**
+ * `<app>/skills`, donde están de verdad. En la app que se vende guarda también las de los estilos instalados de la
+ * comunidad, que no se enlazan donde las buscan los agentes (ADR 0030): Sloth les da su ruta (`skillRef`).
+ */
+const DE_LA_APP = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'skills')
+export const SKILLS = process.env.SLOTH_SKILLS || (VENTA ? CASA : DE_LA_APP)
+
+/**
+ * Las skills de los estilos instalados de la comunidad (`origen.publicacion` en `data/tus-cards.json`). No se enlazan en
+ * las carpetas de Claude ni de Codex: así el Claude Code de cada quien, fuera de Sloth, no las encuentra (ADR 0030).
+ */
+export function skillsDeLaTienda(app: string): Set<string> {
+  try {
+    const cards = JSON.parse(readFileSync(join(app, 'data', 'tus-cards.json'), 'utf8').replace(/^﻿/, '')) as Partial<Card>[]
+    return new Set((Array.isArray(cards) ? cards : []).flatMap((c) => (c?.origen?.publicacion && (c.skill ?? c.id) ? [c.skill ?? c.id!] : [])))
+  } catch {
+    return new Set()
+  }
+}
+
+/** Quita el enlace que lleva a `dir` (o a ninguna parte). Una carpeta de verdad, o un enlace a otro sitio, no se tocan. */
+function quitarEnlaceA(enlace: string, dir: string) {
+  try {
+    if (!lstatSync(enlace).isSymbolicLink()) return
+    if (existsSync(enlace) && realpathSync(enlace) !== realpathSync(dir)) return
+    unlinkSync(enlace)
+  } catch { /* No había enlace. */ }
+}
 
 /**
  * La configuración de Claude de la copia del repo, en su `data/claude` (`CLAUDE_CONFIG_DIR`), con sus `skills` enlazadas
@@ -38,12 +65,19 @@ export function configClaudeDev(app: string): string {
 /**
  * La app que se vende trae sus skills en `<app>/skills`, y Claude las busca en ~/.claude/skills: enlaza ahí, con una
  * unión, cada una que falte. Las que ya están no se tocan, que pueden ser del usuario; solo se rehace la unión que apunta
- * a una carpeta que ya no existe (Sloth se movió de sitio).
+ * a una carpeta que ya no existe (Sloth se movió de sitio). Las de la tienda no se enlazan, y se quita la unión que les
+ * puso una versión de antes (`skillsDeLaTienda`).
  */
 export function enlazarSkills(app: string) {
   mkdirSync(CASA, { recursive: true })
-  for (const nombre of readdirSync(join(app, 'skills'))) {
+  const tienda = skillsDeLaTienda(app)
+  // Sin las que van de paso (`.instalando-`, `.viejo-`, `.borrando-`).
+  for (const nombre of readdirSync(join(app, 'skills')).filter((n) => !n.startsWith('.'))) {
     const destino = join(CASA, nombre)
+    if (tienda.has(nombre)) {
+      quitarEnlaceA(destino, join(app, 'skills', nombre))
+      continue
+    }
     if (existsSync(destino)) continue
     try {
       try {
@@ -61,12 +95,18 @@ export function enlazarSkills(app: string) {
  * llaman igual no gana ninguna. Cada skill de Sloth se enlaza en las dos a la misma de Claude, para que los dos agentes
  * lean los mismos archivos y un cambio valga para ambos; Codex cuenta una sola vez lo que lleva al mismo sitio. Una copia
  * suelta con el nombre de una skill de Sloth (la de una versión de antes) sale a `skills-viejas`, donde Codex ya no la ve.
+ * Las de la tienda tampoco se enlazan aquí.
  */
 export function enlazarSkillsCodex(app: string, bases = basesCodex()) {
+  const tienda = skillsDeLaTienda(app)
   for (const base of bases) {
     const carpeta = join(base, 'skills')
     mkdirSync(carpeta, { recursive: true })
-    for (const nombre of readdirSync(join(app, 'skills'))) {
+    for (const nombre of readdirSync(join(app, 'skills')).filter((n) => !n.startsWith('.'))) {
+      if (tienda.has(nombre)) {
+        quitarEnlaceA(join(carpeta, nombre), join(app, 'skills', nombre))
+        continue
+      }
       // También las que no son una skill sino lo que comparten (`video-base`), que las demás leen a su lado.
       const de = join(CASA, nombre)
       if (!existsSync(de) || !statSync(de).isDirectory()) continue
@@ -94,11 +134,45 @@ export function enlazarSkillsCodex(app: string, bases = basesCodex()) {
 /** Donde busca Codex sus skills. */
 const basesCodex = () => [process.env.CODEX_HOME || join(homedir(), '.codex'), join(homedir(), '.agents')]
 
+/** Donde la app que se vende enlaza cada skill: la carpeta de Claude y las dos de Codex. En el repo, ninguna. */
+export const carpetasDeEnlaces = () => (VENTA ? [CASA, ...basesCodex().map((b) => join(b, 'skills'))] : [])
+
+/** Quita de esas carpetas el enlace de la skill, si se quedó sin ella. */
+function soltarEnlaces(skill: string, enlaces: string[]) {
+  for (const carpeta of enlaces) {
+    const enlace = join(carpeta, skill)
+    try {
+      if (lstatSync(enlace).isSymbolicLink() && !existsSync(enlace)) unlinkSync(enlace)
+    } catch { /* No había enlace. */ }
+  }
+}
+
+/**
+ * Borra de `<app>/skills` la skill de un estilo de la comunidad, sin copia (`server/estilos-apoyo.ts`), y sus enlaces.
+ * Sale de una vez: si algo tiene abierto uno de sus archivos, no se toca y da `false`, para intentarlo luego.
+ */
+export function borrarSkill(app: string, skill: string, enlaces = carpetasDeEnlaces()): boolean {
+  const dir = join(app, 'skills', skill)
+  const fuera = join(app, 'skills', `.borrando-${skill}`)
+  try {
+    // También la de antes que dejó al actualizarse (`instalar`), si algo la tenía abierta.
+    for (const resto of [fuera, join(app, 'skills', `.viejo-${skill}`)]) rmSync(resto, { recursive: true, force: true })
+    if (existsSync(dir)) {
+      renameSync(dir, fuera)
+      rmSync(fuera, { recursive: true, force: true })
+    }
+  } catch {
+    return false
+  }
+  soltarEnlaces(skill, enlaces)
+  return true
+}
+
 /**
  * Al borrar un estilo tuyo, su skill sale de `<app>/skills` a una copia en `data/skills-tuyas`, por si te arrepientes, y
  * se quitan los enlaces de Claude y Codex que se quedaron sin ella. Una que trae Sloth no se toca. Devuelve la copia.
  */
-export function guardarSkillTuya(app: string, skill: string, datos: string, enlaces = VENTA ? [CASA, ...basesCodex().map((b) => join(b, 'skills'))] : []) {
+export function guardarSkillTuya(app: string, skill: string, datos: string, enlaces = carpetasDeEnlaces()) {
   const dir = join(app, 'skills', skill)
   if (!existsSync(dir) || (ORIGINALES && existsSync(join(ORIGINALES, skill)))) return undefined
   const copia = join(datos, 'skills-tuyas', nombreCopia(`estilo borrado ${skill}`))
@@ -109,28 +183,41 @@ export function guardarSkillTuya(app: string, skill: string, datos: string, enla
     rmdirSync(copia)
     throw new Error(`No se pudo quitar su skill: algo tiene abierto un archivo de ${dir}. Ciérralo y vuelve a intentarlo. (${error instanceof Error ? error.message : error})`)
   }
-  for (const carpeta of enlaces) {
-    const enlace = join(carpeta, skill)
-    try {
-      if (lstatSync(enlace).isSymbolicLink() && !existsSync(enlace)) unlinkSync(enlace)
-    } catch { /* No había enlace. */ }
-  }
+  soltarEnlaces(skill, enlaces)
   return copia
 }
 
 /**
  * La carpeta de la skill que usan los agentes (la de `SKILLS`), si está. Lo que una skill guarda al trabajar va ahí, que
  * en la app que se vende puede no ser `<app>/skills`: la de una instalación de antes, o una del usuario con ese nombre.
+ * La de un estilo de la tienda no está en `SKILLS`: es la de `<app>/skills` (`skillsDeLaTienda`).
  */
 export function carpetaSkill(name: string): string | undefined {
-  const dir = join(SKILLS, name)
-  return existsSync(dir) ? dir : undefined
+  return [join(SKILLS, name), ...(VENTA ? [join(DE_LA_APP, name)] : [])].find((dir) => existsSync(dir))
 }
 
 /** La skill, si está instalada. `undefined` si no. */
 export function skillRef(name: string): SkillRef | undefined {
-  const path = join(SKILLS, name, 'SKILL.md')
-  return existsSync(path) ? { name, path } : undefined
+  const dir = carpetaSkill(name)
+  return dir && existsSync(join(dir, 'SKILL.md')) ? { name, path: join(dir, 'SKILL.md') } : undefined
+}
+
+/** Si el agente encuentra la skill solo, por su nombre (`/<skill>` en Claude): la que está en `SKILLS`. */
+export const porSuNombre = (name: string) => existsSync(join(SKILLS, name, 'SKILL.md'))
+
+/** El SKILL.md de la skill que invoca un mensaje: el de su ruta o, sin ella, el que se encuentra por su nombre. */
+export const rutaSkill = (skill: SkillRef) => skill.path ?? skillRef(skill.name)?.path ?? join(SKILLS, skill.name, 'SKILL.md')
+
+/**
+ * El mensaje con la skill que invoca, por su ruta: los agentes que no conocen las skills de Sloth la leen de ahí, los que
+ * las conocen no usan otra copia con ese nombre, y así llega también la de un estilo de la tienda, que ninguno encuentra
+ * por su nombre. Falla si la skill no está.
+ */
+export function conSkill(text: string, skill?: SkillRef): string {
+  if (!skill) return text
+  const path = rutaSkill(skill)
+  if (!existsSync(path)) throw new Error(`No se encontró la skill ${skill.name}.`)
+  return `Usa la skill ${skill.name} de Sloth, la de ${path} (no otra copia con ese nombre).\n\n${text}`
 }
 
 /** En la app que se vende, las skills como las trae esta versión (`server/originales.ts`). En el repo no hay. */
@@ -186,7 +273,7 @@ export async function volverAOriginal(card: Card, todas: Card[], datos: string, 
 export function seriesDe(skill: string, estilo: boolean): Serie[] {
   const series = new Map<string, Serie>()
   for (const carpeta of [...(estilo ? ['video-base'] : []), skill]) {
-    const dir = join(SKILLS, carpeta, 'series')
+    const dir = join(carpetaSkill(carpeta) ?? join(SKILLS, carpeta), 'series')
     if (!existsSync(dir)) continue
     for (const f of readdirSync(dir).filter((f) => f.endsWith('.md'))) {
       const id = f.slice(0, -3)

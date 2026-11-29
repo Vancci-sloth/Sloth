@@ -50,7 +50,7 @@ export function VersionYApoyo({ corta = false, className }: { corta?: boolean; c
 /** La página de Sloth: ahí se apoya, y tiene los términos y el aviso de privacidad. */
 const PAGINA = 'https://sloth.vancci.org'
 /** La versión de los términos que acepta quien crea su cuenta: la de `TERMINOS` en la página. */
-const TERMINOS = '2026-10-30'
+const TERMINOS = '2026-11-28'
 /** Cada cuántos inicios sale el recordatorio a quien no apoya. */
 const CADA = 10
 const INICIOS = 'sloth:inicios'

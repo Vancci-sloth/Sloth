@@ -75,7 +75,8 @@ Este es el mapa:
   (un agente la puso en `cards.json`, que cada versión reemplaza, o no llegó a escribirla), la venta la devuelve al
   arrancar y al acabar cada turno de «Nuevo estilo», desde su hilo o rehecha con su SKILL.md
   (`server/estilos-perdidos.ts`). Son las únicas que la
-  venta deja borrar (`tuya`); la skill sale a `data/skills-tuyas` (`guardarSkillTuya`). «Compartir» (en su card, junto a
+  venta deja borrar (`tuya`); la skill sale a `data/skills-tuyas` (`guardarSkillTuya`), menos la de uno de la tienda, que
+  se borra (`borrarSkill`). «Compartir» (en su card, junto a
   su nombre o en Comunidad → Estilos) abre `CompartirEstilo` (`web/src/Estilos.tsx`): una pantalla ya llena que lo
   empaqueta en un `.sloth-estilo` (`server/estilos.ts`, ADR 0017) y lo publica en Estilos, donde sale al aprobarse, o lo
   guarda como archivo; «Importar» o «Instalar» lo pone entre los tuyos, con su `origen`. Todo estilo de la comunidad
@@ -222,7 +223,9 @@ Este es el mapa:
   (`calidadEntero` en `server/comunidad.ts`); los demás de la comunidad, sus primeros 5 segundos. La tienda la ve cualquiera; instalar es de quien apoya: a los demás,
   «Instalar» les abre la invitación a apoyar (`ApoyarParaInstalar`) y el cobro no les entrega el paquete. Los ya instalados se cierran al acabarse el apoyo: la licencia firmada
   dice si su correo apoya hoy (`apoyaHoy`), `server/licencia.ts` lo mira (`sinApoyo`) y el servidor marca esas cards
-  (`Card.bloqueada`: candado, sin videos nuevos, `SinApoyo.tsx`) hasta que vuelve a apoyar. El reparto (`licencias/src/reparto.ts`): participa quien pone su
+  (`Card.bloqueada`: candado, sin videos nuevos, `SinApoyo.tsx`) hasta que vuelve a apoyar. Su skill solo está en el disco
+  mientras apoya (`server/estilos-apoyo.ts`, ADR 0030): sin apoyo se borra sin copia y vuelve sola de la tienda; no sale como
+  archivo ni en el respaldo, y no se enlaza en `~/.claude/skills` ni en Codex: el agente la recibe por su ruta. El reparto (`licencias/src/reparto.ts`): participa quien pone su
   Binance ID (en el recuadro del fondo), el primero es el 1 de enero de 2027 y el creador cierra cada periodo y marca
   lo pagado en Administrador → Fondo (`FondoAdmin.tsx`); el envío es a mano, desde Binance.
 - `server/modelos3d.ts` y `web/src/Modelos3D.tsx`: «Modelos 3D» enseña la biblioteca `skills/modelos-3d` que usan los

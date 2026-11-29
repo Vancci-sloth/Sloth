@@ -42,6 +42,7 @@ import { radar } from './radar/index.ts' // radar
 import { comunidad, llaveDelCreador } from './comunidad.ts' // comunidad
 import { afinar } from './afinar.ts'
 import { estilos } from './estilos.ts' // estilos compartidos
+import { deLaComunidad, faltan, quitarDeLaComunidad } from './estilos-apoyo.ts' // estilos compartidos
 import { CADA as CADA_REVISION, revisionDeEstilos } from './estilos-revision.ts' // revisión de estilos
 import { REVISION_CARD } from '../shared/revision.ts'
 import { PUBLICACIONES_CARD } from '../shared/publicaciones.ts' // «Organizar en chat» de YouTube
@@ -76,7 +77,7 @@ import { enviarCliente } from './enviar-cliente.ts'
 import { anteriorDe, conservarAnterior, olvidarAnterior } from './anteriores.ts'
 import { cuidarEstilos, mudarTuyas } from './estilos-perdidos.ts'
 import { usosDeEstilos } from './estilos-usos.ts'
-import { cambiosDeCard, carpetaSkill, configClaudeDev, duplicateCard, enlazarSkills, enlazarSkillsCodex, guardarSkillTuya, marcasDe, readCards, removeCard, seriesDe, SKILLS, skillRef, volverAOriginal } from './skills.ts'
+import { borrarSkill, cambiosDeCard, carpetaSkill, configClaudeDev, duplicateCard, enlazarSkills, enlazarSkillsCodex, guardarSkillTuya, marcasDe, readCards, removeCard, seriesDe, SKILLS, skillRef, volverAOriginal } from './skills.ts'
 import { estaticos } from './estaticos.ts'
 import { type Agente, version } from './version.ts'
 import { cargarPreciosCodex } from './precios.ts'
@@ -117,7 +118,7 @@ process.env.SLOTH_SKILLS ??= SKILLS
 process.env.SLOTH_URL = `http://127.0.0.1:${PORT}`
 if (VENTA) {
   // La app que se vende trae sus skills: las enlaza en ~/.claude/skills, donde las busca Claude, y Codex las lee de esas
-  // mismas carpetas, no de copias suyas.
+  // mismas carpetas, no de copias suyas. Las de los estilos de la tienda no: van por su ruta (ADR 0030).
   // Antes, los estilos tuyos que se quedaron sin card (server/estilos-perdidos.ts): así también se enlazan.
   cuidarTuyas(cuidarEstilos)
   enlazarSkills(APP)
@@ -135,6 +136,7 @@ const SIN_APOYO = 'Este estilo es de la comunidad, que es para quienes apoyan a 
 const suscripcion = licencia(APP, (cerrado) => {
   sinApoyo = cerrado && !llaveDelCreador()
   broadcast({ type: 'cards', cards: cards() })
+  alinearComunidad()
 }) // La clave de Sloth también conecta las voces en la copia de desarrollo.
 
 const clients = new Set<WebSocket>()
@@ -207,6 +209,8 @@ sessions.sinHerramientas = (meta) => cards().find((c) => c.id === meta.cardId)?.
 sessions.soloLeer = (meta) => meta.cardId === REVISION_CARD.id
 // Mientras un video trabaja, Whisper se queda cargado: el primero que empieza lo carga, antes de que sus agentes llenen la memoria.
 setInterval(() => {
+  // Sin apoyo, el estilo de la comunidad que tenía un hilo trabajando se borra al acabar (`server/estilos-apoyo.ts`).
+  if (sinApoyo) alinearComunidad()
   if (sessions.videosTrabajando()) void mantenerVoz(SKILLS)
   const abiertas = [...suscripciones.values()].flatMap((id) => {
     const meta = id && sessions.meta(id)
@@ -347,6 +351,48 @@ const comunidadApi = comunidad(APP, {
   },
   tuyas: () => cards().filter((c) => c.tuya).map(({ id, title }) => ({ id, title }))
 }) // comunidad
+
+/**
+ * Los estilos de la comunidad solo están aquí mientras se apoya (`server/estilos-apoyo.ts`): sin apoyo se borran, menos
+ * el de un hilo que trabaja; con él, los que faltan se bajan otra vez. Se mira al saberse lo que dice el cobro, al cambiar
+ * y, sin apoyo, cada minuto.
+ */
+function alinearComunidad() {
+  if (sinApoyo) {
+    const quitadas = quitarDeLaComunidad({ app: APP, cards: cards(), enUso: (id) => sessions.list().some((s) => s.cardId === id && (s.running || s.background?.length)) })
+    if (quitadas.length) console.log(`Sin apoyo vigente: se borraron de esta computadora los estilos de la comunidad ${quitadas.join(', ')}.`)
+    return
+  }
+  for (const card of faltan(APP, cards())) void traerEstilo(card).catch((e) => console.error(`No se pudo bajar otra vez «${card.title}»: ${e instanceof Error ? e.message : e}`))
+}
+void suscripcion.revisada.then(alinearComunidad)
+/** Lo que se está bajando otra vez, por publicación: dos pedidos del mismo estilo esperan la misma bajada. */
+const trayendo = new Map<string, Promise<void>>()
+function traerEstilo(card: Card): Promise<void> {
+  const publicacion = card.origen!.publicacion!
+  let t = trayendo.get(publicacion)
+  if (!t) {
+    // No se enlaza donde las buscan los agentes: los de Sloth la reciben por su ruta (`skillRef`, ADR 0030).
+    t = comunidadApi
+      .instalarDe(publicacion)
+      .then(() => {})
+      .finally(() => trayendo.delete(publicacion))
+    trayendo.set(publicacion, t)
+  }
+  return t
+}
+/**
+ * Antes de un hilo con un estilo de la comunidad cuya skill aún no vuelve: se baja ahora. Da el error para el cliente si
+ * no se pudo (el estilo ya no está en la tienda, sin conexión, o pide una Sloth más nueva).
+ */
+async function conSuSkill(card: Card | undefined): Promise<string | undefined> {
+  if (!card || !deLaComunidad(card) || !faltan(APP, [card]).length) return
+  try {
+    await traerEstilo(card)
+  } catch (e) {
+    return `No se pudo bajar «${card.title}» de la comunidad: ${e instanceof Error ? e.message : e}`
+  }
+}
 // En la computadora del creador, su Claude lee cada estilo que llega y deja dicho si se puede aprobar y qué le falta.
 // Se abre en el trabajo, fuera de las skills: ahí nadie lo usa. Lo ya leído se apunta junto a su llave, que comparten la
 // Sloth instalada y la del repo: así no lo leen las dos.
@@ -881,7 +927,11 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
       if (sessions.list().some((s) => s.cardId === id && (s.running || s.background?.length))) {
         return send(res, 409, { error: 'Un hilo de este estilo está trabajando. Espera a que termine.' }), true
       }
-      if (card.skill && !todas.some((t) => t.id !== id && t.skill === card.skill)) guardarSkillTuya(APP, card.skill, join(APP, 'data'))
+      // La de un estilo de la comunidad se borra sin copia: se vuelve a instalar desde la tienda (`server/estilos-apoyo.ts`).
+      if (card.skill && !todas.some((t) => t.id !== id && t.skill === card.skill)) {
+        if (!deLaComunidad(card)) guardarSkillTuya(APP, card.skill, join(APP, 'data'))
+        else if (!borrarSkill(APP, card.skill)) return send(res, 409, { error: 'Algo tiene abierto un archivo de este estilo. Ciérralo y vuelve a intentarlo.' }), true
+      }
     }
     removeCard(archivo, id)
     send(res, 200, { ok: true })
@@ -895,6 +945,8 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
     if (!card) return send(res, 404, { error: 'No existe esa card' }), true
     if (card.bloqueada) return send(res, 402, { error: SIN_APOYO }), true
     if (card.etapas?.some((e) => e.fase) && pideConfirmar(res, input.masDeDos, 1, true)) return true
+    const sinSkill = await conSuSkill(card)
+    if (sinSkill) return send(res, 502, { error: sinSkill }), true
     mkdirSync(card.cwd, { recursive: true })
     // Uno que sale de Ideas se llama como la idea (su línea `Título:`); los demás, como su primer mensaje, hasta que llegue
     // el título corto.
@@ -929,6 +981,8 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
     if (n < 2) return send(res, 400, { error: 'Un lote lleva al menos dos enlaces' }), true
     // Todos los videos del lote copian a la misma carpeta, cada uno con el nombre de la suya.
     if (pideConfirmar(res, input.masDeDos, n)) return true
+    const sinSkill = await conSuSkill(card)
+    if (sinSkill) return send(res, 502, { error: sinSkill }), true
     mkdirSync(card.cwd, { recursive: true })
     const videos = carpetasDeLote(card, n).map((carpeta, i) => ({
       carpeta,
@@ -951,7 +1005,11 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   // Un hilo de un estilo de la comunidad que se cerró (`bloqueada`) no sigue: ni mensajes, ni otra versión, ni su turno
   // del lote. Lo que ya trabaja acaba, y lo hecho se sigue viendo.
   const sigue = method === 'POST' && /^\/api\/sessions\/([\w-]+)\/(send|empezar|version)$/.exec(path)
-  if (sigue && cards().find((c) => c.id === sessions.meta(sigue[1])?.cardId)?.bloqueada) return send(res, 402, { error: SIN_APOYO }), true
+  const deSuHilo = sigue ? cards().find((c) => c.id === sessions.meta(sigue[1])?.cardId) : undefined
+  if (deSuHilo?.bloqueada) return send(res, 402, { error: SIN_APOYO }), true
+  // Y el que volvió a apoyar sigue con su estilo, que se baja otra vez si aún no está.
+  const sinSuSkill = await conSuSkill(deSuHilo)
+  if (sinSuSkill) return send(res, 502, { error: sinSuSkill }), true
   // «Haz otra versión» pone a trabajar otra vez un video que estaba quieto.
   const otra = method === 'POST' && /^\/api\/sessions\/([\w-]+)\/version$/.exec(path)
   if (otra) {

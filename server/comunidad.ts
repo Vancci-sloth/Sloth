@@ -186,6 +186,15 @@ export function comunidad(app: string, o: Opciones) {
     return { p, llave, paquete }
   }
 
+  /**
+   * Baja el estilo de esa publicación y lo instala, con la guía de uso de la publicación en su card. También vuelve a
+   * poner el de una card de la comunidad que se borró al acabarse el apoyo (`server/estilos-apoyo.ts`).
+   */
+  async function instalarDe(id: string): Promise<Instalado> {
+    const { p, llave, paquete } = await estiloDe(id)
+    return o.estilos.instalarPaquete(paquete, { publicacion: p.id, llave, ...(p.autor.nombre ? { autor: p.autor.nombre } : {}) }, guiaDe(p.adjuntos.find((a) => a.tipo === 'estilo')?.guia))
+  }
+
   /** En qué publicación de Estilos compartiste cada estilo tuyo, por su card: al volver a compartirlo, se pone al día esa. */
   const archivoCompartidos = join(app, 'data', 'estilos-compartidos.json')
   function compartidos(): Record<string, string> {
@@ -503,10 +512,10 @@ export function comunidad(app: string, o: Opciones) {
         return enviar(res, 200, p)
       }
       if (ruta === '/api/comunidad/estilo/instalar' && metodo === 'POST') {
-        const { p, llave, paquete } = await estiloDe(String((await cuerpo<{ publicacion?: string }>(req)).publicacion ?? ''))
-        const instalado = o.estilos.instalarPaquete(paquete, { publicacion: p.id, llave, ...(p.autor.nombre ? { autor: p.autor.nombre } : {}) }, guiaDe(p.adjuntos.find((a) => a.tipo === 'estilo')?.guia))
+        const id = String((await cuerpo<{ publicacion?: string }>(req)).publicacion ?? '')
+        const instalado = await instalarDe(id)
         // Su descarga cuenta en la tienda (una por computadora); si no llega, no se reintenta.
-        void usos([{ publicacion: p.id, tipo: 'descarga' }]).catch(() => {})
+        void usos([{ publicacion: id, tipo: 'descarga' }]).catch(() => {})
         return enviar(res, 200, instalado)
       }
       if (ruta === '/api/comunidad/estilo/preaprobar' && metodo === 'POST') {
@@ -599,7 +608,7 @@ export function comunidad(app: string, o: Opciones) {
     })
   }
 
-  return { api, usos, prueba, estiloDe, porAprobar, comentar, aprobar, evidencia }
+  return { api, usos, prueba, estiloDe, instalarDe, porAprobar, comentar, aprobar, evidencia }
 }
 
 /**

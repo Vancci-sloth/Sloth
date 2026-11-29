@@ -12,7 +12,7 @@ import { navegadorAgente } from './navegador-agente.ts'
 import { mcpVoz } from './voz/index.ts'
 import { mcpFlow } from './flow/index.ts'
 import { mcpMeta } from './meta/index.ts'
-import { SKILLS } from './skills.ts'
+import { rutaSkill, SKILLS } from './skills.ts'
 
 /**
  * OpenCode 2 (`opencode serve`), la versión gratis de Sloth: trabaja con la cuenta de OpenCode de cada quien, que se crea
@@ -462,7 +462,7 @@ export function startOpenCode(opts: AgentOptions, conectar: () => Promise<Servid
     if (cerrado) return
     const c = servidorDe!.client
     if (!steer && !(await conCuenta(c))) throw new Error(SIN_CUENTA)
-    const path = skill?.path ?? (skill && join(SKILLS, skill.name, 'SKILL.md'))
+    const path = skill && rutaSkill(skill)
     if (path && !existsSync(path)) throw new Error(`No se encontró la skill ${skill!.name}.`)
     const conocidas = skill ? await c.skill.list({ location: { directory: opts.cwd } }).then((l) => l.data.map((x) => x.id), () => [] as string[]) : []
     const texto = skill ? `Usa la skill ${skill.name} de Sloth, la de ${path} (no otra copia con ese nombre).\n\n${text}` : text
