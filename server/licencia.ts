@@ -6,7 +6,7 @@
  * PayPal: aquí solo se le pregunta. Su respuesta llega firmada y se guarda en `data/licencia.json`. Sin
  * internet, vale hasta su `hasta` (una semana como mucho), y editar el archivo no la alarga. Se vuelve a preguntar al
  * abrir y cada 6 horas. Lo firmado dice también si su correo apoya hoy: cuando deja de hacerlo, los estilos que instaló
- * de la comunidad se cierran (`sinApoyo`).
+ * de la comunidad se cierran (`sinApoyo`) y se borran de esta computadora hasta que vuelve (`server/estilos-apoyo.ts`).
  */
 import { execFile } from 'node:child_process'
 import { createHash, createPublicKey, randomUUID, verify } from 'node:crypto'
@@ -251,7 +251,8 @@ export function licencia(app: string, alCambiar?: (sinApoyo: boolean) => void) {
     return activa() && a.clave ? { clave: a.clave, equipo } : undefined
   }
 
-  return { api, credencial, sinApoyo: () => sinApoyo }
+  /** `revisada`: cuando ya se sabe lo de al abrir (`sinApoyo` ya lo dice), para lo que solo se hace apoyando. */
+  return { api, credencial, sinApoyo: () => sinApoyo, revisada: primera }
 }
 
 /**

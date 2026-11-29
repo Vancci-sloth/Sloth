@@ -109,12 +109,30 @@ test('lo instala en otra Sloth con su card y su origen, y lo pone al día si vie
     assert.equal(card.basadoEn, 'video-explicativo')
     assert.deepEqual(card.origen, { publicacion: 'abc', llave: 'x.estilo', autor: 'Miteh', sloth: '0.3.44' })
 
-    // Otra vez de la misma publicación: se pone al día y lo de antes se guarda.
+    // Otra vez de la misma publicación: se pone al día, y lo de antes no se guarda: es de quien apoya (estilos-apoyo.ts).
     const ya = [...a.cards, { ...card, cwd: '', tuya: true }]
     const otra = instalar({ paquete, app: a.app, tusCards, cards: ya, sloth: '0.3.50', base: a.base, deSloth: a.deSloth, origen: { publicacion: 'abc', llave: 'y.estilo' } })
     assert.equal(otra.actualizado, true)
-    assert.equal(readdirSync(join(a.app, 'data', 'skills-tuyas')).length, 1)
+    assert.ok(!existsSync(join(a.app, 'data', 'skills-tuyas')))
+    assert.deepEqual(readdirSync(join(a.app, 'skills')).sort(), ['receta-rapida', 'video-base', 'video-explicativo'])
     assert.equal((JSON.parse(readFileSync(tusCards, 'utf8')) as Card[]).length, 1)
+
+    // Si se borró al acabarse el apoyo, vuelve a entrar con la misma card.
+    rmSync(join(a.app, 'skills', 'receta-rapida'), { recursive: true })
+    assert.equal(instalar({ paquete, app: a.app, tusCards, cards: ya, sloth: '0.3.50', base: a.base, deSloth: a.deSloth, origen: { publicacion: 'abc', llave: 'y.estilo' } }).actualizado, true)
+    assert.ok(existsSync(join(a.app, 'skills', 'receta-rapida', 'SKILL.md')))
+
+    // El que llegó como archivo sí guarda lo de antes al ponerse al día.
+    const b = sloth(false)
+    try {
+      const bCards = join(b.app, 'data', 'tus-cards.json')
+      instalar({ paquete, app: b.app, tusCards: bCards, cards: b.cards, sloth: '0.3.44', base: b.base, deSloth: b.deSloth })
+      const [deArchivo] = JSON.parse(readFileSync(bCards, 'utf8')) as Card[]
+      instalar({ paquete, app: b.app, tusCards: bCards, cards: [...b.cards, { ...deArchivo, cwd: '', tuya: true }], sloth: '0.3.44', base: b.base, deSloth: b.deSloth })
+      assert.equal(readdirSync(join(b.app, 'data', 'skills-tuyas')).length, 1)
+    } finally {
+      b.fin()
+    }
 
     // De otra publicación, o con el nombre de uno tuyo o de Sloth, no se toca.
     assert.throws(() => instalar({ paquete, app: a.app, tusCards, cards: ya, sloth: '0.3.50', base: a.base, deSloth: a.deSloth, origen: { publicacion: 'otra', llave: 'z.estilo' } }), /Ya tienes un estilo/)

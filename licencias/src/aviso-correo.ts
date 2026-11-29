@@ -21,6 +21,17 @@ export const AVISOS: Record<string, { asunto: string; parrafos: string[] }> = {
       'Léelos en sloth.vancci.org/terminos y sloth.vancci.org/privacidad. Si tienes dudas, responde a este correo.',
       'Gracias por apoyar a Sloth.'
     ]
+  },
+  // Los estilos de la comunidad solo están en tu computadora mientras apoyas (ADR 0030).
+  'terminos-2026-11-28': {
+    asunto: 'Cambia cómo funcionan los estilos de la comunidad en Sloth',
+    parrafos: [
+      'Hola:',
+      'Actualizamos los términos y condiciones de Sloth en lo que toca a los estilos de la comunidad, los que instalas desde su tienda. Los usas dentro de Sloth mientras tu apoyo esté activo, y no se pueden copiar, compartir, vender ni usar fuera de Sloth. Cuando tu apoyo termina, Sloth los quita de tu computadora, y vuelven solos si apoyas otra vez. Los videos que hiciste con ellos son tuyos y se quedan.',
+      'Tu precio y tus demás beneficios no cambian. Los cambios aplican desde el 28 de diciembre de 2026. Si no estás de acuerdo, puedes cancelar tu apoyo sin penalización desde Sloth (Opciones, Apoyo, «Cancelar apoyo») y te devolvemos la parte no usada de lo que pagaste.',
+      'Léelos en sloth.vancci.org/terminos. Si tienes dudas, responde a este correo.',
+      'Gracias por apoyar a Sloth.'
+    ]
   }
 }
 

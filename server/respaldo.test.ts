@@ -141,6 +141,23 @@ test('una card tuya que usa la skill de un estilo de Sloth viaja sin la skill, y
   }
 })
 
+test('de un estilo instalado de la comunidad viaja solo su card: su skill se baja de la tienda donde se apoya', async () => {
+  const a = sloth('PORTATIL')
+  const b = sloth('ESCRITORIO')
+  try {
+    a.poner('data/tus-cards.json', JSON.stringify([{ id: 'de-tienda', title: 'De la tienda', skill: 'de-tienda', origen: { publicacion: 'abc', llave: 'x.estilo', sloth: '0.4.1' } }]))
+    a.poner('skills/de-tienda/SKILL.md', '# De la tienda\n')
+    const { paquete, manifiesto } = await armar(a.fuentes())
+    assert.deepEqual(manifiesto.archivos.map((x) => x.ruta), ['tus-cards.json'])
+    assert.deepEqual((await traer(paquete, b.destino)).estilos, ['De la tienda'])
+    assert.equal(b.cards().some((c) => c.id === 'de-tienda'), true)
+    assert.ok(!existsSync(join(b.app, 'skills', 'de-tienda')))
+  } finally {
+    a.fin()
+    b.fin()
+  }
+})
+
 test('si no cabe, van menos chats (los más nuevos) y, si aún no, los estilos sin lo personal', async () => {
   const a = portatil()
   try {

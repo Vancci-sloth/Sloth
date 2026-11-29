@@ -1,5 +1,5 @@
 import { entornoPerfilClaude } from './perfiles-agentes.ts'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { extname } from 'node:path'
 import { query, type AgentDefinition, type McpServerStatus, type ModelInfo, type Options, type Query, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { AgentEvent, Model, Tokens } from '../shared/types.ts'
@@ -15,6 +15,7 @@ import { conConsejo, otraApi } from './otra-api.ts'
 import { llaveGuardada } from './acceso.ts'
 import { conSobreTi } from './sobre-ti.ts'
 import { proveedorDe } from '../shared/providers.ts'
+import { conSkill, porSuNombre, rutaSkill } from './skills.ts'
 
 /** Las herramientas que lanzan un subagente. */
 const AGENTE = 'Agent|Task'
@@ -118,6 +119,13 @@ export const SOLO_LEER = {
   settingSources: [],
   agents: {}
 } satisfies Partial<Options>
+
+/**
+ * El mensaje con su skill: `/<skill>` si Claude la encuentra por su nombre y, si no (la de un estilo de la comunidad, que
+ * no se enlaza en ~/.claude/skills: ADR 0030), por su ruta, como con Codex.
+ */
+const conLaSkill = (text: string, skill?: SkillRef) =>
+  !skill ? text : porSuNombre(skill.name) || !existsSync(rutaSkill(skill)) ? `/${skill.name} ${text}` : conSkill(text, skill)
 
 /**
  * Claude con el Agent SDK, como lo usa T3 Code: el mismo Claude Code, con tus skills, tu CLAUDE.md y sin pedir
@@ -264,7 +272,7 @@ export function startClaude(opts: AgentOptions): AgentRun {
   return {
     send(text: string, skill?: SkillRef, images: string[] = []) {
       state.idle = false
-      const mandar = () => push(skill ? `/${skill.name} ${text}` : text, images)
+      const mandar = () => push(conLaSkill(text, skill), images)
       if (!otra?.antes) return mandar()
       const esta = (previa = {
         cola: [mandar],

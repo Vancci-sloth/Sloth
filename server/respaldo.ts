@@ -6,6 +6,7 @@
  * Qué entra en la copia (`juntar`):
  * - Tus estilos: sus cards (`data/tus-cards.json`) y sus skills enteras, con lo que juntaste al usarlos (huellas, banco,
  *   poses), sin lo que se rehace (`node_modules`, `out`) ni programas, como al compartirlos (`archivosDe`, estilos.ts).
+ *   De los instalados de la comunidad va solo su card: su skill se baja de la tienda donde se apoya (`server/estilos-apoyo.ts`).
  * - Tus chats (`data/sessions`), del más nuevo al más viejo, los que quepan.
  * - «Sobre ti» y las marcas de tus canales (`marca.json` y `marcas/` de la carpeta de trabajo de cada estilo).
  * No entran los videos ni sus carpetas (pesan GB), los modelos 3D, ni nada con lo que se entra a algo: las cuentas de los
@@ -39,6 +40,7 @@ import { type EstadoRespaldo, PESO_RESPALDO, type RespaldoNube, type ResumenResp
 import type { Card, SessionMeta } from '../shared/types.ts'
 import { VENTA } from '../shared/venta.ts'
 import { guardar } from './disco.ts'
+import { deLaComunidad } from './estilos-apoyo.ts'
 import { archivosDe, PERSONALES } from './estilos.ts'
 import { cuerpo, json as enviar } from './http.ts'
 import { COBRO } from './licencia.ts'
@@ -133,9 +135,11 @@ function juntar(f: Fuentes, fuera: string[] = []): { fijas: Entrada[]; chats: En
     fijas.push({ ruta: 'tus-cards.json', datos, bytes: datos.length, mtime: 0 })
   }
   const deSloth = new Set(f.cards.filter((c) => !c.tuya).map((c) => c.skill ?? c.id))
+  // La de un estilo de la comunidad no viaja: solo está donde se apoya, y allá se baja de la tienda (`server/estilos-apoyo.ts`).
+  const deLaTienda = new Set(tuyas.filter(deLaComunidad).map((c) => c.skill ?? c.id))
   for (const skill of new Set(tuyas.map((c) => c.skill ?? c.id))) {
     const carpeta = join(f.app, 'skills', skill)
-    if (deSloth.has(skill) || !ID.test(skill) || !existsSync(join(carpeta, 'SKILL.md'))) continue
+    if (deSloth.has(skill) || deLaTienda.has(skill) || !ID.test(skill) || !existsSync(join(carpeta, 'SKILL.md'))) continue
     for (const r of archivosDe(carpeta, fuera)) poner(entrada(`skills/${skill}/${r}`, join(carpeta, ...r.split('/'))))
   }
 
@@ -284,7 +288,9 @@ export async function traer(paquete: Buffer, d: Destino): Promise<Traido> {
     const skill = c?.skill ?? c?.id
     if (typeof c?.id !== 'string' || !ID.test(c.id) || typeof skill !== 'string' || !ID.test(skill) || typeof c.title !== 'string') continue
     if (aqui.some((x) => x.id === c.id) || nuevas.some((x) => x.id === c.id)) continue
-    const suyos = [...archivos].filter(([r]) => r.startsWith(`skills/${skill}/`))
+    // De uno de la comunidad llega solo su card (la copia de antes traía su skill): la skill se baja de la tienda si aquí se apoya.
+    const deLaTienda = !!c.origen?.publicacion
+    const suyos = deLaTienda ? [] : [...archivos].filter(([r]) => r.startsWith(`skills/${skill}/`))
     const destino = join(skills, skill)
     if (suyos.length) {
       // Una skill con ese nombre que aquí ya es de otra cosa no se pisa; la de un estilo que llegó antes en esta copia, sí vale.
@@ -304,7 +310,7 @@ export async function traer(paquete: Buffer, d: Destino): Promise<Traido> {
           throw new RespaldoMalo(`No se pudo traer el estilo «${c.title}»: ${error instanceof Error ? error.message : error}`)
         }
       }
-    } else if (!existsSync(destino)) continue
+    } else if (!existsSync(destino) && !deLaTienda) continue
     // La carpeta de la otra computadora no viaja: trabaja donde todos los tuyos.
     const { cwd, tuya: _, ...card } = c as Partial<Card> & { tuya?: boolean }
     nuevas.push({ ...card, ...(cwd?.includes('{app}') ? { cwd } : {}) })

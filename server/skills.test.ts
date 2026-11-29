@@ -90,3 +90,26 @@ test('las marcas de una card: la de siempre (marca.json) y una por canal en marc
   assert.deepEqual(marcasDe(cwd), { base: '@tech', otras: ['Autos', 'Cocina'] })
   rmSync(cwd, { recursive: true })
 })
+
+test('un estilo de la tienda no se enlaza donde lo buscan Claude y Codex, y se le quita el enlace que ya tenía', (t) => {
+  t.after(() => rmSync(casa, { recursive: true, force: true }))
+  const app = join(casa, 'app-tienda')
+  for (const s of ['de-tienda', 'mio']) {
+    mkdirSync(join(app, 'skills', s), { recursive: true })
+    writeFileSync(join(app, 'skills', s, 'SKILL.md'), `# ${s}`)
+  }
+  const claude = join(casa, '.claude', 'skills')
+  const codex = join(casa, '.codex-tienda')
+  // Lo que dejó una versión de antes, que sí lo enlazaba.
+  enlazarSkills(app)
+  enlazarSkillsCodex(app, [codex])
+  assert.ok(existsSync(join(claude, 'de-tienda', 'SKILL.md')) && existsSync(join(codex, 'skills', 'de-tienda', 'SKILL.md')))
+
+  mkdirSync(join(app, 'data'), { recursive: true })
+  writeFileSync(join(app, 'data', 'tus-cards.json'), JSON.stringify([{ id: 'de-tienda', skill: 'de-tienda', origen: { publicacion: 'abc', sloth: '0.5.0' } }, { id: 'mio', origen: { sloth: '0.5.0' } }]))
+  enlazarSkills(app)
+  enlazarSkillsCodex(app, [codex])
+  assert.ok(!existsSync(join(claude, 'de-tienda')) && !existsSync(join(codex, 'skills', 'de-tienda')))
+  assert.ok(existsSync(join(claude, 'mio', 'SKILL.md')) && existsSync(join(codex, 'skills', 'mio', 'SKILL.md')))
+  assert.ok(existsSync(join(app, 'skills', 'de-tienda', 'SKILL.md')), 'la skill se queda en la app')
+})

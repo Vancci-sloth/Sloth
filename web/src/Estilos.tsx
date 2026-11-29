@@ -370,7 +370,8 @@ export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): vo
       onCerrar={onCerrar}
       acciones={
         <>
-          {archivo.ruta ? (
+          {/* Uno instalado de la comunidad no sale como archivo: es de quien apoya (`server/estilos-apoyo.ts`). */}
+          {card.origen?.publicacion ? null : archivo.ruta ? (
             <button className="ghost compartir-archivo" onClick={() => void abrirRuta(archivo.ruta!).catch(() => {})} title={archivo.ruta}>
               Guardado en Descargas · Ver
             </button>

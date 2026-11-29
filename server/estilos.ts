@@ -9,6 +9,7 @@ import type { Card, GuiaEstilo, OrigenEstilo } from '../shared/types.ts'
 import { VENTA } from '../shared/venta.ts'
 import { guardar } from './disco.ts'
 import { bytes, json as enviar } from './http.ts'
+import { deLaComunidad } from './estilos-apoyo.ts'
 import { comprobar } from './estilos-requisitos.ts'
 import { huella, nombreCopia } from './originales.ts'
 
@@ -27,7 +28,8 @@ import { huella, nombreCopia } from './originales.ts'
  *   que nombra. Si al instalar alguno ya no es igual, Sloth ofrece adaptarlo a tu versión con «Nuevo estilo».
  * - Su guía de uso (`guia` de su card, `shared/guia.ts`), si la tiene; la de su publicación en la comunidad manda.
  * Instalar escribe solo en `<app>/skills/<id>` y en `data/tus-cards.json`. Lo de antes, al actualizar, va a
- * `data/skills-tuyas` como al borrar un estilo.
+ * `data/skills-tuyas` como al borrar un estilo, menos el de la comunidad: ese solo está aquí mientras se apoya, no deja
+ * copia y no sale como archivo (`server/estilos-apoyo.ts`).
  */
 
 export const FORMATO = 1
@@ -302,6 +304,8 @@ export function instalar(o: {
 
   // Se escribe aparte y entra de una vez: un estilo a medias no se ve nunca.
   const nuevo = join(skills, `.instalando-${m.id}`)
+  // El de la comunidad no deja copia: solo está aquí mientras se apoya (`server/estilos-apoyo.ts`).
+  const viejo = join(skills, `.viejo-${m.id}`)
   rmSync(nuevo, { recursive: true, force: true })
   try {
     for (const [ruta, datos] of archivos) {
@@ -310,13 +314,23 @@ export function instalar(o: {
       writeFileSync(a, datos)
     }
     if (mismo && existsSync(destino)) {
-      const copia = join(o.app, 'data', 'skills-tuyas', nombreCopia(`antes de actualizar ${m.id}`))
-      mkdirSync(copia, { recursive: true })
-      renameSync(destino, join(copia, m.id))
+      if (o.origen?.publicacion) {
+        rmSync(viejo, { recursive: true, force: true })
+        renameSync(destino, viejo)
+      } else {
+        const copia = join(o.app, 'data', 'skills-tuyas', nombreCopia(`antes de actualizar ${m.id}`))
+        mkdirSync(copia, { recursive: true })
+        renameSync(destino, join(copia, m.id))
+      }
     }
     renameSync(nuevo, destino)
+    try {
+      rmSync(viejo, { recursive: true, force: true })
+    } catch { /* Lo que quede lo borra `borrarSkill`. */ }
   } catch (error) {
     rmSync(nuevo, { recursive: true, force: true })
+    // Si el nuevo no entró, se queda el de antes.
+    if (existsSync(viejo) && !existsSync(destino)) renameSync(viejo, destino)
     if (error instanceof EstiloMalo) throw error
     throw new EstiloMalo(`No se pudo instalar: ${error instanceof Error ? error.message : error}. Si algo tiene abierto un archivo del estilo, ciérralo y vuelve a intentarlo.`)
   }
@@ -371,6 +385,8 @@ export function estilos(app: string, cards: () => Card[]) {
       }
       const archivo = /^\/api\/estilos\/([\w-]+)\/archivo$/.exec(ruta)
       if (archivo && metodo === 'POST') {
+        const card = cards().find((c) => c.id === archivo[1])
+        if (card && deLaComunidad(card)) throw new EstiloMalo(`«${card.title}» es de la comunidad: no sale como archivo. Quien lo quiera lo instala desde la tienda, apoyando a Sloth.`)
         const { paquete, manifiesto } = empaquetarCard(archivo[1])
         const carpeta = join(homedir(), 'Downloads')
         mkdirSync(carpeta, { recursive: true })

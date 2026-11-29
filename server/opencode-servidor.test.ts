@@ -66,7 +66,7 @@ const modulos: Record<string, string> = {
   './navegador-agente.ts': 'export const navegadorAgente = () => ({playwright:{command:"node",args:[]}})',
   './voz/index.ts': 'export const mcpVoz = () => ({})',
   './flow/index.ts': 'export const mcpFlow = () => ({})',
-  './skills.ts': 'export const SKILLS = "skills"'
+  './skills.ts': 'export const SKILLS = "skills"; export const rutaSkill = (s) => s.path ?? "skills/" + s.name + "/SKILL.md"'
 }
 registerHooks({ resolve(specifier, context, next) {
   if (/\/(?:opencode|cuenta-opencode)\.ts(?:\?|$)/.test(context.parentURL ?? '') && modulos[specifier]) {

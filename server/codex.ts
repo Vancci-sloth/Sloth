@@ -13,7 +13,7 @@ import { mcpVoz } from './voz/index.ts'
 import { mcpFlow } from './flow/index.ts'
 import { mcpMeta } from './meta/index.ts'
 import { costoCodex } from './precios.ts'
-import { SKILLS } from './skills.ts'
+import { rutaSkill, SKILLS } from './skills.ts'
 
 /** Codex conserva los hilos en su almacén; Sloth conserva su id y traduce el protocolo al mismo AgentEvent de Claude. */
 export function startCodex(opts: AgentOptions, connect: Conectar = (notify, exit, config, llave) => new CodexRpc(notify, exit, config, llave, opts.configCodex), precio = costoCodex): AgentRun {
@@ -222,7 +222,7 @@ export function startCodex(opts: AgentOptions, connect: Conectar = (notify, exit
     const r = await rpc.request<{ thread: { id: string } }>(opts.resume ? 'thread/resume' : 'thread/start', {
       ...(opts.resume ? { threadId: opts.resume } : {}), model: modelo, modelProvider: llave?.proveedor ?? 'openai', cwd: opts.cwd,
       approvalPolicy: 'never', sandbox: 'danger-full-access',
-      developerInstructions: conSobreTi(`${OPCIONES}\nLa interfaz y tus respuestas van en español. Haz las preguntas en mensajes normales, sin herramientas de preguntas interactivas. Las skills de Sloth están en ${SKILLS}. La skill invocada es siempre la de esa carpeta: si ves otra con el mismo nombre (en ${join(homedir(), '.codex', 'skills')} u otra), es una copia vieja y no se usa. Respeta la skill invocada y lee sus referencias cuando hagan falta.
+      developerInstructions: conSobreTi(`${OPCIONES}\nLa interfaz y tus respuestas van en español. Haz las preguntas en mensajes normales, sin herramientas de preguntas interactivas. Las skills de Sloth están en ${SKILLS}. La skill invocada es siempre la de la ruta que da el mensaje (la de un estilo de la comunidad está fuera de esa carpeta): si ves otra con el mismo nombre (en ${join(homedir(), '.codex', 'skills')} u otra), es una copia vieja y no se usa. Respeta la skill invocada y lee sus referencias cuando hagan falta.
 ${UN_VIDEO_POR_HILO}
 ${USA_EL_NAVEGADOR}`)
     })
@@ -244,7 +244,7 @@ ${USA_EL_NAVEGADOR}`)
    * ese nombre (en ~/.codex/skills), si hay. Así, en octubre de 2026, un El Diff siguió una copia vieja de la skill.
    */
   function input(text: string, images: string[], skill?: SkillRef) {
-    const path = skill?.path ?? (skill && join(SKILLS, skill.name, 'SKILL.md'))
+    const path = skill && rutaSkill(skill)
     if (path && !existsSync(path)) throw new Error(`No se encontró la skill ${skill!.name}.`)
     return [
       ...images.map((path) => ({ type: 'localImage', path })),
