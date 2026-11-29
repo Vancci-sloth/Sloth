@@ -4,6 +4,7 @@ import { Icono, type NombreIcono } from './Iconos'
 import { coincide, type Cuenta, explicar, fechaCorta, hace, num, planCorto, planLargo, segundos, sinAcentos, STATUS } from './admin-formato'
 import { DictadoAdmin } from './DictadoAdmin'
 import { FondoAdmin } from './FondoAdmin'
+import { NubeAdmin } from './NubeAdmin'
 import { RifaAdmin } from './RifaAdmin'
 
 export { fecha, num } from './admin-formato'
@@ -17,8 +18,9 @@ import './Admin.css'
  * vuelve a leer de fondo: el cobro tarda unos segundos en preguntar a cada llave. Arriba, el buscador (ya enfocado; «/»
  * vuelve a él) y las cifras que importan en una fila; debajo, pestañas en vez de una página larga: Usuarios, Llamadas,
  * Rifa (`RifaAdmin.tsx`), Fondo (`FondoAdmin.tsx`: el reparto del fondo de la comunidad), Dictado (`DictadoAdmin.tsx`:
- * cuánto se usa Deepgram), Créditos mensuales, Llaves y lo que responde Voices Cloning tal cual (`#/admin/<pestaña>`).
- * Rifa, Fondo y Dictado leen lo suyo: se ven aunque Voices Cloning no conteste.
+ * cuánto se usa Deepgram), Nube (`NubeAdmin.tsx`: cómo va Cloudflare y cuánto sale al mes), Créditos mensuales, Llaves y
+ * lo que responde Voices Cloning tal cual (`#/admin/<pestaña>`). Rifa, Fondo, Dictado y Nube leen lo suyo: se ven aunque
+ * Voices Cloning no conteste.
  *
  * Con el teclado: escribir filtra, ↑↓ eligen la fila, Enter abre su ficha con el cursor en «créditos»; ahí Enter suma
  * (un número negativo quita) y Esc vuelve al buscador. Cada cambio de créditos o de estado se deshace: en el aviso que
@@ -135,13 +137,14 @@ const PESTANAS = [
   { id: 'rifa', nombre: 'Rifa', icono: 'boleto' },
   { id: 'fondo', nombre: 'Fondo', icono: 'corona' },
   { id: 'dictado', nombre: 'Dictado', icono: 'microfono' },
+  { id: 'nube', nombre: 'Nube', icono: 'globo' },
   { id: 'mensuales', nombre: 'Créditos mensuales', icono: 'calendario' },
   { id: 'llaves', nombre: 'Llaves', icono: 'escudo' },
   { id: 'tal-cual', nombre: 'Tal cual', icono: 'hilo' }
 ] as const satisfies readonly { id: string; nombre: string; icono: NombreIcono }[]
 export type PestanaAdmin = (typeof PESTANAS)[number]['id']
 /** Las pestañas que leen lo suyo, sin el panel de Voices Cloning. */
-const PROPIAS = new Set<PestanaAdmin>(['rifa', 'fondo', 'dictado'])
+const PROPIAS = new Set<PestanaAdmin>(['rifa', 'fondo', 'dictado', 'nube'])
 export const esPestanaAdmin = (x: string | undefined): x is PestanaAdmin => PESTANAS.some((p) => p.id === x)
 
 // ── Lo leído, en memoria: volver a la sección la pinta en el primer cuadro ─────────────────────────────────────────
@@ -391,6 +394,7 @@ export const Admin = memo(function Admin({ activa, pestana = 'usuarios', onPesta
             {pestanaActual.id === 'rifa' && <RifaAdmin />}
             {pestanaActual.id === 'fondo' && <FondoAdmin />}
             {pestanaActual.id === 'dictado' && <DictadoAdmin activa={activa} />}
+            {pestanaActual.id === 'nube' && <NubeAdmin />}
             {panel && (
               <>
                 {pestanaActual.id === 'usuarios' && (

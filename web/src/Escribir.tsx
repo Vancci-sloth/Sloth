@@ -281,10 +281,10 @@ export function Escribir(props: {
       {(adjuntos.length > 0 || subiendo.length > 0) && (
         <div className="esc-fotos">
           {adjuntos.map((a) => (
-            <div key={a.llave} className={`esc-miniatura${a.tipo === 'video' ? ' video' : a.tipo === 'estilo' ? ' estilo' : ''}`} title={a.tipo === 'estilo' ? 'El estilo que se instala' : undefined}>
-              {a.tipo === 'estilo' ? (
+            <div key={a.llave} className={`esc-miniatura${a.tipo === 'video' ? ' video' : a.tipo === 'estilo' || a.tipo === 'modelo' ? ' estilo' : ''}`} title={a.tipo === 'estilo' ? 'El estilo que se instala' : a.tipo === 'modelo' ? 'El modelo 3D que se instala' : undefined}>
+              {a.tipo === 'estilo' || a.tipo === 'modelo' ? (
                 <span className="esc-estilo">
-                  <Icono de="claqueta" />
+                  <Icono de={a.tipo === 'modelo' ? 'cubo' : 'claqueta'} />
                   {a.nombre}
                 </span>
               ) : a.tipo === 'imagen' ? (

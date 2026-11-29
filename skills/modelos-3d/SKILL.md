@@ -39,6 +39,11 @@ La regresión de esta CLI (`scripts/modelos.test.py`) corre desde la raíz con
 `node --import tsx --test server/modelos3d-script.test.ts`, también en `npm test` y en CI; necesita Python en el PATH.
 `comprobar-skills` solo comprueba la sintaxis de los `.py`, no ejecuta sus pruebas.
 
+**Los de la comunidad.** `buscar`, `lista` y `usar` también dan los que el usuario instaló de la comunidad («de la
+comunidad (lo compartió …)»): no están en esta carpeta, se los pide a Sloth, y se usan igual. No son suyos: si uno casi
+sirve, cámbialo solo en el proyecto (`guardar` no lo deja en la biblioteca, ni mejorado), y si dice que se cerró al
+acabarse el apoyo, usa otro o haz uno nuevo.
+
 ## 3. Mejorar uno que casi sirve
 
 Si uno se parece (falta un color, otra forma de abrirse, una pieza más), mejora ese en vez de hacer otro: lo nuevo es

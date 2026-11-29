@@ -16,7 +16,8 @@ import { Aviso, Boton } from '../ui'
 import { SECCIONES } from './Comunidad'
 
 export function Escribir({ route, navigation }: NativeStackScreenProps<Rutas, 'Escribir'>) {
-  const [seccion, setSeccion] = useState<CategoriaComunidad>(route.params.seccion === 'anuncios' ? 'general' : route.params.seccion)
+  // Estilos y Modelos 3D se comparten desde la computadora, con su paquete: aquí se escribe en General.
+  const [seccion, setSeccion] = useState<CategoriaComunidad>(['anuncios', 'estilos', 'modelos'].includes(route.params.seccion) ? 'general' : route.params.seccion)
   const [titulo, setTitulo] = useState('')
   const [texto, setTexto] = useState('')
   const [fotos, setFotos] = useState<AdjuntoComunidad[]>([])
@@ -56,7 +57,7 @@ export function Escribir({ route, navigation }: NativeStackScreenProps<Rutas, 'E
   return (
     <KeyboardAvoidingView style={s.raiz} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
       <ScrollView contentContainerStyle={s.contenido} keyboardShouldPersistTaps="handled">
-        <Elegir etiqueta="Sección" valor={seccion} opciones={SECCIONES.filter((x) => x.id !== 'anuncios' && x.id !== 'estilos').map((x) => ({ id: x.id, texto: x.nombre }))} onCambio={(v) => setSeccion(v as CategoriaComunidad)} />
+        <Elegir etiqueta="Sección" valor={seccion} opciones={SECCIONES.filter((x) => x.id !== 'anuncios' && x.id !== 'estilos' && x.id !== 'modelos').map((x) => ({ id: x.id, texto: x.nombre }))} onCambio={(v) => setSeccion(v as CategoriaComunidad)} />
         <TextInput style={s.titulo} value={titulo} onChangeText={setTitulo} placeholder="Título" placeholderTextColor={c.muted} maxLength={140} />
         <TextInput style={s.texto} value={texto} onChangeText={setTexto} placeholder="Cuéntalo aquí…" placeholderTextColor={c.muted} multiline />
         {fotos.length > 0 && (

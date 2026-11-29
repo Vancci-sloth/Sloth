@@ -805,10 +805,108 @@ export interface Modelo3D {
   vuelta?: string
   /** Su visor 3D (`visor/`, `modelos.py visor`), si ya está armado con él: la ficha lo gira de verdad. */
   visor?: string
-  /** De dónde sale: un video (lo hizo una skill), lo creó el usuario en «Nuevo modelo», o lo trajo de un archivo .glb. */
-  procedencia?: 'video' | 'creado' | 'importado'
+  /**
+   * De dónde sale: un video (lo hizo una skill), lo creó el usuario en «Nuevo modelo», lo trajo de un archivo .glb, o lo
+   * instaló de la comunidad (`server/modelos3d-comunidad.ts`: vive en la memoria de Sloth mientras apoya).
+   */
+  procedencia?: 'video' | 'creado' | 'importado' | 'comunidad'
   /** Si el usuario movió piezas a mano en el visor (`server/modelos3d-ediciones.ts`). */
   editado?: boolean
+  /** El de la comunidad: su publicación y quién lo compartió. */
+  comunidad?: { publicacion: string; autor: Autor }
+}
+
+/**
+ * Lo que la comunidad ve de un modelo 3D compartido sin bajar su paquete, que es de quien apoya: su ficha (la de su
+ * `modelo.json`, sin lo de la computadora de su autor). Va en el adjunto `modelo` de su publicación. `vuelta`: si el video
+ * de la publicación es su vuelta entera (si no, es el vaivén de su cámara).
+ */
+export interface Ficha3DComunidad {
+  id: string
+  resumen?: string
+  categoria?: string
+  descripcion: string
+  hace: string[]
+  etiquetas: string[]
+  exporta: string[]
+  /** Los modelos que usa (vienen en su paquete, o son de la plantilla de toda Sloth). */
+  usa?: string[]
+  vuelta?: boolean
+}
+
+/** Un modelo de la sección Modelos 3D de la comunidad, como lo ve esta computadora (`GET /api/modelos3d/comunidad`). */
+export interface Modelo3DComunidad extends Modelo3D {
+  comunidad: { publicacion: string; autor: Autor }
+  /** Ya está en tu biblioteca (en la memoria de Sloth, mientras apoyas). */
+  instalado: boolean
+  /** Lo compartiste tú: ya lo tienes en tu biblioteca. */
+  suyo?: boolean
+  /** Aún no lo aprueba el creador: solo lo ven tú (si es tuyo) y él. */
+  porAprobar?: boolean
+}
+
+/** Lo que se usa de Cloudflare, de su analítica (`server/nube-costos.ts`). Hoy es el día UTC, como los topes del plan gratis. */
+export interface UsoNube {
+  peticiones?: { hoy: number; mes: number; porDia: { dia: string; n: number }[]; porWorker: { nombre: string; mes: number }[] }
+  d1?: { leidasHoy: number; escritasHoy: number; leidasMes: number; escritasMes: number; bytes: number }
+  r2?: { bytes: number; objetos: number; claseA: number; claseB: number; porBucket: { nombre: string; bytes: number; objetos: number }[] }
+}
+
+/** Un medidor del panel: lo usado frente a su tope (o a lo que se incluye gratis), en su periodo. */
+export interface MedidorNube {
+  nombre: string
+  usado: number
+  tope: number
+  unidad: 'peticiones' | 'filas' | 'bytes' | 'operaciones'
+  periodo: 'hoy' | 'mes' | 'total'
+  /** Qué pasa al llegar al tope: en el plan gratis, se cae; si no, se cobra lo que pase. */
+  alPasar: 'se cae' | 'se cobra'
+}
+
+/** Lo que cuesta un concepto este mes, y al cierre del mes al ritmo de hoy. En dólares. */
+export interface CostoNube {
+  concepto: string
+  mes: number
+  alCierre: number
+}
+
+/** `GET /api/admin/nube`: el panel de Cloudflare en Administrador → Nube. */
+export interface NubeAdmin {
+  configurado: boolean
+  plan: 'gratis' | 'pago'
+  cuenta?: string
+  uso?: UsoNube
+  medidores?: MedidorNube[]
+  costos?: CostoNube[]
+  /** La suma de `costos`. */
+  mes?: number
+  alCierre?: number
+  almacen?: AlmacenR2
+  /** Lo que no se pudo leer, por parte. */
+  errores?: string[]
+  leido?: string
+}
+
+/** Qué ocupa el almacenamiento de R2 del cobro, por tipo (`licencias/src/almacen.ts`). */
+export interface AlmacenR2 {
+  grupos: { nombre: string; objetos: number; bytes: number }[]
+  objetos: number
+  bytes: number
+  /** Cuándo se contó (se cuenta a lo más cada 6 horas). */
+  cuando: string
+  /** `false` si había más archivos de los que se cuentan de una vez. */
+  completo: boolean
+}
+
+/**
+ * `GET /api/modelos3d/comunidad`: los modelos de la comunidad. `apoya`: si esta computadora los puede usar (los que
+ * instaló se cierran al acabarse el apoyo y vuelven al apoyar). `cerrados`: cuántos instalaste que están cerrados.
+ */
+export interface Comunidad3D {
+  apoya: boolean
+  modelos: Modelo3DComunidad[]
+  cerrados: number
+  error?: string
 }
 
 /**
@@ -1292,8 +1390,11 @@ export interface Hueco {
   opciones: string[]
 }
 
-/** Las secciones de la comunidad (`licencias/src/comunidad.ts`). En Anuncios solo publica el creador. */
-export type CategoriaComunidad = 'general' | 'hice' | 'ayuda' | 'mejoras' | 'estilos' | 'anuncios'
+/**
+ * Las secciones de la comunidad (`licencias/src/comunidad.ts`). En Anuncios solo publica el creador. En Estilos va un
+ * estilo empaquetado y en Modelos 3D, un modelo: los dos esperan a que el creador los apruebe.
+ */
+export type CategoriaComunidad = 'general' | 'hice' | 'ayuda' | 'mejoras' | 'estilos' | 'modelos' | 'anuncios'
 /** Cómo se ordena el feed: por actividad, lo último publicado o, solo el creador, lo que no ha contestado. */
 export type OrdenComunidad = 'actividad' | 'recientes' | 'sin-contestar'
 
@@ -1313,12 +1414,17 @@ export interface Autor {
 
 /** Una imagen o un video de una publicación. `llave` es su nombre en la comunidad y `url`, de donde se carga. */
 export interface AdjuntoComunidad {
-  /** `estilo`: un estilo tuyo empaquetado (`server/estilos.ts`), solo en la sección Estilos. */
-  tipo: 'imagen' | 'video' | 'estilo'
+  /**
+   * `estilo`: un estilo tuyo empaquetado (`server/estilos.ts`), solo en la sección Estilos. `modelo`: un modelo 3D de tu
+   * biblioteca empaquetado (`server/modelos3d-comunidad.ts`), solo en Modelos 3D.
+   */
+  tipo: 'imagen' | 'video' | 'estilo' | 'modelo'
   llave: string
   url: string
-  /** El nombre del estilo. */
+  /** El nombre del estilo o del modelo. */
   nombre?: string
+  /** Del modelo: su ficha, que se ve sin bajar su paquete. */
+  modelo?: Ficha3DComunidad
   /** El estilo de la comunidad del que salió este (su publicación): así cuenta como su variante (`licencias/src/tienda.ts`). */
   de?: string
   /** Cómo se usa el estilo: en Estilos no se publica sin ella (`shared/guia.ts`). */
@@ -1361,7 +1467,7 @@ export interface PublicacionComunidad {
   comentaron: Autor[]
   /** Cuántos la reportaron. Solo lo ve el creador; con 3 o más, los demás ya no la ven hasta que la revise. */
   reportes?: number
-  /** Un estilo que aún no se aprueba: solo lo ven quien lo compartió y el creador. */
+  /** Un estilo o un modelo 3D que aún no se aprueba: solo lo ven quien lo compartió y el creador. */
   porAprobar?: true
   /**
    * Un estilo pre-aprobado por Sloth (ADR 0024): el creador le hizo la prueba, le completó lo que faltaba y le arregló sus

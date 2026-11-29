@@ -280,7 +280,7 @@ export function cobroDe(p: Precio | undefined): string {
  * invitación a apoyar, encima de todo. Mientras está abierta mira si el pago ya entró (cuando la tienda deja de decir
  * `sinApoyo`): entonces se cierra sola (`onListo`), con el estilo ya listo para instalar.
  */
-export function ApoyarParaInstalar({ nombre, estilos, onListo, onCerrar }: { nombre: string; estilos?: number; onListo(): void; onCerrar(): void }) {
+export function ApoyarParaInstalar({ nombre, estilos, modelo, onListo, onCerrar }: { nombre: string; estilos?: number; /** Es un modelo 3D de la comunidad (`Modelos3DComunidad.tsx`). */ modelo?: boolean; onListo(): void; onCerrar(): void }) {
   // Cuántos estilos hay: lo trae la tienda; desde una publicación, se pregunta.
   const [cuantos, setCuantos] = useState(estilos)
   const mirar = (alApoyar?: () => void) =>
@@ -300,7 +300,7 @@ export function ApoyarParaInstalar({ nombre, estilos, onListo, onCerrar }: { nom
         <button className="tienda-pruebas-cerrar" onClick={onCerrar} aria-label="Cerrar">
           <Icono de="cerrar" />
         </button>
-        <Cerrada para={nombre} estilos={cuantos ?? 0} onRevisar={() => void mirar(() => (void api('/api/licencia?fresco').catch(() => {}), onListo()))} />
+        <Cerrada para={nombre} estilos={cuantos ?? 0} modelo={modelo} onRevisar={() => void mirar(() => (void api('/api/licencia?fresco').catch(() => {}), onListo()))} />
       </div>
     </div>,
     document.body
@@ -315,7 +315,7 @@ export function ApoyarParaInstalar({ nombre, estilos, onListo, onCerrar }: { nom
  * apoyó con otro correo pega su clave en Opciones. Lo que se cobra lo dice el cobro (`precio`), y con la escalera va
  * también lo que más pesa: su precio se queda con él mientras siga, y si cancela y vuelve entra con el del día.
  */
-function Cerrada({ para, estilos, onRevisar }: { para: string; estilos: number; onRevisar(): void }) {
+function Cerrada({ para, estilos, modelo, onRevisar }: { para: string; estilos: number; modelo?: boolean; onRevisar(): void }) {
   const [ocupado, setOcupado] = useState(false)
   const [esperando, setEsperando] = useState(false)
   const [error, setError] = useState('')
@@ -355,15 +355,19 @@ function Cerrada({ para, estilos, onRevisar }: { para: string; estilos: number; 
   return (
     <div className="tienda-cerrada">
       <span className="tienda-cerrada-icono">
-        <Icono de="claqueta" />
+        <Icono de={modelo ? 'cubo' : 'claqueta'} />
       </span>
       <h2>Para instalar «{para}», apoya a Sloth</h2>
-      <p>
-        Instalar los estilos de la comunidad es para quienes apoyan a Sloth. Con tu apoyo instalas este{mas >= 1 ? ` y los más de ${numero(mas)} que hay` : ''}, con un clic cada uno.
-      </p>
+      {modelo ? (
+        <p>Los modelos 3D de la comunidad son para quienes apoyan a Sloth. Con tu apoyo instalas este y todos los demás, y tu agente los usa en tus videos como los tuyos.</p>
+      ) : (
+        <p>
+          Instalar los estilos de la comunidad es para quienes apoyan a Sloth. Con tu apoyo instalas este{mas >= 1 ? ` y los más de ${numero(mas)} que hay` : ''}, con un clic cada uno.
+        </p>
+      )}
       <ul>
         <li>
-          <Icono de="claqueta" /> Todos los estilos de la comunidad, y los que vayan llegando.
+          <Icono de={modelo ? 'cubo' : 'claqueta'} /> {modelo ? 'Todos los modelos 3D y los estilos de la comunidad, y los que vayan llegando.' : 'Todos los estilos de la comunidad, y los que vayan llegando.'}
         </li>
         <li>
           <Icono de="estrella" /> Lo nuevo de Sloth antes que nadie, y tu voto en lo que sale primero.
@@ -373,7 +377,7 @@ function Cerrada({ para, estilos, onRevisar }: { para: string; estilos: number; 
         </li>
       </ul>
       <button className="tienda-cerrada-boton" disabled={ocupado} onClick={() => void desbloquear()}>
-        <Icono de="candado" /> {ocupado ? 'Abriendo el pago…' : estilos > 1 ? `Desbloquea ${numero(estilos)} estilos` : 'Desbloquea los estilos'}
+        <Icono de="candado" /> {ocupado ? 'Abriendo el pago…' : modelo ? 'Desbloquea los modelos 3D' : estilos > 1 ? `Desbloquea ${numero(estilos)} estilos` : 'Desbloquea los estilos'}
       </button>
       {error && <p className="tienda-cerrada-nota tienda-cerrada-error">{error}</p>}
       {esperando ? (

@@ -1,5 +1,5 @@
 import { type CSSProperties, type DragEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { AdjuntoComunidad, Autor, AvisoComunidad, CategoriaComunidad, ComentarioComunidad, FeedComunidad, OrdenComunidad, PublicacionComunidad, RoadmapComunidad } from '../../shared/types'
+import type { AdjuntoComunidad, Autor, AvisoComunidad, CategoriaComunidad, ComentarioComunidad, Comunidad3D, FeedComunidad, Modelo3DComunidad, OrdenComunidad, PublicacionComunidad, RoadmapComunidad } from '../../shared/types'
 import { api, ErrorApi } from './api'
 import { abiertaGuardada, BORRADA, buscarAqui, conocidas, consulta as consultaDe, guardado, guardar as guardarVista, guardarAbierta, indiceListo, olvidar, olvidarTodo, palabrasDe, pedir, pedirIndice, pedirPublicacion, precargarPublicacion, precargarVista, recordar, ultimoFeed } from './comunidadDatos'
 import { Confirm } from './Confirm'
@@ -56,6 +56,8 @@ export const SECCIONES: { id: CategoriaComunidad; nombre: string; icono: NombreI
   { id: 'ayuda', nombre: 'Ayuda', icono: 'pregunta', escribe: '¿Qué no te sale? Cuéntalo y, si puedes, pega una captura.' },
   { id: 'mejoras', nombre: 'Mejoras', icono: 'flechaArriba', escribe: '¿Qué le falta a Sloth o qué debería hacer mejor?' },
   { id: 'estilos', nombre: 'Estilos', icono: 'claqueta', escribe: 'Qué hace tu estilo.' },
+  // Se publica desde «Modelos 3D», con «Compartir» en la ficha del modelo (`Modelos3DComunidad.tsx`).
+  { id: 'modelos', nombre: 'Modelos 3D', icono: 'cubo', escribe: 'Qué es tu modelo y qué puede hacer.' },
   { id: 'anuncios', nombre: 'Anuncios', icono: 'megafono', escribe: '¿Qué hay de nuevo en Sloth?' },
 ]
 const seccionDe = (id: CategoriaComunidad) => SECCIONES.find((s) => s.id === id) ?? SECCIONES[0]
@@ -320,6 +322,7 @@ export function Comunidad() {
 
   function abrirCompositor(s: CategoriaComunidad = seccion && seccion !== 'anuncios' ? seccion : 'general', titulo?: string) {
     if (s === 'estilos') return setCompartiendo(true)
+    if (s === 'modelos') return void (location.hash = '/modelos-3d')
     conNombre(() => setEscribiendo({ seccion: s, titulo, clave: Date.now() }))
   }
 
@@ -469,7 +472,7 @@ export function Comunidad() {
                 autoFocus
                 subir={subirAlCompositor}
                 soltando={arrastrando}
-                extra={<ElegirSeccion valor={escribiendo.seccion} creador={!!yo?.creador} onCambio={(s) => (s === 'estilos' ? (setEscribiendo(null), setCompartiendo(true)) : setEscribiendo((x) => x && { ...x, seccion: s }))} />}
+                extra={<ElegirSeccion valor={escribiendo.seccion} creador={!!yo?.creador} onCambio={(s) => (s === 'estilos' ? (setEscribiendo(null), setCompartiendo(true)) : s === 'modelos' ? (setEscribiendo(null), abrirCompositor('modelos')) : setEscribiendo((x) => x && { ...x, seccion: s }))} />}
                 onListo={(e) => publicar(e, escribiendo.seccion)}
                 onCancelar={() => setEscribiendo(null)}
               />
@@ -482,6 +485,16 @@ export function Comunidad() {
               <span>
                 <strong>Compartir un estilo tuyo</strong>
                 Ya va con su título, lo que hace y su último video: solo revisas y publicas.
+              </span>
+            </button>
+          ) : seccion === 'modelos' ? (
+            <button className="com-escribe com-compartir-estilo" onClick={() => abrirCompositor('modelos')}>
+              <span className="com-compartir-icono">
+                <Icono de="cubo" />
+              </span>
+              <span>
+                <strong>Compartir un modelo 3D tuyo</strong>
+                En «Modelos 3D», abre su ficha y pulsa «Compartir»: va con su foto, su vuelta y lo que puede hacer.
               </span>
             </button>
           ) : (
@@ -803,7 +816,8 @@ function Tarjeta({ p, yo, nueva, visto, onAbrir, onFoco, onMegusta }: { p: Publi
   const portada = p.adjuntos.find((a) => a.tipo === 'video') ?? p.adjuntos.find((a) => a.tipo === 'imagen')
   const imagen = portada && (portada.tipo === 'imagen' ? portada.url : portada.posterUrl)
   const estilo = p.adjuntos.find((a) => a.tipo === 'estilo')
-  const fotos = p.adjuntos.filter((a) => a.tipo !== 'estilo').length
+  const modelo = p.adjuntos.find((a) => a.tipo === 'modelo')
+  const fotos = p.adjuntos.filter((a) => a.tipo !== 'estilo' && a.tipo !== 'modelo').length
   // En el feed, la vista previa de los enlaces del texto (hasta 2, para no recargar). Van encima del botón que cubre la
   // tarjeta (CSS `.com-post .enlaces`), para que se puedan abrir sin que el clic abra el post.
   const enlacesFeed = enlacesDe(p.texto ?? '', 2)
@@ -862,6 +876,11 @@ function Tarjeta({ p, yo, nueva, visto, onAbrir, onFoco, onMegusta }: { p: Publi
           {estilo && (
             <span className="com-estilo-linea">
               <Icono de="claqueta" /> Estilo para instalar · {estilo.nombre}
+            </span>
+          )}
+          {modelo && (
+            <span className="com-estilo-linea">
+              <Icono de="cubo" /> Modelo 3D para instalar · {modelo.nombre}
             </span>
           )}
           {!!enlacesFeed.length && <TarjetasEnlaces enlaces={enlacesFeed} />}
@@ -1030,6 +1049,7 @@ function Abierta(props: {
   const video = p?.adjuntos.find((a) => a.tipo === 'video')
   const imagenes = p?.adjuntos.filter((a) => a.tipo === 'imagen') ?? []
   const estilo = p?.adjuntos.find((a) => a.tipo === 'estilo')
+  const modelo = p?.adjuntos.find((a) => a.tipo === 'modelo')
   const [revisando, setRevisando] = useState(false)
   const [preaprobando, setPreaprobando] = useState(false)
   // Lo que Sloth encontró en un estilo que se va a correr para pre-aprobarlo: se mira antes de seguir.
@@ -1155,6 +1175,7 @@ function Abierta(props: {
                 {estilo?.guia && <GuiaVista guia={estilo.guia} prueba={estilo.prueba} />}
                 {estilo?.prueba && <VerEvidencia prueba={estilo.prueba} />}
                 {estilo && <ParaInstalar p={p} nombre={estilo.nombre ?? p.titulo} suya={suya} onCambio={cambiar} />}
+                {modelo && <ModeloParaInstalar p={p} nombre={modelo.nombre ?? p.titulo} suya={suya} />}
                 {imagenes.length > 0 && (
                   <div className={`com-fotos n${Math.min(imagenes.length, 3)}`}>
                     {imagenes.map((a) => (
@@ -1167,8 +1188,8 @@ function Abierta(props: {
               </>
             )}
 
-            {/* Del creador, en Mejoras: cómo va. En Estilos: revisarlo y aprobarlo, que sin eso nadie más lo ve. */}
-            {yo.creador && (p.categoria === 'mejoras' || p.categoria === 'estilos' || !!p.reportes) && !editando && (
+            {/* Del creador, en Mejoras: cómo va. En Estilos y Modelos 3D: revisarlo y aprobarlo, que sin eso nadie más lo ve. */}
+            {yo.creador && (p.categoria === 'mejoras' || p.categoria === 'estilos' || p.categoria === 'modelos' || !!p.reportes) && !editando && (
               <div className="com-creador-barra">
                 {estilo && (
                   <button className="com-boton" disabled={revisando} title="Lo que tu Claude dijo de él al llegar: qué hace, qué le falta y por qué se aprobó o no. No lo instala" onClick={() => void revisar()}>
@@ -1185,7 +1206,8 @@ function Abierta(props: {
                     <Icono de="claqueta" /> {preaprobando ? 'Instalando…' : 'Pre-aprobar'}
                   </button>
                 )}
-                {estilo &&
+                {/* Un modelo 3D no tiene revisión automática: lo mira el creador (su código, su vuelta) y lo aprueba él. */}
+                {(estilo || modelo) &&
                   (p.porAprobar ? (
                     <button className="com-boton ok" title="Todos lo ven y lo pueden instalar" onClick={() => void delCreador({ aprobada: true })}>
                       <Icono de="palomita" /> Aprobar
@@ -1971,6 +1993,71 @@ export function ParaInstalar(props: { p: PublicacionComunidad; nombre: string; s
 }
 
 /**
+ * El modelo 3D de una publicación de Modelos 3D: instalarlo en tu biblioteca, donde vive en la memoria de Sloth mientras
+ * apoyas (`server/modelos3d-comunidad.ts`). Sin aprobar, solo lo ven quien lo compartió y el creador, que lo puede instalar
+ * para probarlo antes de aprobarlo. A quien no apoya, «Instalar» le abre la invitación a apoyar.
+ */
+function ModeloParaInstalar({ p, nombre, suya }: { p: PublicacionComunidad; nombre: string; suya: boolean }) {
+  const [esta, setEsta] = useState<{ apoya: boolean; m?: Modelo3DComunidad } | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState('')
+  const [invitar, setInvitar] = useState(false)
+  const mirar = () =>
+    api<Comunidad3D>('/api/modelos3d/comunidad').then(
+      (c) => setEsta({ apoya: c.apoya, m: c.modelos.find((m) => m.comunidad.publicacion === p.id) }),
+      () => setEsta({ apoya: true })
+    )
+  useEffect(() => void mirar(), [p.id])
+  async function instalar() {
+    if (esta && !esta.apoya) return setInvitar(true)
+    setOcupado(true)
+    setError('')
+    try {
+      const r = await api<{ saltados: { por: string }[] }>('/api/modelos3d/comunidad/instalar', { publicacion: p.id })
+      if (r.saltados[0]) setError(r.saltados[0].por)
+      await mirar()
+    } catch (e) {
+      if (e instanceof ErrorApi && e.status === 402) setInvitar(true)
+      else setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setOcupado(false)
+    }
+  }
+  const id = p.adjuntos.find((a) => a.tipo === 'modelo')?.modelo?.id
+  const tuyo = suya || !!esta?.m?.suyo
+  const como = p.porAprobar
+    ? suya
+      ? 'En revisión: solo lo ven tú y el creador de Sloth. Cuando lo apruebe, te llega un aviso a la campana.'
+      : 'Aún no lo apruebas: nadie más lo ve. Míralo en su vuelta y, si quieres probarlo, instálalo antes.'
+    : tuyo
+      ? 'Es tuyo: ya está en tu biblioteca.'
+      : esta?.m?.instalado
+        ? `Ya está en tu biblioteca: pídeselo a tu agente por su nombre, ${id ?? nombre}.`
+        : esta && !esta.apoya
+          ? 'Instalarlo es para quienes apoyan a Sloth.'
+          : 'Sale en tu biblioteca de «Modelos 3D» y tu agente lo usa en tus videos.'
+  const puede = !!esta && !tuyo && !esta.m?.instalado && (!p.porAprobar || !suya)
+  return (
+    <div className="com-instalar">
+      <span className="com-instalar-icono">
+        <Icono de="cubo" />
+      </span>
+      <div className="com-instalar-texto">
+        <strong>{nombre}</strong>
+        <span>{como}</span>
+        {error && <span className="com-instalar-error">{error}</span>}
+      </div>
+      {puede && (
+        <button className="com-boton ok" disabled={ocupado} onClick={() => void instalar()}>
+          <Icono de="descargar" /> {ocupado ? 'Instalando…' : 'Instalar'}
+        </button>
+      )}
+      {invitar && <ApoyarParaInstalar nombre={nombre} modelo onListo={() => (setInvitar(false), void mirar())} onCerrar={() => setInvitar(false)} />}
+    </div>
+  )
+}
+
+/**
  * Cómo está un estilo: le falta algo de lo que lleva todo estilo (en rojo), está en revisión (y si la comunidad aún ve su
  * versión de antes), o lo pre-aprobó Sloth.
  */
@@ -1999,8 +2086,9 @@ function fraseDe(a: AvisoComunidad) {
   if (a.tipo === 'gustaComentario') return <>A {quien} le gustó tu comentario en {sobre}</>
   if (a.tipo === 'estado') return a.texto === 'hecha' ? <>{quien} marcó hecha tu mejora {sobre}</> : <>{quien} está haciendo tu mejora {sobre}</>
   if (a.tipo === 'reporte') return <>{quien} reportó {a.comentario ? 'un comentario en ' : ''}{sobre}: {a.texto}</>
-  if (a.tipo === 'estilo') return <>{quien} compartió un estilo por aprobar: {sobre}</>
-  if (a.tipo === 'aprobado') return <>{quien} aprobó tu estilo {sobre}: ya todos lo pueden instalar</>
+  if (a.tipo === 'estilo') return a.texto === 'modelo' ? <>{quien} compartió un modelo 3D por aprobar: {sobre}</> : <>{quien} compartió un estilo por aprobar: {sobre}</>
+  if (a.tipo === 'aprobado')
+    return a.texto === 'modelo' ? <>{quien} aprobó tu modelo 3D {sobre}: ya lo puede instalar quien apoya</> : <>{quien} aprobó tu estilo {sobre}: ya todos lo pueden instalar</>
   if (a.tipo === 'preaprobado') return <>Sloth pre-aprobó tu estilo {sobre}: le hizo la prueba, lo arregló y ya lo ve toda la comunidad. Ábrelo para ver qué le cambió</>
   if (a.tipo === 'incompleto') return <span className="com-falta">A tu estilo {sobre} le falta completar su guía, su video o su prueba: mientras tanto no sale en la tienda</span>
   return <>{quien} publicó un anuncio: {sobre}</>

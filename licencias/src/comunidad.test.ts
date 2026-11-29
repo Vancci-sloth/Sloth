@@ -46,6 +46,24 @@ test('un estilo es un paquete de la comunidad, uno solo, con su nombre, y va en 
   assert.doesNotThrow(() => estiloEnSuSitio('general', adjuntosDe([imagen(1)]), ''))
 })
 
+test('un modelo 3D es un paquete de la comunidad con su ficha limpia, uno solo, y va en Modelos 3D con su foto', () => {
+  const ficha = { id: 'caja-fuerte', resumen: 'Caja fuerte que se abre', categoria: 'Objetos', descripcion: 'Una caja fuerte de acero.', hace: ['se abre'], etiquetas: ['caja', 'bóveda'], exporta: ['CajaFuerte'], vuelta: true }
+  const modelo = { tipo: 'modelo', llave: 'hhhhhhhhhhhhhhhhhhhh.modelo', nombre: 'Caja fuerte', modelo: ficha }
+  assert.deepEqual(adjuntosDe([modelo, { ...modelo, llave: 'iiiiiiiiiiiiiiiiiiii.modelo' }, imagen(1)]), [modelo, imagen(1)])
+  // Su llave tiene que ser de un modelo, y su ficha, la de un modelo: con su id de biblioteca y lo que es.
+  assert.deepEqual(adjuntosDe([{ ...modelo, llave: 'hhhhhhhhhhhhhhhhhhhh.estilo' }, { tipo: 'imagen', llave: modelo.llave }]), [])
+  assert.deepEqual(adjuntosDe([{ ...modelo, modelo: { ...ficha, id: '../x' } }, { ...modelo, modelo: { ...ficha, descripcion: '' } }, { tipo: 'modelo', llave: modelo.llave }]), [])
+  // Lo que no es de la ficha se descarta, y lo demás se recorta.
+  const [limpio] = adjuntosDe([{ ...modelo, nombre: '', modelo: { ...ficha, otro: 'x', hace: ['se abre', 7, ''], exporta: ['CajaFuerte', 'no vale;'], vuelta: 'si' } }])
+  const { vuelta: _, ...sinVuelta } = ficha
+  assert.deepEqual(limpio, { tipo: 'modelo', llave: modelo.llave, nombre: 'caja-fuerte', modelo: { ...sinVuelta, hace: ['se abre', '7'] } })
+  assert.doesNotThrow(() => estiloEnSuSitio('modelos', adjuntosDe([modelo, imagen(1)]), ''))
+  assert.throws(() => estiloEnSuSitio('modelos', adjuntosDe([imagen(1)]), 'Algo'), /se comparte un modelo/)
+  assert.throws(() => estiloEnSuSitio('modelos', adjuntosDe([modelo]), 'Algo'), /falta su foto/)
+  assert.throws(() => estiloEnSuSitio('general', adjuntosDe([modelo, imagen(1)]), 'Algo'), /sección Modelos 3D/)
+  assert.throws(() => estiloEnSuSitio('estilos', adjuntosDe([modelo, imagen(1)]), 'Algo'), /sección Modelos 3D/)
+})
+
 test('un estilo no se publica sin lo que lleva todo estilo: qué hace, su guía completa, un video entero y su prueba', () => {
   const guia = { das: 'Solo el tema del video.', entrega: 'Un vertical de 30 segundos.', ejemplo: 'Hazme un video del ciclo del agua.', herramientas: ['codigo', 'tu-voz'], agentes: ['claude'] }
   const prueba = { agente: 'claude', modelo: 'claude-opus-5-5', costo: 0.49, segundos: 222, evidencia: 'hhhhhhhhhhhhhhhhhhhh.hilo' }
