@@ -116,6 +116,7 @@ export function YoutubeOpciones() {
             <button className="boton" disabled={ocupado || conexion?.conectando} onClick={() => fichero.current?.click()}>{conexion?.cliente ? 'Cambiar JSON OAuth' : 'Importar JSON OAuth'}</button>
             {conexion?.cuenta && <button className="ghost" disabled={ocupado} onClick={desconectar}>Desconectar canal</button>}
           </div>
+          {conexion?.cuenta && <p className="small muted">Al desconectar, Sloth retira su permiso en Google y borra de esta computadora lo que leyó de tu canal, como el registro de lo que subiste. Tus videos siguen en YouTube.</p>}
           {conexion?.conectando && enlace && <a href={enlace} target="_blank" rel="noreferrer">Continuar autorización en Google</a>}
         </div>
       )}

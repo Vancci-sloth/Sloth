@@ -37,11 +37,13 @@ const PERMISOS = 'YOUTUBE_SCOPES'
 const CON_SLOTH = 'YOUTUBE_CON_SLOTH'
 /**
  * El permiso más chico que deja subir (`videos.insert`), poner la miniatura, ver si ya se procesó y programar o mover la
- * fecha (`videos.update`, que no acepta `youtube.upload` ni `youtube.readonly`). Es lo que verificó Google en la app de
- * Sloth: otro permiso de más en la app que se vende la deja «sin verificar». `youtube.readonly` solo lo pide el repo, para
- * leer YouTube Analytics en Ideas → «Tus videos», que no va en la venta.
+ * fecha (`videos.update`, que no acepta `youtube.upload` ni `youtube.readonly`). Es el único que pide la app de Google de
+ * Sloth, la que verifica Google: lo que pide tiene que ser idéntico a lo registrado en su consola, y uno de más la deja
+ * «sin verificar». `youtube.readonly` solo lo pide el repo con tu propia app, para leer YouTube Analytics en Ideas →
+ * «Tus videos», que no va en la venta.
  */
-const SCOPES = ['https://www.googleapis.com/auth/youtube.force-ssl', ...(VENTA ? [] : ['https://www.googleapis.com/auth/youtube.readonly'])].join(' ')
+const FORCE_SSL = 'https://www.googleapis.com/auth/youtube.force-ssl'
+const permisosDe = (conLaDeSloth: boolean) => [FORCE_SSL, ...(VENTA || conLaDeSloth ? [] : ['https://www.googleapis.com/auth/youtube.readonly'])].join(' ')
 const TOKEN = 'https://oauth2.googleapis.com/token'
 type Credenciales = { leer(nombre: string): string; escribir(nombre: string, valor: string | null): void }
 /** `revisado`: cuándo se confirmó con Google que el permiso sigue y se volvió a leer el nombre del canal. */
@@ -135,7 +137,9 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
   let eliminando = false
   const conectado = () => !!credenciales.leer(REFRESH)
   const conSloth = () => credenciales.leer(CON_SLOTH) === '1'
-  const puedeProgramar = () => conectado() && credenciales.leer(PERMISOS).split(' ').includes('https://www.googleapis.com/auth/youtube.force-ssl')
+  const puedeProgramar = () => conectado() && credenciales.leer(PERMISOS).split(' ').includes(FORCE_SSL)
+  /** Quien guarda algo del canal fuera de aquí (los Shorts de la cola de redes) y lo borra al perder el permiso. */
+  const olvidos: ((canal: string) => void)[] = []
   /** Lo último que dijo el cobro de la app de Sloth (`AppSloth.info`). Sin conexión, lo de antes. */
   let infoSloth: { cliente?: string; apoya?: boolean; leida: number } = { leida: 0 }
   async function mirarSloth(ya = false) {
@@ -158,7 +162,8 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
       // El cobro dice que ya no apoya: el permiso queda, y vuelve a servir al apoyar otra vez.
       if (viaSloth && res.status === 402) { infoSloth = { ...infoSloth, apoya: false }; throw new Error(j.error ?? 'Conectar YouTube con la app de Sloth es para quienes apoyan a Sloth.') }
       if (viaSloth && res.status !== 400) throw new Error(j.error && res.status < 500 ? j.error : 'No hay conexión con el cobro de Sloth, que renueva el permiso de YouTube. Reintenta en un momento.')
-      if (j.error === 'invalid_grant') { retirado = true; error = 'Google retiró el permiso o caducó. Vuelve a conectar el canal.' }
+      // Retirado en la cuenta de Google: `revisar` lo olvida aquí, con lo leído del canal, en cuanto nada lo usa.
+      if (j.error === 'invalid_grant') { retirado = true; error = 'Google retiró el permiso o caducó. Vuelve a conectar el canal.'; setTimeout(() => void revisar(), 0).unref() }
       throw new Error(error ?? (viaSloth ? 'Google no pudo autorizar el canal. Vuelve a conectarlo.' : 'Google no pudo autorizar el canal. Revisa las credenciales OAuth de escritorio y vuelve a conectarlo.'))
     }
     acceso = { token: j.access_token, hasta: Date.now() + (j.expires_in ?? 3600) * 1000 }
@@ -184,6 +189,41 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
     credenciales.escribir(CON_SLOTH, null)
     acceso = null
     if (refresh) await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', body: new URLSearchParams({ token: refresh }), signal: AbortSignal.timeout(10_000) }).catch(() => undefined)
+  }
+  /**
+   * Sin permiso (al desconectar, al cambiar el JSON de tu app o si se retiró en la cuenta de Google), Sloth retira el
+   * permiso y borra en ese momento lo que leyó de YouTube: el canal y el registro de lo subido (ids y estados), aquí y en
+   * los Shorts (`olvidos`). Las políticas de la API (III.D.2.3 y III.E.4.g) dan 7 días como máximo. Tus títulos y
+   * descripciones (`borradores`) son tuyos y se quedan.
+   */
+  async function olvidarCanal() {
+    const canal = datos.cuenta?.id
+    await revocar()
+    datos.cuenta = null
+    datos.subidas = {}
+    delete datos.revisado
+    retirado = false
+    guardarDatos()
+    if (canal) for (const olvidar of olvidos) {
+      try { olvidar(canal) } catch (e) { console.error('youtube: no pude borrar lo de los Shorts del canal:', e instanceof Error ? e.message : e) }
+    }
+  }
+  /**
+   * Vuelve a leer de YouTube los videos que Sloth subió al canal y borra el registro de los que ya no están (se borraron
+   * en YouTube Studio). Lo de otro canal, que ya no se puede leer, se borra. Las políticas (III.E.4.c) piden actualizar o
+   * borrar a los 30 días lo que se guarda de la API.
+   */
+  async function refrescarSubidas(canal: string) {
+    for (const k of Object.keys(datos.subidas)) if (!k.startsWith(`${canal}:`)) delete datos.subidas[k]
+    const conId = Object.entries(datos.subidas).filter(([k, s]) => k !== activa && s.id)
+    const vistos = new Set<string>()
+    for (let i = 0; i < conId.length; i += 50) {
+      const ids = conId.slice(i, i + 50).map(([, s]) => encodeURIComponent(s.id!)).join(',')
+      const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=id&id=${ids}`, { headers: { authorization: `Bearer ${await token()}` }, signal: AbortSignal.timeout(30_000) })
+      if (!res.ok) throw await errorYoutube(res)
+      for (const v of ((await res.json()) as { items?: { id: string }[] }).items ?? []) vistos.add(v.id)
+    }
+    for (const [k, s] of conId) if (!vistos.has(s.id!)) delete datos.subidas[k]
   }
   async function cuenta(): Promise<CuentaYoutube> {
     const res = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', { headers: { authorization: `Bearer ${await token()}` }, signal: AbortSignal.timeout(30_000) })
@@ -485,12 +525,9 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
         credenciales.escribir(SECRETO, cliente.secreto)
         // Conectado con la app de Sloth, se queda así: tu app queda lista para cuando la elijas.
         if (conSloth() && conectado()) return json(res, 200, estado())
-        await revocar()
-        datos.cuenta = null
-        acceso = null
+        await olvidarCanal()
         permiso = null
         error = undefined
-        guardarDatos()
         return json(res, 200, estado())
       }
       // `sloth`: con la app de Google de Sloth, si apoyas; si no, con la tuya.
@@ -505,7 +542,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
         permiso = { state: randomBytes(32).toString('base64url'), verifier: randomBytes(32).toString('base64url'), hasta: Date.now() + 10 * 60_000, ...(info ? { sloth: true } : {}) }
         error = undefined
         const q = new URLSearchParams({ client_id: id, redirect_uri: retorno, response_type: 'code',
-          scope: SCOPES,
+          scope: permisosDe(!!info),
           state: permiso.state, code_challenge: createHash('sha256').update(permiso.verifier).digest('base64url'), code_challenge_method: 'S256',
           access_type: 'offline', prompt: 'consent select_account'
         })
@@ -529,7 +566,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
           // seguiría usándolo. Se retira al pulsar «Desconectar canal».
           credenciales.escribir(REFRESH, j.refresh_token)
           credenciales.escribir(CON_SLOTH, p.sloth ? '1' : null)
-          credenciales.escribir(PERMISOS, j.scope ?? SCOPES)
+          credenciales.escribir(PERMISOS, j.scope ?? permisosDe(!!p.sloth))
           datos.cuenta = canal
           datos.revisado = Date.now()
           retirado = false
@@ -547,12 +584,9 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
       }
       if (url.pathname === '/api/youtube/desconectar' && post) {
         if (activa || autorizando || recomendar.ocupado()) return json(res, 409, { error: 'Espera a que termine la subida, el análisis o la conexión.' })
-        await revocar()
-        datos.cuenta = null
-        acceso = null
+        await olvidarCanal()
         permiso = null
         error = undefined
-        guardarDatos()
         return json(res, 200, estado())
       }
       if (url.pathname === '/api/youtube/subida' && (post || req.method === 'GET')) {
@@ -587,27 +621,41 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
     }
   }
   /**
-   * Cada 30 días se confirma con Google que el permiso sigue y se vuelve a leer el nombre del canal, como piden las
-   * políticas de la API de YouTube (III.E.4). Si el permiso se retiró desde la cuenta de Google, se olvida aquí también.
+   * Cada 30 días se confirma con Google que el permiso sigue, y se vuelven a leer el nombre del canal y los videos que
+   * Sloth subió (`refrescarSubidas`), como piden las políticas de la API de YouTube (III.E.4). Si el permiso se retiró
+   * desde la cuenta de Google (`retirado`, al renovarlo en cualquier momento), se olvida aquí también, con lo leído del
+   * canal (`olvidarCanal`): en cuanto nada lo usa, o en la vuelta diaria.
    */
   async function revisar() {
-    if (!conectado() || !datos.cuenta || Date.now() - (datos.revisado ?? 0) < VIGENCIA_YOUTUBE || activa || procesando || permiso || autorizando) return
+    if (!conectado() || !datos.cuenta || (!retirado && Date.now() - (datos.revisado ?? 0) < VIGENCIA_YOUTUBE) || activa || procesando || permiso || autorizando) return
     try {
       const canal = await cuenta()
-      if (canal.id === datos.cuenta?.id) datos.cuenta = canal
+      if (canal.id === datos.cuenta?.id) {
+        datos.cuenta = canal
+        await refrescarSubidas(canal.id)
+      }
       datos.revisado = Date.now()
       guardarDatos()
     } catch {
       if (!retirado || permiso || autorizando) return
-      await revocar()
-      datos.cuenta = null
-      guardarDatos()
+      await olvidarCanal()
     }
+  }
+  // Sin permiso no se guarda nada de YouTube: lo que dejó una versión anterior al desconectar se borra al abrir.
+  if (!roto && !conectado() && (datos.cuenta || Object.keys(datos.subidas).length)) {
+    datos.cuenta = null
+    datos.subidas = {}
+    delete datos.revisado
+    try { guardarDatos() } catch { /* se vuelve a intentar al abrir */ }
   }
   setTimeout(() => { void seguir(); void revisar() }, 0).unref()
   setInterval(() => { void revisar() }, 24 * 3600_000).unref()
-  /** El canal conectado y un token para leer sus números (Ideas → «Tus videos»). */
-  const lectura = { canal: () => (conectado() ? datos.cuenta?.id : undefined), cuenta: () => (conectado() ? datos.cuenta : null), token }
+  /**
+   * El canal conectado y un token para leer sus números (Ideas → «Tus videos») o subir los Shorts. `alOlvidar`: quien
+   * guarde algo del canal lo borra cuando Sloth pierde el permiso (`olvidarCanal`).
+   */
+  const lectura = { canal: () => (conectado() ? datos.cuenta?.id : undefined), cuenta: () => (conectado() ? datos.cuenta : null), token,
+    alOlvidar: (olvidar: (canal: string) => void) => { olvidos.push(olvidar) } }
   // `rutasEnCola`: los videos que esperan subirse o se suben, para no borrarlos con su hilo (`server/borrar-hilo.ts`).
   return { api, lectura, rutasEnCola: () => Object.values(datos.subidas).filter((s) => s.estado === 'cola' || s.estado === 'subiendo' || s.estado === 'preparando').flatMap((s) => (s.ruta ? [s.ruta] : [])), ocupado: () => eliminando ? 'Se están enviando videos de YouTube a la Papelera.' : activa || procesando ? 'Se está preparando una publicación de YouTube. Espera a que termine.' : recomendar.ocupado() ?? (autorizando || permiso && permiso.hasta > Date.now() ? 'Se está conectando el canal de YouTube.' : null) }
 }
