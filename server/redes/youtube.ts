@@ -15,10 +15,11 @@ import { SinSesion } from './navegador.ts'
  * nunca sube el mismo video dos veces.
  */
 
-/** El canal conectado en Opciones → YouTube. */
+/** El canal conectado en Opciones → YouTube. `alOlvidar`: avisa cuando Sloth pierde su permiso y borra lo leído de él. */
 export interface CanalYoutube {
   cuenta(): { id: string; nombre: string } | null
   token(): Promise<string>
+  alOlvidar?(olvidar: (canal: string) => void): void
 }
 
 type Subida = SubidaYoutube & { canal: string }
@@ -60,6 +61,18 @@ export function youtubeShorts(app: string, canal: CanalYoutube): ModuloRed {
     mkdirSync(dirname(archivo), { recursive: true })
     guardar(archivo, JSON.stringify(datos, null, 1))
   }
+  /**
+   * Lo subido a un canal (su id y estado en YouTube) se borra cuando Sloth pierde su permiso, en ese momento (políticas de
+   * la API, III.D.2.3), o en cuanto otro canal es el conectado, porque ya no se puede volver a leer (III.E.4.c).
+   */
+  function olvidar(fuera: (s: Subida) => boolean) {
+    const antes = Object.keys(datos.subidas).length
+    for (const [ref, s] of Object.entries(datos.subidas)) if (fuera(s)) delete datos.subidas[ref]
+    if (Object.keys(datos.subidas).length !== antes) guardarDatos()
+  }
+  canal.alOlvidar?.((id) => olvidar((s) => s.canal === id))
+  // Sin canal conectado no se guarda nada de YouTube: lo que dejó una versión anterior se borra al abrir.
+  if (!canal.cuenta()) olvidar(() => true)
 
   async function pedir(url: string, init: RequestInit = {}) {
     let token: string
@@ -169,6 +182,7 @@ export function youtubeShorts(app: string, canal: CanalYoutube): ModuloRed {
 
     async estados() {
       const c = canal.cuenta()
+      if (c) olvidar((s) => s.canal !== c.id)
       const suyas = Object.entries(datos.subidas).filter(([, s]) => s.id && s.canal === c?.id)
       if (!suyas.length) return {}
       const vistos = await leer(suyas.map(([, s]) => s.id!))

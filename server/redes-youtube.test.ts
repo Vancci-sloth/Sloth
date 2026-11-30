@@ -104,3 +104,24 @@ test('ve qué ya salió o qué rechazó YouTube, y quitar borra el video del can
   assert.deepEqual(borrados, ['vd'])
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(app, 'data', 'redes', 'youtube.json'), 'utf8')).subidas), ['b', 'c'])
 })
+
+test('lo subido a un canal se borra al perder su permiso, o si el conectado es otro', async (t) => {
+  const { app } = preparar(t)
+  mkdirSync(join(app, 'data', 'redes'), { recursive: true })
+  const archivo = join(app, 'data', 'redes', 'youtube.json')
+  const subida = (canal: string, id: string) => ({ canal, id, estado: 'terminado', enviados: 1, total: 1, datos: { titulo: 'x', descripcion: '', privacidad: 'private', infantil: false, sintetico: false } })
+  writeFileSync(archivo, JSON.stringify({ activo: true, subidas: { a: subida('UC1', 'va'), b: subida('UC2', 'vb'), c: subida('UC3', 'vc') } }))
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ items: [{ id: 'va', status: { privacyStatus: 'private', uploadStatus: 'processed' } }] }))
+  let olvidar!: (canal: string) => void
+  const red = youtubeShorts(app, { ...canal, alOlvidar: (f) => { olvidar = f } })
+  const guardadas = () => Object.keys(JSON.parse(readFileSync(archivo, 'utf8')).subidas)
+  // Sloth perdió el permiso del canal UC3: lo suyo se borra al momento.
+  olvidar('UC3')
+  assert.deepEqual(guardadas(), ['a', 'b'])
+  // El conectado es UC1: lo de UC2 ya no se puede volver a leer, y se borra.
+  await red.estados!()
+  assert.deepEqual(guardadas(), ['a'])
+  // Sin canal conectado al abrir (lo dejó una versión anterior al desconectar), no queda nada.
+  youtubeShorts(app, { cuenta: () => null, token: canal.token })
+  assert.deepEqual(guardadas(), [])
+})

@@ -300,6 +300,8 @@ test('con la app de Sloth, quien apoya conecta su canal sin JSON propio; el perm
   assert.deepEqual((await pedir('')).j.sloth, { apoya: true })
   const auth = new URL((await pedir('/conectar', { sloth: true })).j.url)
   assert.equal(auth.searchParams.get('client_id'), 'sloth.apps.googleusercontent.com')
+  // La app de Sloth pide justo lo que Google verificó en su consola: un solo permiso, también en el repo.
+  assert.equal(auth.searchParams.get('scope'), 'https://www.googleapis.com/auth/youtube.force-ssl')
   assert.equal((await pedir(`/oauth?${new URLSearchParams({ state: auth.searchParams.get('state')!, code: 'codigo' })}`)).status, 200)
   // Al cobro va el código con su verificador PKCE; ningún secreto vive en esta computadora.
   assert.deepEqual(Object.keys(alCobro[0]).sort(), ['code', 'retorno', 'verifier'])
@@ -322,9 +324,23 @@ test('con la app de Sloth, quien apoya conecta su canal sin JSON propio; el perm
   assert.equal((await pedir('/conectar', { sloth: true })).status, 402)
   assert.deepEqual((await pedir('')).j.sloth, { apoya: false })
 
+  // Al desconectar se retira el permiso y se borra en ese momento lo leído del canal (y lo de los Shorts); tus textos se quedan.
+  const archivo = join(dir, 'data', 'youtube.json')
+  const guardado = JSON.parse(readFileSync(archivo, 'utf8'))
+  guardado.subidas = { 'canal-sloth:abc': { estado: 'programado', enviados: 1, total: 1, id: 'video-1', datos: { titulo: 'Mío' } } }
+  guardado.borradores = { abc: { titulo: 'Mío' } }
+  writeFileSync(archivo, JSON.stringify(guardado))
+  servicio = crear()
+  const olvidados: string[] = []
+  servicio.lectura.alOlvidar((canal) => olvidados.push(canal))
   assert.equal((await pedir('/desconectar', {})).status, 200)
   assert.deepEqual(revocados, ['refresh-sloth'])
   assert.equal(credenciales.size, 0)
+  const despues = JSON.parse(readFileSync(archivo, 'utf8'))
+  assert.equal(despues.cuenta, null)
+  assert.deepEqual(despues.subidas, {})
+  assert.deepEqual(despues.borradores, { abc: { titulo: 'Mío' } })
+  assert.deepEqual(olvidados, ['canal-sloth'])
 })
 
 test('cada 30 días confirma con Google el permiso y el nombre del canal; si se retiró en la cuenta de Google, lo olvida', async (t) => {
@@ -341,15 +357,23 @@ test('cada 30 días confirma con Google el permiso y el nombre del canal; si se 
     if (url === 'https://oauth2.googleapis.com/token') return retirado ? Response.json({ error: 'invalid_grant' }, { status: 400 }) : Response.json({ access_token: 'acceso', expires_in: 3600 })
     if (url === 'https://oauth2.googleapis.com/revoke') { revocados.push((init!.body as URLSearchParams).get('token')!); return new Response(null) }
     if (url.startsWith('https://www.googleapis.com/youtube/v3/channels')) return Response.json({ items: [{ id: 'canal-1', snippet: { title: 'Nombre nuevo' } }] })
+    // `sigue` está en YouTube; `borrado` se borró en YouTube Studio.
+    if (url.startsWith('https://www.googleapis.com/youtube/v3/videos?part=id&id=')) return Response.json({ items: [{ id: 'sigue' }] })
     throw new Error(`fetch inesperado: ${url}`)
   })
   const archivo = join(dir, 'data', 'youtube.json')
+  const subidas = {
+    'canal-1:a': { estado: 'programado', enviados: 1, total: 1, id: 'sigue', datos: {} },
+    'canal-1:b': { estado: 'terminado', enviados: 1, total: 1, id: 'borrado', datos: {} },
+    'canal-1:c': { estado: 'cola', enviados: 0, total: 1, datos: {} },
+    'canal-viejo:a': { estado: 'terminado', enviados: 1, total: 1, id: 'de-otro-canal', datos: {} }
+  }
   const abrir = (revisado: number) => {
     mkdirSync(join(dir, 'data'), { recursive: true })
-    writeFileSync(archivo, JSON.stringify({ cuenta: { id: 'canal-1', nombre: 'Nombre viejo' }, revisado, subidas: {}, borradores: {} }))
+    writeFileSync(archivo, JSON.stringify({ cuenta: { id: 'canal-1', nombre: 'Nombre viejo' }, revisado, subidas, borradores: {} }))
     const credenciales = new Map([['YOUTUBE_CLIENT_ID', 'id'], ['YOUTUBE_CLIENT_SECRET', 'secreto'], ['YOUTUBE_REFRESH_TOKEN', 'refresh']])
-    youtube(dir, sessions, () => [], 'http://127.0.0.1/retorno', { leer: (n) => credenciales.get(n) ?? '', escribir: (n, v) => { if (v) credenciales.set(n, v); else credenciales.delete(n) } })
-    return credenciales
+    const servicio = youtube(dir, sessions, () => [], 'http://127.0.0.1/retorno', { leer: (n) => credenciales.get(n) ?? '', escribir: (n, v) => { if (v) credenciales.set(n, v); else credenciales.delete(n) } })
+    return { credenciales, servicio }
   }
   const esperar = async (listo: () => boolean) => { const fin = Date.now() + 5000; while (!listo() && Date.now() < fin) await new Promise((ok) => setTimeout(ok, 10)) }
   const leido = () => JSON.parse(readFileSync(archivo, 'utf8'))
@@ -358,15 +382,36 @@ test('cada 30 días confirma con Google el permiso y el nombre del canal; si se 
   await new Promise((ok) => setTimeout(ok, 50))
   assert.equal(leido().cuenta.nombre, 'Nombre viejo', 'antes de 30 días no pregunta')
 
+  // Sin permiso al abrir (una versión anterior desconectó y dejó el registro), lo leído de YouTube se borra.
+  writeFileSync(archivo, JSON.stringify({ cuenta: { id: 'canal-1', nombre: 'Nombre viejo' }, revisado: Date.now(), subidas, borradores: { a: { titulo: 'Mío' } } }))
+  youtube(dir, sessions, () => [], 'http://127.0.0.1/retorno', { leer: () => '', escribir: () => {} })
+  assert.equal(leido().cuenta, null)
+  assert.deepEqual(leido().subidas, {})
+  assert.deepEqual(leido().borradores, { a: { titulo: 'Mío' } })
+
   abrir(Date.now() - 31 * 86_400_000)
   await esperar(() => leido().cuenta?.nombre === 'Nombre nuevo')
   assert.equal(leido().cuenta.nombre, 'Nombre nuevo')
   assert.ok(Date.now() - leido().revisado < 60_000)
+  // Vuelve a leer los videos subidos: olvida el que ya no está en YouTube y lo de otro canal, que ya no puede leer.
+  assert.deepEqual(Object.keys(leido().subidas).sort(), ['canal-1:a', 'canal-1:c'])
 
   retirado = true
-  const credenciales = abrir(Date.now() - 31 * 86_400_000)
+  const { credenciales } = abrir(Date.now() - 31 * 86_400_000)
   await esperar(() => leido().cuenta === null)
   assert.equal(leido().cuenta, null)
+  assert.deepEqual(leido().subidas, {})
   assert.equal(credenciales.has('YOUTUBE_REFRESH_TOKEN'), false)
+  assert.deepEqual(revocados, ['refresh'])
+
+  // Retirado en la cuenta de Google y notado al renovar el permiso, se olvida en ese momento, sin esperar los 30 días.
+  revocados.length = 0
+  const reciente = abrir(Date.now() - 86_400_000)
+  await new Promise((ok) => setTimeout(ok, 50))
+  assert.equal(leido().cuenta.id, 'canal-1', 'antes de 30 días y con permiso, no pregunta')
+  await assert.rejects(reciente.servicio.lectura.token(), /retiró el permiso/)
+  await esperar(() => leido().cuenta === null)
+  assert.deepEqual(leido().subidas, {})
+  assert.equal(reciente.credenciales.has('YOUTUBE_REFRESH_TOKEN'), false)
   assert.deepEqual(revocados, ['refresh'])
 })
