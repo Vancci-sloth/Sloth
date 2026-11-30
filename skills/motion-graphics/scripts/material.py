@@ -2,13 +2,13 @@
 El material generado de un video de Motion Graphics: las imágenes y los clips que piden sus planos `imagen` y `clip`.
 Corre de fondo mientras `hacer.py` hace la música y la portada, y una sola vez por pedido.
 
-    python -B -X utf8 material.py <raíz> [--con <chatgpt|modelo de Flow>] [--clips "<modelo>"]
+    python -B -X utf8 material.py <raíz> [--con <chatgpt|modelo de Flow>] [--clips "<modelo de Flow|Meta Muse>"]
                                   [--resolucion 720p] [--tope 10]
 
 Lee `revision/plan.json` y deja en `material/`:
 
 - `<id>.jpg` por cada plano `imagen` (Flow `generar_imagen`, que no gasta créditos, o ChatGPT con Codex).
-- `<id>.mp4` por cada plano `clip` (Flow `generar_video`), y sus cuadros ya sacados en `<id>/f0000.jpg…`, que es lo
+- `<id>.mp4` por cada plano `clip` (Flow `generar_video`, o Meta Muse con `--clips "Meta Muse"`), y sus cuadros ya sacados en `<id>/f0000.jpg…`, que es lo
   que dibuja el director: un cuadro por el que pide el video, sin que nadie tenga que buscar dentro del MP4.
 - `estado.json`: cómo va cada pedido y lo que gastó, que es lo que lee `hacer.py` al esperarlo.
 
@@ -38,6 +38,8 @@ ESTILO = ("Shot for a motion graphics piece: one clear subject, centred, simple 
           "background, high contrast, no text, no logos, no watermarks, no user interface, no borders, no split frames.")
 ESTILO_CLIP = ESTILO + " One continuous shot, no cuts, slow steady camera move, the subject stays in frame throughout."
 TOPE = 10 * 60
+# La opción del menú «Clips» que no es de Flow (`CLIPS_META` en shared/flow.ts): el clip lo hace Meta Muse.
+META = "Meta Muse"
 
 
 def huella(*partes: str) -> str:
@@ -95,6 +97,25 @@ def flow_video(p: dict, salida: Path, primer_cuadro: Path | None, tope: int) -> 
     return f"Flow ({t.get('modelo', p['modelo'])}): {t.get('creditos', 0)} créditos{quedan}"
 
 
+def meta_video(p: dict, salida: Path, primer_cuadro: Path | None) -> str:
+    """El clip con Meta Muse (`--clips "Meta Muse"`): 10 s, del uso de la semana de las cuentas de Meta, sin tope."""
+    if not portada_ia.pedir("/api/meta").get("cuentas"):
+        raise portada_ia.Falla("no hay cuenta de Meta (Opciones → Meta Muse)")
+    cuerpo = {"tipo": "video", "formato": p["formato"], "prompt": p["prompt"], "salida": str(salida)}
+    if primer_cuadro:
+        cuerpo["primerCuadro"] = str(primer_cuadro)
+    t = portada_ia.pedir("/api/meta/generar", cuerpo)
+    hasta = time.time() + TOPE
+    while t.get("estado") in ("en-fila", "generando") and time.time() < hasta:
+        t = portada_ia.pedir(f"/api/meta/trabajos/{t['id']}?esperar=45", espera=60)
+    if t.get("estado") == "error":
+        raise portada_ia.Falla(f"Meta Muse: {t.get('error')}")
+    if t.get("estado") != "lista" or not salida.exists():
+        raise portada_ia.Falla("Meta Muse no lo terminó a tiempo")
+    gasto = f"{t['gasto']:g} % de la semana" if t.get("gasto") is not None else "del uso de la semana"
+    return f"Meta Muse: {gasto}"
+
+
 def sacar_cuadros(video: Path, carpeta: Path, ancho: int, alto: int, fps: int, dura: float,
                   cuadrado: bool = False, repetir: bool = False) -> int:
     """
@@ -146,7 +167,8 @@ def main() -> None:
             try:
                 if p["tipo"] == "video":
                     primero = raiz / escena["semilla"] if p.get("sigue") and escena.get("semilla") else None
-                    pieza |= {"estado": "lista", "gasto": flow_video(p, salida, primero, tope)}
+                    hecho = meta_video(p, salida, primero) if clips == META else flow_video(p, salida, primero, tope)
+                    pieza |= {"estado": "lista", "gasto": hecho}
                 elif con == portada_ia.CHATGPT:
                     hecho, gasto = portada_ia.con_chatgpt(p["prompt"], [], p["formato"] == "16:9", carpeta)
                     hecho.replace(salida)

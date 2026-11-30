@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   AVISO_FRENADA,
+  CLIPS_META,
+  clipsPosible,
   creditosDe,
   DESCANSO,
   descansoNuevo,
@@ -133,6 +135,17 @@ test('la línea Clips lleva el modelo, la resolución de Omni y su costo de tope
   // Todo modelo que acepta el servidor sale en el menú, y la resolución solo en Omni.
   assert.deepEqual([...new Set(Object.values(OPCIONES_CLIPS).map((o) => o.modelo))].sort(), [...MODELOS_VIDEO].sort())
   for (const o of Object.values(OPCIONES_CLIPS)) assert.ok(o.resolucion === undefined || (esOmni(o.modelo) && RESOLUCIONES_OMNI.includes(o.resolucion)))
+})
+
+test('Meta Muse va en el menú Clips solo con cuentas de Meta, y su línea manda al MCP meta sin modelo ni tope', () => {
+  assert.equal(clipsPosible(CLIPS_META, true), CLIPS_META)
+  assert.equal(clipsPosible(CLIPS_META, false), 'Veo 3.1 - Lite')
+  assert.equal(clipsPosible('Omni 1.1 Flash · 720p', false), 'Omni 1.1 Flash · 720p')
+  assert.equal(clipsPosible('', true), 'Veo 3.1 - Lite')
+  assert.match(lineaClips(CLIPS_META), /^Clips: genéralos con Meta Muse, no con Google Flow: con el generar_video del MCP meta/)
+  assert.doesNotMatch(lineaClips(CLIPS_META), /tope|modelo "/)
+  // No es un modelo de Flow: el servidor de Flow no lo aceptaría.
+  assert.ok(!OPCIONES_CLIPS[CLIPS_META] && !MODELOS_VIDEO.includes(CLIPS_META))
 })
 
 test('Google Vids va en el menú Clips sin créditos ni tope, y su pedido hecho se lee igual que uno de Flow', () => {

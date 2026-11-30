@@ -82,7 +82,8 @@ Un video que se lee bien alterna: abre con `destello` o `titular`, mete una demo
 
 - **`imagen`**: la genera Flow (`generar_imagen`, **sin créditos**) o ChatGPT, según la línea `Imágenes:` del mensaje.
 - **`clip`**: lo genera Flow (`generar_video`) con lo de la línea `Clips:`, que llega como `--clips "<modelo>"`
-  (y `--resolucion`, `--tope`). **Gasta créditos del usuario**: de 6 a 100 por clip según el modelo. Como mucho
+  (y `--resolucion`, `--tope`). **Gasta créditos del usuario**: de 6 a 100 por clip según el modelo. Si la línea
+  dice Meta Muse, `--clips "Meta Muse"` y nada más: lo hace Muse, del uso de la semana de sus cuentas de Meta. Como mucho
   4 compases (un clip de Flow dura 8 s). Con `"sigue": true`, Flow lo anima desde el último cuadro del plano
   anterior: la pieza no salta al entrar al material.
 - **`modelo`**: sale de `skills/modelos-3d` y no gasta nada. Búscalo antes con

@@ -85,7 +85,11 @@ varias cuentas, hasta dos a la vez, con unos segundos entre pedidos), para que G
 
 Si el usuario agregó cuentas de Meta (Opciones → Meta Muse), el MCP `meta` (en Claude, `mcp__meta__generar_imagen`,
 `mcp__meta__generar_video` y `mcp__meta__estado_meta`) genera con Muse. Úsalo cuando el usuario lo pida o cuando Flow no
-pueda (sin cuentas, o todas sin créditos): no reemplaza la línea `Imágenes:` ni la `Clips:`.
+pueda (sin cuentas, o todas sin créditos): no reemplaza la línea `Imágenes:`.
+
+Con la línea `Clips: genéralos con Meta Muse …`, el usuario lo eligió para los clips: cada uno va con el `generar_video`
+de `meta`, con el mismo `primerCuadro`, `formato` y `salida` que te pide tu skill y sin `modelo`, `resolucion` ni `tope`.
+Donde tu skill dice `estado_flow`, usa `estado_meta`, y en vez de créditos dile al usuario cuánto de la semana gastan.
 
 - `generar_imagen`: deja `.png`, `.jpg` o `.webp` según la extensión de `salida` (1152×2048 en 9:16). Junta o edita
   hasta 9 `referencias`.

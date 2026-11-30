@@ -277,7 +277,10 @@ def cuenta(plan: dict, con: str, clips: str, resolucion: str, raiz: Path | None 
     if imagenes:
         quien = "ChatGPT" if con == "chatgpt" else f"Flow, {con}" if con else "nadie elegido todavía (línea «Imágenes:»)"
         partes.append(f"{len(imagenes)} imagen(es) con {quien}" + (", sin créditos de Flow" if con and con != "chatgpt" else ""))
-    if videos:
+    if videos and clips == material.META:
+        partes.append(f"{len(videos)} clip(s) con Meta Muse: del uso de la semana de las cuentas de Meta, "
+                      "cerca del 9 % cada uno en el plan gratis")
+    elif videos:
         cada = CREDITOS.get(clips, 20)
         partes.append(f"{len(videos)} clip(s) con {clips}: {cada} créditos cada uno, {cada * len(videos)} en total")
     return "va a pedir " + " y ".join(partes)

@@ -49,4 +49,5 @@ Se probó el 23 de noviembre de 2026 con una cuenta gratis, en el Edge sin venta
 - Sin comprobar: qué dice Muse con la semana gastada o al negarse. Se trata como respuesta sin archivo.
 - Usar la página de forma automática no está dicho en los términos de Meta: es la misma zona gris que Flow. Usar varias
   cuentas para tener más uso puede hacer que Meta limite alguna; Opciones pide agregar solo cuentas propias.
-- Queda para después: Meta en el estudio de Imágenes y en los menús «Imágenes» y «Clips» del compositor.
+- Queda para después: Meta en el estudio de Imágenes y en el menú «Imágenes» del compositor. El de «Clips» ya lo ofrece
+  (30 de noviembre de 2026), solo si hay alguna cuenta de Meta: la línea `Clips:` manda al `generar_video` de `meta`.

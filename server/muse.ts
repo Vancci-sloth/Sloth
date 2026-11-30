@@ -1,7 +1,8 @@
 import { entornoSinLlaves } from './acceso.ts'
 import { randomBytes } from 'node:crypto'
 import { readFileSync, realpathSync } from 'node:fs'
-import { extname } from 'node:path'
+import { homedir } from 'node:os'
+import { extname, join } from 'node:path'
 import type { AgentEvent, Model, Tokens } from '../shared/types.ts'
 import { conRutas, IMAGE_TYPES, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
 import { rutaAgente } from './agentes.ts'
@@ -255,7 +256,8 @@ export function startMuse(opts: AgentOptions): AgentRun {
 
 /** Los errores de Muse, en palabras de Sloth. */
 function errorDe(error = '', tipo?: string): string {
-  if (tipo === 'authRequired' || /not logged in|login required|unauthenticated/i.test(error)) return 'Conecta tu cuenta de Meta en Opciones → Muse Code.'
+  if (tipo === 'authRequired' || /not logged in|login required|unauthenticated/i.test(error))
+    return 'Muse Code no tiene sesión en esta computadora: conéctala en Opciones → Agentes → Muse Code. Es aparte de las cuentas de Meta Muse que hacen imágenes y videos.'
   if (/quota|usage limit|\b429\b/i.test(error)) return 'Llegaste al límite de uso de Muse Code. Espera a que se reinicie.'
   if (/lack access|does not exist/i.test(error)) return 'Tu cuenta de Meta no tiene ese modelo. Elige otro de Muse Code.'
   return error || 'Muse Code falló.'
@@ -269,7 +271,7 @@ interface ModeloMuse {
   reasoningEffortVariants?: { tier: string }[]
 }
 
-/** Los modelos de la cuenta de Meta. Sin sesión, Muse da la lista vacía. */
+/** Los modelos de Muse: su catálogo, que da con o sin sesión. */
 export async function modelosMuse(): Promise<Model[]> {
   if (!rutaAgente('muse')) return []
   let r: RpcLineas | undefined
@@ -287,12 +289,31 @@ export async function modelosMuse(): Promise<Model[]> {
   }
 }
 
-/** La cuenta: Muse no dice si hay sesión, pero sin ella no da modelos. Conectar abre `muse login` en su ventana. */
+/**
+ * La sesión de Muse, de su `auth.json` (`$XDG_CONFIG_HOME/muse`, si no `~/.config/muse`): `providers` lleva la
+ * credencial de cada proveedor con el correo de la cuenta (`user_email`). Sin ella, Muse igual da sus modelos (1.4.14):
+ * la lista no dice si hay sesión. Un `META_API_KEY` en las variables le gana a la cuenta, y `muse logout` no lo quita.
+ */
+export function sesionMuse(auth: unknown, llave = !!process.env.META_API_KEY): { conectada: boolean; quien?: string } {
+  const providers = (auth as { providers?: Record<string, { user_email?: string; user_full_name?: string }> } | null)?.providers ?? {}
+  const c = providers.meta ?? Object.values(providers)[0]
+  if (c) return { conectada: true, quien: c.user_email || c.user_full_name || undefined }
+  return llave ? { conectada: true, quien: 'META_API_KEY de tus variables' } : { conectada: false }
+}
+
+/** La cuenta: la de `auth.json` (`sesionMuse`). Conectar abre `muse login` en su ventana. */
 export const cuentaMuse = cuentaConVentana('muse', {
   comando: (exe) => ({ command: [exe, 'login'], env: { MUSE_NO_AUTO_UPDATE: '1' } }),
   // Borra la credencial de Meta que guardó al entrar; un META_API_KEY de tus variables sigue valiendo.
   salir: (exe) => ({ command: [exe, 'logout'], env: { MUSE_NO_AUTO_UPDATE: '1' } }),
   async estado() {
-    return { conectada: (await modelosMuse()).length > 0 }
+    const archivo = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'muse', 'auth.json')
+    let auth: unknown = null
+    try {
+      auth = JSON.parse(readFileSync(archivo, 'utf8'))
+    } catch {
+      // Sin archivo: nunca entró.
+    }
+    return sesionMuse(auth)
   }
 })

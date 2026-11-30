@@ -186,7 +186,8 @@ Este es el mapa:
   agregan en Opciones → Meta Muse, cada una en su Edge (`edgeDe` de `flow/cuentas.ts`). El reparto (a la de menos uso de
   la semana) está en `shared/meta.ts`. `pagina.ts` le pide en un chat nuevo y saca el archivo de la página; lee el uso
   de la semana antes y después. Los agentes piden con el MCP `meta`
-  (`mcp.mjs`, `skills/video-base/FLOW.md`). ADR 0028.
+  (`mcp.mjs`, `skills/video-base/FLOW.md`). Con alguna cuenta de Meta, el menú «Clips» ofrece Meta Muse (`CLIPS_META`
+  en `shared/flow.ts`). ADR 0028.
 - Imágenes (`web/src/EstudioImagenes.tsx`, `EditorImagen.tsx`, `/api/flow/estudio` en `server/flow/index.ts`): pedir una
   imagen sin chat, con un estilo (`shared/estilos-imagen.ts`), un modelo de Flow (la misma fila y cuentas), ChatGPT
   (`server/imagen-codex.ts`) o «Quitar fondo» en tu computadora (`server/flow/recorte.ts`, `video-base/scripts/recorte.py`).

@@ -58,7 +58,8 @@ import { Segmento } from './Segmento'
 import { nombreDeVoz, SelectorVoz, useVoz, vozPosible } from './Voz' // voz de AI Studio, Fish Audio o ElevenLabs
 import { lineaMusica, lineaVoz } from '../../shared/voz'
 import { SelectorClips, SelectorImagenes, useChatGPT, useFlow } from './Flow' // Google Flow
-import { imagenPosible, lineaClips, lineaImagenes, MODELOS_VIDEO, OPCIONES_CLIPS } from '../../shared/flow'
+import { clipsPosible, imagenPosible, lineaClips, lineaImagenes } from '../../shared/flow'
+import { useHayMeta } from './Meta' // Meta Muse en el menú «Clips»
 import { Timeline } from './Timeline'
 import { Admin, esPestanaAdmin, type PestanaAdmin, useEsCreador } from './Admin' // Administrador, solo en la computadora del creador
 import { compact, duration } from './items'
@@ -1101,9 +1102,11 @@ function NewSession(props: {
   const [imagenes, setImagenes] = useStored<string>('imagenes', '')
   const flow = useFlow()
   const imagenElegida = imagenPosible(imagenes, { chatgpt: hayChatGPT, google: !!voz.estado?.cuenta || !!flow.estado?.cuentas.length })
-  // Los clips de los estilos que los hacen en Flow: el último modelo elegido, o Veo 3.1 - Lite.
+  // Los clips de los estilos que los hacen: el último modelo elegido (de Flow, o Meta Muse si hay cuentas de Meta), o
+  // Veo 3.1 - Lite.
   const [clips, setClips] = useStored<string>('clips', '')
-  const clipsElegidos = OPCIONES_CLIPS[clips] ? clips : MODELOS_VIDEO[0]
+  const hayMeta = useHayMeta()
+  const clipsElegidos = clipsPosible(clips, hayMeta)
   // Un archivo o un enlace soltado en cualquier parte del inicio va al mensaje.
   const soltar = useSoltar()
 
@@ -1196,7 +1199,7 @@ function NewSession(props: {
               />
             )}
             {conFormato && <SelectorImagenes valor={imagenElegida} hayChatGPT={hayChatGPT} voz={voz} flow={flow} onCambio={setImagenes} />}
-            {conFormato && card.clips && <SelectorClips valor={clipsElegidos} onCambio={setClips} />}
+            {conFormato && card.clips && <SelectorClips valor={clipsElegidos} meta={hayMeta} onCambio={setClips} />}
             {card.lote && enlaces.length > 1 && (
               <Segmento
                 label="Lote"

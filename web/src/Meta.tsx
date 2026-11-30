@@ -22,6 +22,13 @@ function comoEsta(c: CuentaMeta): [string, string] {
   return [`Lista · ${uso}`, '']
 }
 
+/** Si hay cuentas de Meta: con ellas, el menú «Clips» ofrece Meta Muse (`SelectorClips`). */
+export function useHayMeta() {
+  const [hay, setHay] = useState(false)
+  useEffect(() => void api<EstadoMeta>('/api/meta').then((e) => setHay(e.cuentas.length > 0), () => {}), [])
+  return hay
+}
+
 export function MetaOpciones() {
   const [e, setEstado] = useState<EstadoMeta>()
   const [error, setError] = useState<string>()

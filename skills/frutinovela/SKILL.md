@@ -28,7 +28,7 @@ gastan y qué hacer si fallan) antes de empezar. Lo que se midió en los ejemplo
 ## Lo que no se negocia
 
 - **Gasta créditos del usuario.** Antes de pedir los clips, dile cuántos son, el modelo y el total. Ejemplo: 11 clips en
-  Lite, 110 créditos. Las imágenes (hojas, lugares, cuadros) no gastan.
+  Lite, 110 créditos (con Meta Muse, cuánto de la semana de sus cuentas). Las imágenes (hojas, lugares, cuadros) no gastan.
 - **Ningún personaje ni historia de otro canal.** Los ejemplos se miden, no se copian: elenco, nombres y tramas son
   nuevos. El personaje con nombre de una marca o de una persona real no va.
 - **Sin texto en lo generado.** Ni letreros, ni subtítulos, ni marcas de agua en los cuadros o los clips. Los
@@ -88,7 +88,8 @@ Antes de inventar a uno, mira si ya está.
    con quién lo dice y cómo suena su voz (la de `ELENCO.md`). Al final, `static camera, no music, no subtitles, no text
    on screen`. Espera los pendientes con `estado_flow`. Listo cuando están todos los clips. Si una cuenta se quedó sin
    créditos, la herramienta ya pasó a otra. Si ninguna puede, dile al usuario cuántos faltan y cuándo vuelven sus
-   cuentas, y para ahí.
+   cuentas, y para ahí. Con la línea `Clips:` de Meta Muse, todo esto va con `generar_video` y `estado_meta` del MCP
+   `meta` ([FLOW.md](../video-base/FLOW.md)): clips de 10 s, sin modelo ni tope, del uso de la semana de sus cuentas.
 7. **Montaje.** `python <skill>/scripts/unir.py <nombre> --formato <formato>` se corre desde la carpeta del proyecto.
    Transcribe cada clip y le corta el final muerto: Veo deja de 1 a 2 s en que nadie habla ni se mueve, y se corta a
    0,35 s de su última palabra. Luego une los clips en orden, masteriza el audio y pone los subtítulos

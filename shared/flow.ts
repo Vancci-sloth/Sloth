@@ -67,10 +67,23 @@ export const OPCIONES_CLIPS: Record<string, { modelo: string; resolucion?: strin
 export const precioClip = (o: { modelo: string; creditos: number }) => (esVids(o.modelo) ? 'cupo de Vids, sin créditos' : `${o.creditos} créditos`)
 
 /**
+ * Meta Muse en el menú «Clips»: el `generar_video` del MCP `meta` (`server/meta/`, ADR 0028), con las cuentas de Meta
+ * del usuario. No es de Flow, así que no va en `OPCIONES_CLIPS` (el celular no tiene esas cuentas): sale solo si hay alguna.
+ */
+export const CLIPS_META = 'Meta Muse'
+
+/** Lo que se usará del menú «Clips»: lo elegido, o Veo 3.1 - Lite si ya no está (Meta Muse sin cuentas de Meta). */
+export function clipsPosible(elegido: string, hayMeta: boolean): string {
+  return OPCIONES_CLIPS[elegido] || (elegido === CLIPS_META && hayMeta) ? elegido : MODELOS_VIDEO[0]
+}
+
+/**
  * La línea del primer mensaje con lo elegido en el menú «Clips». Lo eligió el usuario, así que el tope es lo que cuesta.
  * Sin elección, la skill usa el suyo.
  */
 export function lineaClips(opcion: string): string {
+  if (opcion === CLIPS_META)
+    return 'Clips: genéralos con Meta Muse, no con Google Flow: con el generar_video del MCP meta, de 10 s con sonido, que gasta el uso de la semana de las cuentas de Meta (video-base/FLOW.md).'
   const o = OPCIONES_CLIPS[opcion]
   if (!o) return ''
   if (esVids(o.modelo)) return `Clips: genéralos en Google Vids (Omni, 720p), que no gasta créditos de Flow (en generar_video, modelo "${MODELO_VIDS}"; video-base/FLOW.md).`

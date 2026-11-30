@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { esVids, IMAGEN_CHATGPT, MODELOS_IMAGEN, OPCIONES_CLIPS } from '../../shared/flow'
+import { CLIPS_META, esVids, IMAGEN_CHATGPT, MODELOS_IMAGEN, OPCIONES_CLIPS } from '../../shared/flow'
 import type { CuentaClaude, CuentaEnFlow, EstadoFlow, GastoFlow } from '../../shared/types'
 import { api, leerCuenta } from './api'
 import { Picker } from './Composer'
@@ -13,7 +13,7 @@ import type { UsoVoz } from './Voz'
  * con cada una hay que abrir Flow y aceptar su aviso, que es de cada quien. «Ayudar a mejorar Flow» sale apagado: cada quien decide si Google usa lo que
  * genera. Quien manda referencias confirma que tiene sus derechos (`AvisoDerechos`). En el compositor de un video, el menú
  * «Imágenes»: con ChatGPT o con un modelo de Flow (`lineaImagenes`, `shared/flow.ts`), y en los estilos que hacen clips,
- * «Clips»: el modelo de Veo u Omni, o Google Vids (`lineaClips`).
+ * «Clips»: el modelo de Veo u Omni, Google Vids o, con cuentas de Meta, Meta Muse (`lineaClips`).
  */
 
 const POLITICA = 'https://policies.google.com/terms/generative-ai/use-policy'
@@ -145,8 +145,11 @@ export function SelectorImagenes({ valor, hayChatGPT, voz, flow, onCambio }: { v
   )
 }
 
-/** El menú «Clips» del compositor de un estilo con `clips`: con qué modelo de Flow (o Google Vids) se hacen y cuánto cuesta cada uno. */
-export function SelectorClips({ valor, onCambio }: { valor: string; onCambio(modelo: string): void }) {
+/**
+ * El menú «Clips» del compositor de un estilo con `clips`: con qué modelo de Flow (o Google Vids) se hacen y cuánto cuesta
+ * cada uno; con cuentas de Meta (`meta`), también con Meta Muse.
+ */
+export function SelectorClips({ valor, meta, onCambio }: { valor: string; meta: boolean; onCambio(modelo: string): void }) {
   return (
     <Picker
       label={`Clips: ${valor}`}
@@ -160,7 +163,8 @@ export function SelectorClips({ valor, onCambio }: { valor: string; onCambio(mod
         {
           label: 'Google Vids · su propio cupo, sin créditos',
           options: Object.entries(OPCIONES_CLIPS).filter(([, o]) => esVids(o.modelo)).map(([id]) => ({ value: id, label: id }))
-        }
+        },
+        ...(meta ? [{ label: 'Meta Muse · uso de la semana, sin créditos', options: [{ value: CLIPS_META, label: `${CLIPS_META} · 10 s` }] }] : [])
       ]}
       onChange={onCambio}
     />
