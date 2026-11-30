@@ -37,7 +37,8 @@
  * noviembre de 2026 el mensual también va con el monto que elija cada quien (desde `APOYO_MINIMO`; con `APOYO_GRANDE` o
  * más, la insignia de apoyo grande), y hay un apoyo de una vez (`unico`): una orden como la del año, que vale un mes.
  * Desde el 28 de noviembre de 2026 `APOYO_MINIMO` es el precio de Fundador: ya no se apoya con menos (antes, desde $1), y
- * un apoyo de una vez de menos no se repite (`renovar`). Vuelve el anual, a $120, y llega el semestral, a $60.
+ * un apoyo de una vez de menos no se repite (`renovar`). Vuelve el anual y llega el semestral; desde el 30 de noviembre, a
+ * $100 y $55 (1,999 y 1,099 MXN).
  * Ser Fundador (`fundador`) da más beneficios que a quien llega después. Lo es quien paga el precio de Fundador
  * (`PRECIO_MENSUAL`) o más, cada mes o una vez, mientras lo pagado no vence (`esFundador`): al vencer, el lugar se libera.
  * Por la página son `FUNDADORES` lugares como mucho (llenos, la página solo enseña el grande y «Lo que gustes»); con un enlace

@@ -55,10 +55,11 @@
     "GRATIS": 25,
     "FUNDADORES": 25,
     "PRECIO_MENSUAL": 10,
-    // Los 12 y los 6 meses, pagados de una vez (sin cobro automático), a $10 cada mes: desde el 28 de noviembre de 2026.
-    // Antes, el anual era de $100 y la página no lo enseñaba.
-    "PRECIO_ANUAL": 120,
-    "PRECIO_SEMESTRAL": 60,
+    // Los 12 y los 6 meses, pagados de una vez (sin cobro automático), desde el 28 de noviembre de 2026. Desde el 30 de
+    // noviembre, con descuento (pedido del creador): $100 y $55, en vez de $120 y $60 ($10 cada mes). Cobran esto la
+    // tarjeta (Stripe), cripto (NOWPayments) y PayPal; Mercado Pago, los de MXN de abajo.
+    "PRECIO_ANUAL": 100,
+    "PRECIO_SEMESTRAL": 55,
     // La escalera (src/escalera.ts), desde el 18 de noviembre de 2026: por cada PRECIO_CADA personas que apoyan hoy, el
     // apoyo de cada mes cuesta PRECIO_SUBE más que PRECIO_MENSUAL ($10 hasta 49, $15 de 50 a 99, $20 de 100 a 149…; en
     // pesos, PRECIO_SUBE_MXN más que PRECIO_MENSUAL_MXN). A quien entra con ese precio le baja PRECIO_SUBE cada mes
@@ -72,10 +73,11 @@
     // una vez de menos no se repite. Las suscripciones de antes de menos siguen con su monto.
     "APOYO_MINIMO": 10,
     "APOYO_GRANDE": 30,
-    // Con Mercado Pago, que solo cobra en pesos: los mismos, en MXN (la página dice a cuántos dólares equivalen).
+    // Con Mercado Pago, que solo cobra en pesos: los mismos, en MXN (la página dice a cuántos dólares equivalen). Como en
+    // la escalera, cada dólar va a 20 pesos menos uno: $10 son 199, $55 son 1,099 y $100 son 1,999.
     "PRECIO_MENSUAL_MXN": 199,
-    "PRECIO_ANUAL_MXN": 2388,
-    "PRECIO_SEMESTRAL_MXN": 1194,
+    "PRECIO_ANUAL_MXN": 1999,
+    "PRECIO_SEMESTRAL_MXN": 1099,
     "APOYO_MINIMO_MXN": 199,
     "APOYO_GRANDE_MXN": 599,
     // Con cripto, el monto elegido va desde aquí: NOWPayments no acepta menos de unos $11 en USDT por TRON, la red más

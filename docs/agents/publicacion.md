@@ -228,9 +228,12 @@ Cómo va cada una: `monto` es lo que cobra su siguiente mes, `piso` hasta dónde
 no deja cambiar el monto (PayPal en revisión), queda en el registro como «Bajar el apoyo del mes» y se reintenta en cada
 lectura; el aviso de cobro dice siempre lo que de verdad se va a cobrar.
 
-Desde el 28 de noviembre de 2026 (pedido del creador) la página ofrece cada mes, un mes de una vez, **6 meses por $60**
-(plan `semestral`) y **12 meses por $120** (`anual`; antes $100 y escondido): `PRECIO_SEMESTRAL` y `PRECIO_ANUAL`, en
-pesos 1,194 y 2,388. Son un solo pago sin cobro automático, no suben con la escalera, no hacen Fundador y el cron avisa
+Desde el 28 de noviembre de 2026 (pedido del creador) la página ofrece cada mes, un mes de una vez, **6 meses por $55**
+(plan `semestral`) y **12 meses por $100** (`anual`): `PRECIO_SEMESTRAL` y `PRECIO_ANUAL`, en pesos 1,099 y 1,999
+(`PRECIO_SEMESTRAL_MXN` y `PRECIO_ANUAL_MXN`, para Mercado Pago). Salieron a $60 y $120 y el 30 de noviembre bajaron,
+antes de que nadie los pagara. La tarjeta (Stripe), cripto y PayPal cobran el precio en dólares de `wrangler.jsonc` en
+cada pago: no hay precios que cambiar en sus paneles. Cambiarlos es cambiar esas variables y desplegar el cobro; la
+página los lee de `/precio`. Son un solo pago sin cobro automático, no suben con la escalera, no hacen Fundador y el cron avisa
 antes de que se acaben, como el año. «Lo que gustes» (desde $1) ya no se ofrece a nadie: `APOYO_MINIMO` es $10 (199
 MXN), y un apoyo de una vez de menos no se repite desde «Apoyar otra vez» (`menosDelMinimo`). Las suscripciones de menos
 que ya cobraban siguen con su monto. La app de antes no conoce `semestral`: la licencia firmada se lo manda como `anual`
