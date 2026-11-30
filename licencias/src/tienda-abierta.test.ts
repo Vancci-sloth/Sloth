@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import type { Miembro } from './comunidad.ts'
 import type { Env } from './index.ts'
-import { tienda } from './tienda.ts'
+import { tienda, usos } from './tienda.ts'
 
 function preparar(t: { after(fn: () => void): void }) {
   const db = new DatabaseSync(':memory:')
@@ -15,11 +15,14 @@ function preparar(t: { after(fn: () => void): void }) {
     bind: (...mas: unknown[]) => consulta(sql, mas),
     all: async () => ({ results: db.prepare(sql).all(...(args as never[])) }),
     first: async () => db.prepare(sql).get(...(args as never[])) ?? null,
-    run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...(args as never[])).changes) } })
+    run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...(args as never[])).changes) } }),
+    hacer: async () =>
+      /^\s*(SELECT|WITH)/i.test(sql) ? { results: db.prepare(sql).all(...(args as never[])) } : { meta: { changes: Number(db.prepare(sql).run(...(args as never[])).changes) } }
   })
   const env = {
-    DB: { prepare: (sql: string) => consulta(sql, []), batch: async (qs: ReturnType<typeof consulta>[]) => Promise.all(qs.map((q) => q.all())) },
-    MONEDA: 'USD'
+    DB: { prepare: (sql: string) => consulta(sql, []), batch: async (qs: ReturnType<typeof consulta>[]) => Promise.all(qs.map((q) => q.hacer())) },
+    MONEDA: 'USD',
+    FIRMA: 'firma'
   } as unknown as Env
   // Stripe no sale a internet: la tienda sigue sin el fondo.
   const anterior = globalThis.fetch
@@ -48,8 +51,25 @@ function preparar(t: { after(fn: () => void): void }) {
     const r = await tienda(env, yo, new URL('https://x/comunidad/estilos'))
     return { ids: r.estilos.map((e) => e.publicacion.id).sort(), sinApoyo: r.sinApoyo }
   }
-  return { miembro, estilo, ver }
+  return { db, env, miembro, estilo, ver }
 }
+
+test('quien apoya puede instalar la tienda entera en un día sin quedar vigilado: cada estilo cuenta una descarga', async (t) => {
+  const { db, env, miembro, estilo } = preparar(t)
+  miembro('ana')
+  const beto = miembro('beto', 'apoya')
+  db.prepare("INSERT INTO licencias (id, clave, email, plan, monto, estado, modo, creada) VALUES ('l-beto', 'SLOTH-beto', 'beto@example.com', 'mensual', 15, 'pagado', 'produccion', '2026-11-29')").run()
+  const ids = Array.from({ length: 40 }, (_, i) => `e${String(i).padStart(2, '0')}`)
+  for (const id of ids) estilo(id, 'ana', 1)
+  // Como la app: un aviso por cada estilo que instala, desde su computadora.
+  const instalar = (publicacion: string) =>
+    usos(new Request('https://x/', { method: 'POST', headers: { 'x-sloth-equipo': 'pc-beto' }, body: JSON.stringify({ usos: [{ publicacion, tipo: 'descarga' }] }) }), env, beto)
+  for (const id of ids) assert.deepEqual(await instalar(id), { ok: true, contados: 1 })
+  // Instalar otra vez el mismo en la misma computadora no suma.
+  assert.deepEqual(await instalar('e00'), { ok: true, contados: 0 })
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM estilo_usos WHERE tipo = 'descarga'").get()?.n, 40)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM vigilados').get()?.n, 0)
+})
 
 test('quien no apoya ve la tienda entera, y la tienda le dice que no instala; quien apoya, lo mismo sin aviso', async (t) => {
   const { miembro, estilo, ver } = preparar(t)

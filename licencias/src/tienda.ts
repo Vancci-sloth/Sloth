@@ -35,7 +35,7 @@ import type { Autor, EstiloTienda, FondoComunidad, OrdenTienda, PruebasEstilo, T
 import { aLaVista, apoya, armar, conCupo, esCreador, esDe, type Guardada, type Miembro, miembros, OCULTAR, palabrasDe, sinAcentos, urlDe } from './comunidad.ts'
 import { esPeriodo, fondo, periodoFondo } from './fondo.ts'
 import { guardado, olvidar } from './guardado.ts'
-import { cuerpo, type Env, Rechazo } from './index.ts'
+import { cuerpo, cupo, type Env, Rechazo } from './index.ts'
 
 export const PUNTOS = { persona: 3, video: 1, tope: 10, variante: 10 }
 export const ORDENES_TIENDA: OrdenTienda[] = ['favoritos', 'usados', 'descargas', 'ganando', 'nuevos']
@@ -43,6 +43,8 @@ export const ORDENES_TIENDA: OrdenTienda[] = ['favoritos', 'usados', 'descargas'
 export const ANTIGUEDAD = 7 * 24 * 3600_000
 /** Lo que más se manda de una vez. */
 const POR_ENVIO = 50
+/** Los avisos de descarga de un miembro al día: la app manda uno por estilo instalado. */
+const DESCARGAS_AL_DIA = 300
 const HUELLA = /^[0-9a-f]{16,64}$/
 const ID = /^[a-z0-9]+$/
 const PRUEBA = /^[a-z0-9]{20}\.(png|jpg|webp)$/
@@ -317,7 +319,10 @@ export async function usos(req: Request, env: Env, yo: Miembro): Promise<{ ok: t
     }
   }
   if (!lista.length) return { ok: true, contados: 0 }
-  if (!(await conCupo(env, yo, 'usos'))) throw new Rechazo(429, 'Ya se mandó mucho hoy desde esta computadora. Mañana sigue.')
+  // Los videos suben su portada: pasarse de su tope deja vigilado a quien lo hace. Las descargas no, porque quien apoya
+  // puede instalar la tienda entera en un día (cada una cuenta una vez por computadora); su tope solo frena un script.
+  const conTope = lista.some((u) => u.tipo === 'video') ? await conCupo(env, yo, 'usos') : await cupo(env, yo.id, 'descargas', DESCARGAS_AL_DIA)
+  if (!conTope) throw new Rechazo(429, 'Ya se mandó mucho hoy desde esta computadora. Mañana sigue.')
   const periodo = periodoFondo(ahora)
   const red = await redDe(req, env)
   // Solo de un estilo a la vista y de alguien más: ni el autor, ni una computadora de las cuentas de su correo.
