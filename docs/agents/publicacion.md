@@ -5,7 +5,8 @@
 `Comprobar Sloth` (`.github/workflows/comprobar.yml`) se ejecuta al subir a `main`, en las PR hacia `main` y a mano
 desde Actions. En Windows, Mac y Linux instala las dependencias y FFmpeg, corre `npm test`, `npm run comprobar-skills`
 y `npm run compilar -- --sin-instalador` (en Windows, sin esa opción, para generar también el instalador). Compilar incluye `npm run typecheck`, arma la interfaz y el servidor,
-comprueba sus paquetes, revisa que lo que se vende no lleve nada del creador ni React en modo desarrollo y empaqueta
+comprueba sus paquetes, falla si la ventana de Electron (CJS) trae un módulo con `import.meta` (la 0.5.3 se cerraba al
+abrir por uno que llegó de paso: `scripts/electron.mjs`), revisa que lo que se vende no lleve nada del creador ni React en modo desarrollo y empaqueta
 Electron. También prueba el caso de secretos de Apple vacíos: Mac usa firma ad hoc.
 
 No cambia la versión, no arranca la app ni sube archivos al cobro. En Windows ejecuta además el NSIS real dos veces

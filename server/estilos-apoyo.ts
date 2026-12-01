@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Card } from '../shared/types.ts'
+import { deLaComunidad } from './estilos.ts'
 import { borrarSkill, carpetasDeEnlaces } from './skills.ts'
 
 /**
@@ -19,8 +20,7 @@ import { borrarSkill, carpetasDeEnlaces } from './skills.ts'
  * Mientras apoya, quien quiera puede copiar su carpeta: eso no lo frena ningún programa.
  */
 
-/** Si la card es de un estilo instalado de la comunidad. */
-export const deLaComunidad = (c: Pick<Card, 'tuya' | 'origen'>): boolean => !!c.tuya && !!c.origen?.publicacion
+export { deLaComunidad }
 
 /** Las skills de los estilos de la comunidad, con sus cards (una duplicada comparte la suya). No cuenta la que usa otra card. */
 function skillsDe(cards: Card[]): Map<string, Card[]> {

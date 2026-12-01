@@ -9,9 +9,15 @@ import type { Card, GuiaEstilo, OrigenEstilo } from '../shared/types.ts'
 import { VENTA } from '../shared/venta.ts'
 import { guardar } from './disco.ts'
 import { bytes, json as enviar } from './http.ts'
-import { deLaComunidad } from './estilos-apoyo.ts'
 import { comprobar } from './estilos-requisitos.ts'
 import { huella, nombreCopia } from './originales.ts'
+
+/**
+ * Si la card es de un estilo instalado de la comunidad (ADR 0030; `estilos-apoyo.ts` la usa y la reexporta). Vive aquí y
+ * no allá porque la ventana de Electron llega a este módulo (`anteriores.ts` → `estilos-perdidos.ts`), y `estilos-apoyo.ts`
+ * trae `skills.ts`, que usa `import.meta.url` al cargarse: en la ventana (CJS) no existe y la 0.5.3 tronaba al abrir.
+ */
+export const deLaComunidad = (c: Pick<Card, 'tuya' | 'origen'>): boolean => !!c.tuya && !!c.origen?.publicacion
 
 /**
  * Un estilo tuyo, en un archivo para compartirlo (`.sloth-estilo`): su skill y su card, para que otra Sloth lo instale

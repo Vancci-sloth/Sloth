@@ -22,10 +22,15 @@ export async function armarVentana(salida, { macFirmada = false, mac12 = false }
     define: { __MAC_FIRMADA__: String(macFirmada), __MAC12__: String(mac12) },
     logLevel: 'warning'
   }
-  await Promise.all([
+  const hechos = await Promise.all([
     build({ ...comun, entryPoints: [join(REPO, 'electron', 'main.ts')], outfile: join(salida, 'main.cjs') }),
     build({ ...comun, entryPoints: [join(REPO, 'electron', 'preload.ts')], outfile: join(salida, 'preload.cjs') })
   ])
+  // En CJS `import.meta` es `{}`: un módulo del servidor que calcula su carpeta con `import.meta.url` al cargarse tumba la
+  // ventana al abrir («The "path" argument must be of type string», la 0.5.3). esbuild solo lo avisa; aquí no pasa.
+  const malos = [...new Set(hechos.flatMap((r) => r.warnings).filter((w) => /import\.meta/.test(w.text)).map((w) => w.location?.file ?? '?'))]
+  if (malos.length)
+    throw new Error(`La ventana de Electron trae módulos que usan import.meta, que en CJS no existe y la tumba al abrir: ${malos.join(', ')}. Que electron/ no los importe, ni de paso.`)
 }
 
 const salida = join(REPO, 'node_modules', '.cache', 'sloth-ventana')
