@@ -143,7 +143,8 @@ test('con el token guardado, el panel lee la analítica de la cuenta y lo que oc
     const { pedir } = cloudflare()
     let creador = false
     const almacen = { grupos: [{ nombre: 'Modelos 3D', objetos: 2, bytes: 40 }], objetos: 2, bytes: 40, cuando: '2026-11-16T00:00:00Z', completo: true }
-    const { api } = nubeCostos({ creador: () => creador, almacen: async () => almacen, pedir, archivo })
+    // A mitad de noviembre, el mes de su analítica de mentira: con la hora real, en diciembre ya no contaba nada.
+    const { api } = nubeCostos({ creador: () => creador, almacen: async () => almacen, pedir, archivo, ahora: () => new Date('2026-11-16T12:00:00Z') })
     // En otra computadora, no existe.
     assert.equal((await llamar(api, '/api/admin/nube')).status, 404)
     creador = true

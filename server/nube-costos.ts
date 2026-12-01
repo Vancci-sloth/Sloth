@@ -107,9 +107,10 @@ export function nubeCostos(o: {
   creador(): boolean
   /** Qué ocupa R2, por tipo, del cobro (`/comunidad/almacen`). */
   almacen(fresco: boolean): Promise<AlmacenR2>
-  /** Para las pruebas. */
+  /** Para las pruebas: su analítica de mentira es de un mes fijo, y lo del mes se cuenta desde el día 1 de `ahora`. */
   pedir?: typeof fetch
   archivo?: string
+  ahora?(): Date
 }) {
   const pedir = o.pedir ?? fetch
   const archivo = o.archivo ?? join(process.env.APPDATA ?? '', 'sloth', 'licencias', 'cloudflare.json')
@@ -237,11 +238,12 @@ export function nubeCostos(o: {
     const c = leer()
     const plan = c.plan ?? 'gratis'
     if (!c.token || !c.cuenta) return { configurado: false, plan }
+    const ahora = o.ahora?.() ?? new Date()
     // Lo leído hace poco vale; si solo cambió el plan, se vuelve a calcular con lo mismo.
     if (!fresco && guardado && Date.now() - guardado.cuando < CADA)
-      return guardado.datos.plan === plan ? guardado.datos : { ...guardado.datos, plan, ...resumen(guardado.datos.uso ?? {}, plan) }
+      return guardado.datos.plan === plan ? guardado.datos : { ...guardado.datos, plan, ...resumen(guardado.datos.uso ?? {}, plan, ahora) }
     const [{ uso: u, errores }, almacen] = await Promise.all([
-      uso(c.token, c.cuenta),
+      uso(c.token, c.cuenta, ahora),
       o.almacen(fresco).then(
         (a) => ({ a }),
         (e: unknown) => ({ error: `Qué ocupa R2: ${e instanceof Error ? e.message : String(e)}` })
@@ -252,7 +254,7 @@ export function nubeCostos(o: {
       plan,
       cuenta: c.cuenta,
       uso: u,
-      ...resumen(u, plan),
+      ...resumen(u, plan, ahora),
       ...('a' in almacen ? { almacen: almacen.a } : {}),
       errores: [...errores, ...('error' in almacen ? [almacen.error] : [])],
       leido: new Date().toISOString()
