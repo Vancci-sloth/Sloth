@@ -32,6 +32,17 @@ export const AVISOS: Record<string, { asunto: string; parrafos: string[] }> = {
       'Léelos en sloth.vancci.org/terminos. Si tienes dudas, responde a este correo.',
       'Gracias por apoyar a Sloth.'
     ]
+  },
+  // La 0.5.3 se cerraba al abrir y solo la recibió quien apoya: quien la instaló no ve nada dentro de Sloth, ni el anuncio.
+  'arreglo-0.5.3': {
+    asunto: 'Si Sloth no abre después de actualizar, así se arregla',
+    parrafos: [
+      'Hola:',
+      'La versión 0.5.3 de Sloth, que llegó primero a quienes apoyan, traía un error: al abrirla sale «A JavaScript error occurred in the main process» y se cierra. La retiramos a la media hora, y ya salió la 0.5.4, que lo arregla.',
+      'Si no actualizaste en ese rato, no tienes que hacer nada: Sloth te ofrece la 0.5.4 en «Actualizar».',
+      'Si te pasó, Sloth no puede actualizarse sola. Entra a sloth.vancci.org, baja Sloth e instálala encima de la que tienes, sin desinstalar: tus estilos, videos, chats y cuentas se quedan. En Mac, arrastra la nueva a Aplicaciones y elige «Reemplazar».',
+      'Perdón por la molestia. Si algo sigue sin funcionar, responde a este correo.'
+    ]
   }
 }
 
