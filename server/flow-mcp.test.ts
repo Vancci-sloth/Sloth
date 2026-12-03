@@ -17,7 +17,7 @@ test('el MCP de Flow pide el video, dice lo gastado y explica por qué no gener�
     res.setHeader('content-type', 'application/json')
     if (req.url === '/api/flow/generar' && cuerpo.includes('caro')) {
       res.statusCode = 200
-      return res.end(JSON.stringify({ id: 'b', estado: 'error', tipo: 'video', modelo: 'Veo 3.1 - Quality', error: 'Cuesta 100 créditos y el tope es 20. No se generó nada.' }))
+      return res.end(JSON.stringify({ id: 'b', estado: 'error', tipo: 'video', modelo: 'Omni 1.2 Flash', error: 'Cuesta 24 créditos y el tope es 10. No se generó nada.' }))
     }
     if (req.url === '/api/flow/generar' && cuerpo.includes('imagen')) return res.end(JSON.stringify({ id: 'i', estado: 'lista', tipo: 'imagen', modelo: 'Nano Banana 2.1', archivo: 'C:\\v\\pose.jpg', creditos: 0 }))
     if (req.url === '/api/flow/generar') return res.end(JSON.stringify({ id: 'a', estado: 'en-fila', tipo: 'video', modelo: 'Veo 3.1 - Lite' }))
@@ -61,7 +61,7 @@ test('el MCP de Flow pide el video, dice lo gastado y explica por qué no gener�
   assert.ok(pedidos.some((p) => p.includes('"referencias":["C:\\\\v\\\\perro.png"]')))
   const caro = (await llamar('tools/call', { name: 'generar_video', arguments: { prompt: 'caro', salida: 'C:\\v\\clip.mp4' } })).result
   assert.equal(caro.isError, true)
-  assert.match(caro.content[0].text, /Cuesta 100 créditos/)
+  assert.match(caro.content[0].text, /Cuesta 24 créditos/)
   // Uno que espera a que la red se recupere: el agente sabe que Sloth lo reintenta y que no lo pida otra vez.
   const lento = (await llamar('tools/call', { name: 'estado_flow', arguments: { id: 'lento' } })).result
   assert.equal(lento.isError, undefined)

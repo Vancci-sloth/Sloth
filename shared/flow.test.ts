@@ -128,9 +128,12 @@ test('la línea Imágenes dice con qué generar y sin elección no sale', () => 
 })
 
 test('la línea Clips lleva el modelo, la resolución de Omni y su costo de tope; lo que no existe no sale', () => {
-  assert.match(lineaClips('Omni 1.1 Flash · 720p'), /^Clips: genéralos en Google Flow con Omni 1\.1 Flash en 720p, 12 créditos .*modelo "Omni 1\.1 Flash", resolucion "720p" y tope 12/)
+  assert.match(lineaClips('Omni 1.2 Flash · 720p'), /^Clips: genéralos en Google Flow con Omni 1\.2 Flash en 720p, 24 créditos .*modelo "Omni 1\.2 Flash", resolucion "720p" y tope 24/)
   assert.match(lineaClips('Omni 1.2 Flash · 360p'), /con Omni 1\.2 Flash en 360p, 8 créditos .*modelo "Omni 1\.2 Flash", resolucion "360p" y tope 8/)
-  assert.match(lineaClips('Veo 3.1 - Quality'), /con Veo 3\.1 - Quality, 100 créditos .*modelo "Veo 3\.1 - Quality" y tope 100/)
+  assert.match(lineaClips('Veo 3.1 - Lite'), /con Veo 3\.1 - Lite, 10 créditos .*modelo "Veo 3\.1 - Lite" y tope 10/)
+  // Los que Flow retiró el 5 de diciembre de 2026 ya no salen; quien los tenía elegidos vuelve a Lite.
+  assert.equal(lineaClips('Veo 3.1 - Quality'), '')
+  assert.equal(clipsPosible('Omni 1.1 Flash · 720p', false), 'Veo 3.1 - Lite')
   assert.equal(lineaClips('Veo 9'), '')
   // Todo modelo que acepta el servidor sale en el menú, y la resolución solo en Omni.
   assert.deepEqual([...new Set(Object.values(OPCIONES_CLIPS).map((o) => o.modelo))].sort(), [...MODELOS_VIDEO].sort())
@@ -140,7 +143,7 @@ test('la línea Clips lleva el modelo, la resolución de Omni y su costo de tope
 test('Meta Muse va en el menú Clips solo con cuentas de Meta, y su línea manda al MCP meta sin modelo ni tope', () => {
   assert.equal(clipsPosible(CLIPS_META, true), CLIPS_META)
   assert.equal(clipsPosible(CLIPS_META, false), 'Veo 3.1 - Lite')
-  assert.equal(clipsPosible('Omni 1.1 Flash · 720p', false), 'Omni 1.1 Flash · 720p')
+  assert.equal(clipsPosible('Omni 1.2 Flash · 720p', false), 'Omni 1.2 Flash · 720p')
   assert.equal(clipsPosible('', true), 'Veo 3.1 - Lite')
   assert.match(lineaClips(CLIPS_META), /^Clips: genéralos con Meta Muse, no con Google Flow: con el generar_video del MCP meta/)
   assert.doesNotMatch(lineaClips(CLIPS_META), /tope|modelo "/)

@@ -16,8 +16,8 @@ export const SEGUNDOS_VIDS = { min: 3, max: 15, porDefecto: 8 }
 /** Las imágenes que Vids toma como ingredientes («Imagen 1» a «Imagen 3» en el prompt): solo PNG y JPEG. */
 export const INGREDIENTES_VIDS = 3
 
-/** Flow avisa que Fast, Quality y Omni 1.1 dejan de estar el 5 de diciembre de 2026 (visto el 6 de noviembre). */
-export const MODELOS_VIDEO = ['Veo 3.1 - Lite', 'Veo 3.1 - Fast', 'Veo 3.1 - Quality', 'Omni 1.2 Flash', 'Omni 1.1 Flash', MODELO_VIDS]
+/** Flow retira Veo 3.1 Fast, Veo 3.1 Quality y Omni 1.1 Flash el 5 de diciembre de 2026: ya no se ofrecen. */
+export const MODELOS_VIDEO = ['Veo 3.1 - Lite', 'Omni 1.2 Flash', MODELO_VIDS]
 
 /** Las proporciones de cada tipo, con el icono de su botón en Flow (el texto cambia con el idioma; el icono, no). */
 export const FORMATOS_VIDEO: Record<string, string> = { '9:16': 'crop_9_16', '16:9': 'crop_16_9' }
@@ -43,7 +43,7 @@ export function lineaImagenes(imagen: string): string {
 }
 
 /** Los modelos de video en que Flow deja elegir la resolución (y la duración): Veo sale siempre en 720p y 8 s. */
-export const MODELOS_OMNI = ['Omni 1.2 Flash', 'Omni 1.1 Flash']
+export const MODELOS_OMNI = ['Omni 1.2 Flash']
 export const esOmni = (modelo: string) => MODELOS_OMNI.includes(modelo)
 /** Las de Omni, la primera por defecto. Flow pone 360p si no se elige, y se ve borroso al lado de Veo. */
 export const RESOLUCIONES_OMNI = ['720p', '360p']
@@ -54,12 +54,8 @@ export const RESOLUCIONES_OMNI = ['720p', '360p']
  */
 export const OPCIONES_CLIPS: Record<string, { modelo: string; resolucion?: string; creditos: number }> = {
   'Veo 3.1 - Lite': { modelo: 'Veo 3.1 - Lite', creditos: 10 },
-  'Veo 3.1 - Fast': { modelo: 'Veo 3.1 - Fast', creditos: 20 },
-  'Veo 3.1 - Quality': { modelo: 'Veo 3.1 - Quality', creditos: 100 },
   'Omni 1.2 Flash · 720p': { modelo: 'Omni 1.2 Flash', resolucion: '720p', creditos: 24 },
   'Omni 1.2 Flash · 360p': { modelo: 'Omni 1.2 Flash', resolucion: '360p', creditos: 8 },
-  'Omni 1.1 Flash · 720p': { modelo: 'Omni 1.1 Flash', resolucion: '720p', creditos: 12 },
-  'Omni 1.1 Flash · 360p': { modelo: 'Omni 1.1 Flash', resolucion: '360p', creditos: 6 },
   [MODELO_VIDS]: { modelo: MODELO_VIDS, creditos: 0 }
 }
 
@@ -92,8 +88,8 @@ export function lineaClips(opcion: string): string {
   return `Clips: genéralos en Google Flow con ${o.modelo}${res}, ${o.creditos} créditos cada uno (en generar_video, ${params}; video-base/FLOW.md).`
 }
 
-/** Lo más que gasta un pedido si no se dice otro tope: alcanza para Lite y Fast, no para Quality (100). */
-export const TOPE_CREDITOS = 20
+/** Lo más que gasta un pedido si no se dice otro tope: alcanza para un clip de Lite (10) y de Omni 1.2 en 720p (24). */
+export const TOPE_CREDITOS = 24
 
 /**
  * Cómo llama Flow a sus créditos en el panel, según el idioma de la cuenta: «créditos», o «puntos» en el español de
@@ -179,8 +175,8 @@ export function saldoDe(texto: string, ahora: number): Saldo | null {
   return falta < HOLGURA || falta > 24 * 60 * 60_000 - HOLGURA ? { creditos } : { creditos, renueva: d.getTime() }
 }
 
-/** Lo menos que cuesta un video (Omni 1.1 Flash en 360p): con menos, la cuenta no hace ninguno hasta que se renueve. */
-export const VIDEO_MAS_BARATO = 6
+/** Lo menos que cuesta un video (Omni 1.2 Flash en 360p): con menos, la cuenta no hace ninguno hasta que se renueve. */
+export const VIDEO_MAS_BARATO = 8
 
 /**
  * Cuántas cuentas de Google puede tener Flow en Sloth, y cuántas generan a la vez (cada una abre su Edge). Eran tres, y el

@@ -116,8 +116,8 @@ test('el resumen cuenta los videos de Flow del chat, una vez cada pedido y sin i
     { t: 'tool', id: 'd', name: 'mcp__flow__generar_imagen', input: {} },
     { t: 'tool_update', id: 'd', done: true, output: 'Lista: C:\\v\\cuadro.jpg (Nano Banana 2.1, 0 créditos gastados, con una@gmail.com, pedido p2).' },
     { t: 'tool', id: 'e', name: 'mcp__flow__generar_video', input: {} },
-    { t: 'tool_update', id: 'e', done: true, output: 'Lista: C:\\v\\esc-02.mp4 (Veo 3.1 - Fast, 20 créditos gastados, con otra@gmail.com, pedido p3). Les quedan 20 créditos a las cuentas.' }
+    { t: 'tool_update', id: 'e', done: true, output: 'Lista: C:\\v\\esc-02.mp4 (Omni 1.2 Flash, 24 créditos gastados, con otra@gmail.com, pedido p3). Les quedan 20 créditos a las cuentas.' }
   ]
   const r = resumenDe(ev)
-  assert.deepEqual({ videos: r.flowVideos, creditos: r.flowCreditos }, { videos: 2, creditos: 30 })
+  assert.deepEqual({ videos: r.flowVideos, creditos: r.flowCreditos }, { videos: 2, creditos: 34 })
 })

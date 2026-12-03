@@ -15,8 +15,7 @@ import { creditosDe, FORMATOS_IMAGEN, FORMATOS_VIDEO, gastoDeRechazo, PALABRA_CR
  *
  * Un video se hace en uno de dos modos del panel: «Ingredientes» (texto y, si hay, referencias: los personajes) o
  * «Fotogramas» (empieza en una imagen y, si se pide, acaba en otra). Los dos aceptan todos los modelos y cuestan igual
- * (comprobado el 6 de noviembre de 2026: Lite 10, Fast 20, Quality 100, Omni 1.2 Flash 24 en 720p y 8 en 360p, Omni 1.1
- * Flash 12 y 6; Veo sale siempre en 720p y Omni, si no se elige, en 360p). Los huecos de los fotogramas se
+ * (comprobado el 6 de noviembre de 2026: Lite 10, Omni 1.2 Flash 24 en 720p y 8 en 360p; Veo sale siempre en 720p y Omni, si no se elige, en 360p). Los huecos de los fotogramas se
  * vacían al recargar el proyecto, y cada pedido lo recarga.
  */
 
