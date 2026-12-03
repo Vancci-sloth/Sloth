@@ -15,8 +15,9 @@ import { creditosDe, FORMATOS_IMAGEN, FORMATOS_VIDEO, gastoDeRechazo, PALABRA_CR
  *
  * Un video se hace en uno de dos modos del panel: «Ingredientes» (texto y, si hay, referencias: los personajes) o
  * «Fotogramas» (empieza en una imagen y, si se pide, acaba en otra). Los dos aceptan todos los modelos y cuestan igual
- * (comprobado el 6 de noviembre de 2026: Lite 10, Omni 1.2 Flash 24 en 720p y 8 en 360p; Veo sale siempre en 720p y Omni, si no se elige, en 360p). Los huecos de los fotogramas se
- * vacían al recargar el proyecto, y cada pedido lo recarga.
+ * (comprobado el 3 de diciembre de 2026, sin generar: Lite 10, Omni 1.2 Flash 24 en 720p y 8 en 360p; las imágenes, 0;
+ * Veo sale siempre en 720p y Omni, si no se elige, en 360p). Los huecos de los fotogramas se vacían al recargar el
+ * proyecto, y cada pedido lo recarga.
  */
 
 /** Flow no empezó a generar, así que no gastó: el pedido puede ir a otra cuenta. `aviso` es lo que dijo, si dijo algo. */
@@ -229,6 +230,21 @@ async function ponerSegundos(page: Page, segundos: number) {
   throw new Error(`No pude poner el video en ${segundos} s en Flow. No se generó nada.`)
 }
 
+/**
+ * Elige `modelo` en el menú de modelos ya abierto. Si Flow ya no lo tiene (el 5 de diciembre de 2026 quita Veo 3.1 Fast,
+ * Quality y Omni 1.1), falla diciendo cuáles hay: si no, el clic vencía, parecía la red y se reintentaba en vano.
+ */
+export async function elegirModelo(page: Page, modelo: string) {
+  const opciones = page.getByRole('menuitem')
+  await opciones.first().waitFor({ timeout: 10_000 })
+  const suya = opciones.filter({ hasText: modelo }).first()
+  if (await suya.count()) return suya.click({ timeout: 10_000 })
+  // Cada opción es su nombre y, debajo, un aviso («Dejará de estar disponible…»); el 🍌 de Nano Banana va antes.
+  const hay = (await opciones.allInnerTexts()).map((t) => t.trim().split('\n')[0].replace(/^[^\p{L}\p{N}]+/u, '').trim())
+  await page.keyboard.press('Escape')
+  throw new Error(`Flow ya no tiene ${modelo}. Hoy tiene: ${hay.join(', ')}. No se generó nada.`)
+}
+
 /** Elige en el panel del compositor lo pedido y devuelve lo que cuesta. Cierra el panel. */
 async function elegir(page: Page, p: PedidoFlow): Promise<number> {
   await page.locator('.base-prompt-box button:has(mat-icon:text-matches("^crop_"))').first().click({ timeout: 15_000 })
@@ -239,14 +255,12 @@ async function elegir(page: Page, p: PedidoFlow): Promise<number> {
   await radio((p.tipo === 'video' ? FORMATOS_VIDEO : FORMATOS_IMAGEN)[p.formato]).click({ timeout: 10_000 })
   await page.getByRole('radio', { name: 'x1', exact: true }).click({ timeout: 10_000 })
   await page.locator('button:has(mat-icon:text-is("arrow_drop_down"))').first().click({ timeout: 10_000 })
-  await page.getByRole('menuitem').filter({ hasText: p.modelo }).first().click({ timeout: 10_000 })
-  // Omni enseña además la resolución (sin elegirla, 360p) y la duración: se eligen siempre, y 8 s como Veo. En 1.1 la
-  // duración son botones (4 a 10 s); en 1.2, una barra (3 a 10 s).
+  await elegirModelo(page, p.modelo)
+  // Omni enseña además la resolución (sin elegirla, 360p) y la duración, una barra de 3 a 10 s: se eligen siempre, y 8 s
+  // como Veo.
   if (p.resolucion) {
     await page.getByRole('radio', { name: p.resolucion, exact: true }).click({ timeout: 10_000 })
-    const boton = page.getByRole('radio', { name: /^8\s*s$/ })
-    if (await boton.count()) await boton.click({ timeout: 5000 })
-    else await ponerSegundos(page, 8)
+    await ponerSegundos(page, 8)
   }
   // El costo se rehace tras elegir: se lee cuando dos lecturas seguidas coinciden.
   const panel = () =>

@@ -13,7 +13,7 @@ import type { TrabajoFlow } from '../shared/types.ts'
 import { chromiumDelSistema } from './chromium.ts'
 import type { CuentaFlow } from './flow/cuentas.ts'
 import { type EnFlow, flow } from './flow/index.ts'
-import { bajar, esperar, mirarEnvios, ponerAportar, Rechazado, SinConexion } from './flow/pagina.ts'
+import { bajar, elegirModelo, esperar, mirarEnvios, ponerAportar, Rechazado, SinConexion } from './flow/pagina.ts'
 
 // La resiliencia de red de Flow (#42) sin Google: la fila con una página de Flow de mentira y el reloj de mentira, la
 // descarga con un CDP de mentira, y `mirarEnvios` con un Chromium de verdad y la red frenada por CDP.
@@ -333,4 +333,20 @@ test('mirarEnvios: con la red frenada, un envío en vuelo no es quietud; sin red
   await espera(1000)
   assert.equal(envios.quieta(), 0)
   assert.ok(tarde.quieta() >= 800, 'el que empezó a mirar tarde no lo ve en vuelo')
+})
+
+test('un modelo que Flow ya no tiene falla al momento diciendo cuáles hay, sin parecer la red', { skip: exe ? false : 'no hay Chromium en esta máquina', timeout: 60_000 }, async (t) => {
+  const b = await chromium.launch({ executablePath: exe, headless: true })
+  t.after(() => b.close())
+  const page = await b.newPage()
+  // El menú de modelos de video como lo enseñaba Flow el 3 de diciembre de 2026.
+  const opcion = (nombre: string, aviso = '') => `<button role="menuitem" onclick="document.title='${nombre}'"><span>${nombre}</span>${aviso && `<div>${aviso}</div>`}</button>`
+  const sale = 'Dejará de estar disponible el 5 dic'
+  await page.setContent(`<div role="menu">${opcion('Omni 1.2 Flash')}${opcion('Omni 1.1 Flash', sale)}${opcion('Veo 3.1 - Lite')}${opcion('Veo 3.1 - Fast', sale)}</div>`)
+  await elegirModelo(page, 'Omni 1.1 Flash')
+  assert.equal(await page.title(), 'Omni 1.1 Flash', 'mientras esté, se elige aunque diga que se va')
+
+  await page.setContent(`<div role="menu">${opcion('Omni 1.2 Flash')}${opcion('🍌 Nano Banana Pro')}${opcion('Veo 3.1 - Lite')}</div>`)
+  // Un `Error` y no el `TimeoutError` del clic: ese parecía la red y se reintentaba.
+  await assert.rejects(elegirModelo(page, 'Veo 3.1 - Fast'), (e: Error) => e.name === 'Error' && e.message === 'Flow ya no tiene Veo 3.1 - Fast. Hoy tiene: Omni 1.2 Flash, Nano Banana Pro, Veo 3.1 - Lite. No se generó nada.')
 })

@@ -68,8 +68,7 @@ NOMBRE = {"destello": "apertura", "titular": "titular", "frase": "promesa", "pan
           "imagen": "imagen", "clip": "clip", "modelo": "objeto"}
 TRATOS = ["duotono", "completo", "tarjeta"]
 # Lo que cuesta un clip de 8 s, de OPCIONES_CLIPS en shared/flow.ts (si cambia allá, cambia aquí).
-CREDITOS = {"Veo 3.1 - Lite": 10, "Veo 3.1 - Fast": 20, "Veo 3.1 - Quality": 100,
-            "Omni 1.2 Flash": 24, "Omni 1.1 Flash": 12}
+CREDITOS = {"Veo 3.1 - Lite": 10, "Omni 1.2 Flash": 24}
 MODELOS_3D = SKILLS / "modelos-3d" / "modelos"
 FIGURAS = ["circulo", "cuadrado", "triangulo", "rombo", "pentagono", "play", "cruz", "estrella", "anillo"]
 COMPASES = [0.5, 1, 1.5, 2, 3]
