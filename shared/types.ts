@@ -805,6 +805,8 @@ export interface Modelo3D {
   vuelta?: string
   /** Su visor 3D (`visor/`, `modelos.py visor`), si ya está armado con él: la ficha lo gira de verdad. */
   visor?: string
+  /** El de la comunidad: el modelo para girarlo en su ficha (`.glb`), si su publicación lo trae. */
+  glb?: string
   /**
    * De dónde sale: un video (lo hizo una skill), lo creó el usuario en «Nuevo modelo», lo trajo de un archivo .glb, o lo
    * instaló de la comunidad (`server/modelos3d-comunidad.ts`: vive en la memoria de Sloth mientras apoya).
@@ -906,6 +908,8 @@ export interface Comunidad3D {
   apoya: boolean
   modelos: Modelo3DComunidad[]
   cerrados: number
+  /** Los ids de tus modelos que ya están en la sección (los compartiste desde aquí): «Compartir todos» no los repite. */
+  compartidos?: string[]
   error?: string
 }
 
@@ -1441,6 +1445,12 @@ export interface AdjuntoComunidad {
   previa?: string
   previaUrl?: string
   vertical?: boolean
+  /**
+   * Del modelo 3D: el modelo quieto en su foto, para girarlo en su publicación (`.glb`, que exporta el visor de su autor
+   * al compartirlo). Su llave y su URL. Los compartidos antes traen su vuelta en video.
+   */
+  glb?: string
+  glbUrl?: string
 }
 
 /** Una publicación de la comunidad. Las fechas, en ISO. */

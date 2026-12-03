@@ -788,7 +788,8 @@ export async function servir(req: Request, env: Env, archivo: string, bytes: num
   const obj = await env.DESCARGAS.get(archivo, rango ? { range: rango } : undefined)
   if (!obj) throw new Rechazo(404, 'No se encontró el archivo.')
   cabeceras.set('etag', obj.httpEtag)
-  return new Response(obj.body, { status, headers: cabeceras })
+  // Ya comprimido (el `.glb` de un modelo 3D): que Cloudflare no lo vuelva a comprimir.
+  return new Response(obj.body, { status, headers: cabeceras, ...(cabeceras.has('content-encoding') ? { encodeBody: 'manual' as const } : {}) })
 }
 
 /** `bytes=100-199`, `bytes=100-` o `bytes=-50`, dentro del archivo. Uno que no se entiende se ignora: va entero. */

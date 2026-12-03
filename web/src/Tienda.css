@@ -24,9 +24,6 @@
 .tienda-filtros .tienda-orden > .picker-trigger:hover, .tienda-filtros .tienda-orden.open > .picker-trigger { background: var(--panel); color: var(--text); }
 .tienda-filtros .picker-option { display: flex; align-items: center; padding: 6px 10px; border-bottom: 0; color: var(--text); font-size: 13px; font-weight: 500; }
 .tienda-filtros .picker-option.on { color: var(--amber); }
-.tienda-todos { align-self: center; padding: 10px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--suave); font-size: 14px; font-weight: 650; }
-.tienda-todos:hover { border-color: color-mix(in srgb, var(--amber) 55%, var(--line)); color: var(--text); }
-.com-vacio .tienda-todos { margin-top: 12px; }
 
 .tienda-error { margin: 0; color: var(--bad); font-size: 13.5px; }
 

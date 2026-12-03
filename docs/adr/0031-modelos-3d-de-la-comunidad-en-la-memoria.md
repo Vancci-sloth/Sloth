@@ -44,3 +44,16 @@ puede ir más lejos: lo que necesita un agente se lo da Sloth, así que su códi
   la nueva la siguiente vez que su agente lo usa.
 - Cómo va todo esto (lo usado frente a los topes, lo que cuesta y qué ocupa R2) se ve en Administrador → Nube.
 - Los modelos no cuentan para el fondo de la comunidad (ADR 0019): eso es de los estilos.
+
+## Cambio del 2026-12-03: el modelo de verdad en vez de su vuelta, y fuera de «Todo»
+
+- **Se ve el modelo, no un video.** Al compartir, el visor de la biblioteca de su autor lo exporta quieto en el cuadro de
+  su foto como `.glb` (`?exportar=1` de `visor.tsx`, `web/src/exportarGlb.ts`), que sube con la publicación y se gira en
+  ella (`VisorGlb.tsx`) y en la ficha de quien lo instaló. Con él ya no sube la vuelta en video; sin él (sin visor, o si no
+  salió) sí, como antes. Lo que glTF no guarda (un brillo hecho con shader) no va.
+- **El `.glb` lo ve cualquiera, como la foto**: es la forma del modelo, no lo que lo hace útil en un video (sus acciones,
+  su código), que sigue siendo de quien apoya. Son datos, no código: el visor de la app no carga nada que pida de fuera.
+  Pesa hasta 25 MB (una ciudad entera, unos 18). Se sube y se guarda comprimido con gzip, y se sirve con su
+  `content-encoding`, que el navegador deshace solo: la ciudad baja en 1,5 MB. El cobro rechaza uno sin comprimir.
+- **«Compartir todos»** comparte de una vez los tuyos que aún no están. Para que una biblioteca entera no tape lo demás,
+  los modelos 3D ya no salen en «Todo» de la comunidad: se ven en su sección (lo que falta contestar sí sale en «Todo»).

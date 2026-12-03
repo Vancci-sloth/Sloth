@@ -14,11 +14,13 @@ const TOPE_MB = 300
 
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-export function Acciones3D({ tipos, onImportado }: { tipos: string[]; onImportado(id: string): void }) {
+/** `children`: otros botones de la biblioteca, delante («Compartir todos»). */
+export function Acciones3D({ tipos, onImportado, children }: { tipos: string[]; onImportado(id: string): void; children?: ReactNode }) {
   const [abierta, setAbierta] = useState(false)
   const cerrar = () => setAbierta(false)
   return (
     <div className="m3d-acciones">
+      {children}
       <button className="m3d-accion" onClick={() => setAbierta(true)}>
         <Icono de="importar" />
         Importar .glb

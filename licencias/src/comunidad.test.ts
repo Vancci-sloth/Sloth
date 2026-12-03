@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
 import { AVISO_BINANCE, COMO_PONER_BINANCE } from '../../shared/fondo.ts'
-import { adjuntosDe, consultaBuscar, consultaFeed, consultaIndice, estiloEnSuSitio, FALTA_BINANCE, fotosDeComentario, palabrasDe } from './comunidad.ts'
+import { gzipSync } from 'node:zlib'
+import { adjuntosDe, consultaBuscar, consultaFeed, consultaIndice, esGzip, estiloEnSuSitio, FALTA_BINANCE, fotosDeComentario, palabrasDe } from './comunidad.ts'
 
 const imagen = (n: number) => ({ tipo: 'imagen', llave: `${String(n).padStart(20, 'a')}.png` })
 const video = { tipo: 'video', llave: 'bbbbbbbbbbbbbbbbbbbb.mp4', poster: 'cccccccccccccccccccc.webp', vertical: true }
@@ -64,6 +65,22 @@ test('un modelo 3D es un paquete de la comunidad con su ficha limpia, uno solo, 
   assert.throws(() => estiloEnSuSitio('estilos', adjuntosDe([modelo, imagen(1)]), 'Algo'), /sección Modelos 3D/)
 })
 
+test('el modelo para girarlo va dentro del adjunto del modelo, y solo si es un .glb de la comunidad', () => {
+  const ficha = { id: 'cofre', descripcion: 'Un cofre de tesoro.', hace: [], etiquetas: [], exporta: ['Cofre'] }
+  const modelo = { tipo: 'modelo', llave: 'hhhhhhhhhhhhhhhhhhhh.modelo', nombre: 'Cofre', modelo: ficha }
+  assert.deepEqual(adjuntosDe([{ ...modelo, glb: 'gggggggggggggggggggg.glb' }]), [{ ...modelo, glb: 'gggggggggggggggggggg.glb' }])
+  for (const glb of ['gggggggggggggggggggg.png', 'https://otro.com/x.glb', '../x.glb', 7]) assert.deepEqual(adjuntosDe([{ ...modelo, glb }]), [modelo])
+  // Solo dentro del suyo: suelto no es un adjunto, y en una imagen no se guarda.
+  assert.deepEqual(adjuntosDe([{ tipo: 'glb', llave: 'gggggggggggggggggggg.glb' }, { ...imagen(1), glb: 'gggggggggggggggggggg.glb' }]), [imagen(1)])
+})
+
+test('el .glb solo se guarda si llega comprimido con gzip, que es como se sirve', () => {
+  const glb = Buffer.concat([Buffer.from('glTF'), Buffer.alloc(200)])
+  assert.equal(esGzip(gzipSync(glb)), true)
+  assert.equal(esGzip(glb), false)
+  assert.equal(esGzip(new Uint8Array([0x1f, 0x8b])), false)
+})
+
 test('un estilo no se publica sin lo que lleva todo estilo: qué hace, su guía completa, un video entero y su prueba', () => {
   const guia = { das: 'Solo el tema del video.', entrega: 'Un vertical de 30 segundos.', ejemplo: 'Hazme un video del ciclo del agua.', herramientas: ['codigo', 'tu-voz'], agentes: ['claude'] }
   const prueba = { agente: 'claude', modelo: 'claude-opus-5-5', costo: 0.49, segundos: 222, evidencia: 'hhhhhhhhhhhhhhhhhhhh.hilo' }
@@ -122,6 +139,8 @@ test('el feed por actividad, por lo más reciente y, para el creador, lo que no 
   pub.run('d', 'yo', '2026-11-02', '2026-11-07', 0)
   com.run('d1', 'd', 'ana', '2026-11-07')
   pub.run('e', 'yo', '2026-11-01', '2026-11-01', 1)
+  // m: un modelo 3D de Ana, el más nuevo. En «Todo» no sale (salvo lo que falta contestar); en su sección, sí.
+  db.prepare("INSERT INTO publicaciones (id, autor, categoria, titulo, texto, creada, actividad, fijada) VALUES ('m', 'ana', 'modelos', '', '', '2026-11-10', '2026-11-10', 0)").run()
   const creador = { id: 'yo', creador: true }
   const ids = (orden: string, antes = '', yo = creador) => {
     const { sql, valores } = consultaFeed(yo, { categoria: '', antes, orden })
@@ -131,8 +150,10 @@ test('el feed por actividad, por lo más reciente y, para el creador, lo que no 
   assert.deepEqual(ids('actividad', '2026-11-08'), ['d', 'a'])
   assert.deepEqual(ids('recientes'), ['a', 'b', 'c', 'd', 'e'])
   assert.deepEqual(ids('recientes', '2026-11-04'), ['c', 'd', 'e'])
-  assert.deepEqual(ids('sin-contestar'), ['c', 'd', 'a'])
+  assert.deepEqual(ids('sin-contestar'), ['m', 'c', 'd', 'a'])
   assert.deepEqual(ids('sin-contestar', '2026-11-09'), ['d', 'a'])
+  const modelos = consultaFeed(creador, { categoria: 'modelos', antes: '', orden: '' })
+  assert.deepEqual(db.prepare(modelos.sql).all(...modelos.valores).map((f) => f.id), ['m'])
   assert.deepEqual(ids('recientes', '', { id: 'ana', creador: false }), ['a', 'b', 'c', 'd', 'e'])
   assert.throws(() => ids('sin-contestar', '', { id: 'ana', creador: false }), /solo lo ve el creador/)
   assert.throws(() => ids('popular'), /no existe/)

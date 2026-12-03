@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Comunidad3D, Modelo3D, Modelo3DComunidad, PublicacionComunidad } from '../../shared/types'
 import { api, ErrorApi } from './api'
 import { buscar, indexar } from './buscar3d'
-import { abrirPublicacion } from './Comunidad'
+import { abrirModelos3D, abrirPublicacion } from './Comunidad'
+import { compartirModelo, exportadorGlb } from './exportarGlb'
 import { Icono } from './Iconos'
 import { ApoyarParaInstalar } from './Tienda'
 
@@ -15,7 +16,8 @@ const POR_TANDA = 24
  * los que comparte la comunidad, con el mismo buscador y el mismo tipo elegido: «Instalar» uno, o «Instalar todos». Lo
  * instalado pasa a tu biblioteca (vive en la memoria de Sloth mientras apoyas) y tu agente lo usa como los tuyos. A
  * quien no apoya, «Instalar» le abre la invitación a apoyar; los que ya instaló vuelven solos en cuanto apoya.
- * `CompartirModelo` es el diálogo de «Compartir», en la ficha de uno tuyo.
+ * `CompartirModelo` es el diálogo de «Compartir», en la ficha de uno tuyo, y `CompartirTodos`, el botón que comparte de
+ * una vez los tuyos que aún no están. Los dos mandan el modelo para girarlo en su publicación (`exportarGlb.ts`).
  */
 export function SeccionComunidad3D({ busca, tipo, tipoDe, version, onCambio }: { busca: string; tipo: string | null; tipoDe(m: Modelo3D): string; /** Cambia cuando la página quita uno: se vuelve a pedir. */ version: number; onCambio(): void }) {
   const [datos, setDatos] = useState<Comunidad3D | null>(null)
@@ -153,6 +155,10 @@ export function SeccionComunidad3D({ busca, tipo, tipoDe, version, onCambio }: {
   )
 }
 
+/** Lo publica (o pone al día su publicación) con su `.glb`, si salió. */
+const publicar = (id: string, extra: { texto?: string } = {}) => (glb?: string) =>
+  api<PublicacionComunidad>('/api/modelos3d/comunidad/compartir', { id, ...extra, ...(glb ? { glb } : {}) })
+
 /** «Compartir» un modelo tuyo: lo que dirá su publicación (ya escrito con su ficha) y a la comunidad, donde espera al creador. */
 export function CompartirModelo({ modelo, onCerrar }: { modelo: Modelo3D; onCerrar(): void }) {
   const [texto, setTexto] = useState(() => `${modelo.descripcion}${modelo.hace?.length ? `\n\nQué puede hacer: ${modelo.hace.join('; ')}.` : ''}`)
@@ -167,11 +173,13 @@ export function CompartirModelo({ modelo, onCerrar }: { modelo: Modelo3D; onCerr
   async function compartir() {
     setOcupado(true)
     setError('')
+    const exportador = exportadorGlb()
     try {
-      setHecha(await api<PublicacionComunidad>('/api/modelos3d/comunidad/compartir', { id: modelo.id, texto }))
+      setHecha(await compartirModelo(modelo, exportador, publicar(modelo.id, { texto })))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
+      exportador.cerrar()
       setOcupado(false)
     }
   }
@@ -188,7 +196,7 @@ export function CompartirModelo({ modelo, onCerrar }: { modelo: Modelo3D; onCerr
             </p>
           ) : (
             <>
-              <p>Va a la sección Modelos 3D de la comunidad, con su foto y su vuelta. Cuando la apruebe el creador de Sloth, quien apoya lo instala y su agente lo usa en sus videos.</p>
+              <p>Va a la sección Modelos 3D de la comunidad, donde se gira como aquí. Cuando la apruebe el creador de Sloth, quien apoya lo instala y su agente lo usa en sus videos.</p>
               <label className="m3d-compartir-texto">
                 <span>Lo que dice su publicación</span>
                 <textarea value={texto} rows={5} maxLength={2000} autoFocus onChange={(e) => setTexto(e.target.value)} />
@@ -215,6 +223,142 @@ export function CompartirModelo({ modelo, onCerrar }: { modelo: Modelo3D; onCerr
               <button className="primary" disabled={ocupado || !texto.trim()} onClick={() => void compartir()}>
                 {ocupado ? 'Compartiendo…' : 'Compartir'}
               </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+/**
+ * «Compartir todos»: los tuyos que aún no están en la comunidad (ni los de la comunidad que instalaste, ni los que ya
+ * compartiste), uno tras otro, cada uno con lo que dice su ficha. Se puede parar; uno que no se puede compartir (le falta
+ * su foto, usa algo que no está) se salta y se dice por qué. Un tope del día o sin conexión, para todo.
+ */
+export function CompartirTodos({ modelos, onCambio }: { modelos: Modelo3D[]; onCambio(): void }) {
+  const [compartidos, setCompartidos] = useState<Set<string> | null>(null)
+  const [abierto, setAbierto] = useState(false)
+  const leer = useCallback(
+    () => api<Comunidad3D>('/api/modelos3d/comunidad').then((c) => setCompartidos(c.error ? null : new Set(c.compartidos ?? [])), () => setCompartidos(null)),
+    []
+  )
+  useEffect(() => void leer(), [leer])
+  const faltan = compartidos ? modelos.filter((m) => m.procedencia !== 'comunidad' && m.vista && !compartidos.has(m.id)) : []
+  if (faltan.length < 2 && !abierto) return null
+  return (
+    <>
+      <button className="m3d-accion" title="Los tuyos que aún no están en la comunidad, de una vez" onClick={() => setAbierto(true)}>
+        <Icono de="compartir" />
+        Compartir todos ({faltan.length})
+      </button>
+      {abierto && <CompartirLote modelos={faltan} onCerrar={() => (setAbierto(false), void leer())} onCambio={onCambio} />}
+    </>
+  )
+}
+
+function CompartirLote({ modelos, onCerrar, onCambio }: { modelos: Modelo3D[]; onCerrar(): void; onCambio(): void }) {
+  // La lista con que se abrió: la de afuera cambia mientras se comparten.
+  const [lista] = useState(modelos)
+  const [estado, setEstado] = useState<'pregunta' | 'compartiendo' | 'listo'>('pregunta')
+  const [hechos, setHechos] = useState(0)
+  const [actual, setActual] = useState('')
+  const [saltados, setSaltados] = useState<{ nombre: string; por: string }[]>([])
+  const [parado, setParado] = useState('')
+  // Parar deja acabar el que va: su publicación ya está a medio subir.
+  const parar = useRef(false)
+  const [parando, setParando] = useState(false)
+  const trabajando = estado === 'compartiendo'
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && !trabajando && onCerrar()
+    addEventListener('keydown', tecla)
+    return () => removeEventListener('keydown', tecla)
+  })
+
+  async function compartir() {
+    setEstado('compartiendo')
+    const exportador = exportadorGlb()
+    try {
+      for (const m of lista) {
+        if (parar.current) break
+        setActual(m.nombre)
+        try {
+          await compartirModelo(m, exportador, publicar(m.id))
+          setHechos((n) => n + 1)
+        } catch (e) {
+          const por = e instanceof Error ? e.message : String(e)
+          // Lo de ese modelo (400) se salta; lo demás (un tope del día, sin conexión, sin cuenta) para todo.
+          if (e instanceof ErrorApi && e.status === 400) setSaltados((s) => [...s, { nombre: m.nombre, por }])
+          else {
+            setParado(por)
+            break
+          }
+        }
+      }
+    } finally {
+      exportador.cerrar()
+      setEstado('listo')
+      onCambio()
+    }
+  }
+
+  const cuantos = lista.length === 1 ? '1 modelo' : `${lista.length} modelos`
+  return createPortal(
+    <div className="modal-backdrop" onClick={() => !trabajando && onCerrar()}>
+      <div className="modal m3d-compartir" role="dialog" aria-modal aria-label="Compartir todos" onClick={(e) => e.stopPropagation()}>
+        <h2>{estado === 'pregunta' ? `Compartir ${cuantos}` : estado === 'compartiendo' ? 'Compartiendo…' : parado ? 'Se paró' : 'Listo'}</h2>
+        <div className="modal-body">
+          {estado === 'pregunta' && (
+            <p>
+              Cada uno va a la sección Modelos 3D de la comunidad, donde se gira como aquí, con lo que dice su ficha. Quien apoya los instala y su agente los usa en sus videos.
+              Tarda unos segundos por modelo; puedes pararlo.
+            </p>
+          )}
+          {estado !== 'pregunta' && (
+            <>
+              <progress className="m3d-lote-avance" max={lista.length} value={hechos + saltados.length} />
+              <p role="status">
+                {hechos} de {lista.length} compartidos
+                {trabajando && actual ? ` · ahora «${actual}»` : ''}
+              </p>
+            </>
+          )}
+          {parado && <p className="bad small">{parado}</p>}
+          {saltados.length > 0 && (
+            <ul className="m3d-lote-saltados">
+              {saltados.map((s) => (
+                <li key={s.nombre}>
+                  «{s.nombre}»: {s.por}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="modal-actions">
+          {estado === 'pregunta' ? (
+            <>
+              <button className="ghost" onClick={onCerrar}>
+                Cancelar
+              </button>
+              <button className="primary" autoFocus onClick={() => void compartir()}>
+                Compartir {cuantos}
+              </button>
+            </>
+          ) : trabajando ? (
+            <button className="ghost" disabled={parando} onClick={() => ((parar.current = true), setParando(true))}>
+              {parando ? 'Parando…' : 'Parar'}
+            </button>
+          ) : (
+            <>
+              <button className="ghost" onClick={onCerrar}>
+                Cerrar
+              </button>
+              {hechos > 0 && (
+                <button className="primary" autoFocus onClick={() => (onCerrar(), abrirModelos3D())}>
+                  Verlos en la comunidad
+                </button>
+              )}
             </>
           )}
         </div>

@@ -20,7 +20,8 @@ import { Confirm } from './Confirm'
 import { ANGOSTO, useVisor3D, type ListoVisor, type Visor3D, type VistaVisor } from './Visor3D'
 import { LIMITE_MARCAS } from '../../shared/estilos-imagen'
 import { LienzoZonas, puntosSvg } from './LienzoZonas'
-import { CompartirModelo, SeccionComunidad3D } from './Modelos3DComunidad'
+import { CompartirModelo, CompartirTodos, SeccionComunidad3D } from './Modelos3DComunidad'
+import { VisorGlb } from './VisorGlb'
 import { abrirPublicacion } from './Comunidad'
 import './Modelos3D.css'
 import './EstudioCreacion.css'
@@ -497,7 +498,9 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
               </button>
             )}
           </label>
-          <Acciones3D tipos={nombres} onImportado={(id) => void cargar().then(() => setAbierto(id))} />
+          <Acciones3D tipos={nombres} onImportado={(id) => void cargar().then(() => setAbierto(id))}>
+            {biblioteca && <CompartirTodos modelos={modelos} onCambio={() => setCambiosComunidad((n) => n + 1)} />}
+          </Acciones3D>
         </div>
       </section>
 
@@ -1175,6 +1178,15 @@ function Ficha({
   return (
     <div className="m3d-velo" onPointerDown={(e) => (desdeElVelo.current = e.target === e.currentTarget)} onClick={(e) => desdeElVelo.current && e.target === e.currentTarget && onCerrar()}>
       <div ref={dialogo} className="m3d-ficha" role="dialog" aria-modal="true" aria-label={modelo.nombre} tabIndex={-1} onKeyDown={sinSalir}>
+        {/* Uno de la comunidad no está en tu visor (su código vive en la memoria): se gira con el .glb de su publicación. */}
+        {deLaComunidad && modelo.glb ? (
+          <div className="m3d-ficha-escena m3d-ficha-glb">
+            <div className="m3d-foco" />
+            <VisorGlb key={modelo.id} url={modelo.glb} foto={modelo.vista} />
+            <button className="m3d-paso izq" title="El anterior (←)" aria-label="El anterior" onClick={() => pasar(-1)}><Icono de="anterior" /></button>
+            <button className="m3d-paso der" title="El siguiente (→)" aria-label="El siguiente" onClick={() => pasar(1)}><Icono de="siguiente" /></button>
+          </div>
+        ) : (
         <Escena
           key={modelo.id}
           visor={visor}
@@ -1189,6 +1201,7 @@ function Ficha({
             else pasar(t === 'ArrowRight' ? 1 : -1)
           }}
         />
+        )}
         <div className="m3d-ficha-texto">
           <button className="m3d-cerrar" title="Cerrar (Esc)" aria-label="Cerrar" onClick={onCerrar}>
             <Icono de="cerrar" />

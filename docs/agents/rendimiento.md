@@ -102,6 +102,31 @@ El muro de la tienda que se mueve (19 de noviembre, copia de desarrollo, Edge co
   principal un 1 %. Es de reproducirlos (se decodifican en la GPU, `D3D11VideoDecoder`), no de la app. Con adelantos de
   320 px baja a un 33 %: el adelanto ahorra descarga, casi nada de procesador.
 
+## El modelo 3D que se gira (3 de diciembre)
+
+`VisorGlb.tsx` en la comunidad, con la GPU real (RTX 3050, Edge sin ventana, 1,5× de densidad, un cuadro de 900×675).
+La prueba gira el modelo 3 s con el ratón; «por cuadro» es lo que tarda en dibujarse uno, CPU y GPU juntas.
+
+| La ciudad costera (1.720 piezas, 17,8 MB)  | Antes            | Después         |
+| ------------------------------------------ | ---------------- | --------------- |
+| Llamadas de dibujo por cuadro              | 3.441            | 375             |
+| Por cuadro                                 | 29 ms            | 4 ms            |
+| Cuadros saltados al girarla 3 s            | 94               | 0               |
+| Por cuadro, CPU 4× más lenta               | 150 ms (7 por s) | 12 ms           |
+| La página detenida al abrirla              | 0,5–0,9 s        | 0,06 s el cuadro; 0,4 s la carga |
+| Lo que retiene la página                   | 50 MB            | 9 MB            |
+| Lo que baja                                | 17,8 MB          | 1,5 MB (gzip)   |
+
+- El visor de la biblioteca exporta cada pieza con su material, aunque sea igual a otro. `aplanarGlb.ts` junta los
+  materiales iguales y funde en una malla lo de cada material; lo repetido y grande va en instancias. Lo plano y lo
+  transparente no se funde (ver su cabecera). Comparado cuadro a cuadro con lo de antes en los 106 modelos, ninguno pasa
+  del 0,2 % de píxeles distintos.
+- `PCFSoftShadowMap` ya no existe en three 0.187: lo cambia por `PCFShadowMap` al dibujar, y todo lo que se compiló antes
+  se volvía a compilar en el primer cuadro (de 0,3 a 0,9 s detenida). Con `PCFShadowMap` y `compileAsync`, 40–60 ms.
+- La sombra se calcula una vez (`shadowMap.autoUpdate = false`): solo se mueve la cámara. Era la mitad de las llamadas.
+- Lo que ya subió a la GPU se suelta (`onUpload`); el `performance.memory` de después engaña, mide con una instantánea.
+- Lo que falta: la primera vez de la sesión, el entorno (`PMREMGenerator`) compila sus shaders, unos 0,2 s detenida.
+
 ## Arranque más ligero (22 de noviembre)
 
 Sin medirlo aquí: `npm start` arma la ventana de Electron mientras arranca el servidor; Vite recibe React y `marked` ya

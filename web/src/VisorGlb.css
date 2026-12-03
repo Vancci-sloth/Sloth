@@ -1,0 +1,9 @@
+/* Un modelo 3D de la comunidad que se gira (VisorGlb.tsx): su foto mientras llega, y la pista hasta que alguien lo mueve. */
+.visor-glb { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 70vh; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: radial-gradient(closest-side, var(--panel-2), var(--panel)); }
+.visor-glb-lienzo { position: absolute; inset: 0; }
+.visor-glb-lienzo canvas { display: block; width: 100%; height: 100%; }
+.visor-glb.listo .visor-glb-lienzo { cursor: grab; }
+.visor-glb.listo .visor-glb-lienzo:active { cursor: grabbing; }
+.visor-glb-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
+.visor-glb-pista { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; color: var(--suave); font-size: 13px; white-space: nowrap; pointer-events: none; }
+.visor-glb-pista .ico { width: 15px; height: 15px; }

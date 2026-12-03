@@ -15,6 +15,11 @@
 // (con `visor3d: true`): `hola` cuando ya oye, `listo` (con el id) cuando el modelo ya se ve, `falta`, `toca` al primer arrastre, `tecla` con
 // Esc, las flechas y Tab (la ficha las usa) y `rueda` en angosto, donde la rueda desplaza la ficha y no acerca (salvo con
 // Ctrl). En `window.__visor`, para medirlo desde fuera: los ángulos de la cámara, su distancia y cuándo respondió.
+//
+// Con `?exportar=1` es otro: Sloth lo abre escondido al compartir modelos en la comunidad (`web/src/exportarGlb.ts`) y,
+// cada vez que uno queda listo (el de `id`, y luego los que pida con `mostrar`), le manda `glb` con el modelo como .glb
+// (GLTFExporter): quieto en el cuadro de su foto y sin lo movido a mano, como lo recibe quien lo instala. Lo apagado de
+// él (lo que no se ve) no va. Si no sale, `glb` con `error`.
 import { Player, type PlayerRef } from "@remotion/player";
 import { useFrame, useThree } from "@react-three/fiber";
 import { ThreeCanvas } from "@remotion/three";
@@ -25,6 +30,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { MODELOS } from "./_visor_lista";
 
 const MIEL = "#f5a524";
@@ -38,6 +44,7 @@ const CUADRO = 0.92;
 const FOV = 30;
 const parametros = new URLSearchParams(location.search);
 let angosto = parametros.get("angosto") === "1";
+const EXPORTAR = parametros.get("exportar") === "1";
 
 type Medidas = { id: string; listo: number; respondio: number; azimut: number; polar: number; distancia: number; fases: Record<string, number>; precalentados: string[] };
 const medidas: Medidas = { id: "", listo: 0, respondio: 0, azimut: 0, polar: 0, distancia: 0, fases: {}, precalentados: [] };
@@ -493,6 +500,8 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
             medidas.listo = performance.timeOrigin + performance.now();
             avisar({ que: "estadisticas", id, triangulos: Math.round(triangulos), piezas, materiales: materiales.size });
             avisar({ que: "listo", id });
+            // Lo que el modelo cambia solo después de enseñarse (una textura que llega) ya está, medio segundo después.
+            if (EXPORTAR) window.setTimeout(() => void exportar(id, g), 500);
           }),
         );
       } else {
@@ -559,6 +568,50 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
     </>
   );
 };
+
+/**
+ * El modelo que ya se ve, a Sloth como .glb (`EXPORTAR`), si sigue siendo el pedido. Mientras se exporta, lo que glTF no
+ * sabe guardar se arregla y luego vuelve como estaba: un ShaderMaterial o un brillo que suma luz saldrían como una pieza
+ * blanca (no van), y una instancia escondida con escala cero, con su giro en NaN (va diminuta, en su lugar).
+ */
+async function exportar(id: string, g: THREE.Group) {
+  if (pedido.id !== id || grupos.get(id) !== g) return;
+  const apagados: THREE.Object3D[] = [];
+  const instancias: [THREE.InstancedMesh, Float32Array][] = [];
+  g.traverse((x) => {
+    const m = (x as THREE.Mesh).material;
+    const mats = Array.isArray(m) ? m : m ? [m] : [];
+    if (x.visible && mats.some((mat) => (mat as THREE.ShaderMaterial).isShaderMaterial || mat.blending === THREE.AdditiveBlending)) {
+      x.visible = false;
+      apagados.push(x);
+    }
+    const im = x as THREE.InstancedMesh;
+    if (!im.isInstancedMesh) return;
+    const antes = (im.instanceMatrix.array as Float32Array).slice();
+    const mat = new THREE.Matrix4();
+    let cambio = false;
+    for (let i = 0; i < im.count; i++) {
+      im.getMatrixAt(i, mat);
+      const e = mat.elements;
+      if ([0, 1, 2, 4, 5, 6, 8, 9, 10].some((k) => e[k] !== 0)) continue;
+      im.setMatrixAt(i, new THREE.Matrix4().makeScale(1e-6, 1e-6, 1e-6).setPosition(e[12], e[13], e[14]));
+      cambio = true;
+    }
+    if (cambio) instancias.push([im, antes]);
+  });
+  try {
+    const glb = (await new GLTFExporter().parseAsync(g, { binary: true, onlyVisible: true, maxTextureSize: 2048 })) as ArrayBuffer;
+    if (window.parent !== window) window.parent.postMessage({ visor3d: true, que: "glb", id, glb }, "*", [glb]);
+  } catch (e) {
+    avisar({ que: "glb", id, error: e instanceof Error ? e.message : String(e) });
+  } finally {
+    for (const x of apagados) x.visible = true;
+    for (const [im, antes] of instancias) {
+      (im.instanceMatrix.array as Float32Array).set(antes);
+      im.instanceMatrix.needsUpdate = true;
+    }
+  }
+}
 
 /** Solo la sombra en el piso: el fondo lo pone Sloth. */
 const Sombra: React.FC = () => (

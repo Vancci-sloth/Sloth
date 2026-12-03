@@ -29,9 +29,11 @@
  * Los que ya instaló quien deja de apoyar los cierra su app, con lo que dice su licencia firmada (`apoyaHoy`, `index.ts`).
  *
  * En Modelos 3D, igual con un modelo de la biblioteca de su autor (`server/modelos3d-comunidad.ts`): su paquete
- * (`.modelo`), su ficha (que se ve sin bajarlo), su foto y su vuelta. También espera al creador, que lo aprueba a mano, y
+ * (`.modelo`), su ficha (que se ve sin bajarlo), su foto y el modelo para girarlo (`glb`, comprimido, que ve cualquiera;
+ * los de antes traen su vuelta en video). También espera al creador, que lo aprueba a mano, y
  * su paquete solo lo baja quien apoya. La app que lo instala lo tiene en la memoria, no en el disco: al acabarse el apoyo
- * ya no está. `GET /comunidad/modelos` los da todos de una vez.
+ * ya no está. `GET /comunidad/modelos` los da todos de una vez. En «Todo» no salen: son un catálogo, y quien comparte su
+ * biblioteca entera taparía lo demás.
  *
  * - `GET /comunidad?categoria=&orden=&antes=`: quién eres, los números de la comunidad y una página del feed: las fijadas
  *   y luego lo que tuvo actividad más reciente, lo último publicado o, para el creador, lo que no ha contestado
@@ -93,13 +95,18 @@ const MAX_COMENTARIOS = 500
 const FOTOS_COMENTARIO = 4
 /**
  * Lo más que pesa un archivo. Un video son sus primeros segundos, unos pocos MB, o el de un estilo, entero: hasta 45 MB
- * (`PESO_ENTERO` en `server/comunidad.ts`). Un estilo, lo que topa `server/estilos.ts`.
+ * (`PESO_ENTERO` en `server/comunidad.ts`). Un estilo, lo que topa `server/estilos.ts`. El `.glb` de un modelo 3D llega
+ * comprimido (ver `glbComprimido`): una ciudad entera son 18 MB, y así 1,5.
  */
-const PESO = { imagen: 10 * 1024 * 1024, video: 50 * 1024 * 1024, estilo: 15 * 1024 * 1024, modelo: 10 * 1024 * 1024, hilo: 4 * 1024 * 1024 }
-const TIPOS: Record<string, { tipo: AdjuntoComunidad['tipo'] | 'hilo'; ext: string }> = {
+const PESO = { imagen: 10 * 1024 * 1024, video: 50 * 1024 * 1024, estilo: 15 * 1024 * 1024, modelo: 10 * 1024 * 1024, glb: 25 * 1024 * 1024, hilo: 4 * 1024 * 1024 }
+/** Lo que se sube y no es un adjunto por sí solo: el hilo de una prueba y el `.glb` de un modelo 3D, que van dentro del suyo. */
+type Suelto = 'hilo' | 'glb'
+const TIPOS: Record<string, { tipo: AdjuntoComunidad['tipo'] | Suelto; ext: string }> = {
   'application/x-sloth-estilo': { tipo: 'estilo', ext: 'estilo' },
   // Un modelo 3D de la biblioteca de su autor (`server/modelos3d-comunidad.ts`).
   'application/x-sloth-modelo': { tipo: 'modelo', ext: 'modelo' },
+  // El modelo para girarlo en su publicación: lo exporta el visor de su autor, quieto en su foto. Solo datos, sin código.
+  'model/gltf-binary': { tipo: 'glb', ext: 'glb' },
   // La evidencia de la prueba de un estilo: el hilo donde se hizo su video (`server/prueba-estilo.ts`).
   [TIPO_HILO]: { tipo: 'hilo', ext: 'hilo' },
   'image/png': { tipo: 'imagen', ext: 'png' },
@@ -110,10 +117,11 @@ const TIPOS: Record<string, { tipo: AdjuntoComunidad['tipo'] | 'hilo'; ext: stri
   'video/webm': { tipo: 'video', ext: 'webm' },
   'video/quicktime': { tipo: 'video', ext: 'mov' }
 }
-const LLAVE = /^[a-z0-9]{20}\.(png|jpg|webp|gif|mp4|webm|mov|estilo|modelo|hilo)$/
+const LLAVE = /^[a-z0-9]{20}\.(png|jpg|webp|gif|mp4|webm|mov|estilo|modelo|hilo|glb)$/
 const IMAGEN = /\.(png|jpg|webp|gif)$/
 const ESTILO = /\.estilo$/
 const MODELO = /\.modelo$/
+const GLB = /\.glb$/
 /** El id de un modelo 3D, como en su biblioteca (`modelos.py`). */
 const ID_MODELO = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const HILO = /\.hilo$/
@@ -217,7 +225,7 @@ interface ComentarioGuardado {
 }
 
 /** Un adjunto como se guarda: sin URLs, que dependen de `ORIGEN`. */
-type Adjunto = Pick<AdjuntoComunidad, 'tipo' | 'llave' | 'poster' | 'previa' | 'vertical' | 'nombre' | 'de' | 'guia' | 'prueba' | 'modelo'>
+type Adjunto = Pick<AdjuntoComunidad, 'tipo' | 'llave' | 'poster' | 'previa' | 'vertical' | 'nombre' | 'de' | 'guia' | 'prueba' | 'modelo' | 'glb'>
 
 export async function comunidad(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const ruta = url.pathname
@@ -368,7 +376,8 @@ const conUrls = (env: Env, adjuntos: string): AdjuntoComunidad[] =>
     ...a,
     url: urlDe(env, a.llave),
     ...(a.poster ? { posterUrl: urlDe(env, a.poster) } : {}),
-    ...(a.previa ? { previaUrl: urlDe(env, a.previa) } : {})
+    ...(a.previa ? { previaUrl: urlDe(env, a.previa) } : {}),
+    ...(a.glb ? { glbUrl: urlDe(env, a.glb) } : {})
   }))
 const autor = (env: Env, m: Pick<Miembro, 'id' | 'nombre' | 'foto' | 'clave' | 'insignia'>): Autor => ({
   id: m.id,
@@ -426,7 +435,9 @@ export function consultaFeed(yo: Quien, p: { categoria: string; antes: string; o
     if (!CATEGORIAS.includes(p.categoria as CategoriaComunidad)) throw new Rechazo(400, 'Esa sección no existe.')
     donde.push('categoria = ?')
     valores.push(p.categoria)
-  }
+    // En «Todo», los modelos 3D no: son un catálogo, y una biblioteca compartida de golpe taparía lo demás. Lo que falta
+    // contestar sí sale, de donde sea.
+  } else if (orden !== 'sin-contestar') donde.push("categoria != 'modelos'")
   if (!yo.creador) donde.push(`((reportes < ? AND ${aLaVista()}) OR autor = ?)`), valores.push(OCULTAR, yo.id)
   if (orden === 'sin-contestar')
     donde.push('COALESCE((SELECT c.autor FROM comentarios c WHERE c.publicacion = publicaciones.id ORDER BY c.creada DESC LIMIT 1), autor) != ?'), valores.push(yo.id)
@@ -711,13 +722,14 @@ export function adjuntosDe(valor: unknown): Adjunto[] {
   if (!Array.isArray(valor)) return []
   const lista = valor.flatMap((a): Adjunto[] => {
     if (!a || typeof a !== 'object') return []
-    const { tipo, llave, poster, previa, vertical, nombre, de, guia, prueba, modelo } = a as Record<string, unknown>
+    const { tipo, llave, poster, previa, vertical, nombre, de, guia, prueba, modelo, glb } = a as Record<string, unknown>
     if ((tipo !== 'imagen' && tipo !== 'video' && tipo !== 'estilo' && tipo !== 'modelo') || typeof llave !== 'string' || !LLAVE.test(llave)) return []
     // El hilo de una prueba no es un adjunto: va dentro de la prueba de su estilo.
     if ((tipo === 'imagen') !== IMAGEN.test(llave) || (tipo === 'estilo') !== ESTILO.test(llave) || (tipo === 'modelo') !== MODELO.test(llave) || HILO.test(llave)) return []
     if (tipo === 'modelo') {
       const ficha = fichaDe(modelo)
-      return ficha ? [{ tipo, llave, nombre: texto(nombre, 80) || ficha.id, modelo: ficha }] : []
+      const conGlb = typeof glb === 'string' && LLAVE.test(glb) && GLB.test(glb)
+      return ficha ? [{ tipo, llave, nombre: texto(nombre, 80) || ficha.id, modelo: ficha, ...(conGlb ? { glb } : {}) }] : []
     }
     if (tipo === 'estilo') {
       const p = pruebaDe(prueba)
@@ -1224,17 +1236,31 @@ export function creditos(env: Env): Promise<string[]> {
 }
 
 /** El tipo de un archivo y su llave nueva, si se acepta y no pesa de más. */
-function aceptar(contentType: string, bytes: number): { tipo: AdjuntoComunidad['tipo'] | 'hilo'; llave: string; contentType: string } {
+function aceptar(contentType: string, bytes: number): { tipo: AdjuntoComunidad['tipo'] | Suelto; llave: string; contentType: string } {
   const ct = contentType.split(';')[0].trim().toLowerCase()
   const t = TIPOS[ct]
   if (!t) throw new Rechazo(415, 'Solo se suben imágenes (PNG, JPG, WebP, GIF), videos (MP4, WebM, MOV), estilos y modelos 3D de Sloth.')
   if (!bytes) throw new Rechazo(411, 'Falta el tamaño del archivo.')
-  const cual = { video: 'El video', estilo: 'El estilo', modelo: 'El modelo 3D', hilo: 'El hilo de la prueba', imagen: 'La imagen' }[t.tipo]
+  const cual = { video: 'El video', estilo: 'El estilo', modelo: 'El modelo 3D', glb: 'El modelo 3D', hilo: 'El hilo de la prueba', imagen: 'La imagen' }[t.tipo]
   if (bytes > PESO[t.tipo]) throw new Rechazo(413, `${cual} pesa más de ${pesoLegible(PESO[t.tipo])}.`)
   return { tipo: t.tipo, llave: `${letras(20).toLowerCase()}.${t.ext}`, contentType: ct }
 }
 const pesoLegible = (b: number) => `${b / 1024 ** 2} MB`
-const metadatos = (contentType: string) => ({ httpMetadata: { contentType, cacheControl: 'public, max-age=31536000, immutable' } })
+const metadatos = (contentType: string, contentEncoding?: string) => ({ httpMetadata: { contentType, cacheControl: 'public, max-age=31536000, immutable', ...(contentEncoding ? { contentEncoding } : {}) } })
+
+/** Si son los bytes de un gzip (su cabecera mide 10 y su cola 8). */
+export const esGzip = (b: Uint8Array) => b.length > 18 && b[0] === 0x1f && b[1] === 0x8b
+
+/**
+ * El `.glb` de un modelo 3D llega comprimido con gzip (`web/src/exportarGlb.ts`) y así se guarda y se sirve, con su
+ * `content-encoding`: el navegador lo descomprime al bajarlo. La geometría se comprime bien: de 3 a 12 veces menos.
+ */
+async function glbComprimido(req: Request): Promise<Uint8Array> {
+  const b = new Uint8Array(await req.arrayBuffer())
+  if (b.byteLength > PESO.glb) throw new Rechazo(413, `El modelo 3D pesa más de ${pesoLegible(PESO.glb)}.`)
+  if (!esGzip(b)) throw new Rechazo(415, 'El modelo 3D tiene que llegar comprimido con gzip.')
+  return b
+}
 
 /** Una imagen, un video o un estilo, con quién lo subió (`miembro`, ver `soloSuyos`), pocos al día. */
 async function subir(req: Request, env: Env, yo: Miembro): Promise<{ llave: string; url: string }> {
@@ -1243,7 +1269,8 @@ async function subir(req: Request, env: Env, yo: Miembro): Promise<{ llave: stri
   if (!req.body) throw new Rechazo(411, 'Falta el archivo.')
   if (!esCreador(yo) && !(await conCupo(env, yo, a.tipo === 'video' ? 'videos' : 'archivos')))
     throw new Rechazo(429, `Ya subiste muchos ${a.tipo === 'video' ? 'videos' : 'archivos'} hoy. Mañana sigues.`)
-  await env.DESCARGAS.put(`comunidad/${a.llave}`, req.body, { ...metadatos(a.contentType), customMetadata: { miembro: yo.id } })
+  const glb = a.tipo === 'glb'
+  await env.DESCARGAS.put(`comunidad/${a.llave}`, glb ? await glbComprimido(req) : req.body, { ...metadatos(a.contentType, glb ? 'gzip' : undefined), customMetadata: { miembro: yo.id } })
   return { llave: a.llave, url: urlDe(env, a.llave) }
 }
 
@@ -1292,7 +1319,7 @@ export async function olvidarSueltos(env: Env, ahora = Date.now()) {
 }
 
 /** Las llaves de la comunidad que aparecen en `texto` (un JSON de adjuntos, un texto con enlaces o una foto). */
-export const llavesEn = (texto: string) => [...texto.matchAll(/[a-z0-9]{20}\.(?:png|jpg|webp|gif|mp4|webm|mov|estilo|modelo)/g)].map((m) => m[0])
+export const llavesEn = (texto: string) => [...texto.matchAll(/[a-z0-9]{20}\.(?:png|jpg|webp|gif|mp4|webm|mov|estilo|modelo|glb)/g)].map((m) => m[0])
 
 /** De `viejas`, las que nada usa. */
 export const sueltos = (viejas: string[], usadas: Set<string>) => viejas.filter((l) => !usadas.has(l))
@@ -1316,6 +1343,9 @@ async function servirArchivo(req: Request, env: Env, llave: string): Promise<Res
     if (!esCreador(yo) && !esDe(cabeza.customMetadata, yo.id)) throw new Rechazo(404, 'No existe')
   }
   return servir(req, env, `comunidad/${llave}`, cabeza.size, {
+    // El modelo 3D de una publicación lo lee la app con fetch (desde su propia dirección): es libre, como sus fotos.
+    ...(GLB.test(llave) ? { 'access-control-allow-origin': '*' } : {}),
+    ...(cabeza.httpMetadata?.contentEncoding ? { 'content-encoding': cabeza.httpMetadata.contentEncoding } : {}),
     'content-type': hilo ? 'application/json' : (cabeza.httpMetadata?.contentType ?? 'application/octet-stream'),
     'cache-control': estilo || hilo ? 'private, no-store' : 'public, max-age=31536000, immutable',
     // Lo subió un miembro: abierto directo en el navegador, que nunca corra como página de api.sloth.vancci.org.
@@ -1340,7 +1370,7 @@ export const enLoSuyo = async (env: Env, yo: Pick<Miembro, 'id'>, llave: string)
     .first())
 
 function llavesDe(adjuntos: string): string[] {
-  return (JSON.parse(adjuntos) as Adjunto[]).flatMap((a) => [a.llave, ...(a.poster ? [a.poster] : []), ...(a.previa ? [a.previa] : []), ...(a.prueba?.evidencia ? [a.prueba.evidencia] : [])])
+  return (JSON.parse(adjuntos) as Adjunto[]).flatMap((a) => [a.llave, ...(a.poster ? [a.poster] : []), ...(a.previa ? [a.previa] : []), ...(a.glb ? [a.glb] : []), ...(a.prueba?.evidencia ? [a.prueba.evidencia] : [])])
 }
 
 async function quitarArchivos(env: Env, llaves: string[]) {

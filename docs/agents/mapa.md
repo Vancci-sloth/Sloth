@@ -243,8 +243,9 @@ Este es el mapa:
   agente (`OPERACIONES_3D`, con su ayuda), el formulario de `BorradorModelo3D.tsx` y mover, girar o escalar sus piezas a
   mano, que se guarda aparte (`server/modelos3d-ediciones.ts`, `data/modelos3d-ediciones/<id>.json`) y solo lo aplica el
   visor: los videos usan el modelo como está en la skill. Los de la comunidad (`server/modelos3d-comunidad.ts`,
-  `web/src/Modelos3DComunidad.tsx`, ADR 0031): «Compartir» en la ficha de uno tuyo lo publica en la sección Modelos 3D
-  (paquete `.sloth-modelo` con los que usa, su foto y su vuelta), donde espera a que el creador lo apruebe a mano; quien
+  `web/src/Modelos3DComunidad.tsx`, ADR 0031): «Compartir» en la ficha de uno tuyo (o «Compartir todos») lo publica en la
+  sección Modelos 3D, que no sale en «Todo» (paquete `.sloth-modelo` con los que usa, su foto y el `.glb` que exporta su
+  visor para girarlo, `exportarGlb.ts` y `VisorGlb.tsx`, que lo aplana con `aplanarGlb.ts`), donde espera a que el creador lo apruebe a mano; quien
   apoya los instala uno a uno o todos, en «De la comunidad», bajo su biblioteca. Su código vive en la memoria de Sloth,
   nunca en el disco (al disco va solo la lista con lo público, `data/modelos3d-comunidad.json`): al acabarse el apoyo sale
   de ella y el cobro ya no da su paquete. Para no gastar el tope del plan gratis, instalar y abrir Sloth no bajan nada:

@@ -278,3 +278,31 @@ test('compartir sube su paquete, su foto y su vuelta, y publica en Modelos 3D co
     rmSync(raiz, { recursive: true, force: true })
   }
 })
+
+test('con el modelo para girarlo (.glb) no sube video; la sección dice cuáles tuyos ya están, y uno instalado trae su .glb', async () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'm3d-comunidad-'))
+  try {
+    const b = biblioteca(raiz)
+    const deOtro = publicacion('pub2', 'cofre')
+    deOtro.adjuntos = [{ ...deOtro.adjuntos[0], glb: 'g.glb', glbUrl: 'https://cobro/cofre.glb' }, deOtro.adjuntos[1]]
+    const { estado, nube } = comunidadDePrueba(Buffer.alloc(0), [publicacion('nueva', 'caja', { autor: { id: 'yo', nombre: 'Yo' } }), deOtro])
+    const c = modelos3dComunidad({ app: join(raiz, 'app'), biblioteca: b, sloth: '0.5.0', sinApoyo: () => false, nube })
+    type Publicada = { adjuntos: { tipo: string; llave: string; glb?: string; modelo?: { vuelta?: boolean } }[] }
+    await c.compartir('caja', undefined, 'gggggggggggggggggggg.glb')
+    const [con] = estado.publicadas as Publicada[]
+    assert.deepEqual(con.adjuntos.map((a) => a.tipo), ['modelo', 'imagen'])
+    assert.equal(con.adjuntos[0].glb, 'gggggggggggggggggggg.glb')
+    assert.equal(con.adjuntos[0].modelo?.vuelta, undefined)
+    // Lo que no es la llave de un .glb no cuenta: va con su vuelta, como antes.
+    await c.compartir('caja', undefined, '../otro.glb')
+    const sin = (estado.publicadas as Publicada[])[1]
+    assert.deepEqual(sin.adjuntos.map((a) => a.tipo), ['modelo', 'imagen', 'video'])
+    assert.equal(sin.adjuntos[0].glb, undefined)
+    // «Compartir todos» no repite la caja: su publicación está en la sección.
+    assert.deepEqual((await c.seccion()).compartidos, ['caja'])
+    await c.instalar({ publicacion: 'pub2' })
+    assert.deepEqual(c.enLaBiblioteca().map((m) => [m.id, m.glb]), [['cofre', 'https://cobro/cofre.glb']])
+  } finally {
+    rmSync(raiz, { recursive: true, force: true })
+  }
+})

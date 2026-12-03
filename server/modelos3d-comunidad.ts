@@ -9,8 +9,10 @@ import { cuerpo, json as enviar } from './http.ts'
 
 /**
  * Los modelos 3D de la comunidad, en esta computadora (ADR 0031). «Compartir», en la ficha de un modelo tuyo de «Modelos
- * 3D», lo empaqueta (`.sloth-modelo`), sube su foto y su vuelta y lo publica en la sección Modelos 3D de la comunidad,
- * donde sale cuando el creador lo aprueba (`licencias/src/comunidad.ts`). Quien apoya los instala uno a uno o todos de una vez.
+ * 3D» (o «Compartir todos»), lo empaqueta (`.sloth-modelo`), sube su foto y lo publica en la sección Modelos 3D de la
+ * comunidad, donde sale cuando el creador lo aprueba (`licencias/src/comunidad.ts`). Para verlo ahí, la app manda antes el
+ * modelo quieto en su foto como `.glb` (lo exporta su visor, `web/src/exportarGlb.ts`) y se gira en la publicación; sin
+ * él (sin visor, o si no salió), va su vuelta en video, como antes. Quien apoya los instala uno a uno o todos de una vez.
  *
  * El código de lo instalado vive en la memoria de Sloth, nunca en el disco. Al disco va solo la lista de qué se instaló,
  * con lo público de cada uno (su ficha, su foto y su vuelta, que ve cualquiera en la comunidad): `data/modelos3d-comunidad.json`.
@@ -36,8 +38,9 @@ import { cuerpo, json as enviar } from './http.ts'
  * - `POST /api/modelos3d/comunidad/instalar` `{publicacion}` o `{todos: true}`: a la memoria. Da los que entraron y los
  *   que no, con por qué.
  * - `POST /api/modelos3d/comunidad/quitar` `{publicacion}`.
- * - `POST /api/modelos3d/comunidad/compartir` `{id, texto?}`: lo publica o, si ya lo compartiste desde aquí, pone al día
- *   esa publicación (`data/modelos3d-compartidos.json`), que vuelve a esperar al creador.
+ * - `POST /api/modelos3d/comunidad/compartir` `{id, texto?, glb?}`: lo publica o, si ya lo compartiste desde aquí, pone al día
+ *   esa publicación (`data/modelos3d-compartidos.json`), que vuelve a esperar al creador. `glb`: la llave del modelo para
+ *   girarlo, ya subido (`POST /api/comunidad/archivo?tipo=model/gltf-binary`).
  * - `GET /api/modelos3d/comunidad/fichas` y `GET /api/modelos3d/comunidad/modelo/<id>`: para `modelos.py`, las fichas de
  *   los instalados y los archivos de uno (en base64). Sin apoyo no hay fichas (solo los ids `cerrados`) y los archivos dan 402.
  */
@@ -64,6 +67,8 @@ const sinComentarios = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace
 /** De su ficha no viaja de qué video de su autor salió: es el nombre de una carpeta suya. */
 const NO_VIAJA = ['origen']
 const SOLO_APOYO = 'Los modelos 3D de la comunidad son para quienes apoyan a Sloth. Vuelve a apoyar y regresan a tu biblioteca.'
+/** La llave de un `.glb` ya subido a la comunidad. */
+const LLAVE_GLB = /^[a-z0-9]{20}\.glb$/
 
 export class ModeloMalo extends Error {}
 
@@ -260,6 +265,8 @@ interface Instalado {
   vista?: string
   giro?: string
   vuelta?: string
+  /** El modelo para girarlo (su URL), si su publicación lo trae. */
+  glb?: string
   creado?: string
   actualizado?: string
 }
@@ -294,6 +301,7 @@ function instaladoDe(p: PublicacionComunidad): Instalado | undefined {
     vista: p.adjuntos.find((x) => x.tipo === 'imagen')?.url,
     giro: video?.url,
     ...(a.modelo.vuelta && video ? { vuelta: video.url } : {}),
+    ...(a.glbUrl ? { glb: a.glbUrl } : {}),
     creado: p.creada.slice(0, 10),
     actualizado: (p.editada ?? p.creada).slice(0, 10)
   }
@@ -315,6 +323,7 @@ const comoModelo = (i: Instalado): Modelo3D => ({
   vista: i.vista,
   giro: i.giro,
   vuelta: i.vuelta,
+  ...(i.glb ? { glb: i.glb } : {}),
   procedencia: 'comunidad',
   comunidad: { publicacion: i.publicacion, autor: i.autor }
 })
@@ -495,14 +504,16 @@ export function modelos3dComunidad(o: {
     return { ok: true }
   }
 
-  async function compartir(id: string, texto?: unknown): Promise<PublicacionComunidad> {
+  async function compartir(id: string, texto?: unknown, glb?: unknown): Promise<PublicacionComunidad> {
     const { paquete, piezas } = empaquetar(o.biblioteca, id, o.sloth)
     const carpeta = join(o.biblioteca, 'modelos', id)
     const vista = join(carpeta, 'vista.webp')
     if (!existsSync(vista)) throw new ModeloMalo('A este modelo aún le falta su foto: espera a que salga y vuelve a intentarlo.')
+    // Con el modelo para girarlo, el video sobra; sin él, su vuelta (o su giro) como antes.
+    const conGlb = typeof glb === 'string' && LLAVE_GLB.test(glb) ? glb : undefined
     const vuelta = join(carpeta, 'vuelta.webm')
     const giro = join(carpeta, 'vista.webm')
-    const video = existsSync(vuelta) ? vuelta : existsSync(giro) ? giro : undefined
+    const video = conGlb ? undefined : existsSync(vuelta) ? vuelta : existsSync(giro) ? giro : undefined
     const [modelo, foto, mov] = await Promise.all([subir(paquete, TIPO), subir(readFileSync(vista), 'image/webp'), video ? subir(readFileSync(video), 'video/webm') : undefined])
     const { ficha } = piezas[0]
     const datos = {
@@ -510,7 +521,7 @@ export function modelos3dComunidad(o: {
       titulo: ficha.nombre,
       texto: (typeof texto === 'string' && texto.trim()) || textoDe(ficha),
       adjuntos: [
-        { tipo: 'modelo', llave: modelo.llave, nombre: ficha.nombre, modelo: fichaPublica(piezas[0], video === vuelta) },
+        { tipo: 'modelo', llave: modelo.llave, nombre: ficha.nombre, modelo: fichaPublica(piezas[0], !!video && video === vuelta), ...(conGlb ? { glb: conGlb } : {}) },
         { tipo: 'imagen', llave: foto.llave },
         ...(mov ? [{ tipo: 'video', llave: mov.llave, poster: foto.llave }] : [])
       ]
@@ -551,8 +562,15 @@ export function modelos3dComunidad(o: {
     } catch (e) {
       return { apoya: !sin, modelos: [], cerrados, error: mensaje(e) }
     }
-    const mios = new Set(Object.values(compartidos()))
-    return { apoya: datos.apoya && !sin, modelos: datos.publicaciones.flatMap((p) => deLaSeccion(p, mios) ?? []), cerrados }
+    const yaCompartidos = compartidos()
+    const mios = new Set(Object.values(yaCompartidos))
+    const enLaSeccion = new Set(datos.publicaciones.map((p) => p.id))
+    return {
+      apoya: datos.apoya && !sin,
+      modelos: datos.publicaciones.flatMap((p) => deLaSeccion(p, mios) ?? []),
+      cerrados,
+      compartidos: Object.entries(yaCompartidos).flatMap(([id, publicacion]) => (enLaSeccion.has(publicacion) ? [id] : []))
+    }
   }
 
   /** Los instalados, para enseñarlos en tu biblioteca (`GET /api/modelos3d`), con lo público: no baja nada. Sin apoyo, ninguno. */
@@ -589,8 +607,8 @@ export function modelos3dComunidad(o: {
       if (ruta === '/api/modelos3d/comunidad/instalar' && metodo === 'POST') return enviar(res, 200, await instalar(await cuerpo(req)))
       if (ruta === '/api/modelos3d/comunidad/quitar' && metodo === 'POST') return enviar(res, 200, quitar(String((await cuerpo<{ publicacion?: unknown }>(req)).publicacion ?? '')))
       if (ruta === '/api/modelos3d/comunidad/compartir' && metodo === 'POST') {
-        const { id, texto } = await cuerpo<{ id?: unknown; texto?: unknown }>(req)
-        return enviar(res, 200, await compartir(String(id ?? ''), texto))
+        const { id, texto, glb } = await cuerpo<{ id?: unknown; texto?: unknown; glb?: unknown }>(req)
+        return enviar(res, 200, await compartir(String(id ?? ''), texto, glb))
       }
       if (ruta === '/api/modelos3d/comunidad/fichas' && metodo === 'GET') return enviar(res, 200, fichas())
       const uno = /^\/api\/modelos3d\/comunidad\/modelo\/([a-z0-9-]+)$/.exec(ruta)

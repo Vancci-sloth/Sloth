@@ -205,7 +205,7 @@ export function Tienda(props: {
           <strong>{!filtrando ? 'Aún no hay estilos' : filtros.q.trim() ? `Nada con «${filtros.q.trim()}»` : 'Nada con esos filtros'}</strong>
           <p>{filtrando ? 'Prueba con otras palabras, o haz tú el estilo que buscas y compártelo.' : 'Sé el primero: comparte uno tuyo con «Compartir un estilo tuyo», aquí arriba.'}</p>
           {filtrando && (
-            <button className="tienda-todos" onClick={() => setFiltros({ q: '' })}>
+            <button className="com-ver-todo" onClick={() => setFiltros({ q: '' })}>
               Ver los {numero(fichas.length)} estilos
             </button>
           )}
@@ -232,7 +232,7 @@ export function Tienda(props: {
       )}
       {/* Al final del muro, lo que quedó fuera. */}
       {filtrando && visibles.length > 0 && visibles.length < fichas.length && (
-        <button className="tienda-todos" onClick={() => setFiltros({ q: '' })}>
+        <button className="com-ver-todo" onClick={() => setFiltros({ q: '' })}>
           Viendo {numero(visibles.length)} de {numero(fichas.length)}. Ver todos
         </button>
       )}

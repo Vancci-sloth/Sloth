@@ -17,6 +17,7 @@ import { GuiaVista } from './Guia'
 import { ApoyarParaInstalar, Tienda } from './Tienda'
 import { Desplegable } from './Desplegable'
 import { Rifa } from './Rifa'
+import { VisorGlb } from './VisorGlb'
 import './Comunidad.css'
 
 /**
@@ -90,6 +91,12 @@ export function abrirPublicacion(id: string) {
 /** Lleva a la sección Estilos, la tienda: desde un estilo que se cerró al acabarse el apoyo (`SinApoyo.tsx`). */
 export function abrirTienda() {
   localStorage.setItem('comunidad:seccion', 'estilos')
+  location.hash = '/comunidad'
+}
+/** Lleva a la sección Modelos 3D, por actividad: «Sin contestar» escondería los que acabas de compartir. */
+export function abrirModelos3D() {
+  localStorage.setItem('comunidad:seccion', 'modelos')
+  if (localStorage.getItem(ORDEN) === 'sin-contestar') localStorage.setItem(ORDEN, 'actividad')
   location.hash = '/comunidad'
 }
 
@@ -560,11 +567,17 @@ export function Comunidad() {
               <strong>{orden === 'sin-contestar' ? 'Ya contestaste todo' : seccion ? `Aún no hay nada en ${seccionDe(seccion).nombre}` : 'Aún no hay nada aquí'}</strong>
               <p>
                 {orden === 'sin-contestar'
-                  ? 'Aquí sale lo que alguien escribió y aún no le respondes.'
+                  ? 'Aquí sale lo que alguien escribió y aún no le respondes. Lo que publicas tú no sale aquí.'
                   : seccion === 'anuncios'
                   ? 'Lo nuevo de Sloth saldrá aquí.'
                   : 'Sé el primero: preséntate o comparte un video que hiciste con Sloth.'}
               </p>
+              {/* El orden se recuerda: sin esto, lo tuyo (un modelo que acabas de compartir) parece no estar. */}
+              {orden === 'sin-contestar' && (
+                <button className="com-ver-todo" onClick={() => irA(seccion, 'actividad')}>
+                  {seccion ? `Ver todo en ${seccionDe(seccion).nombre}` : 'Ver todo'}
+                </button>
+              )}
             </div>
           )}
 
@@ -888,9 +901,10 @@ function Tarjeta({ p, yo, nueva, visto, onAbrir, onFoco, onMegusta }: { p: Publi
         {portada && (
           <div className={`com-post-portada${portada.tipo === 'video' && portada.vertical ? ' vertical' : ''}`}>
             {imagen ? <img src={imagen} alt="" loading="lazy" /> : <video src={portada.url} muted preload="metadata" />}
-            {portada.tipo === 'video' && (
+            {/* Un video se reproduce; un modelo 3D se gira al abrirlo. */}
+            {(portada.tipo === 'video' || modelo?.glb) && (
               <span className="com-play">
-                <Icono de="video" />
+                <Icono de={portada.tipo === 'video' ? 'video' : 'cubo'} />
               </span>
             )}
             {fotos > 1 && <span className="com-mas-fotos">+{fotos - 1}</span>}
@@ -1050,6 +1064,9 @@ function Abierta(props: {
   const imagenes = p?.adjuntos.filter((a) => a.tipo === 'imagen') ?? []
   const estilo = p?.adjuntos.find((a) => a.tipo === 'estilo')
   const modelo = p?.adjuntos.find((a) => a.tipo === 'modelo')
+  // El modelo para girarlo, en vez de su vuelta en video; su foto (la primera imagen) se ve mientras llega.
+  const glb = modelo?.glbUrl
+  const fotos = glb ? imagenes.slice(1) : imagenes
   const [revisando, setRevisando] = useState(false)
   const [preaprobando, setPreaprobando] = useState(false)
   // Lo que Sloth encontró en un estilo que se va a correr para pre-aprobarlo: se mira antes de seguir.
@@ -1169,16 +1186,18 @@ function Abierta(props: {
               <>
                 {p.titulo && <h2 className="com-abierta-titulo">{p.titulo}</h2>}
                 {p.texto && <Texto texto={p.texto} className="com-abierta-texto" conEnlaces />}
-                {video && (
-                  <video className={`com-video${video.vertical ? ' vertical' : ''}`} src={video.url} poster={video.posterUrl} controls loop playsInline preload="metadata" />
+                {glb ? (
+                  <VisorGlb className="com-modelo3d" url={glb} foto={imagenes[0]?.url} />
+                ) : (
+                  video && <video className={`com-video${video.vertical ? ' vertical' : ''}`} src={video.url} poster={video.posterUrl} controls loop playsInline preload="metadata" />
                 )}
                 {estilo?.guia && <GuiaVista guia={estilo.guia} prueba={estilo.prueba} />}
                 {estilo?.prueba && <VerEvidencia prueba={estilo.prueba} />}
                 {estilo && <ParaInstalar p={p} nombre={estilo.nombre ?? p.titulo} suya={suya} onCambio={cambiar} />}
                 {modelo && <ModeloParaInstalar p={p} nombre={modelo.nombre ?? p.titulo} suya={suya} />}
-                {imagenes.length > 0 && (
-                  <div className={`com-fotos n${Math.min(imagenes.length, 3)}`}>
-                    {imagenes.map((a) => (
+                {fotos.length > 0 && (
+                  <div className={`com-fotos n${Math.min(fotos.length, 3)}`}>
+                    {fotos.map((a) => (
                       <button key={a.llave} title="Ampliar" onClick={() => setAmpliada(a.url)}>
                         <img src={a.url} alt="" loading="lazy" />
                       </button>

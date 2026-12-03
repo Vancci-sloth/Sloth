@@ -196,6 +196,10 @@
 .com-vacio-logo { position: relative; width: 92px; height: 92px; display: grid; place-items: center; margin-bottom: 10px; }
 .com-vacio-logo::before { content: ''; position: absolute; inset: -30px; border-radius: 50%; background: radial-gradient(closest-side, var(--amber-tinte), transparent); animation: com-respira 4s steps(12) infinite; }
 .com-vacio-logo img { position: relative; width: 64px; height: 64px; }
+/* Salir de un filtro u orden que esconde algo: «Ver todo en …», «Ver los N estilos». */
+.com-ver-todo { align-self: center; padding: 10px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--suave); font-size: 14px; font-weight: 650; }
+.com-ver-todo:hover { border-color: color-mix(in srgb, var(--amber) 55%, var(--line)); color: var(--text); }
+.com-vacio .com-ver-todo { margin-top: 12px; }
 @keyframes com-respira { 50% { transform: scale(1.12); opacity: 0.7; } }
 
 /* El feed: una tarjeta por publicación. La fijada lleva el borde ámbar. */
@@ -321,6 +325,7 @@
 .com-abierta-texto a, .com-comentario-texto a { color: var(--amber); text-decoration: none; border-bottom: 1px solid var(--amber-tinte); }
 .com-abierta-texto a:hover, .com-comentario-texto a:hover { border-bottom-color: var(--amber); }
 .com-video { display: block; width: 100%; max-height: 70vh; margin-top: 16px; border-radius: 12px; border: 1px solid var(--line); background: #000; }
+.com-modelo3d { margin-top: 16px; }
 .com-video.vertical { width: auto; height: min(70vh, 640px); aspect-ratio: 9 / 16; margin-left: auto; margin-right: auto; }
 .com-fotos { display: grid; gap: 6px; margin-top: 14px; }
 .com-fotos.n1 { display: flex; }

@@ -27,7 +27,8 @@ import { redactar as redactarConAgente } from './redactar.ts'
  * Aquí se queda lo que es de esta computadora:
  * - `GET /api/comunidad/credencial`: con qué entra esta computadora (su clave o la llave del creador). La guarda la app del
  *   celular, que entra por su puerta (`server/celular.ts`), para ver la comunidad cuando va sin computadora (ADR 0025).
- * - `POST /api/comunidad/archivo?tipo=<mime>`, con la imagen de cuerpo: la sube.
+ * - `POST /api/comunidad/archivo?tipo=<mime>`, con la imagen de cuerpo: la sube. También el `.glb` de un modelo 3D que se
+ *   va a compartir (`model/gltf-binary`, `web/src/exportarGlb.ts`).
  * - `POST /api/comunidad/video` `{ruta, entero?}`: uno de «Mis videos», con su primer cuadro de portada. Sube solo sus
  *   primeros `SEGUNDOS` (quien quiera enseñarlo entero pega su enlace en el texto); el de un estilo (`entero`) sube
  *   completo, comprimido para que quepa (`calidadEntero`): en la tienda se ve el video, no un adelanto.
@@ -455,7 +456,7 @@ export function comunidad(app: string, o: Opciones) {
       if (ruta === '/api/comunidad/credencial' && metodo === 'GET') return enviar(res, 200, (await o.credencial()) ?? {})
       if (ruta === '/api/comunidad/archivo' && metodo === 'POST') {
         const tipo = url.searchParams.get('tipo') ?? ''
-        if (!tipo.startsWith('image/')) throw new Rechazo(415, 'Aquí solo se suben imágenes; un video, elígelo de «Mis videos».')
+        if (!tipo.startsWith('image/') && tipo !== 'model/gltf-binary') throw new Rechazo(415, 'Aquí solo se suben imágenes; un video, elígelo de «Mis videos».')
         return enviar(res, 200, await subir(await bytes(req), tipo))
       }
       if (ruta === '/api/comunidad/estilo' && metodo === 'POST') {
