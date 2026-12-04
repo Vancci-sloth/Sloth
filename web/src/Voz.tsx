@@ -118,6 +118,8 @@ export function useVoz() {
       await aProveedor(api('/api/voz/vc', {}))
     },
     conectar: () => void recibir(api('/api/voz/conectar', {})),
+    /** Abre en Edge la página de Google para verificar la cuenta, cuando le negó la voz. */
+    verificar: () => void recibir(api('/api/voz/verificar', {})),
     // Devuelve la promesa, y falla si falla, para el aviso de Google Flow; el error queda también aquí.
     desconectar: () =>
       api<EstadoVoz>('/api/voz/desconectar', {}).then(
@@ -287,7 +289,16 @@ export function VozOpciones({ voz, vista }: { voz: UsoVoz; vista: 'google' | 'sl
           )}
         </div>
         {e?.conectando && <p className="muted small fila-extra">Google no deja entrar desde una app. Al entrar en {e.navegador} (la primera vez, AI Studio te pide aceptar sus términos), la ventana se cierra y la sesión pasa sola a Sloth.</p>}
-        {voz.error && !e?.conectando && <p className="bad small fila-extra">{voz.error}</p>}
+        {voz.error && !e?.conectando && (
+          <div className="fila-extra">
+            <p className="bad small">{voz.error}</p>
+            {e?.negada && (
+              <button type="button" className="ghost small" onClick={voz.verificar}>
+                Verificar tu cuenta en Google (se abre {e.navegador})
+              </button>
+            )}
+          </div>
+        )}
       </div>
   )
 }

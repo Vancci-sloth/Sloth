@@ -1942,6 +1942,8 @@ export interface EstadoVoz {
   voces: VozStudio[]
   enFila: number
   error?: string
+  /** Google le negó la voz de AI Studio a la cuenta en la última que se pidió (403): `error` dice qué hacer. */
+  negada?: boolean
   /** Los proveedores que van con una llave de API (`server/voz/apis.ts`). */
   motores: Record<ProveedorVoz, EstadoProveedorVoz>
   /** Voices Cloning, el proveedor de Sloth (`server/voz/voices-cloning.ts`). */

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { comoSuena, encaja, grupoEnEspanol, juntarVoces, lineaMusica, lineaVoz, motorDe, muestraDeStudio, pcmDeWav, segundosWav, textoParaVoz, trozosParaVoz, vocesDeLista, vocesDelPanel, wavDePcm } from './voz.ts'
+import { comoSuena, encaja, grupoEnEspanol, juntarVoces, lineaMusica, lineaVoz, motivoDeStudio, motorDe, muestraDeStudio, pcmDeWav, repetirStudio, segundosWav, textoParaVoz, trozosParaVoz, vocesDeLista, vocesDelPanel, vozNegada, wavDePcm } from './voz.ts'
 
 // El principio del panel de voces de AI Studio, como lo dio su `innerText` el 29 de octubre de 2026.
 const PANEL = `Speaker settings
@@ -206,4 +206,28 @@ test('filtrado por género, el panel da todas; se juntan con las de los grupos y
   // Sin listas (la página cambió), quedan las de los grupos tal cual.
   assert.deepEqual(juntarVoces(grupos, {}), grupos)
   assert.deepEqual(comoSuena('Firm · Middle pitch'), { texto: 'Firme · media', tono: 'media' })
+})
+
+test('cuando AI Studio niega la voz, el error dice lo que contestó Google y no se corta en el icono del aviso', () => {
+  // El aviso, como lo leía la página el 3 de diciembre de 2026: su icono («error») y el genérico, que no dice nada.
+  const aviso = 'error Http response at 400 or 500 level, error: , http status code: 403 close'
+  assert.equal(motivoDeStudio(')]}\'\n[7,"The caller does not have permission."]', [aviso, 'error']), 'The caller does not have permission.')
+  assert.equal(motivoDeStudio('{"error":{"code":403,"message":"Your account must be verified.","status":"PERMISSION_DENIED"}}', []), 'Your account must be verified.')
+  assert.equal(motivoDeStudio('<!DOCTYPE html><title>Error 403</title>', []), '')
+  assert.equal(motivoDeStudio('', ['Your account must be verified before it can continue using the Gemini API.', 'Your account must be verified before it can continue using the Gemini API.']), 'Your account must be verified before it can continue using the Gemini API.')
+})
+
+test('se repite lo que Google niega a ratos, no la cuota ni la sesión ida', () => {
+  assert.deepEqual([403, 404, 500, 503, 429, 401, 400].map(repetirStudio), [true, true, true, true, false, false, false])
+})
+
+test('un 403 dice al usuario qué hacer; la cuota y lo demás, solo al agente', () => {
+  const negada = vozNegada(403, 'The caller does not have permission.', 3)
+  assert.match(negada.agente, /^AI Studio no generó la voz \(403: The caller does not have permission\.\)/)
+  assert.match(negada.agente, /ya la pidió 3 veces/)
+  assert.match(negada.usuario ?? '', /no es la cuota/)
+  assert.match(vozNegada(400, 'Your account must be verified.', 1).usuario ?? '', /verificar tu cuenta/)
+  // `/api/voz/probar` reconoce la cuota por «(429».
+  assert.deepEqual(vozNegada(429, '', 1), { agente: 'AI Studio no generó la voz (429). Es la cuota del día: pide la voz al usuario.' })
+  assert.equal(vozNegada(404, '', 3).usuario, undefined)
 })

@@ -290,6 +290,57 @@ export function segundosWav(b: Uint8Array): number | null {
 }
 
 /**
+ * Cuántas veces se pide una voz a AI Studio cuando la niega. Desde noviembre de 2026 Google niega la voz a muchas
+ * cuentas (403, a veces 404) y a la mitad de ellas, al repetir, sí sale: los hilos lo repetían a mano.
+ */
+export const INTENTOS_STUDIO = 3
+
+/** ¿Vale repetir? La cuota del día (429) y la sesión que se fue (401) no cambian por repetir. */
+export const repetirStudio = (status: number) => status === 403 || status === 404 || status >= 500
+
+/**
+ * Lo que Google dice al negar una voz: las frases del cuerpo de `GenerateContent` (`[7,"The caller does not have
+ * permission."]`) y de los avisos de la página, sin el genérico «Http response at 400 or 500 level», que solo repite el
+ * número. Antes se cortaba en el icono del aviso y el error decía «(403: error».
+ */
+export function motivoDeStudio(cuerpo: string, avisos: string[]): string {
+  const frases: string[] = []
+  const recorrer = (x: unknown): void => {
+    if (typeof x === 'string') frases.push(x)
+    else if (Array.isArray(x)) x.forEach(recorrer)
+    else if (x && typeof x === 'object') Object.values(x).forEach(recorrer)
+  }
+  const sinPrefijo = cuerpo.replace(/^\)\]\}'\s*/, '').trim()
+  try {
+    recorrer(JSON.parse(sinPrefijo))
+  } catch {
+    if (sinPrefijo && !sinPrefijo.startsWith('<')) frases.push(sinPrefijo)
+  }
+  const dichas = [...frases, ...avisos]
+    .map((f) => f.replace(/\s+/g, ' ').trim().slice(0, 240))
+    .filter((f) => f.includes(' ') && !/^https?:\/\/\S+$|type\.googleapis\.com|Http response at 400 or 500 level/i.test(f))
+  return [...new Set(dichas)].join(' · ')
+}
+
+/**
+ * Por qué AI Studio no generó: `agente`, para el hilo, que se lo dice al usuario tal cual (`skills/video-base/VOZ.md`);
+ * `usuario`, si Google le niega la voz a la cuenta (403 o te pide verificarla), para Opciones → Voz y el menú «Voz».
+ */
+export function vozNegada(status: number, motivo: string, intentos: number): { agente: string; usuario?: string } {
+  const de = `${status}${motivo ? `: ${motivo}` : ''}`
+  const veces = intentos > 1 ? ` Sloth ya la pidió ${intentos} veces.` : ''
+  if (status === 403 || /verif/i.test(motivo))
+    return {
+      agente: `AI Studio no generó la voz (${de}): Google le niega la voz a esta cuenta, y no es la cuota del día.${veces} Pídela una vez más; si se repite, dile al usuario que verifique su cuenta en Opciones → Voz («Verificar tu cuenta en Google»), conecte otra cuenta de Google o elija otra voz, y mientras pídele la voz.`,
+      usuario: /verif/i.test(motivo)
+        ? 'Google pide verificar tu cuenta antes de seguir con la voz de AI Studio. Verifícala y vuelve a pedir la voz.'
+        : 'Google le negó la voz de AI Studio a tu cuenta (403), y no es la cuota del día: desde noviembre de 2026 le pasa a muchas cuentas, a veces solo un rato. Verifica tu cuenta en Google; si ahí dice que no hace falta, conecta otra cuenta o usa otra voz.'
+    }
+  if (status === 429) return { agente: `AI Studio no generó la voz (${de}). Es la cuota del día: pide la voz al usuario.` }
+  return { agente: `AI Studio no generó la voz (${de}).${veces} Vuelve a pedirla una vez; si se repite, pide la voz al usuario.` }
+}
+
+/**
  * Lo que se narra de un guion en Markdown, lo mismo que copia «Copiar» de Sloth: sin títulos, encabezados, comentarios
  * ni la línea del corte de datos del video explicativo (la que se salta su `subtitulos.py`), y cada párrafo en un
  * renglón. La voz la leía en alto cuando no se quitaba aquí (el de estafas del 3 de noviembre).

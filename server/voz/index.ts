@@ -5,12 +5,12 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { McpStdioServerConfig } from '@anthropic-ai/claude-agent-sdk'
-import type { Browser, Page } from 'playwright-core'
+import type { Browser, Page, Response as Respuesta } from 'playwright-core'
 import { WebSocket } from 'ws'
 import { conectarCDP } from '../playwright.ts'
 import { type EstadoVoz, type ProveedorVoz, NAVEGADOR_VOZ, type TrabajoVoz, type VozApi, type VozStudio } from '../../shared/types.ts'
 import { VENTA } from '../../shared/venta.ts'
-import { juntarVoces, MOTORES, motorDe, segundosWav, textoParaVoz, vocesDeLista, vocesDelPanel } from '../../shared/voz.ts'
+import { INTENTOS_STUDIO, juntarVoces, motivoDeStudio, MOTORES, motorDe, repetirStudio, segundosWav, textoParaVoz, vocesDeLista, vocesDelPanel, vozNegada } from '../../shared/voz.ts'
 import { chromiumDelSistema, lanzarChromium, nombreDe, paginaNueva, SIN_CHROMIUM, SIN_VENTANA } from '../chromium.ts'
 import { guardar } from '../disco.ts'
 import { bytes, cuerpo } from '../http.ts'
@@ -39,6 +39,10 @@ import { voicesCloning } from './voices-cloning.ts'
  * Los botones se buscan por su texto en inglés, que es como sale AI Studio en cualquier idioma de la cuenta (solo
  * cambian los de la cuenta y el de cerrar el panel). Si la página cambia, falla con una captura en `data/voz/error.png`.
  *
+ * Desde noviembre de 2026 Google le niega la voz a muchas cuentas (403, a veces 404; su foro está lleno de casos): a
+ * unas un rato y a otras hasta que las verifican en `VERIFICAR`. Se pide hasta `INTENTOS_STUDIO` veces, y si sigue,
+ * el error dice lo que contestó Google y Opciones → Voz ofrece abrir esa página en Edge (`negada`).
+ *
  * Las voces de Fish Audio y ElevenLabs (`fish:<id>`, `elevenlabs:<id>`) van por su API, con la llave de cada quien
  * (`apis.ts`): no pasan por la página ni esperan su fila, y dejan el WAV en el mismo sitio, con la misma huella. Igual
  * las de Voices Cloning (`vc:<id>`, `voices-cloning.ts`), el proveedor de Sloth, que van por el cobro con los créditos
@@ -53,6 +57,8 @@ const URL_VOZ = 'https://aistudio.google.com/generate-speech'
 const BIENVENIDA = /^https:\/\/aistudio\.google\.com\/(onboarding|welcome)\b/
 const SIN_BIENVENIDA = 'AI Studio te pide aceptar sus términos la primera vez. Pulsa «Conectar con Google» (Opciones → Voz) y acéptalos en la ventana que se abre: se cierra sola al terminar.'
 const ENTRAR = `https://accounts.google.com/ServiceLogin?continue=${encodeURIComponent(URL_VOZ)}`
+/** Donde AI Studio verifica una cuenta. Si no le hace falta, lo dice («No se requiere verificación»). */
+const VERIFICAR = 'https://aistudio.google.com/verify-account'
 /** El del script con que El Diff generaba antes la voz: si dejó abierto su Edge, con el mismo perfil, se usa ese. */
 const PUERTO = 9336
 /**
@@ -96,6 +102,8 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
   let voces: VozStudio[] = guardada.voces ?? []
   let conectando = false
   let error: string | undefined
+  /** Google le negó la voz a la cuenta en la última que se pidió: `error` dice qué hacer. */
+  let negada = false
   const guardarCuenta = () => (mkdirSync(carpeta, { recursive: true }), guardar(archivoCuenta, JSON.stringify({ correo: cuenta, voces }, null, 1)))
 
   const apis = vozPorApi(carpeta)
@@ -392,6 +400,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     if (conectando) return
     conectando = true
     error = undefined
+    negada = false
     try {
       // Una sesión vieja en el perfil también se copia, pero AI Studio no abre con ella: entonces se entra otra vez.
       const lista = (await enTurno(copiarSesion)) && (await enTurno(leerVoces).then(() => !!cuenta, () => false))
@@ -457,19 +466,32 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       rmSync(bajada, { recursive: true, force: true })
       mkdirSync(bajada, { recursive: true })
       await p.bajarA(bajada)
-      const respuesta = p.page.waitForResponse((r) => r.url().includes('MakerSuiteService/GenerateContent'), { timeout: 15 * 60_000 })
-      await p.page.locator('button:has-text("Run")').last().click()
-      const r = await respuesta
-      if (r.status() !== 200) {
+      // Si Google la niega (403, 404) se repite: a muchas cuentas, al rato sí sale. Lo que dijo va en el error.
+      let r: Respuesta
+      for (let intento = 1; ; intento++) {
+        const respuesta = p.page.waitForResponse((x) => x.url().includes('MakerSuiteService/GenerateContent'), { timeout: 15 * 60_000 })
+        await p.page.locator('button:has-text("Run")').last().click()
+        r = await respuesta
+        if (r.status() === 200) break
         await p.page.waitForTimeout(1500)
-        throw new Error(`AI Studio no generó la voz (${r.status()}${(await avisos(p.page)) || ''}). Si es la cuota del día, pide la voz al usuario.`)
+        const motivo = motivoDeStudio(await r.text().catch(() => ''), await avisos(p.page))
+        // Con la verificación, la página pone un diálogo encima de Run: repetir no serviría.
+        if (intento < INTENTOS_STUDIO && repetirStudio(r.status()) && !/verif/i.test(motivo)) {
+          await p.page.waitForTimeout(3000 * intento)
+          continue
+        }
+        const { agente, usuario } = vozNegada(r.status(), motivo, intento)
+        if (usuario) (error = usuario), (negada = true)
+        throw new Error(agente)
       }
+      if (negada) (negada = false), (error = undefined)
       // Llega por partes (la página ya reproduce el principio): Download baja lo que haya, así que se espera a que acabe.
       const corte = await r.finished()
       if (corte) throw new Error(`AI Studio cortó la voz a medias (${corte}). Vuelve a pedirla una vez; si se repite, pide la voz al usuario.`)
       const bajar = p.page.getByRole('button', { name: 'Download' }).first()
       await bajar.waitFor({ timeout: 120_000 }).catch(async () => {
-        throw new Error(`AI Studio no dio el audio${(await avisos(p.page)) || ''}.`)
+        const motivo = motivoDeStudio('', await avisos(p.page))
+        throw new Error(`AI Studio no dio el audio${motivo ? `: ${motivo}` : ''}.`)
       })
       // El botón sale antes de que el audio esté listo, y ese primer clic no baja nada: se repite hasta que baje.
       let wav: { ruta: string; segundos: number } | null = null
@@ -557,7 +579,17 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
   }
 
   const publico = ({ texto: _t, salida: _s, huella: _h, ...t }: Trabajo): TrabajoVoz => t
-  const estado = (): EstadoVoz => ({ cuenta, conectando, navegador: nombreEdge(), voces, enFila: fila.length + (trabajando ? 1 : 0) + porApi, ...(error ? { error } : {}), motores: apis.estado(), vc: vc.estado() })
+  const estado = (): EstadoVoz => ({
+    cuenta,
+    conectando,
+    navegador: nombreEdge(),
+    voces,
+    enFila: fila.length + (trabajando ? 1 : 0) + porApi,
+    ...(error ? { error } : {}),
+    ...(negada && cuenta ? { negada } : {}),
+    motores: apis.estado(),
+    vc: vc.estado()
+  })
 
   // ── La API ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -578,6 +610,12 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     }
     if (path === '/api/voz/desconectar' && metodo === 'POST') {
       await desconectar()
+      return enviar(200, estado()), true
+    }
+    // Google le negó la voz: su página de verificación, en el Edge donde se entró con la cuenta. Va en su turno, que
+    // puede estar ocupado con otra voz, así que no se espera.
+    if (path === '/api/voz/verificar' && metodo === 'POST') {
+      void enTurno(() => lanzarEdge(true, VERIFICAR)).catch((e) => void (error = mensaje(e)))
       return enviar(200, estado()), true
     }
     if (path === '/api/voz/voces' && metodo === 'POST') {
@@ -627,6 +665,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       // El error de la fila está dicho para el agente; aquí lo lee quien prueba voces.
       const cuota = motor === 'ai-studio' && /\(429\b/.test(t.error ?? '')
       if (cuota) return enviar(429, { error: 'AI Studio llegó al límite de hoy con tu cuenta. Oye su muestra (sin tu frase) o prueba una voz de otro motor.' }), true
+      if (motor === 'ai-studio' && negada && t.estado === 'error') return enviar(403, { error: `${error} En Opciones → Voz se abre la página para verificarla.` }), true
       if (t.estado !== 'lista') return enviar(t.estado === 'error' ? 500 : 202, { error: t.error ?? 'Sigue generándose: vuelve a pulsar en un momento.' }), true
       return enviar(200, { url: `/api/voz/prueba/${huella}.wav`, segundos: t.segundos }), true
     }
@@ -724,12 +763,20 @@ export function mcpVoz(): Record<string, McpStdioServerConfig> {
   return { voz: { type: 'stdio', command: process.execPath, args: [script], env: { SLOTH_URL: process.env.SLOTH_URL } } }
 }
 
-/** Los avisos que la página enseña, para decir por qué no generó. */
-async function avisos(page: Page): Promise<string> {
-  const texto = await page
-    .evaluate(() => [...document.querySelectorAll('mat-snack-bar-container, [role=alert], .error, .error-message')].map((d) => (d as HTMLElement).innerText.trim()).filter(Boolean).join(' · '))
-    .catch(() => '')
-  return texto ? `: ${texto}` : ''
+/**
+ * Los avisos y diálogos que la página enseña, para decir por qué no generó (`motivoDeStudio`). Sin sus iconos: el de un
+ * aviso es una palabra («error») y se leía como si fuera el aviso.
+ */
+async function avisos(page: Page): Promise<string[]> {
+  return page
+    .evaluate(() =>
+      [...document.querySelectorAll('mat-snack-bar-container, mat-dialog-container, [role=alert], .error, .error-message')].map((d) => {
+        const sin = d.cloneNode(true) as HTMLElement
+        for (const icono of sin.querySelectorAll('mat-icon, .material-symbols-outlined, .material-icons')) icono.remove()
+        return sin.textContent ?? ''
+      })
+    )
+    .catch(() => [])
 }
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
