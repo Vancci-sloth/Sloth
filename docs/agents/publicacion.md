@@ -99,11 +99,6 @@ salen para todos (`[para todos]`) son de dos clases, y el aviso dice cuál es (p
    y después del push ya no se puede sacar así. Si en ese diff hay cambios de `licencias/` que esperan esta versión
    (desde el 7 de noviembre de 2026, los mensajes de las voces con «Sloth» en vez del socio), despliega el cobro después
    del push, como dice «Cobro y comunidad»: `venta` no lo hace.
-   **Pendiente para la siguiente versión (desde el 3 de diciembre de 2026, commit `1273e586`):** el modelo 3D que se gira
-   en la comunidad sube su `.glb` comprimido con gzip, y el cobro de producción aún no lo acepta. Aquí el orden es al
-   revés: despliega `licencias/` **antes** del push a `venta` (el Worker nuevo no rompe a las versiones de antes, que no
-   suben `.glb`). Si la app sale primero, sus modelos se comparten con su video, sin el modelo para girar. Ya desplegado,
-   borra esta nota.
 3. Tras verificar la cuenta de GitHub indicada en `AGENTS.md`, `git push origin main:venta` inicia
    `.github/workflows/venta.yml`. Genera una versión común, compila los tres instaladores con `npm run compilar` y los
    sube al cobro con `npm run publicar`. No hace falta compilar localmente para publicar.
