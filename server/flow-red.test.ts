@@ -13,7 +13,7 @@ import type { TrabajoFlow } from '../shared/types.ts'
 import { chromiumDelSistema } from './chromium.ts'
 import type { CuentaFlow } from './flow/cuentas.ts'
 import { type EnFlow, flow } from './flow/index.ts'
-import { bajar, elegirModelo, esperar, mirarEnvios, ponerAportar, Rechazado, SinConexion } from './flow/pagina.ts'
+import { bajar, botonModelos, elegirFormato, elegirModelo, esperar, mirarEnvios, ponerAportar, Rechazado, SinConexion } from './flow/pagina.ts'
 
 // La resiliencia de red de Flow (#42) sin Google: la fila con una página de Flow de mentira y el reloj de mentira, la
 // descarga con un CDP de mentira, y `mirarEnvios` con un Chromium de verdad y la red frenada por CDP.
@@ -349,4 +349,49 @@ test('un modelo que Flow ya no tiene falla al momento diciendo cuáles hay, sin 
   await page.setContent(`<div role="menu">${opcion('Omni 1.2 Flash')}${opcion('🍌 Nano Banana Pro')}${opcion('Veo 3.1 - Lite')}</div>`)
   // Un `Error` y no el `TimeoutError` del clic: ese parecía la red y se reintentaba.
   await assert.rejects(elegirModelo(page, 'Veo 3.1 - Fast'), (e: Error) => e.name === 'Error' && e.message === 'Flow ya no tiene Veo 3.1 - Fast. Hoy tiene: Omni 1.2 Flash, Nano Banana Pro, Veo 3.1 - Lite. No se generó nada.')
+})
+
+test('la proporción de una imagen se elige en su menú, y la de un video en sus botones', { skip: exe ? false : 'no hay Chromium en esta máquina', timeout: 60_000 }, async (t) => {
+  const b = await chromium.launch({ executablePath: exe, headless: true })
+  t.after(() => b.close())
+  const page = await b.newPage()
+  const flecha = '<mat-icon>arrow_drop_down</mat-icon>'
+  // El panel de Imagen como lo enseña Flow desde el 4 de diciembre de 2026: la proporción es un menú, antes del de modelos.
+  const opcion = (f: string, nombre: string) => `<button role="menuitemradio" onclick="elegir('${f}')"><svg><title>icono</title></svg><span class="label">${f}</span><span class="caption"> ${nombre} </span></button>`
+  const panel = (opciones: string) => `
+    <flow-aspect-ratio-menu><button class="aspect-ratio-menu-trigger" onclick="abiertos++; menu.hidden = false"><span id="puesta">9:16</span>${flecha}</button></flow-aspect-ratio-menu>
+    <button id="modelos" onclick="document.title = 'modelos'">🍌 Nano Banana 2.1 ${flecha}</button>
+    <div role="menu" id="menu" hidden>${opciones}</div>
+    <script>
+      var abiertos = 0
+      function elegir(f) { setTimeout(() => { puesta.textContent = f; menu.hidden = true }, 300) }
+    </script>`
+  const todas = opcion('21:9', 'Cine') + opcion('16:9', 'Pantalla panorámica') + opcion('1:8', 'Rascacielos') + opcion('9:16', 'Historias') + opcion('1:1', 'Perfil')
+  const puesta = () => page.locator('#puesta').innerText()
+  const abiertos = () => page.evaluate('abiertos')
+
+  await page.setContent(panel(todas))
+  await elegirFormato(page, 'imagen', '16:9')
+  assert.equal(await puesta(), '16:9')
+  await elegirFormato(page, 'imagen', '1:1')
+  assert.equal(await puesta(), '1:1', '«1:1» no es «21:9» ni «1:8»')
+  assert.equal(await abiertos(), 2)
+  await elegirFormato(page, 'imagen', '1:1')
+  assert.equal(await abiertos(), 2, 'la que ya está puesta no abre el menú')
+  await botonModelos(page).click()
+  assert.equal(await page.title(), 'modelos', 'el menú de modelos no es el de las proporciones, que va antes con la misma flecha')
+
+  // Un `Error` y no el `TimeoutError` del clic, que parecía la red y se reintentaba varios minutos.
+  await page.setContent(panel(opcion('16:9', 'Pantalla panorámica') + opcion('9:16', 'Historias')))
+  await assert.rejects(elegirFormato(page, 'imagen', '4:3'), (e: Error) => e.name === 'Error' && e.message === 'Flow ya no hace imágenes en 4:3. Hoy tiene: 16:9, 9:16. No se generó nada.')
+
+  // Un video, y una imagen en la cuenta que aún tenga el panel de antes: botones con su icono.
+  const boton = (icono: string) => `<button role="radio" onclick="document.title = '${icono}'"><mat-icon>${icono}</mat-icon></button>`
+  await page.setContent(`${boton('crop_16_9')}${boton('crop_9_16')}${boton('crop_square')}<button id="modelos" onclick="document.title = 'modelos'">Veo 3.1 - Lite ${flecha}</button>`)
+  await elegirFormato(page, 'video', '16:9')
+  assert.equal(await page.title(), 'crop_16_9')
+  await elegirFormato(page, 'imagen', '1:1')
+  assert.equal(await page.title(), 'crop_square')
+  await botonModelos(page).click()
+  assert.equal(await page.title(), 'modelos')
 })

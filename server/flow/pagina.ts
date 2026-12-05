@@ -18,6 +18,10 @@ import { creditosDe, FORMATOS_IMAGEN, FORMATOS_VIDEO, gastoDeRechazo, PALABRA_CR
  * (comprobado el 3 de diciembre de 2026, sin generar: Lite 10, Omni 1.2 Flash 24 en 720p y 8 en 360p; las imágenes, 0;
  * Veo sale siempre en 720p y Omni, si no se elige, en 360p). Los huecos de los fotogramas se vacían al recargar el
  * proyecto, y cada pedido lo recarga.
+ *
+ * La proporción de una imagen es un menú desde el 4 de diciembre de 2026 (`elegirFormato`); la de un video, botones.
+ * Comprobado el 5 de diciembre con una cuenta gratis: las cinco proporciones en los tres Nano Banana, una imagen hasta
+ * bajarla, otra con referencia y un video con su primer fotograma (estos dos, sin generar).
  */
 
 /** Flow no empezó a generar, así que no gastó: el pedido puede ir a otra cuenta. `aviso` es lo que dijo, si dijo algo. */
@@ -245,17 +249,54 @@ export async function elegirModelo(page: Page, modelo: string) {
   throw new Error(`Flow ya no tiene ${modelo}. Hoy tiene: ${hay.join(', ')}. No se generó nada.`)
 }
 
+/** El botón que abre el menú de proporciones de una imagen: lleva la misma flecha que el de los modelos. */
+const MENU_FORMATO = 'flow-aspect-ratio-menu button, button.aspect-ratio-menu-trigger'
+/** El botón que abre el menú de modelos: el de la flecha que no es el de las proporciones, que en Imagen va antes. */
+export const botonModelos = (page: Page) => page.locator(`button:has(mat-icon:text-is("arrow_drop_down")):not(${MENU_FORMATO})`).first()
+
+/**
+ * Elige la proporción en el panel ya abierto, en lo que la página enseñe. En Vídeo son botones con su icono. En Imagen,
+ * desde el 4 de diciembre de 2026, es un menú con 14 proporciones («9:16 Historias», «1:1 Perfil»…) y el botón del icono
+ * ya no está: su clic vencía, parecía la red y cada imagen se reintentaba varios minutos sin salir. Cada opción lleva su
+ * proporción en números, igual en todos los idiomas. Si no está la pedida, falla diciendo cuáles hay.
+ */
+export async function elegirFormato(page: Page, tipo: PedidoFlow['tipo'], formato: string) {
+  const boton = page.locator(`[role=radio]:has(mat-icon:text-is("${(tipo === 'video' ? FORMATOS_VIDEO : FORMATOS_IMAGEN)[formato]}"))`)
+  const menu = page.locator(MENU_FORMATO).first()
+  await boton.or(menu).first().waitFor({ timeout: 10_000 })
+  if (!(await menu.count())) return boton.click({ timeout: 10_000 })
+  // «1:1» no es «21:1» ni «1:16»: la proporción entera.
+  const suya = new RegExp(`(?<![\\d:])${formato}(?![\\d:])`)
+  const puesta = () => menu.innerText().then((t) => suya.test(t), () => false)
+  if (await puesta()) return
+  await menu.click({ timeout: 10_000 })
+  const opciones = page.getByRole('menuitemradio')
+  await opciones.first().waitFor({ timeout: 10_000 })
+  const opcion = opciones.filter({ hasText: suya }).first()
+  if (!(await opcion.count())) {
+    const hay = (await opciones.allInnerTexts()).map((t) => t.match(/\d+:\d+/)?.[0]).filter(Boolean)
+    await page.keyboard.press('Escape')
+    throw new Error(`Flow ya no hace ${tipo === 'video' ? 'videos' : 'imágenes'} en ${formato}. Hoy tiene: ${hay.join(', ')}. No se generó nada.`)
+  }
+  await opcion.click({ timeout: 10_000 })
+  // Al elegir, el menú se cierra y su botón dice lo elegido: si no lo dice, no se genera en otra proporción.
+  for (let i = 0; i < 20 && !(await puesta()); i++) await page.waitForTimeout(250)
+  if (!(await puesta())) throw new Error(`No pude poner la proporción ${formato} en Flow. No se generó nada.`)
+}
+
 /** Elige en el panel del compositor lo pedido y devuelve lo que cuesta. Cierra el panel. */
 async function elegir(page: Page, p: PedidoFlow): Promise<number> {
-  await page.locator('.base-prompt-box button:has(mat-icon:text-matches("^crop_"))').first().click({ timeout: 15_000 })
+  // El botón que lo abre enseña el icono de la proporción puesta, que con las nuevas de Imagen puede no ser `crop_`.
+  await page.locator('.base-prompt-box button.settings-trigger-button, .base-prompt-box button:has(mat-icon:text-matches("^crop_"))').first().click({ timeout: 15_000 })
   const radio = (icon: string) => page.locator(`[role=radio]:has(mat-icon:text-is("${icon}"))`)
   await radio(p.tipo === 'video' ? 'videocam' : 'image').click({ timeout: 10_000 })
   // Fotogramas o Ingredientes: sin elegirlo, queda el de la última vez.
   if (p.tipo === 'video') await radio(p.cuadros?.length ? 'crop_free' : 'chrome_extension').click({ timeout: 10_000 })
-  await radio((p.tipo === 'video' ? FORMATOS_VIDEO : FORMATOS_IMAGEN)[p.formato]).click({ timeout: 10_000 })
   await page.getByRole('radio', { name: 'x1', exact: true }).click({ timeout: 10_000 })
-  await page.locator('button:has(mat-icon:text-is("arrow_drop_down"))').first().click({ timeout: 10_000 })
+  await botonModelos(page).click({ timeout: 10_000 })
   await elegirModelo(page, p.modelo)
+  // Después del modelo: las proporciones que hay son las de ese modelo.
+  await elegirFormato(page, p.tipo, p.formato)
   // Omni enseña además la resolución (sin elegirla, 360p) y la duración, una barra de 3 a 10 s: se eligen siempre, y 8 s
   // como Veo.
   if (p.resolucion) {
