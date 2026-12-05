@@ -335,11 +335,46 @@ async function instalarPython(app: string) {
 }
 
 /**
- * FFmpeg y FFprobe ya compilados, de la 9.0, en `BAJADAS_BIN`: en Mac, los de Martin Riedl (para Apple Silicon o Intel);
- * en Windows y Linux, los de BtbN, estáticos. En Windows antes iban con winget, pero el que trae un Windows sin
- * actualizar (la 1.3) no conoce sus opciones y solo enseñaba su ayuda, y hay Windows sin winget.
+ * El FFmpeg de Windows: la 9.0.2 completa de Gyan, la misma que instala winget, en su dirección de siempre. Una versión
+ * fija y no la compilación de cada noche de BtbN, por dos cosas (5 de diciembre de 2026): BtbN quitó la 9.0 al salir la
+ * 9.1 y la descarga dio 404 a quien instalaba Sloth; y un `.exe` sin firma compilado ayer no lo conoce nadie, así que el
+ * «Control inteligente de aplicaciones» de Windows 11 lo bloquea (a varios les bloqueó `ffprobe.exe`), mientras que uno
+ * que lleva meses en miles de computadoras suele pasar. Esto último no se pudo probar: hace falta un Windows con el
+ * control encendido.
  */
-async function instalarFfmpeg(app: string) {
+const FFMPEG_WINDOWS = 'https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-full_build.zip'
+const BTBN = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest'
+
+/**
+ * De los archivos que BtbN tiene hoy, el FFmpeg estático de la rama estable más nueva para `sistema` (`linux64`,
+ * `linuxarm64`, `winarm64`). BtbN compila cada día las dos últimas ramas y quita la anterior, y la rama va en el nombre
+ * (`ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz`): con el nombre fijo, la descarga murió al salir la siguiente. Si no hay
+ * ninguna (o no se pudo leer la lista), el de `master`, cuyo nombre no cambia.
+ */
+export function ffmpegDeBtbN(archivos: string[], sistema: string): string {
+  const ext = sistema.startsWith('win') ? 'zip' : 'tar.xz'
+  const ramas = archivos
+    .map((a) => new RegExp(`^ffmpeg-n(\\d+)\\.(\\d+)-latest-${sistema}-gpl-\\1\\.\\2\\.${ext.replace('.', '\\.')}$`).exec(a))
+    .filter((m): m is RegExpExecArray => !!m)
+    .sort((a, b) => Number(b[1]) - Number(a[1]) || Number(b[2]) - Number(a[2]))
+  return ramas[0]?.[0] ?? `ffmpeg-master-latest-${sistema}-gpl.${ext}`
+}
+
+/** La dirección del FFmpeg de BtbN para `sistema`, mirando qué tiene hoy. */
+async function urlDeBtbN(sistema: string): Promise<string> {
+  const archivos = await fetch('https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest', { signal: AbortSignal.timeout(30_000) })
+    .then((r): Promise<{ assets?: { name: string }[] }> | { assets?: { name: string }[] } => (r.ok ? r.json() : {}))
+    .then((r) => (r.assets ?? []).map((a) => a.name), () => [])
+  return `${BTBN}/${ffmpegDeBtbN(archivos, sistema)}`
+}
+
+/**
+ * FFmpeg y FFprobe ya compilados, en `BAJADAS_BIN`: en Windows, los de Gyan (`FFMPEG_WINDOWS`; con ARM, los de BtbN); en
+ * Mac, los de Martin Riedl (para Apple Silicon o Intel); en Linux, los de BtbN, estáticos. En Windows antes iban con
+ * winget, pero el que trae un Windows sin actualizar (la 1.3) no conoce sus opciones y solo enseñaba su ayuda, y hay
+ * Windows sin winget. Al acabar se abren los dos: si el sistema no deja, falla diciéndolo y no los da por instalados.
+ */
+export async function instalarFfmpeg(app: string) {
   const aparte = join(tmpdir(), `sloth-ffmpeg-${Date.now()}`)
   mkdirSync(aparte, { recursive: true })
   mkdirSync(BAJADAS_BIN, { recursive: true })
@@ -347,7 +382,7 @@ async function instalarFfmpeg(app: string) {
   try {
     if (WINDOWS) {
       const zip = join(aparte, 'ffmpeg.zip')
-      await bajar(`https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-win${ARQUITECTURA === 'arm64' ? 'arm64' : '64'}-gpl-9.0.zip`, zip)
+      await bajar(ARQUITECTURA === 'arm64' ? await urlDeBtbN('winarm64') : FFMPEG_WINDOWS, zip)
       // El `tar` de Windows abre zips; el de Git, si va antes en el PATH, no.
       const tar = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
       await ejecutar(tar, ['-xf', zip, '-C', aparte, '--strip-components=2', '*/bin/ffmpeg.exe', '*/bin/ffprobe.exe'], app)
@@ -359,7 +394,7 @@ async function instalarFfmpeg(app: string) {
       }
     } else {
       const tar = join(aparte, 'ffmpeg.tar.xz')
-      await bajar(`https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-linux${ARQUITECTURA === 'arm64' ? 'arm64' : '64'}-gpl-9.0.tar.xz`, tar)
+      await bajar(await urlDeBtbN(ARQUITECTURA === 'arm64' ? 'linuxarm64' : 'linux64'), tar)
       await ejecutar('tar', ['-xJf', tar, '-C', aparte, '--strip-components=2', '--wildcards', '*/bin/ffmpeg', '*/bin/ffprobe'], app)
     }
     for (const f of ['ffmpeg', 'ffprobe']) {
@@ -369,7 +404,20 @@ async function instalarFfmpeg(app: string) {
   } finally {
     rmSync(aparte, { recursive: true, force: true, ...REINTENTOS })
   }
+  for (const f of ['ffmpeg', 'ffprobe']) {
+    await ejecutar(join(BAJADAS_BIN, f + exe), ['-version'], app).catch((e: unknown) => {
+      throw new Error(noAbre(f, e))
+    })
+  }
   return 'listo'
+}
+
+/** Por qué un FFmpeg o FFprobe recién bajado no abre. En Windows casi siempre es el sistema, que bloquea lo que no conoce. */
+export function noAbre(programa: string, e: unknown, windows = WINDOWS): string {
+  const motivo = String(e instanceof Error ? e.message : e).split('\n')[0].slice(0, 200)
+  const nombre = programa === 'ffprobe' ? 'FFprobe' : 'FFmpeg'
+  if (!windows) return `${nombre} se bajó pero no abre: ${motivo}`
+  return `${nombre} se bajó pero Windows no lo deja abrir (${motivo}). Suele ser el «Control inteligente de aplicaciones» de Windows 11 o el antivirus: mira en Seguridad de Windows → Historial de protección qué bloqueó.`
 }
 
 /** Para borrar lo que el antivirus de Windows tiene abierto un momento. */
@@ -426,13 +474,21 @@ function ejecutar(exe: string, args: string[], cwd: string, alLeer?: (linea: str
   })
 }
 
+const versionFfmpeg = version('ffmpeg -version', /ffmpeg version n?(\d+(?:\.\d+)+)/)
+const abreFfprobe = (app: string) => correr('ffprobe -version', app).then(() => true, () => false)
+
 /** En orden: los paquetes van después de Python. */
 const PIEZAS: Pieza[] = [
   {
     id: 'ffmpeg',
     nombre: 'FFmpeg',
     para: 'Arma, mide y comprime los videos. Lo usan todos los estilos.',
-    mirar: version('ffmpeg -version', /ffmpeg version n?(\d+(?:\.\d+)+)/),
+    // Con FFprobe: si el sistema bloquea uno de los dos, los estilos fallan a medias; así se ofrece bajarlo otra vez.
+    mirar: async (app) => {
+      const hay = await versionFfmpeg(app)
+      return hay !== null && (await abreFfprobe(app)) ? hay : null
+    },
+    falta: async (app) => ((await versionFfmpeg(app)) !== null ? 'FFmpeg está, pero FFprobe no abre' : undefined),
     instalar: instalarFfmpeg
   },
   {

@@ -3,7 +3,7 @@ import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { aguantaCuda, descargaDanada, elegirPython, motorDe, moverPython, pasoDePip, sinRueda } from './requisitos.ts'
+import { aguantaCuda, descargaDanada, elegirPython, ffmpegDeBtbN, motorDe, moverPython, noAbre, pasoDePip, sinRueda } from './requisitos.ts'
 
 function carpetas() {
   const raiz = mkdtempSync(join(tmpdir(), 'sloth-mover-'))
@@ -78,4 +78,25 @@ test('de varios Python de Sloth se usa el suyo y, entre iguales, el más nuevo',
   assert.equal(elegirPython(Object.keys(fechas), (id) => fechas[id]), '3.12.15-cu128-sloth')
   assert.equal(elegirPython(['3.12.14-cu128-2e23ffa6'], () => 0), '3.12.14-cu128-2e23ffa6')
   assert.equal(elegirPython([], () => 0), undefined)
+})
+
+test('de BtbN se baja la rama estable más nueva que tenga hoy, y si no hay ninguna, la de master', () => {
+  // Lo que tenía el 5 de diciembre de 2026: quitó la 9.0 al salir la 9.1, y la descarga con el nombre fijo dio 404.
+  const hoy = ['8.1', '9.1'].flatMap((v) => ['linux64', 'linuxarm64'].flatMap((s) => [`ffmpeg-n${v}-latest-${s}-gpl-${v}.tar.xz`, `ffmpeg-n${v}-latest-${s}-gpl-shared-${v}.tar.xz`, `ffmpeg-n${v}-latest-${s}-lgpl-${v}.tar.xz`]))
+  hoy.push('ffmpeg-n9.1-latest-winarm64-gpl-9.1.zip', 'ffmpeg-n9.1-latest-win64-gpl-9.1.zip', 'ffmpeg-master-latest-linux64-gpl.tar.xz', 'checksums.sha256')
+  assert.equal(ffmpegDeBtbN(hoy, 'linux64'), 'ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz')
+  assert.equal(ffmpegDeBtbN(hoy, 'linuxarm64'), 'ffmpeg-n9.1-latest-linuxarm64-gpl-9.1.tar.xz')
+  assert.equal(ffmpegDeBtbN(hoy, 'winarm64'), 'ffmpeg-n9.1-latest-winarm64-gpl-9.1.zip')
+  // La 10.0 es más nueva que la 9.2, aunque por letras vaya antes.
+  assert.equal(ffmpegDeBtbN(['ffmpeg-n9.2-latest-linux64-gpl-9.2.tar.xz', 'ffmpeg-n10.0-latest-linux64-gpl-10.0.tar.xz'], 'linux64'), 'ffmpeg-n10.0-latest-linux64-gpl-10.0.tar.xz')
+  // Sin lista (GitHub no contestó) o sin ramas: el de master, que siempre está.
+  assert.equal(ffmpegDeBtbN([], 'linux64'), 'ffmpeg-master-latest-linux64-gpl.tar.xz')
+  assert.equal(ffmpegDeBtbN(['checksums.sha256'], 'winarm64'), 'ffmpeg-master-latest-winarm64-gpl.zip')
+})
+
+test('un FFprobe que Windows no deja abrir lo dice, y manda a ver qué lo bloqueó', () => {
+  const bloqueo = noAbre('ffprobe', new Error('spawn UNKNOWN\n    at ChildProcess.spawn'), true)
+  assert.match(bloqueo, /^FFprobe se bajó pero Windows no lo deja abrir \(spawn UNKNOWN\)\./)
+  assert.match(bloqueo, /Control inteligente de aplicaciones/)
+  assert.equal(noAbre('ffmpeg', new Error('Permission denied'), false), 'FFmpeg se bajó pero no abre: Permission denied')
 })
