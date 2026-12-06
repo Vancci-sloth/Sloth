@@ -4,6 +4,7 @@ import { version } from '../../package.json'
 import type { Licencia } from '../../shared/types'
 import { api } from './api'
 import { Confirm } from './Confirm'
+import { Icono } from './Iconos'
 import { claveEscrita } from './Respaldo'
 import './Licencia.css'
 
@@ -279,6 +280,7 @@ export function SuscripcionOpciones() {
   const [cancelando, setCancelando] = useState(false)
   const [copiada, setCopiada] = useState(false)
   const [clave, setClave] = useState(false)
+  const [quitando, setQuitando] = useState(false)
   // Lo que paga hoy quien entra (el apoyo sube con la gente): al cancelar se dice, porque quien vuelve entra con ese.
   const [hoy, setHoy] = useState<{ mensual: number; paso: number }>()
   useEffect(() => {
@@ -342,26 +344,40 @@ export function SuscripcionOpciones() {
         )}
       </div>
       {l.clave && (
-        <div className="fila-extra">
-          <div className="opcion-fila">
+        <div className="fila-extra licencia-clave">
+          <span className="licencia-clave-titulo">Tu clave</span>
+          <div className="licencia-clave-caja">
+            <Icono de="llave" />
             <span className="mono">{l.clave}</span>
             <button
-              className="ghost small"
+              className={copiada ? 'hecho' : undefined}
               onClick={() => navigator.clipboard.writeText(l.clave!).then(() => (setCopiada(true), setTimeout(() => setCopiada(false), 1500)))}
             >
+              <Icono de={copiada ? 'palomita' : 'copiar'} />
               {copiada ? 'Copiada' : 'Copiar'}
             </button>
           </div>
-          <p className="muted small">Tu clave: con ella entras desde otra computadora (dos a la vez).</p>
-          <p className="muted small">
-            <a href={`${PAGINA}/terminos`} target="_blank" rel="noreferrer">
-              Términos y condiciones
-            </a>{' '}
-            ·{' '}
-            <a href={`${PAGINA}/privacidad`} target="_blank" rel="noreferrer">
-              Aviso de privacidad
-            </a>
-          </p>
+          <p className="muted small">Con ella entras desde otra computadora (dos a la vez).</p>
+          {/* Escribir otra (la de otro apoyo o la de otra cuenta), o dejar esta computadora sin ninguna. */}
+          <div className="licencia-clave-acciones">
+            <button onClick={() => setClave(true)}>
+              <Icono de="lapiz" />
+              Cambiar clave
+            </button>
+            <button className="quitar" onClick={() => setQuitando(true)}>
+              <Icono de="salir" />
+              Quitar de esta computadora
+            </button>
+            <span className="licencia-clave-legal">
+              <a href={`${PAGINA}/terminos`} target="_blank" rel="noreferrer">
+                Términos
+              </a>
+              {' · '}
+              <a href={`${PAGINA}/privacidad`} target="_blank" rel="noreferrer">
+                Privacidad
+              </a>
+            </span>
+          </div>
           {(error || l.error) && <p className="bad small">{error || l.error}</p>}
         </div>
       )}
@@ -369,11 +385,25 @@ export function SuscripcionOpciones() {
         createPortal(
           <div className="modal-backdrop" onClick={() => setClave(false)}>
             <div className="modal licencia-caja" role="dialog" aria-modal aria-label="Tu clave" onClick={(e) => e.stopPropagation()}>
-              <Clave licencia={l} onCambio={(n) => apoya(n) && setClave(false)} onVolver={() => setClave(false)} />
+              <Clave licencia={l} onCambio={(n) => n.activa && setClave(false)} onVolver={() => setClave(false)} />
             </div>
           </div>,
           document.body
         )}
+      {quitando && (
+        <Confirm
+          title="¿Quitar tu clave de esta computadora?"
+          action="Quitar clave"
+          danger
+          onConfirm={() => api<Licencia>('/api/licencia/quitar', {}).then(saber)}
+          onClose={() => setQuitando(false)}
+        >
+          {l.estado === 'authorized' ?'Tu apoyo no se cancela: se sigue cobrando. ' : ''}
+          La clave sigue siendo tuya y puedes volver a escribirla cuando quieras con «Ya apoyo» (te llegó a tu correo, cópiala
+          antes si no la tienes). Mientras, esta computadora queda sin apoyo{l.plan === 'cuenta' ? ' y fuera de la comunidad' : ''}, y su lugar
+          queda libre para otra.
+        </Confirm>
+      )}
       {cancelando && (
         <Confirm
           title="¿Cancelar tu apoyo?"

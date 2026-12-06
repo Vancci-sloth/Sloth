@@ -22,6 +22,28 @@
 .licencia-acepto input { margin-top: 2px; }
 .licencia-unirse { margin: 40px auto 0; }
 
+/* La clave en Opciones → Apoyo (SuscripcionOpciones): en su caja, con copiar dentro; abajo cambiarla o quitarla. */
+.licencia-clave { gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.licencia-clave-titulo { color: var(--muted); font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.08em; }
+.licencia-clave-caja {
+  display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+}
+.licencia-clave-caja > .ico { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.licencia-clave-caja .mono { flex: 1; min-width: 0; font-size: 15px; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.licencia-clave button { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12.5px; transition: color 150ms ease, background-color 150ms ease; }
+.licencia-clave button .ico { flex: none; width: 15px; height: 15px; }
+.licencia-clave-caja button { flex: none; padding: 6px 10px; border-radius: 8px; }
+.licencia-clave-caja button:hover { color: var(--text); background: var(--panel-2); }
+.licencia-clave-caja button.hecho { color: var(--amber); }
+.licencia-clave-acciones { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 20px; margin-top: 2px; }
+.licencia-clave-acciones button { padding: 4px 0; }
+.licencia-clave-acciones button:hover { color: var(--text); }
+.licencia-clave-acciones button.quitar:hover { color: var(--bad); }
+.licencia-clave-legal { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+.licencia-clave-legal a { color: var(--muted); }
+.licencia-clave-legal a:hover { color: var(--text); }
+
 /* Abajo de la barra lateral: el botón de la versión nueva (Actualizar.tsx). */
 .pie button.aviso-sloth { color: var(--amber); }
 

@@ -177,7 +177,18 @@ export function licencia(app: string, alCambiar?: (sinApoyo: boolean) => void) {
       if (ruta === '/api/licencia/clave' && metodo === 'POST') {
         const clave = String((await cuerpo<{ clave?: string }>(req)).clave ?? '').replace(/\s+/g, '').toUpperCase()
         const { datos, firma } = await cobro<{ datos: string; firma: string }>('/licencia', { clave, equipo })
+        // Cambiar de clave (Opciones → Cambiar) deja libre el lugar de esta computadora en la de antes.
+        if (a.clave && a.clave !== clave) void cobro('/soltar', { clave: a.clave, equipo }).catch(() => {})
         a = { clave, datos, firma, equipo: a.equipo }
+        error = ''
+        escribir()
+        return enviar(res, 200, estado())
+      }
+      // Quitar la clave de esta computadora, para dejarla sin ninguna o escribir otra. No cancela el apoyo. Se avisa al
+      // cobro para que libere el lugar (`/soltar`); sin conexión se quita igual, y el lugar se libera solo en 30 días.
+      if (ruta === '/api/licencia/quitar' && metodo === 'POST') {
+        if (a.clave) await cobro('/soltar', { clave: a.clave, equipo }).catch(() => {})
+        a = { equipo: a.equipo }
         error = ''
         escribir()
         return enviar(res, 200, estado())

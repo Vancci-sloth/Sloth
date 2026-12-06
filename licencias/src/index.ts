@@ -622,6 +622,7 @@ async function atender(req: Request, env: Env, ctx: ExecutionContext, url: URL):
     if (req.method === 'POST' && url.pathname === '/suscribir') return await suscribir(env, await cuerpo(req), await conexion(req))
     if (req.method === 'POST' && url.pathname === '/licencia') return await licencia(env, await cuerpo(req))
     if (req.method === 'POST' && url.pathname === '/cancelar') return await cancelar(env, await cuerpo(req))
+    if (req.method === 'POST' && url.pathname === '/soltar') return await soltar(env, await cuerpo(req))
     if (req.method === 'POST' && url.pathname === '/pago') return await pago(env, await cuerpo(req))
     if (req.method === 'POST' && url.pathname === '/a-mano') return await aMano(req, env)
     if (req.method === 'POST' && url.pathname === '/bajar-apoyo') return await bajarApoyo(req, env)
@@ -1341,8 +1342,19 @@ async function licencia(env: Env, c: Record<string, unknown>): Promise<Response>
   if ((fila.paypal || fila.preapproval || fila.stripe || deUnaVez(fila)) && ahora - revisada > (fila.estado === 'pending' ? REVISAR_PENDIENTE : REVISAR))
     fila = await refrescar(env, fila).catch(() => fila)
   if (!(await recordarEquipo(env, fila.clave, equipo, ahora)))
-    throw new Rechazo(409, `Esta clave ya se usa en ${EQUIPOS} computadoras. Si cambiaste de computadora, escríbenos y la liberamos.`)
+    throw new Rechazo(409, `Esta clave ya se usa en ${EQUIPOS} computadoras. Quítala en una (Opciones → Apoyo → Quitar clave) o, si ya no tienes esa computadora, escríbenos y la liberamos.`)
   return firmada(env, fila, equipo, ahora)
+}
+
+/**
+ * Quien quita su clave de una computadora (Opciones → Quitar clave) deja libre su lugar: sin esto, ocupaba uno de los
+ * `EQUIPOS` hasta `VISTO` después. No cancela el apoyo.
+ */
+async function soltar(env: Env, c: Record<string, unknown>): Promise<Response> {
+  const equipo = equipoDe(c)
+  const fila = await porClave(env, c.clave)
+  await env.DB.prepare('DELETE FROM equipos WHERE clave = ? AND equipo = ?').bind(fila.clave, equipo).run()
+  return json({ ok: true })
 }
 
 /** Cancela la suscripción en PayPal, Mercado Pago o Stripe. Lo ya pagado sigue valiendo hasta su fecha. */
@@ -1405,7 +1417,7 @@ async function pago(env: Env, c: Record<string, unknown>): Promise<Response> {
         : `Esta suscripción se paga con ${pasarela(fila)}: cambia tu tarjeta desde tu cuenta de ${pasarela(fila)}.`
     )
   if (!(await recordarEquipo(env, fila.clave, equipo, Date.now())))
-    throw new Rechazo(409, `Esta clave ya se usa en ${EQUIPOS} computadoras. Si cambiaste de computadora, escríbenos y la liberamos.`)
+    throw new Rechazo(409, `Esta clave ya se usa en ${EQUIPOS} computadoras. Quítala en una (Opciones → Apoyo → Quitar clave) o, si ya no tienes esa computadora, escríbenos y la liberamos.`)
   return json({ enlace: await renovar(env, fila) })
 }
 
