@@ -24,7 +24,7 @@ Ahí están los repos, los comandos y cómo verificar cada despliegue. Si algo v
 - La app que se vende es de Electron (`electron/main.ts`, ADR 0004) y sale de `npm run compilar`, para Windows, Mac y
   Linux (ADR 0006: lo de un sistema lleva su par en los otros); lo que solo sirve aquí
   se esconde con `VENTA` (`shared/venta.ts`). Es gratis; el apoyo mensual es opcional (`server/licencia.ts`) y lo cobra
-  `licencias/`, un Worker con PayPal. Las instrucciones de publicación están en
+  `licencias/`, un Worker con Stripe, Mercado Pago y cripto. Las instrucciones de publicación están en
   `docs/agents/publicacion.md`.
 - Escribe los JSON con `guardar()` de `server/disco.ts` (temporal y reemplazo), no con `writeFileSync`.
 - El Markdown se dibuja con `web/src/markdown.ts`, que no deja pasar HTML: no uses `marked` directo.
@@ -73,4 +73,4 @@ Las cinco etiquetas por defecto (`needs-triage`, `needs-info`, `ready-for-agent`
 
 ### Domain docs
 
-Un solo contexto: `CONTEXT.md` y `docs/adr/` en la raíz. Ver `docs/agents/domain.md`.
+Las decisiones de arquitectura viven en `docs/adr/`. Ver `docs/agents/domain.md`.

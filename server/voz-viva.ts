@@ -10,7 +10,7 @@ const PACIENCIA = 5 * 60_000
 let mirando = false
 
 /**
- * Le dice a `voz_viva.py` que siga cargado, o lo carga si no está, cuando trabaja algún video (ADR 0011). Cargado antes de
+ * Le dice a `voz_viva.py` que siga cargado, o lo carga si no está, cuando trabaja algún video (ADR 0032). Cargado antes de
  * que los agentes llenen la memoria tarda 46 s; con la memoria llena no llegó en 15 min, y todos los hilos esperaban detrás.
  * Con cada ping él cuenta otros 10 min; al acabar los videos deja de oírlos y se cierra. Solo donde transcribe Whisper.
  */

@@ -221,7 +221,7 @@ export function useVisor3D(modelos: Modelo3D[]): { visor: Visor3D; listo: ListoV
     src && montado ? (
       <>
         {borde(0, 'Shift+Tab')}
-        <iframe ref={marco} className="m3d-visor oculto" src={src} title="Modelo en 3D" tabIndex={-1} />
+        <iframe ref={marco} className="m3d-visor oculto" src={src} title="Modelo en 3D" tabIndex={-1} sandbox="allow-scripts" />
         {borde(1, 'Tab')}
       </>
     ) : null

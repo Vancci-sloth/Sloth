@@ -45,14 +45,27 @@ def measure(files: list[str], options: dict) -> dict:
     work = time.perf_counter() - started
     del model
     if engine == "parakeet":
-        from alineador import Aligner
+        import modelos_transcripcion as models
 
-        started = time.perf_counter()
-        aligner = Aligner(folder, "voxpopuli-es")
-        load += time.perf_counter() - started
-        started = time.perf_counter()
-        aligner.emissions(voice)
-        work += time.perf_counter() - started
+        aligner_model = models.aligner(models.DEFAULT_ALIGNER)
+        if isinstance(aligner_model, models.TorchaudioModel):
+            from alineador import Aligner
+
+            started = time.perf_counter()
+            aligner = Aligner(folder, models.DEFAULT_ALIGNER)
+            load += time.perf_counter() - started
+            started = time.perf_counter()
+            aligner.emissions(voice)
+            work += time.perf_counter() - started
+        else:
+            import transcribir
+
+            started = time.perf_counter()
+            align_chunk = transcribir.chunk_aligner(folder, models.DEFAULT_ALIGNER)
+            load += time.perf_counter() - started
+            started = time.perf_counter()
+            align_chunk(voice, {"start": 0.0, "end": float(SECONDS), "words": [{"text": "hola", "start": 0.0, "end": float(SECONDS)}]})
+            work += time.perf_counter() - started
     medidas.note_voice(folder, engine, work * MARGEN, SECONDS, load, fresh=True)
     progress(1)
     return {"motor": engine, **{k: v for k, v in medidas.read(folder)["voz"].items() if k in ("veces", "carga")}}

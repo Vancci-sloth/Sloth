@@ -19,7 +19,7 @@ function cobro(cobra: boolean) {
     first: async () => db.prepare(sql).get(...(args as never[])) ?? null,
     run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...(args as never[])).changes) } })
   })
-  const env = { PAYPAL_MODO: 'produccion', MONEDA: 'USD', ORIGEN: 'https://cobro.x', ADMIN: 'llave-del-creador', CELULAR_SOLO_APOYO: cobra ? '1' : '0', DB: { prepare: (sql: string) => consulta(sql, []) } }
+  const env = { MP_MODO: 'produccion', MONEDA: 'USD', ORIGEN: 'https://cobro.x', ADMIN: 'llave-del-creador', CELULAR_SOLO_APOYO: cobra ? '1' : '0', DB: { prepare: (sql: string) => consulta(sql, []) } }
   const fila = (clave: string, email: string, plan: string, estado: string, pagadoHasta: string | null) =>
     db.prepare("INSERT INTO licencias (id, clave, email, plan, monto, fundador, estado, pagado_hasta, creada, modo) VALUES (?, ?, ?, ?, 10, 0, ?, ?, '2026-11-01', 'produccion')").run(clave, clave, email, plan, estado, pagadoHasta)
   const pregunta = async (cuerpo: Record<string, unknown>, cabeceras: Record<string, string> = {}) => {

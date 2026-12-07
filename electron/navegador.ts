@@ -44,9 +44,12 @@ const PARTICION = 'persist:navegador'
 const PARTICION_REDES = 'persist:redes'
 const PARTICION_VOZ = 'persist:voz'
 /** Las páginas con su propio perfil: el de las demás lo comparten los agentes. */
-const PERFILES: Record<string, string> = { [NAVEGADOR_REDES]: PARTICION_REDES, [NAVEGADOR_VOZ]: PARTICION_VOZ }
+const PERFILES = new Map<string, string>([
+  [NAVEGADOR_REDES, PARTICION_REDES],
+  [NAVEGADOR_VOZ, PARTICION_VOZ]
+])
 /** Si Chromium puede frenar una página cuando no se ve y nadie la usa. */
-const frenable = (hilo: string) => !PERFILES[hilo]
+const frenable = (hilo: string) => !PERFILES.has(hilo)
 /** Lo que espera una página que nadie ve ni usa antes de cerrarse. */
 const OCIOSA = 20 * 60_000
 /** --bg de web/src/styles.css: lo que se ve mientras la página pinta. */
@@ -209,7 +212,7 @@ export function ventanaDelNavegador(v: BrowserWindow) {
 
 /** Una página nueva para un hilo, en blanco y escondida. */
 function abrir(hilo: string): Hoja {
-  const partition = PERFILES[hilo] ?? PARTICION
+  const partition = PERFILES.get(hilo) ?? PARTICION
   const v = new WebContentsView({ webPreferences: { partition, sandbox: true, backgroundThrottling: frenable(hilo) } })
   v.setBackgroundColor(FONDO)
   v.setVisible(false)
@@ -222,9 +225,9 @@ function abrir(hilo: string): Hoja {
   })
   // Solo suena la página que se ve: una escondida (otro hilo, el panel cerrado, Sloth minimizada) se calla y, al volver,
   // respeta el silencio que le pusiste. La de las redes publica escondida y la de la voz genera: esas nunca suenan.
-  const audio = audioNavegador((si) => { if (!wc.isDestroyed()) wc.setAudioMuted(si) }, !!PERFILES[hilo])
+  const audio = audioNavegador((si) => { if (!wc.isDestroyed()) wc.setAudioMuted(si) }, PERFILES.has(hilo))
   // Google no deja entrar dentro de la app: se entra en Edge (`google.ts`). Las redes y la voz lo hacen a su manera.
-  if (!PERFILES[hilo]) {
+  if (!PERFILES.has(hilo)) {
     vigilarGoogle(wc.session, carpeta, wc, enGoogle)
     wc.on('did-create-window', (w) => {
       ventanasDeGoogle.set(w.webContents, w)
@@ -244,7 +247,7 @@ function abrir(hilo: string): Hoja {
     if (!/^https?:\/\//i.test(url)) return { action: 'deny' }
     // Lo que usan las redes, la voz y el agente es una sola página: lo que abriría otra se abre en ella, o el agente lo
     // perdería, y una pestaña ya no tendría el perfil de esa página.
-    if (!PERFILES[hilo] && !h.conexiones.size) {
+    if (!PERFILES.has(hilo) && !h.conexiones.size) {
       // Los inicios de sesión con ventana (OAuth) necesitan que esta siga viva y conectada a la suya.
       if (disposition === 'new-window')
         return { action: 'allow', overrideBrowserWindowOptions: { parent: ventana, width: 520, height: 680, autoHideMenuBar: true, backgroundColor: FONDO } }

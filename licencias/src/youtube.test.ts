@@ -32,7 +32,7 @@ function cobro(conApp = true) {
   fila(APOYA, 'apoya@x.com', 'mensual', 'authorized', manana)
   fila(CUENTA, 'cuenta@x.com', 'cuenta', 'gratis', null)
   const env = {
-    PAYPAL_MODO: 'produccion', MONEDA: 'USD', ORIGEN: 'https://cobro.x', ADMIN: 'llave-del-creador',
+    MP_MODO: 'produccion', MONEDA: 'USD', ORIGEN: 'https://cobro.x', ADMIN: 'llave-del-creador',
     DB: { prepare: (sql: string) => consulta(sql, []) },
     ...(conApp ? { YOUTUBE_CLIENT_ID: '123-sloth.apps.googleusercontent.com', YOUTUBE_CLIENT_SECRET: SECRETO } : {})
   }

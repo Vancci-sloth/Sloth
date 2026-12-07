@@ -7,10 +7,10 @@ cambia la versión fijada, hay que ponerlo de nuevo. Los procesos no bajan nada:
 Los alineadores dan los tiempos por palabra. El que se usa lo elige quien lanza `transcribir.py` (`alineador`; El Diff,
 en `scripts/voz.py`):
 
+- `xlsr-53-es`: wav2vec2 XLSR-53 afinado para el español, Apache-2.0. El de por defecto (`DEFAULT_ALIGNER`), apto para
+  uso comercial.
 - `voxpopuli-es`: el que WhisperX usa por defecto para el español, entrenado con VoxPopuli, CC BY-NC 4.0, solo para
-  uso no comercial. El de hoy.
-- `xlsr-53-es`: wav2vec2 XLSR-53 afinado para el español, Apache-2.0. Hoy sin usar: es al que cambiar si un Canal
-  llega a ganar dinero.
+  uso no comercial. Conservado aquí solo por compatibilidad si una skill externa lo pide explícitamente.
 """
 
 import os
@@ -110,8 +110,10 @@ PARAKEET = HuggingFaceModel(
     },
 )
 
+DEFAULT_ALIGNER = "xlsr-53-es"
+
 ALIGNERS: dict[str, Model] = {
-    # Sin usar: el de licencia comercial, para cuando un Canal gane dinero.
+    # El de por defecto: licencia Apache-2.0 (uso comercial permitido).
     "xlsr-53-es": HuggingFaceModel(
         name="xlsr-53-es",
         repo="jonatasgrosman/wav2vec2-large-xlsr-53-spanish",
@@ -165,7 +167,7 @@ def check(models: Path, engine: str) -> dict:
 
     if engine == "parakeet-solo":
         return {"falta": modules("onnx_asr", "yt_dlp") + files(PARAKEET), "mejora": []}
-    missing = modules("torch", "whisperx", "yt_dlp", "transformers") + files(aligner("voxpopuli-es"))
+    missing = modules("torch", "whisperx", "yt_dlp", "transformers") + files(aligner(DEFAULT_ALIGNER))
     if engine == "whisper":
         return {"falta": missing + files(WHISPER), "mejora": []}
     parakeet = modules("onnx_asr") + files(PARAKEET)

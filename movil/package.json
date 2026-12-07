@@ -47,5 +47,5 @@
     "typecheck": "tsc --noEmit"
   },
   "private": true,
-  "description": "Sloth en el celular: le pide el trabajo a la Sloth de tu computadora (ADR 0025)"
+  "description": "Sloth en el celular: le pide el trabajo a la Sloth de tu computadora (ADR 0034)"
 }

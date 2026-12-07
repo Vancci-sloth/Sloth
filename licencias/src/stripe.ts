@@ -4,7 +4,7 @@
  *
  * Cada pago nace en una sesión de Stripe Checkout (`stripe` en la fila: `cs_…`). El mensual es una suscripción: pagada,
  * la fila guarda la suscripción (`sub_…`) y se lee de ahí. Los 12 o 6 meses y el apoyo de una vez son un pago suelto: cada sesión
- * (la primera y cada renovación) queda en `stripe_pagos` y cuenta como los pagos de PayPal o de cripto. Con Adaptive
+ * (la primera y cada renovación) queda en `stripe_pagos` y cuenta como los pagos de cripto. Con Adaptive
  * Pricing, quien paga desde otro país lo ve y lo paga en su moneda; lo que se guarda es lo cobrado en `MONEDA`.
  *
  * `npm run stripe` lo deja listo con la llave secreta: activa los medios de pago, crea el webhook (a

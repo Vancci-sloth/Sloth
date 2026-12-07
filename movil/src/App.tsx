@@ -1,5 +1,5 @@
 /**
- * La app de Sloth para el celular (ADR 0025), con dos modos (`modo.ts`):
+ * La app de Sloth para el celular (ADR 0034), con dos modos (`modo.ts`):
  * - En este celular: el agente corre en el teléfono con la llave de Claude de quien la usa (`local/`), con los estilos
  *   que viajan en la app. Hace la idea, la investigación y el guion; el video final lo pasa a la computadora.
  * - Con la computadora: le pide el trabajo a la Sloth de su computadora por la puerta del celular (`server/celular.ts`).

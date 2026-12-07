@@ -245,7 +245,7 @@ function RedFila(props: { red: Red; conectando: 'abriendo' | 'app' | 'edge' | nu
             <strong>{red.cuenta ? 'Otra cuenta' : 'Paso 2 de 2'} · Tu app de Instagram.</strong> Publicas con tu propia app de Meta: sin revisión de Meta y en
             público, porque es tuya.
           </p>
-          <ol className="guia small">
+          <ol className="redes-guia small">
             <li>
               Tu cuenta de Instagram tiene que ser profesional: en Instagram, Configuración → Tipo de cuenta y herramientas → Cambiar a cuenta profesional (de
               creador o de empresa). Es gratis.
@@ -318,7 +318,7 @@ function MontarNube(props: { onLista(): void; onCancelar(): void }) {
         <strong>Paso 1 de 2 · Tu nube.</strong> Instagram no programa ni recibe el archivo: baja el video de una dirección pública a su hora. Esa dirección
         es tu nube, en tu cuenta de Cloudflare: publica aunque tu computadora esté apagada, y cada video se borra al salir.
       </p>
-      <ol className="guia small">
+      <ol className="redes-guia small">
         <li>
           Crea tu cuenta gratis en{' '}
           <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noreferrer">

@@ -3,7 +3,7 @@
  * apoyo, que quita el recordatorio (`web/src/Licencia.tsx`). Sloth abre sin ella. El apoyo se paga en la página de Sloth,
  * que da la clave, o con tarjeta desde la tienda de estilos (`/api/licencia/apoyar`); la cuenta se crea aquí
  * (`/api/licencia/unirse`). El cobro es `licencias/`, un Worker de Cloudflare con
- * PayPal: aquí solo se le pregunta. Su respuesta llega firmada y se guarda en `data/licencia.json`. Sin
+ * Stripe, Mercado Pago y cripto: aquí solo se le pregunta. Su respuesta llega firmada y se guarda en `data/licencia.json`. Sin
  * internet, vale hasta su `hasta` (una semana como mucho), y editar el archivo no la alarga. Se vuelve a preguntar al
  * abrir y cada 6 horas. Lo firmado dice también si su correo apoya hoy: cuando deja de hacerlo, los estilos que instaló
  * de la comunidad se cierran (`sinApoyo`) y se borran de esta computadora hasta que vuelve (`server/estilos-apoyo.ts`).
@@ -132,7 +132,7 @@ export function licencia(app: string, alCambiar?: (sinApoyo: boolean) => void) {
 
   function estado(): Licencia {
     const d = firmado()
-    return { activa: activa(), clave: a.clave, email: d?.email ?? a.email, plan: d?.plan, meses: d?.meses, monto: d?.monto, estado: d?.estado, pagadaHasta: d?.pagadaHasta, folio: d?.folio, fundador: d?.fundador, cancelarPaypal: d?.cancelarPaypal, error: error || undefined }
+    return { activa: activa(), clave: a.clave, email: d?.email ?? a.email, plan: d?.plan, meses: d?.meses, monto: d?.monto, estado: d?.estado, pagadaHasta: d?.pagadaHasta, folio: d?.folio, fundador: d?.fundador, error: error || undefined }
   }
 
   async function cobro<T>(ruta: string, cuerpo: object): Promise<T> {

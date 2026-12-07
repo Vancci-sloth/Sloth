@@ -1,9 +1,9 @@
 import { Fragment, type ReactNode, useLayoutEffect, useRef, useState, useEffect } from 'react'
 import { AyudaFase } from './AyudaVideo'
 import { esDeEstudio } from '../../shared/etapas'
-import { FASES, type AgentEvent, type Card, type Fase, type SessionMeta } from '../../shared/types'
+import { FASES, type Card, type Fase, type SessionMeta } from '../../shared/types'
 import { Editor } from './Editor'
-import { useEscritos, useEventos } from './eventos'
+import { useEscritos, useEventosEstudio } from './eventos'
 import { CarpetaDelHilo, EtapaCuerpo, useAvance, usePasos, type Pasos } from './Etapas'
 import { Final } from './Final'
 import type { PropsDeVideo } from './Monitor'
@@ -38,13 +38,11 @@ function resumir(p: Pasos, deFase: Fase[], terminado: boolean): FaseVista[] {
   })
 }
 
-const SIN_EVENTOS: AgentEvent[] = []
-
 export function Estudio({ session, card, head, chat }: { session: SessionMeta; card: Card; head(extra?: ReactNode): ReactNode; chat(): ReactNode }) {
-  const events = useEventos(session.id) ?? SIN_EVENTOS
+  const estudio = useEventosEstudio(session.id)
   const escritos = useEscritos(session.id)
   const { avance, error } = useAvance(session.id)
-  const p = usePasos(avance, events, escritos, session.running || !!session.background?.length)
+  const p = usePasos(avance, estudio, escritos, session.running || !!session.background?.length)
   // Todas las etapas de un estilo de video dicen su fase.
   const deFase = p.etapas.map((e) => e.fase ?? 'idea')
   // Los videos terminados: con ellos, la fase Entrega deja bajarlos, guardarlos en otra carpeta y pedir un cambio.

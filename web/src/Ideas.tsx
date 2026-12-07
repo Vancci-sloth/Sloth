@@ -1521,7 +1521,7 @@ function Busquedas({ inv, vertical, onFiltro }: { inv: Investigacion; vertical: 
                   <tr key={t.red ?? 'youtube'}>
                     {i === 0 && (
                       <td rowSpan={g.length}>
-                        <button className="titulo-video enlace" title="Ver los outliers que trajo, de las dos redes" onClick={() => onFiltro(termino)}>
+                        <button className="titulo-video ideas-enlace" title="Ver los outliers que trajo, de las dos redes" onClick={() => onFiltro(termino)}>
                           {termino}
                         </button>{' '}
                         {vecino && <span className="idea-marca">nicho vecino</span>}
@@ -1704,7 +1704,7 @@ function TablaTemas({ temas, inv, canal }: { temas: Temas; inv: Investigacion; c
             <tbody key={t.id} className={abre ? 'tema abierto' : 'tema'}>
               <tr>
                 <td>
-                  <button className="titulo-video enlace" aria-expanded={abre} onClick={() => setAbierto(abre ? null : t.id)}>
+                  <button className="titulo-video ideas-enlace" aria-expanded={abre} onClick={() => setAbierto(abre ? null : t.id)}>
                     <span className="muted">{abre ? '▾' : '▸'}</span> {t.nombre}
                   </button>
                 </td>

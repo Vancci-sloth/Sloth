@@ -1,5 +1,5 @@
 /**
- * Dónde trabaja la app (ADR 0025): `celular`, sola en el teléfono con la llave de Claude de quien la usa, o
+ * Dónde trabaja la app (ADR 0034): `celular`, sola en el teléfono con la llave de Claude de quien la usa, o
  * `computadora`, pidiéndole el trabajo a la Sloth de su computadora. Se elige en la bienvenida y se cambia en Más.
  */
 import { useSyncExternalStore } from 'react'

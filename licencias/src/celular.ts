@@ -1,5 +1,5 @@
 /**
- * El candado de la app del celular (`movil/src/candado.ts`, ADR 0025). Al abrir y cada pocas horas, la app pregunta
+ * El candado de la app del celular (`movil/src/candado.ts`, ADR 0034). Al abrir y cada pocas horas, la app pregunta
  * `POST /celular` con el identificador del teléfono (`equipo`) y, si la tiene, una clave de Sloth: la que se escribió en
  * el celular o la que trajo de la computadora. El creador entra con su llave (`authorization`).
  *

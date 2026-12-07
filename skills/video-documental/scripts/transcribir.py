@@ -39,7 +39,7 @@ def palabras(wav: Path, video: Path) -> list[dict]:
     t = video / "terminos.txt"
     terminos = [x.strip() for x in t.read_text(encoding="utf-8").splitlines() if x.strip()] if t.exists() else []
     try:
-        d = proceso("transcribir.py", [str(v16)], {"modelos": str(MODELOS), "alineador": "voxpopuli-es",
+        d = proceso("transcribir.py", [str(v16)], {"modelos": str(MODELOS), "alineador": "xlsr-53-es",
                                                     "terminos": terminos, "cifras_en_letra": True})
         huecos(d["words"], v16)
     finally:

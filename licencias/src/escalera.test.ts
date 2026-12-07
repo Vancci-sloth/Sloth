@@ -102,7 +102,7 @@ function preparar(t: { after(fn: () => void): void }) {
     APOYO_GRANDE_MXN: 599,
     FUNDADORES: 25,
     ORIGEN: 'https://sloth.test',
-    PAYPAL_MODO: 'produccion',
+    MP_MODO: 'produccion',
     MP_MODO: 'produccion',
     NOWPAYMENTS_MODO: 'produccion',
     STRIPE_SECRET_KEY: 'sk_live_prueba',

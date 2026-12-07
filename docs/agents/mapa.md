@@ -61,7 +61,7 @@ Este es el mapa:
   sigue en otra, con el resumen que Sloth saca de su historial (`relevar`, `server/relevo.ts`). `/compact` hace lo mismo.
   Elegir un modelo de otro agente en un hilo (`setModel`) lo pasa a ese agente con el mismo resumen, la skill y la ruta
   del historial, como el traspaso de T3 Code (`vieneDe`); el aviso de un límite de uso lo ofrece con «Seguir con…»; el de Claude dice además cuánto queda y deja entrar con otra cuenta (`LimiteClaude.tsx`).
-- Lo que aguanta la máquina (ADR 0011): el aviso antes de pasar de dos videos a la vez (`shared/limites.ts`,
+- Lo que aguanta la máquina (ADR 0032): el aviso antes de pasar de dos videos a la vez (`shared/limites.ts`,
   `web/src/AvisoVideos.tsx`), el tope de subagentes de Claude (`server/tope-agentes.ts`), el de navegadores (`turnoNavegador` en `video-base/scripts/chrome.mjs`),
   Whisper cargado mientras trabaja un video (`server/voz-viva.ts`) y la fila de la GPU, con la voz primero (`sloth.py`).
 - `cards.json`: las cards. `skill` es la carpeta en `SKILLS` (`server/skills.ts`): en la app que se vende,
@@ -294,7 +294,7 @@ Este es el mapa:
   Varias cuentas de Claude y de ChatGPT (`server/perfiles-agentes.ts`): la original sigue donde estaba y las agregadas viven en
   `data/cuentas-<agente>/<id>`; la activa es la de los hilos nuevos y cada hilo se queda con la suya (`perfilClaude`,
   `perfilCodex`). Al llegar al límite, el hilo sigue con otra con el resumen (`cambiarCuentaClaude`, `LimiteClaude.tsx`).
-- Sloth en el celular (`movil/`, ADR 0025): una app de Expo para iOS y Android con dos modos (`modo.ts`). «En este
+- Sloth en el celular (`movil/`, ADR 0034): una app de Expo para iOS y Android con dos modos (`modo.ts`). «En este
   celular» corre el agente en el teléfono (`src/local/`: Claude por la API con la llave de quien la usa, los estilos con
   su skill en `estilos.json`, hilos y archivos en el teléfono, y «Seguir en la computadora» para el video final).
   «Con mi computadora» le pide el trabajo a ella: entra por la puerta de `server/celular.ts` (el puerto de Sloth más uno, en la red y con la llave del QR de Opciones →

@@ -74,7 +74,7 @@ test('armar 300 publicaciones de una vez (la tienda) no pasa del tope de D1', as
 test('tres cuentas recién hechas no ocultan nada, y lo del creador no se oculta solo', async () => {
   const { db, env } = base()
   const { default: worker } = await import('./index.ts')
-  Object.assign(env, { ADMIN: 'llave-del-creador', PAYPAL_MODO: 'produccion' })
+  Object.assign(env, { ADMIN: 'llave-del-creador', MP_MODO: 'produccion' })
   const equipo = '0f8fad5bd9cb469fa16570867728950e'
   const ctx = { waitUntil() {} } as never
   const pedir = (ruta: string, cabeceras: Record<string, string>, cuerpo?: unknown) =>

@@ -14,7 +14,7 @@ globalThis.fetch = (async (url: string) => {
   return new Response(JSON.stringify({ meta: { id }, events }), { status: 200, headers: { 'content-type': 'application/json' } })
 }) as typeof fetch
 
-const { eventos, resumenDe } = await import('./eventos.ts')
+const { eventos, eventosEstudioDe, resumenDe } = await import('./eventos.ts')
 // Lo que ve la pantalla: lo que guarda el almacén para cada hilo.
 const ve = (id: string) => eventos.lista(id)
 const soltar = async () => {
@@ -120,4 +120,28 @@ test('el resumen cuenta los videos de Flow del chat, una vez cada pedido y sin i
   ]
   const r = resumenDe(ev)
   assert.deepEqual({ videos: r.flowVideos, creditos: r.flowCreditos }, { videos: 2, creditos: 34 })
+})
+
+test('los eventos del estudio no cambian con trozos de texto y siguen mensajes y herramientas', () => {
+  const base: AgentEvent[] = [
+    { t: 'user', text: 'C:\\v\\voz.wav', at: 100 },
+    { t: 'tool', id: 't1', name: 'Write', input: { file_path: 'b01.png' } }
+  ]
+  const e1 = eventosEstudioDe(base)
+  assert.equal(e1.usuarios.length, 1)
+  assert.equal(e1.ultimaHerramienta?.key, 'tool:t1')
+  assert.equal(e1.fallidas.size, 0)
+  // Trozos de texto, pensamiento y salidas normales no cambian la referencia.
+  const conStream = [
+    ...base,
+    texto(1),
+    { t: 'thinking', id: 'th', delta: 'pensando' } as AgentEvent,
+    { t: 'tool_update', id: 't1', delta: 'ok' } as AgentEvent,
+    { t: 'tool', id: 'sub1', name: 'Bash', input: {}, parent: 't1' } as AgentEvent
+  ]
+  assert.equal(eventosEstudioDe(conStream), e1)
+  // Un fallo en una herramienta o una nueva herramienta sí actualiza.
+  const e2 = eventosEstudioDe([...conStream, { t: 'tool_update', id: 't1', done: true, error: true }])
+  assert.notEqual(e2, e1)
+  assert.equal(e2.fallidas.has('t1'), true)
 })

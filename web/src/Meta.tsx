@@ -4,6 +4,7 @@ import { api } from './api'
 import { Picker } from './Composer'
 import { Confirm } from './Confirm'
 import { Logo } from './Logos'
+import { useSondeo } from './recordado'
 
 /**
  * Opciones → Meta Muse (`server/meta/`): las cuentas de Meta con que los agentes generan imágenes y videos en muse.ai.
@@ -30,21 +31,10 @@ export function useHayMeta() {
 }
 
 export function MetaOpciones() {
-  const [e, setEstado] = useState<EstadoMeta>()
-  const [error, setError] = useState<string>()
+  const { estado: e, error, recibir, poner: setEstado } = useSondeo<EstadoMeta>('/api/meta', (x) =>
+    x?.agregando || x?.cuentas.some((c) => c.abierta) ? 2000 : x?.leyendo ? 3000 : x?.enFila ? 5000 : 0
+  )
   const [quitando, setQuitando] = useState<string>()
-  const recibir = (p: Promise<EstadoMeta>) => p.then((n) => (setEstado(n), setError(undefined)), (x: Error) => setError(x.message))
-  useEffect(() => void recibir(api('/api/meta')), [])
-  // Mientras entras, lee o genera, se vuelve a preguntar.
-  const ventana = e?.agregando || e?.cuentas.some((c) => c.abierta)
-  const cada = ventana ? 2000 : e?.leyendo ? 3000 : e?.enFila ? 5000 : 0
-  useEffect(() => {
-    if (!cada) return
-    const t = setInterval(() => {
-      if (!document.hidden) void recibir(api('/api/meta'))
-    }, cada)
-    return () => clearInterval(t)
-  }, [cada])
   const leer = (faltan: boolean) => void recibir(api('/api/meta/uso', { faltan }))
   // Al abrirse, las que nunca se leyeron.
   const cargado = !!e

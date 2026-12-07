@@ -45,15 +45,25 @@ export async function anclar(): Promise<'anclada' | 'no' | 'windows'> {
   return (await ayudante('--anclar').catch(() => 3)) === 0 ? 'anclada' : 'windows'
 }
 
-/** TaskbarManager.GetDefault().RequestPinCurrentAppAsync(), por su tabla de métodos. `sin-api`: un Windows de antes. */
-async function pedir(): Promise<'anclada' | 'no' | 'windows' | 'sin-api'> {
+/** Las firmas de COM/WinRT en koffi, registradas una sola vez: registrar el mismo struct `GUID` dos veces falla. */
+type ApiWinRT = {
+  crearTexto: (...args: unknown[]) => number
+  borrarTexto: (...args: unknown[]) => number
+  fabrica: (...args: unknown[]) => number
+  SALIDA: unknown
+  SI_NO: unknown
+  NUMERO: unknown
+  PEDIR: unknown
+  SOLTAR: unknown
+  metodo: (yo: unknown, i: number, firma: unknown, ...args: unknown[]) => number
+}
+let apiWinRT: ApiWinRT | undefined
+
+function cargarWinRT(): ApiWinRT {
+  if (apiWinRT) return apiWinRT
   const k = require('koffi') as typeof import('koffi')
   const combase = k.load('combase.dll')
-  const GUID = k.struct('GUID', { a: 'uint32', b: 'uint16', c: 'uint16', d: k.array('uint8', 8) })
-  const guid = (s: string) => {
-    const h = s.replace(/-/g, '')
-    return { a: parseInt(h.slice(0, 8), 16), b: parseInt(h.slice(8, 12), 16), c: parseInt(h.slice(12, 16), 16), d: [...Buffer.from(h.slice(16), 'hex')] }
-  }
+  k.struct('GUID', { a: 'uint32', b: 'uint16', c: 'uint16', d: k.array('uint8', 8) })
   const crearTexto = combase.func('int __stdcall WindowsCreateString(str16 texto, uint32 largo, _Out_ void **cadena)')
   const borrarTexto = combase.func('int __stdcall WindowsDeleteString(void *cadena)')
   const fabrica = combase.func('int __stdcall RoGetActivationFactory(void *clase, const GUID *iid, _Out_ void **fabrica)')
@@ -64,6 +74,16 @@ async function pedir(): Promise<'anclada' | 'no' | 'windows' | 'sin-api'> {
   const PEDIR = k.proto('int __stdcall Pedir(void *yo, const GUID *iid, _Out_ void **salida)')
   const SOLTAR = k.proto('uint32 __stdcall Soltar(void *yo)')
   const metodo = (yo: unknown, i: number, firma: unknown, ...args: unknown[]): number => k.call(k.decode(k.decode(yo, 'void *'), i * 8, 'void *'), firma as never, yo, ...args)
+  return (apiWinRT = { crearTexto, borrarTexto, fabrica, SALIDA, SI_NO, NUMERO, PEDIR, SOLTAR, metodo })
+}
+
+/** TaskbarManager.GetDefault().RequestPinCurrentAppAsync(), por su tabla de métodos. `sin-api`: un Windows de antes. */
+async function pedir(): Promise<'anclada' | 'no' | 'windows' | 'sin-api'> {
+  const { crearTexto, borrarTexto, fabrica, SALIDA, SI_NO, NUMERO, PEDIR, SOLTAR, metodo } = cargarWinRT()
+  const guid = (s: string) => {
+    const h = s.replace(/-/g, '')
+    return { a: parseInt(h.slice(0, 8), 16), b: parseInt(h.slice(8, 12), 16), c: parseInt(h.slice(12, 16), 16), d: [...Buffer.from(h.slice(16), 'hex')] }
+  }
   const ok = (hr: number) => {
     if (hr < 0) throw new Error(`Windows respondió 0x${(hr >>> 0).toString(16)}`)
   }

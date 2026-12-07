@@ -27,22 +27,21 @@ test('el tiempo se dice en días o en meses', () => {
 })
 
 test('solo las suscripciones que siguen cobrando se aplazan', () => {
-  assert.equal(accionDe({ estado: 'authorized', stripe: 'sub_1', paypal: null, preapproval: null, plan: 'mensual' }), 'stripe')
-  assert.equal(accionDe({ estado: 'authorized', stripe: null, paypal: 'I-1', preapproval: null, plan: 'mensual' }), 'paypal')
-  assert.equal(accionDe({ estado: 'authorized', stripe: null, paypal: null, preapproval: 'p', plan: 'mensual' }), 'mp')
-  assert.equal(accionDe({ estado: 'cancelled', stripe: null, paypal: 'I-1', preapproval: null, plan: 'mensual' }), 'nada')
-  assert.equal(accionDe({ estado: 'pagado', stripe: 'cs_1', paypal: null, preapproval: null, plan: 'unico' }), 'nada')
+  assert.equal(accionDe({ estado: 'authorized', stripe: 'sub_1', preapproval: null, plan: 'mensual' }), 'stripe')
+  assert.equal(accionDe({ estado: 'authorized', stripe: null, preapproval: 'p', plan: 'mensual' }), 'mp')
+  assert.equal(accionDe({ estado: 'cancelled', stripe: 'sub_1', preapproval: null, plan: 'mensual' }), 'nada')
+  assert.equal(accionDe({ estado: 'pagado', stripe: 'cs_1', preapproval: null, plan: 'unico' }), 'nada')
 })
 
 test('los días extra no se pierden al volver a leer la fila', () => {
-  const base = { preferencia: null, orden: null, cripto: null, stripe: null, plan: 'mensual' } as Pick<Fila, 'preferencia' | 'orden' | 'cripto' | 'stripe' | 'plan'>
+  const base = { preferencia: null, cripto: null, stripe: null, plan: 'mensual' } as Pick<Fila, 'preferencia' | 'cripto' | 'stripe' | 'plan'>
   // Una suscripción en pausa no dice su cobro: vale lo guardado. Leída, no baja de `extra_hasta`.
-  const sub = { ...base, paypal: 'I-1', pagado_hasta: '2026-12-21T10:00:00.000Z', extra_dias: 15, extra_hasta: '2026-12-21T10:00:00.000Z' }
+  const sub = { ...base, pagado_hasta: '2026-12-21T10:00:00.000Z', extra_dias: 15, extra_hasta: '2026-12-21T10:00:00.000Z' }
   assert.equal(hastaConExtra(sub, { estado: 'paused' }), '2026-12-21T10:00:00.000Z')
   assert.equal(hastaConExtra(sub, { estado: 'cancelled', hasta: '2026-12-06T10:00:00Z' }), '2026-12-21T10:00:00.000Z')
   assert.equal(hastaConExtra(sub, { estado: 'authorized', hasta: '2027-01-21T10:00:00Z' }), '2027-01-21T10:00:00Z')
   // Lo pagado de una vez sale de sus pagos, más los días; reembolsado, nada.
-  const unico = { ...base, plan: 'unico' as const, orden: 'O-1', pagado_hasta: '2026-12-21T04:00:00.000Z', extra_dias: 15, extra_hasta: '2026-12-21T04:00:00.000Z' }
+  const unico = { ...base, plan: 'unico' as const, stripe: 'cs_1', pagado_hasta: '2026-12-21T04:00:00.000Z', extra_dias: 15, extra_hasta: '2026-12-21T04:00:00.000Z' }
   assert.equal(hastaConExtra(unico, { estado: 'pagado', hasta: '2026-12-06T04:00:00.000Z' }), '2026-12-21T04:00:00.000Z')
   assert.equal(hastaConExtra(unico, { estado: 'pagado', hasta: '2027-01-06T04:00:00.000Z' }), '2027-01-21T04:00:00.000Z')
   assert.equal(hastaConExtra(unico, { estado: 'cancelled' }), null)

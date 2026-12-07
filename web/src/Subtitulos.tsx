@@ -91,9 +91,9 @@ export function SubtitulosEntrega({ sessionId, finales }: { sessionId: string; f
     `/api/sessions/${sessionId}/archivo?ruta=${encodeURIComponent(ruta)}&t=${estado.t}&descarga=${encodeURIComponent(descarga)}`
 
   return (
-    <div className="sub">
-      <div className="sub-fila">
-        <span className="sub-titulo">
+    <div className="subt">
+      <div className="subt-fila">
+        <span className="subt-titulo">
           <Icono de="subtitulos" /> Subtítulos
         </span>
         {finales.length > 1 && (
@@ -108,7 +108,7 @@ export function SubtitulosEntrega({ sessionId, finales }: { sessionId: string; f
       </div>
 
       {!ocupado && (!listo || estado.desactualizado) && (
-        <div className="sub-pie">
+        <div className="subt-pie">
           {estado.estado === 'error' ? (
             <span className="bad small">{estado.aviso}</span>
           ) : estado.desactualizado ? (
@@ -125,7 +125,7 @@ export function SubtitulosEntrega({ sessionId, finales }: { sessionId: string; f
       )}
 
       {ocupado && (
-        <div className="sub-trabajando">
+        <div className="subt-trabajando">
           <div className="working">
             <span className="spinner" /> {estado.aviso}
           </div>
@@ -138,9 +138,9 @@ export function SubtitulosEntrega({ sessionId, finales }: { sessionId: string; f
       )}
 
       {listo && estado.video && estado.srt && (
-        <div className="sub-listo">
+        <div className="subt-listo">
           <video ref={reproductor} key={estado.t} src={archivo(estado.video, `${base} - subtítulos.mp4`)} controls playsInline preload="metadata" />
-          <div className="sub-acciones">
+          <div className="subt-acciones">
             <a className="final-boton" href={archivo(estado.video, `${base} - subtítulos.mp4`)} download>
               <Icono de="descargar" /> Descargar con subtítulos
             </a>
@@ -160,11 +160,11 @@ export function SubtitulosEntrega({ sessionId, finales }: { sessionId: string; f
       )}
 
       {corrigiendo && listo && estado.renglones && (
-        <ol className="sub-renglones">
+        <ol className="subt-renglones">
           {estado.renglones.map((r, i) => (
             <li key={i}>
               <button
-                className="sub-tiempo"
+                className="subt-tiempo"
                 title="Ver este momento"
                 onClick={() => {
                   if (reproductor.current) reproductor.current.currentTime = r.palabras[0].start

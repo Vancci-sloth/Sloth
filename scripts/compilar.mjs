@@ -204,15 +204,16 @@ if (WINDOWS) {
   const NODE = dirname(dirname(process.execPath))
   const npmJunto = join(NODE, 'lib', 'node_modules', 'npm')
   const brew =
-    !existsSync(npmJunto) ||
-    (() => {
-      try {
-        const libs = execFileSync('otool', ['-L', process.execPath], { encoding: 'utf8' })
-        return libs.includes('@rpath/libnode') || /\/opt\/homebrew\/|\/usr\/local\/opt\//.test(libs)
-      } catch {
-        return true
-      }
-    })()
+    MAC &&
+    (!existsSync(npmJunto) ||
+      (() => {
+        try {
+          const libs = execFileSync('otool', ['-L', process.execPath], { encoding: 'utf8' })
+          return libs.includes('@rpath/libnode') || /\/opt\/homebrew\/|\/usr\/local\/opt\//.test(libs)
+        } catch {
+          return true
+        }
+      })())
   if (brew) {
     const ver = process.version.slice(1)
     const arch = process.arch === 'arm64' ? 'arm64' : 'x64'

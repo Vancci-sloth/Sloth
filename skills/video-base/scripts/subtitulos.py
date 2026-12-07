@@ -24,7 +24,7 @@ def main(video: Path, salida: Path) -> None:
             wav16k(video, voz)
         except Exception:
             raise SystemExit("No pude sacar el sonido del video: ¿tiene audio?")
-        palabras = proceso("transcribir.py", [str(voz)], {"modelos": str(MODELOS), "alineador": "voxpopuli-es"})["words"]
+        palabras = proceso("transcribir.py", [str(voz)], {"modelos": str(MODELOS), "alineador": "xlsr-53-es"})["words"]
     finally:
         voz.unlink(missing_ok=True)
     salida.write_text(json.dumps(palabras, ensure_ascii=False), encoding="utf-8")

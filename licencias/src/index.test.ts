@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
-import { CUPO, NOMBRE_DE_PAGO, VIGILAR, comunidadCaida, deTodos, esFundador, faltaAvisar, firmaDeMercadoPago, firmaDeNowpayments, esTopeDeD1, hastaAMano, instaladorDe, leerPagos, leerPaypal, liberada, menosDelMinimo, mensualRechazado, montoDe, rangoDe, reenviarClaves, sistema, sistemaDelYml, sobran, tarifa, vigencia } from './index.ts'
+import { CUPO, NOMBRE_DE_PAGO, VIGILAR, comunidadCaida, deTodos, esFundador, faltaAvisar, firmaDeMercadoPago, firmaDeNowpayments, esTopeDeD1, hastaAMano, instaladorDe, leerPagos, liberada, menosDelMinimo, mensualRechazado, montoDe, rangoDe, reenviarClaves, sistema, sistemaDelYml, sobran, tarifa, vigencia } from './index.ts'
 import { DE_LA_APP } from './comunidad.ts'
 
 test('un apoyo a mano suma sus meses desde lo ya pagado, o desde hoy si ya se acabó', () => {
@@ -159,16 +159,6 @@ test('el mensual va con el de hoy o con un monto desde el de Fundador; los de 12
   assert.equal(montoDe('semestral', 5, mxn), 1194)
   assert.equal(montoDe('unico', 5000, mxn), 5000)
   assert.throws(() => montoDe('unico', 20, mxn), /monto entero de \$199 a \$20,000 MXN/)
-})
-
-test('una suscripción de PayPal se lee con los estados de Mercado Pago; solo activa dice su próximo cobro', () => {
-  const cobro = { next_billing_time: '2026-11-29T10:00:00Z' }
-  assert.deepEqual(leerPaypal({ status: 'ACTIVE', billing_info: cobro }), { estado: 'authorized', hasta: '2026-11-29T10:00:00Z' })
-  assert.deepEqual(leerPaypal({ status: 'APPROVAL_PENDING' }), { estado: 'pending', hasta: undefined })
-  assert.deepEqual(leerPaypal({ status: 'APPROVED' }), { estado: 'pending', hasta: undefined })
-  assert.deepEqual(leerPaypal({ status: 'SUSPENDED', billing_info: cobro }), { estado: 'paused', hasta: undefined })
-  assert.equal(leerPaypal({ status: 'CANCELLED', billing_info: cobro }).estado, 'cancelled')
-  assert.equal(leerPaypal({ status: 'EXPIRED' }).estado, 'cancelled')
 })
 
 test('un año pagado de una vez abre hasta su fin y avisa antes de que se acabe, una sola vez', () => {

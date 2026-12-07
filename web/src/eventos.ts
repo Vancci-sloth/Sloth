@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import type { AgentEvent, FileDraft } from '../../shared/types'
 import { HERRAMIENTA_FLOW, hechoDeFlow, MODELOS_IMAGEN } from '../../shared/flow'
 import { historialLigero, rellenar } from '../../shared/historial'
@@ -176,26 +176,74 @@ function oir(id: string, f: () => void) {
 
 /** Los eventos de un hilo; `undefined` mientras se piden. */
 export function useEventos(id: string): AgentEvent[] | undefined {
-  return useSyncExternalStore(
-    (f) => oir(id, f),
-    () => listas.get(id)
-  )
+  const suscribir = useCallback((f: () => void) => oir(id, f), [id])
+  return useSyncExternalStore(suscribir, () => listas.get(id))
 }
 
 /** Si no se pudo abrir el hilo, por qué. */
 export function useFallo(id: string): string | undefined {
-  return useSyncExternalStore(
-    (f) => oir(id, f),
-    () => fallos.get(id)
-  )
+  const suscribir = useCallback((f: () => void) => oir(id, f), [id])
+  return useSyncExternalStore(suscribir, () => fallos.get(id))
 }
 
 const SIN_ESCRITOS: FileDraft[] = []
 export function useEscritos(id: string): FileDraft[] {
-  return useSyncExternalStore(
-    (f) => oir(id, f),
-    () => escritos.get(id) ?? SIN_ESCRITOS
-  )
+  const suscribir = useCallback((f: () => void) => oir(id, f), [id])
+  return useSyncExternalStore(suscribir, () => escritos.get(id) ?? SIN_ESCRITOS)
+}
+
+/**
+ * Lo único de los eventos que mira el estudio de video (`Estudio.tsx`, `Etapas.tsx`, `Editor.tsx`): mensajes del usuario,
+ * herramientas que fallaron y la última herramienta. Se calcula de forma incremental para no volver a pintar el estudio
+ * con cada trozo de texto o pensamiento del agente.
+ */
+export type EventosEstudio = {
+  usuarios: Extract<AgentEvent, { t: 'user' }>[]
+  fallidas: ReadonlySet<string>
+  ultimaHerramienta?: { key: string; input: unknown }
+}
+
+const ESTUDIO_VACIO: EventosEstudio = { usuarios: [], fallidas: new Set() }
+const estudios = new WeakMap<AgentEvent, { n: number; ultimo: AgentEvent; r: EventosEstudio }>()
+
+export function eventosEstudioDe(events?: AgentEvent[]): EventosEstudio {
+  if (!events?.length) return ESTUDIO_VACIO
+  let s = estudios.get(events[0])
+  if (!s || s.n > events.length || events[s.n - 1] !== s.ultimo) {
+    s = { n: 0, ultimo: events[0], r: ESTUDIO_VACIO }
+    estudios.set(events[0], s)
+  }
+  if (s.n === events.length) return s.r
+  let usuarios = s.r.usuarios
+  let fallidas = s.r.fallidas
+  let ultima = s.r.ultimaHerramienta
+  let cambio = false
+  for (let i = s.n; i < events.length; i++) {
+    const e = events[i]
+    if (e.t === 'user') {
+      if (usuarios === s.r.usuarios) usuarios = [...usuarios]
+      usuarios.push(e)
+      cambio = true
+    } else if (e.t === 'tool' && !e.parent) {
+      const key = `tool:${e.name === 'subAgentActivity' ? `subagente:${(e.input as { agentThreadId?: string } | null)?.agentThreadId}` : e.id}`
+      ultima = { key, input: e.input }
+      cambio = true
+    } else if (e.t === 'tool_update' && e.error && !fallidas.has(e.id)) {
+      if (fallidas === s.r.fallidas) fallidas = new Set(fallidas)
+      ;(fallidas as Set<string>).add(e.id)
+      cambio = true
+    }
+  }
+  s.n = events.length
+  s.ultimo = events[events.length - 1]
+  if (cambio) s.r = { usuarios, fallidas, ultimaHerramienta: ultima }
+  return s.r
+}
+
+/** Lo que necesita el estudio del hilo: solo cambia cuando hay un mensaje del usuario o una herramienta nueva/fallida. */
+export function useEventosEstudio(id: string): EventosEstudio {
+  const suscribir = useCallback((f: () => void) => oir(id, f), [id])
+  return useSyncExternalStore(suscribir, () => eventosEstudioDe(listas.get(id)))
 }
 
 /**
@@ -270,8 +318,6 @@ export function resumenDe(events?: AgentEvent[]): Resumen {
 
 /** El resumen del hilo, que solo vuelve a dibujar a quien lo usa cuando cambia (al acabar un turno, al medir el contexto). */
 export function useResumen(id: string): Resumen {
-  return useSyncExternalStore(
-    (f) => oir(id, f),
-    () => resumenDe(listas.get(id))
-  )
+  const suscribir = useCallback((f: () => void) => oir(id, f), [id])
+  return useSyncExternalStore(suscribir, () => resumenDe(listas.get(id)))
 }

@@ -38,7 +38,7 @@ function cobro() {
     get: async (k: string) => (archivos.has(k) ? { size: 3, body: 'abc', httpEtag: '"e"', customMetadata: { miembro: archivos.get(k) }, httpMetadata: {}, writeHttpMetadata() {} } : null),
     delete: async (ks: string[]) => ks.forEach((k) => archivos.delete(k))
   }
-  const env = { PAYPAL_MODO: 'produccion', MONEDA: 'USD', ORIGEN: 'https://cobro.x', ADMIN: 'admin', DB, DESCARGAS }
+  const env = { MP_MODO: 'produccion', MONEDA: 'USD', ORIGEN: 'https://cobro.x', ADMIN: 'admin', DB, DESCARGAS }
   /** Un miembro con su cuenta gratis en esta computadora. */
   const miembro = (id: string) => {
     const clave = `SLOTH-${id[0].toUpperCase().repeat(4)}-AAAA-AAAA-AAAA`

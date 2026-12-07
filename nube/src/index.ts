@@ -23,6 +23,8 @@ interface Item {
   cuando: number
   estado: 'espera' | 'procesando' | 'publicado' | 'error'
   contenedor?: string
+  /** Cuándo se subió el contenedor a Instagram, para no consultar un `IN_PROGRESS` para siempre. */
+  procesandoDesde?: number
   media?: string
   error?: string
   /** Fallos pasajeros seguidos (la red, un 500): con `INTENTOS` pasa a `error`. */
@@ -40,6 +42,11 @@ const esFacebook = (t: string) => t.startsWith('EAA')
 /** Instagram tarda unos minutos en bajar y procesar el video: se le da con este margen antes de su hora. */
 const ANTES = 20 * 60000
 const DIA = 24 * 3600000
+/** Lo más que se espera a Instagram procesando un video antes de darlo por fallido. */
+const PROCESANDO_TOPE = 2 * 3600000
+/** Los registros ya publicados (`hechas/`) se borran pasado este tiempo. */
+const RETENCION_HECHAS = 60 * DIA
+const ESPERA_API = 15_000
 const INTENTOS = 5
 const REF = /^[0-9a-f-]{36}$/
 
@@ -117,7 +124,7 @@ export default {
       if (que === 'publicaciones' && !ref && req.method === 'GET') {
         const items: Item[] = []
         for (const prefijo of ['cola/', 'hechas/'])
-          for (const o of (await env.VIDEOS.list({ prefix: prefijo })).objects) {
+          for (const o of await listarTodo(env, { prefix: prefijo })) {
             const item = await (await env.VIDEOS.get(o.key))?.json<Item>()
             if (item) items.push({ ...item, caption: item.caption.slice(0, 80) })
           }
@@ -132,27 +139,52 @@ export default {
   async scheduled(_evento, env): Promise<void> {
     const t = (await vigente(env))?.token
     const ahora = Date.now()
-    for (const o of (await env.VIDEOS.list({ prefix: 'cola/', include: ['customMetadata'] })).objects) {
+    for (const o of await listarTodo(env, { prefix: 'cola/', include: ['customMetadata'] })) {
       const m = o.customMetadata ?? {}
       const cuando = Number(m.cuando)
       // Sin abrirlo: lo que ya falló, lo que aún no toca, y lo que Instagram procesa pero aún no es su hora.
       if (m.estado === 'error' || (m.estado === 'espera' && cuando - ANTES > ahora) || (m.estado === 'procesando' && cuando > ahora)) continue
-      const item = await (await env.VIDEOS.get(o.key))?.json<Item>()
-      if (!item) continue
-      // Lo `publicado` que sigue en la cola ya salió y falta borrar su video: eso lo hace `guardar`, sin tocar Instagram.
-      if (item.estado !== 'publicado')
-        try {
-          if (!t) throw new Error('Falta el token de Instagram: pégalo en Sloth, en ⚙ Opciones → Redes.')
-          await avanzar(env, t, item)
-          delete item.intentos
-        } catch (e) {
-          item.intentos = (item.intentos ?? 0) + 1
-          if (!(e instanceof Pasajero) || item.intentos >= INTENTOS) Object.assign(item, { estado: 'error', error: mensaje(e) })
-        }
-      await guardar(env, item)
+      try {
+        const item = await (await env.VIDEOS.get(o.key))?.json<Item>()
+        if (!item) continue
+        // Lo `publicado` que sigue en la cola ya salió y falta borrar su video: eso lo hace `guardar`, sin tocar Instagram.
+        if (item.estado !== 'publicado')
+          try {
+            if (!t) throw new Error('Falta el token de Instagram: pégalo en Sloth, en ⚙ Opciones → Redes.')
+            await avanzar(env, t, item)
+            delete item.intentos
+          } catch (e) {
+            item.intentos = (item.intentos ?? 0) + 1
+            if (!(e instanceof Pasajero) || item.intentos >= INTENTOS) Object.assign(item, { estado: 'error', error: mensaje(e) })
+          }
+        await guardar(env, item)
+      } catch (e) {
+        console.error('Error al avanzar publicación en la nube:', o.key, mensaje(e))
+      }
     }
+    // Una vez al día (04:00 UTC), limpia registros antiguos de `hechas/` para no crecer sin tope.
+    const reloj = new Date(ahora)
+    if (reloj.getUTCHours() === 4 && reloj.getUTCMinutes() === 0) await purgarHechas(env, ahora)
   }
 } satisfies ExportedHandler<Env>
+
+/** Lista todos los objetos de R2 bajo un prefijo, siguiendo `cursor` mientras esté truncado. */
+async function listarTodo(env: Env, opciones: R2ListOptions): Promise<R2Object[]> {
+  const todos: R2Object[] = []
+  let cursor: string | undefined
+  do {
+    const r = await env.VIDEOS.list({ ...opciones, cursor })
+    todos.push(...r.objects)
+    cursor = r.truncated ? r.cursor : undefined
+  } while (cursor)
+  return todos
+}
+
+/** Quita registros de `hechas/` con más de `RETENCION_HECHAS` para que el bucket no crezca sin fin. */
+async function purgarHechas(env: Env, ahora: number) {
+  const viejas = (await listarTodo(env, { prefix: 'hechas/' })).filter((o) => ahora - o.uploaded.getTime() > RETENCION_HECHAS).map((o) => o.key)
+  for (let i = 0; i < viejas.length; i += 1000) await env.VIDEOS.delete(viejas.slice(i, i + 1000))
+}
 
 /** Un paso: darle el video a Instagram; cuando lo tiene listo y llegó la hora, publicarlo. El video lo borra `guardar`. */
 async function avanzar(env: Env, t: string, item: Item) {
@@ -164,15 +196,23 @@ async function avanzar(env: Env, t: string, item: Item) {
       caption: item.caption,
       share_to_feed: 'true'
     })
-    Object.assign(item, { estado: 'procesando', contenedor: id })
+    Object.assign(item, { estado: 'procesando', contenedor: id, procesandoDesde: Date.now() })
     return
   }
   if (item.estado !== 'procesando' || item.cuando > Date.now()) return
   const c = await ig<{ status_code: string; status?: string }>(`/${item.contenedor}?fields=status_code,status`, t)
-  if (c.status_code === 'IN_PROGRESS') return
+  if (c.status_code === 'IN_PROGRESS') {
+    if (Date.now() - (item.procesandoDesde ?? item.cuando) > PROCESANDO_TOPE) throw new Error('Instagram tardó demasiado en procesar el video.')
+    return
+  }
   if (c.status_code === 'ERROR' || c.status_code === 'EXPIRED') throw new Error(`Instagram no pudo procesar el video: ${c.status ?? c.status_code}`)
   // Si ya salió (un minuto anterior publicó y no alcanzó a guardarlo), no se publica otra vez.
-  if (c.status_code !== 'PUBLISHED') item.media = (await ig<{ id: string }>(`/${cuenta.user_id}/media_publish`, t, { creation_id: item.contenedor! })).id
+  if (c.status_code === 'PUBLISHED') {
+    item.estado = 'publicado'
+    return
+  }
+  if (c.status_code !== 'FINISHED') throw new Pasajero(`Instagram devolvió un estado inesperado (${c.status_code ?? 'sin estado'}).`)
+  item.media = (await ig<{ id: string }>(`/${cuenta.user_id}/media_publish`, t, { creation_id: item.contenedor! })).id
   item.estado = 'publicado'
 }
 
@@ -233,7 +273,7 @@ async function vigente(env: Env): Promise<Token | null> {
   const ahora = Date.now()
   if (!guardado || esFacebook(guardado.token) || ahora - guardado.renovado < DIA || (guardado.reintento ?? 0) > ahora) return guardado ?? null
   type Respuesta = { access_token?: string; expires_in?: number; error?: { message?: string } }
-  const r: Respuesta = await fetch(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(guardado.token)}`).then(
+  const r: Respuesta = await fetch(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(guardado.token)}`, { signal: AbortSignal.timeout(ESPERA_API) }).then(
     (x) => x.json<Respuesta>().catch(() => ({ error: { message: `respondió ${x.status}` } })),
     (e) => ({ error: { message: `no llegué (${mensaje(e)})` } })
   )
@@ -274,7 +314,11 @@ async function caducaFacebook(t: string): Promise<number | undefined> {
 
 async function ig<T = unknown>(ruta: string, token: string, datos?: Record<string, string>): Promise<T> {
   const headers = { authorization: `Bearer ${token}` }
-  const res = await fetch(`${esFacebook(token) ? API_FB : API}${ruta}`, datos ? { method: 'POST', headers, body: new URLSearchParams(datos) } : { headers }).catch((e) => {
+  const res = await fetch(`${esFacebook(token) ? API_FB : API}${ruta}`, {
+    ...(datos ? { method: 'POST', body: new URLSearchParams(datos) } : {}),
+    headers,
+    signal: AbortSignal.timeout(ESPERA_API)
+  }).catch((e) => {
     throw new Pasajero(`No llegué a Instagram: ${mensaje(e)}`)
   })
   const json = await res.json<{ error?: { message?: string; error_user_msg?: string; is_transient?: boolean } }>().catch(() => ({ error: undefined }))

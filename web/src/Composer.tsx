@@ -184,8 +184,13 @@ function threadChip(ref: string, title: string): HTMLElement {
   el.title = ref
   const icon = threadIconOf(ref)
   el.innerHTML = `${icon ? '<span class="chip-emoji"></span>' : `<svg class="chip-icon" viewBox="0 0 24 24"><path d="${THREAD_ICON}"/></svg>`}<span class="chip-name"></span>`
-  if (icon?.startsWith('/')) el.querySelector('.chip-emoji')!.innerHTML = `<img class="icon-img" src="${icon}" alt="" />`
-  else if (icon) el.querySelector('.chip-emoji')!.textContent = icon
+  if (icon?.startsWith('/')) {
+    const img = document.createElement('img')
+    img.className = 'icon-img'
+    img.src = icon
+    img.alt = ''
+    el.querySelector('.chip-emoji')!.append(img)
+  } else if (icon) el.querySelector('.chip-emoji')!.textContent = icon
   el.querySelector('.chip-name')!.textContent = title
   return el
 }

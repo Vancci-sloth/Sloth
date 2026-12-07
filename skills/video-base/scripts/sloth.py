@@ -74,7 +74,7 @@ def _soltar(f) -> None:
 class _Fila:
     """
     Quién sigue en un turno: el de menor `prioridad` y, entre iguales, el que llegó antes. Sin ella ganaba el primero en
-    mirar, y una voz que llegó a las 14:55 pasó por delante de otra de las 14:49 (ADR 0011). Cada uno que espera es un
+    mirar, y una voz que llegó a las 14:55 pasó por delante de otra de las 14:49 (ADR 0032). Cada uno que espera es un
     archivo en %TEMP%/sloth-<nombre>.fila con su candado puesto: si su proceso muere, el siguiente lo ve suelto y lo quita.
     """
 

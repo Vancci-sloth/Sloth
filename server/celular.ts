@@ -1,5 +1,5 @@
 /**
- * Sloth en el celular (ADR 0025, la app de `movil/`): el celular no hace los videos, los pide a esta computadora. Sloth
+ * Sloth en el celular (ADR 0034, la app de `movil/`): el celular no hace los videos, los pide a esta computadora. Sloth
  * solo atiende a su propia ventana (`server/origen.ts`), así que el celular entra por otra puerta: un segundo puerto
  * (el de Sloth más uno, 4849 en la app instalada) que escucha en la red de la casa, solo con la llave que enseña el QR
  * de Opciones → Tu celular, y que reenvía a Sloth lo de `/api` y `/ws` como si viniera de esta computadora.

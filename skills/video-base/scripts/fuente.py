@@ -9,9 +9,9 @@ transcripcion.txt (con [m:ss] por segmento). Imprime título, canal, fecha y la 
 Si otro vídeo ya bajó ese video de YouTube, lo enlaza de ahí en vez de bajarlo (y su transcripción, aunque el video
 haya que bajarlo otra vez porque aquella copia quedó en 360p). Los vídeos de un lote bajan de YouTube de uno en uno.
 
-Si YouTube pide "Sign in to confirm you're not a bot" (pasa desde octubre de 2026, y las cookies de Edge no se pueden
-descifrar), lo vuelve a intentar con el cliente `web_embedded` de yt-dlp, que da 1080p (como el fuente.py de El Diff), y
-si el video no deja insertarse, con `mweb`, que sin PO token solo da 360p: avisa.
+Si la descarga falla o sale de menos de 720p, reintenta con `web_embedded` (da 1080p cuando la descarga normal pide
+«Sign in to confirm you're not a bot») y, si aún no hay video, con `mweb` (360p, sirve para transcribir), quedándose
+siempre con la copia de mayor resolución.
 """
 
 import glob
@@ -25,8 +25,11 @@ from pathlib import Path
 from sloth import MODELOS, PROCESOS, proceso, sloth, turno_youtube, wav16k
 
 YOUTUBE = re.compile(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/|embed/)|youtu\.be/)([\w-]{11})")
-# Donde dejan sus fuentes los vídeos: los de las cards de Sloth (`<app>/trabajo/<card>/<vídeo>`, la app de PROCESOS).
-PROYECTOS = [(PROCESOS.parents[1] / "trabajo").as_posix() + "/*/*/fuentes"]
+# Donde dejan sus fuentes los vídeos: los de las cards de Sloth y los vecinos de la carpeta actual.
+PROYECTOS = [
+    (PROCESOS.parents[1] / "trabajo").as_posix() + "/*/*/fuentes",
+    f"{glob.escape(str(Path.cwd().parent))}/*/fuentes",
+]
 # Lo que no sirve para sacar clips ni cuadros: el formato 18 (640x360) que da el cliente mweb.
 MINIMO = 720
 # Los clientes de YouTube con que se reintenta, en orden. Probar más acabó en 429 el 8 de octubre de 2026.
@@ -34,7 +37,8 @@ REINTENTOS = ("web_embedded", "mweb")
 
 
 def altura(carpeta: Path) -> int:
-    return json.loads((carpeta / "video.info.json").read_text(encoding="utf8")).get("height") or 0
+    info = carpeta / "video.info.json"
+    return (json.loads(info.read_text(encoding="utf8")).get("height") or 0) if info.exists() else 0
 
 
 def copias(vid: str, carpeta: Path) -> list[Path]:
@@ -63,19 +67,44 @@ def enlazar(origen: Path, carpeta: Path, archivos: tuple[str, ...]) -> None:
     print(f"-- {', '.join(archivos)}: ya estaba en {origen} --")
 
 
-def bajar(url: str, carpeta: Path) -> None:
-    # yt-dlp como módulo: el .exe de uv del Python de Sloth no arranca.
+def quitar(carpeta: Path) -> None:
+    """Quita el video de la carpeta. Si era un enlace duro a otro episodio, el de allá se queda."""
+    for a in ("video.mp4", "video.info.json"):
+        (carpeta / a).unlink(missing_ok=True)
+
+
+def bajar(url: str, carpeta: Path, yt: bool) -> None:
+    """Cada intento baja a su carpeta aparte; al final queda el de más altura, el que ya había incluido."""
+    intentos: list[tuple[str | None, str]] = [(None, "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b")]
+    if yt:
+        intentos += [(c, "bv*[height<=1080]+ba/b") for c in REINTENTOS]
     with turno_youtube():
-        r = sloth("-m", "yt_dlp", "-f", "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b", "--merge-output-format",
-                  "mp4", "-o", "video.mp4", "--write-info-json", "--no-progress", url, cwd=carpeta)
-        for cliente in REINTENTOS:
-            if r.returncode == 0:
-                return
-            print(f"\n-- reintento con el cliente {cliente} de YouTube --")
-            r = sloth("-m", "yt_dlp", "--extractor-args", f"youtube:player_client={cliente}", "-f", "bv*[height<=1080]+ba/b",
-                      "--merge-output-format", "mp4", "-o", "video.mp4", "--write-info-json", "--no-progress", url, cwd=carpeta)
-    if r.returncode:
-        sys.exit("yt-dlp no pudo bajar el video (arriba dice por qué).")
+        for i, (cliente, fmt) in enumerate(intentos):
+            tmp = carpeta / f"bajando-{i}"
+            shutil.rmtree(tmp, ignore_errors=True)
+            tmp.mkdir()
+            extra = ()
+            if cliente:
+                print(f"\n-- reintento con el cliente {cliente} de YouTube --")
+                extra = ("--extractor-args", f"youtube:player_client={cliente}")
+            # yt-dlp como módulo: el .exe de uv del Python de Sloth no arranca.
+            sloth("-m", "yt_dlp", *extra, "-f", fmt, "--merge-output-format", "mp4",
+                  "-o", "video.mp4", "--write-info-json", "--no-progress", url, cwd=tmp)
+            if (tmp / "video.mp4").exists() and (not yt or altura(tmp) >= MINIMO):
+                break
+            # mweb solo da 360p: si ya teníamos un video, no hace falta probarlo.
+            if cliente == "web_embedded" and any((d / "video.mp4").exists() for d in carpeta.glob("bajando-*")):
+                break
+    hechos = [d for d in carpeta.glob("bajando-*") if (d / "video.mp4").exists() and (d / "video.info.json").exists()]
+    mejor = max(hechos, key=altura, default=None)
+    if mejor and (not (carpeta / "video.mp4").exists() or altura(mejor) > altura(carpeta)):
+        quitar(carpeta)
+        for a in ("video.mp4", "video.info.json"):
+            (mejor / a).rename(carpeta / a)
+    for d in carpeta.glob("bajando-*"):
+        shutil.rmtree(d, ignore_errors=True)
+    if not (carpeta / "video.mp4").exists():
+        sys.exit("yt-dlp no pudo bajar el video (arriba dice por qué). No pruebes otros clientes: acaban en 429.")
 
 
 def main() -> None:
@@ -85,19 +114,21 @@ def main() -> None:
     carpeta.mkdir(parents=True, exist_ok=True)
     video, t = carpeta / "video.mp4", carpeta / "transcripcion.json"
     yt = YOUTUBE.search(url)
-    otras = copias(yt.group(1), carpeta) if yt and not (video.exists() and t.exists()) else []
-    if not video.exists():
+    bajo = bool(yt) and video.exists() and altura(carpeta) < MINIMO
+    otras = copias(yt.group(1), carpeta) if yt and (bajo or not (video.exists() and t.exists())) else []
+    if not video.exists() or bajo:
         mejor = max((d for d in otras if (d / "video.mp4").exists()), key=altura, default=None)
         if mejor and altura(mejor) >= MINIMO:
+            quitar(carpeta)
             enlazar(mejor, carpeta, ("video.mp4", "video.info.json"))
         else:
-            bajar(url, carpeta)
+            bajar(url, carpeta, bool(yt))
     info = json.loads((carpeta / "video.info.json").read_text(encoding="utf8"))
     print(f"{info.get('title')} | {info.get('channel') or info.get('uploader')} | {info.get('upload_date')} | {info.get('duration')} s")
     if yt and (info.get("height") or 0) < MINIMO:
         print(f"\nAVISO: el video quedó en {info.get('height')}p: YouTube frenó la descarga. Sirve para la transcripción, "
-              "no para clips ni cuadros. Bórralo (video.mp4 y video.info.json) y vuelve a correr fuente.py cuando no haya "
-              "otro lote bajando; si el original no tiene más resolución, déjalo.\n")
+              "no para clips ni cuadros. Vuelve a correr fuente.py antes de sacar clips, cuando no haya otro lote bajando: "
+              "lo intenta otra vez. Si el original no tiene más resolución, déjalo.\n")
 
     voz = carpeta / "voz.wav"
     if not t.exists():
@@ -116,4 +147,5 @@ def main() -> None:
     print("\n".join(lineas))
 
 
-main()
+if __name__ == "__main__":
+    main()

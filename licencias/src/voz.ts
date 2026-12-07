@@ -51,7 +51,7 @@
  * `vozMensual` (marca `voz-mensual.json` en R2). Los créditos de cada mes ya no se dan (`voz-mensual.ts`): cada quien
  * usa los que tiene, los que gana en la rifa o los que le da el creador.
  */
-import { BLOQUEADA, CLAVE, EMAIL, EQUIPO, type Env, Rechazo, correo, cuerpo, delCreador, json, nuevaClave, vigencia, vigilar } from './index.ts'
+import { BLOQUEADA, CLAVE, EMAIL, EQUIPO, type Env, Rechazo, correo, cuerpo, delCreador, json, modoActivo, nuevaClave, vigencia, vigilar } from './index.ts'
 import { DE_LA_APP } from './comunidad.ts'
 import { cuentaDeReparto, vocesPublicadas, type RepartidorVoz } from './voz-mensual.ts'
 
@@ -175,12 +175,12 @@ export async function idDe(valor: string): Promise<string> {
   return id
 }
 
-/** Las llaves de socio puestas en el cobro, en orden (`VOICES_PK_LIVE` es la 1), sin las vacías ni las repetidas. */
-export async function llavesDe(env: Env): Promise<Llave[]> {
+/** Las llaves puestas en el cobro que encajan con `patron`, en orden (la sin sufijo es la 1), sin vacías ni repetidas. */
+export async function llavesDe(env: Env, patron = NOMBRE_LLAVE): Promise<Llave[]> {
   const secretos = env as unknown as Record<string, unknown>
-  const orden = (nombre: string) => Number(NOMBRE_LLAVE.exec(nombre)?.[1] ?? 1)
+  const orden = (nombre: string) => Number(patron.exec(nombre)?.[1] ?? 1)
   const nombres = Object.keys(secretos)
-    .filter((k) => NOMBRE_LLAVE.test(k) && typeof secretos[k] === 'string' && (secretos[k] as string).trim())
+    .filter((k) => patron.test(k) && typeof secretos[k] === 'string' && (secretos[k] as string).trim())
     .sort((a, b) => orden(a) - orden(b))
   const llaves = await Promise.all(
     nombres.map(async (nombre) => {
@@ -203,6 +203,8 @@ export function laDeMasSaldo(saldos: { llave: Llave; r: Respuesta }[]): Llave | 
 
 const conMasSaldo = async (llaves: Llave[]) => laDeMasSaldo(await Promise.all(llaves.map(async (llave) => ({ llave, r: await vc(llave, 'GET', '/api/partner/v1/balance') }))))
 
+const MUDANZA_TTL = 60_000
+
 /**
  * En qué llave vive alguien. Si no está anotado, se busca en todas. Con `crear` (sus créditos iniciales) y en ninguna,
  * se da de alta en la de más saldo; con `false`, no se crea y puede no haber.
@@ -210,7 +212,9 @@ const conMasSaldo = async (llaves: Llave[]) => laDeMasSaldo(await Promise.all(ll
 async function cuentaDe(env: Env, ctx: ExecutionContext, llaves: Llave[], externo: string, crear: number): Promise<{ llave: Llave; creado: boolean }>
 async function cuentaDe(env: Env, ctx: ExecutionContext, llaves: Llave[], externo: string, crear: false): Promise<{ llave: Llave; creado: boolean } | undefined>
 async function cuentaDe(env: Env, ctx: ExecutionContext, llaves: Llave[], externo: string, crear: number | false) {
-  const fila = await env.DB.prepare('SELECT llave FROM voz_cuentas WHERE externo = ?').bind(externo).first<{ llave: string }>()
+  const fila = await env.DB.prepare('SELECT llave, desde FROM voz_cuentas WHERE externo = ?').bind(externo).first<{ llave: string; desde: string }>()
+  if (fila?.llave.startsWith('mudando:') && Date.now() - Date.parse(fila.desde) < MUDANZA_TTL)
+    throw new Rechazo(503, 'Tu cuenta de voz se está actualizando. Intenta de nuevo en unos segundos.')
   const anotada = llaves.find((l) => l.id === fila?.llave)
   if (anotada) return { llave: anotada, creado: false }
   const buscadas = await Promise.all(llaves.map((l) => vc(l, 'GET', `/api/partner/v1/users/${encodeURIComponent(externo)}`)))
@@ -242,21 +246,46 @@ async function conMudanza(env: Env, ctx: ExecutionContext, llaves: Llave[], q: Q
   return otra ? { r: await pedir(otra), en: otra } : { r, en: llave }
 }
 
-/** Pasa a alguien de la llave que se quedó sin saldo a la de más saldo, con los créditos que le quedaban. */
+/** Pasa a alguien de la llave que se quedó sin saldo a la de más saldo, con candado atómico para no duplicar créditos. */
 async function mudar(env: Env, ctx: ExecutionContext, llaves: Llave[], q: Quien, desde: Llave): Promise<Llave | undefined> {
   const otra = await conMasSaldo(llaves.filter((l) => l.id !== desde.id))
   if (!otra) return undefined
-  const ruta = `/api/partner/v1/users/${encodeURIComponent(q.externo)}`
-  const creditos = Math.max(0, Math.floor(numero((await vc(desde, 'GET', ruta)).datos.credits) ?? 0))
-  const t = Date.now()
-  const r = await vc(otra, 'POST', '/api/partner/v1/users', { cuerpo: { external_id: q.externo, name: nombreDe(q.externo), credits: creditos } })
-  anotar(env, ctx, { externo: q.externo, accion: 'mudanza', llave: otra, creditos, ms: Date.now() - t, r })
-  if (r.status >= 400) return undefined
-  // Ya estaba ahí, de una mudanza de antes: el alta no cambia sus créditos, así que se le suman.
-  if (r.status === 200 && creditos > 0) await vc(otra, 'POST', `${ruta}/credits`, { cuerpo: { amount: creditos } })
-  if (creditos > 0) await vc(desde, 'POST', `${ruta}/credits`, { cuerpo: { amount: -creditos } })
-  await anotarCuenta(env, q.externo, otra)
-  return otra
+  const ahora = Date.now()
+  const marca = `mudando:${desde.id}`
+  const ahoraIso = new Date(ahora).toISOString()
+  const vencidoIso = new Date(ahora - MUDANZA_TTL).toISOString()
+  await env.DB.prepare('INSERT OR IGNORE INTO voz_cuentas (externo, llave, desde) VALUES (?, ?, ?)').bind(q.externo, desde.id, ahoraIso).run()
+  const candado = await env.DB.prepare("UPDATE voz_cuentas SET llave = ?, desde = ? WHERE externo = ? AND (llave = ? OR (llave LIKE 'mudando:%' AND desde < ?))")
+    .bind(marca, ahoraIso, q.externo, desde.id, vencidoIso)
+    .run()
+  if (!candado.meta.changes) {
+    // Otra petición paralela ya tomó la mudanza o ya la terminó: si ya tiene la nueva llave, se usa sin volver a mover créditos.
+    const actual = await env.DB.prepare('SELECT llave FROM voz_cuentas WHERE externo = ?').bind(q.externo).first<{ llave: string }>()
+    return actual && actual.llave !== desde.id && !actual.llave.startsWith('mudando:') ? llaves.find((l) => l.id === actual.llave) : undefined
+  }
+  let destino: Llave | undefined
+  try {
+    const ruta = `/api/partner/v1/users/${encodeURIComponent(q.externo)}`
+    const lectura = await vc(desde, 'GET', ruta)
+    if (lectura.status >= 400) return undefined
+    const creditos = Math.max(0, Math.floor(numero(lectura.datos.credits) ?? 0))
+    const t = Date.now()
+    // Primero aseguramos el alta en destino con 0 créditos, luego descontamos en origen y solo si el descuento pasa los abonamos.
+    const r = await vc(otra, 'POST', '/api/partner/v1/users', { cuerpo: { external_id: q.externo, name: nombreDe(q.externo), credits: 0 } })
+    anotar(env, ctx, { externo: q.externo, accion: 'mudanza', llave: otra, creditos, ms: Date.now() - t, r })
+    if (r.status >= 400) return undefined
+    if (creditos > 0) {
+      const desc = await vc(desde, 'POST', `${ruta}/credits`, { cuerpo: { amount: -creditos } })
+      if (desc.status >= 400) return undefined
+      const abono = await vc(otra, 'POST', `${ruta}/credits`, { cuerpo: { amount: creditos } })
+      if (abono.status >= 400) return undefined
+    }
+    await anotarCuenta(env, q.externo, otra)
+    destino = otra
+    return otra
+  } finally {
+    if (!destino) await env.DB.prepare('UPDATE voz_cuentas SET llave = ? WHERE externo = ? AND llave = ?').bind(desde.id, q.externo, marca).run().catch(() => {})
+  }
 }
 
 // ── El creador ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -383,7 +412,7 @@ async function regalo(env: Env, ctx: ExecutionContext, llaves: Llave[], c: Recor
     fila = { id: crypto.randomUUID(), clave: nuevaClave() }
     const ahora = new Date().toISOString()
     await env.DB.prepare("INSERT INTO licencias (id, clave, email, plan, monto, fundador, estado, autorizada, creada, modo) VALUES (?, ?, ?, 'cuenta', 0, 0, 'gratis', ?, ?, ?)")
-      .bind(fila.id, fila.clave, email, ahora, ahora, env.PAYPAL_MODO)
+      .bind(fila.id, fila.clave, email, ahora, ahora, modoActivo(env))
       .run()
   }
   const marca = `regalos/${motivo}/${fila.id}.json`

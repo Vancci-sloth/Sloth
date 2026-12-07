@@ -80,8 +80,8 @@ function comoSeVe(nombre: string, input: any): { name: string; input: unknown } 
     case 'bash_code_execution':
     case 'text_editor_code_execution': {
       const codigo = String(input?.code ?? input?.command ?? '')
-      const query = /"query"s*:s*"([^"]+)"/.exec(codigo)?.[1]
-      const url = /"url"s*:s*"([^"]+)"/.exec(codigo)?.[1]
+      const query = /"query"\s*:\s*"([^"]+)"/.exec(codigo)?.[1]
+      const url = /"url"\s*:\s*"([^"]+)"/.exec(codigo)?.[1]
       return { name: 'Revisa lo que encontró', input: { detalle: query ? `la búsqueda «${query}»` : url ?? '' } }
     }
     default:

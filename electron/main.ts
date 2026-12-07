@@ -516,7 +516,8 @@ function termino(codigo: number | null) {
 
 /** El servidor y lo que lanzó (start.mjs, los agentes, el radar…). */
 function detener() {
-  const pid = servidor?.pid
+  const proc = servidor
+  const pid = proc?.pid
   servidor = undefined
   if (!pid) return
   if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true })
@@ -525,7 +526,18 @@ function detener() {
       process.kill(-pid, 'SIGTERM')
     } catch {
       // Ya había salido.
+      return
     }
+    const remate = setTimeout(() => {
+      if (proc.exitCode !== null || proc.signalCode !== null) return
+      try {
+        process.kill(-pid, 'SIGKILL')
+      } catch {
+        // Ya salió.
+      }
+    }, 3000)
+    remate.unref()
+    proc.once('exit', () => clearTimeout(remate))
   }
 }
 

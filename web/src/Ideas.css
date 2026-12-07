@@ -122,8 +122,8 @@ body .ideas .ideas-canal.boton[aria-pressed="true"] { --acento-apartado: var(--a
 .pestanas { align-self: flex-start; scroll-margin-top: 16px; }
 .filtro-activo { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--radio); background: var(--amber-tinte); color: var(--amber-2); }
 .filtro-activo span { flex: 1; }
-.enlace { color: var(--text); text-align: left; }
-.enlace:hover { color: var(--amber-2); }
+.ideas-enlace { color: var(--text); text-align: left; }
+.ideas-enlace:hover { color: var(--amber-2); }
 .tabla-wrap { display: flex; flex-direction: column; gap: 8px; }
 .filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .filtros .desplegable.campo > .picker-trigger { min-height: 28px; padding: 3px 8px; border-radius: 7px; background: var(--panel-2); }

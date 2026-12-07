@@ -118,7 +118,7 @@ def emparejar(frases: list[list[dict]], palabras: list[dict]) -> int:
 
 def transcribir(*wavs: Path) -> list[list[dict]]:
     """Las palabras de cada WAV, con Whisper y el alineador cargados una sola vez para todos."""
-    d = proceso("transcribir.py", [str(w) for w in wavs], {"modelos": str(MODELOS), "alineador": "voxpopuli-es",
+    d = proceso("transcribir.py", [str(w) for w in wavs], {"modelos": str(MODELOS), "alineador": "xlsr-53-es",
                                                            "terminos": terminos(), "cifras_en_letra": True})
     return [[{"w": p["text"], "s": round(p["start"], 3), "e": round(p["end"], 3)} for p in ws] for ws in d.get("trozos", [d["words"]])]
 

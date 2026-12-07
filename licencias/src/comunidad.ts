@@ -1319,7 +1319,7 @@ export async function olvidarSueltos(env: Env, ahora = Date.now()) {
 }
 
 /** Las llaves de la comunidad que aparecen en `texto` (un JSON de adjuntos, un texto con enlaces o una foto). */
-export const llavesEn = (texto: string) => [...texto.matchAll(/[a-z0-9]{20}\.(?:png|jpg|webp|gif|mp4|webm|mov|estilo|modelo|glb)/g)].map((m) => m[0])
+export const llavesEn = (texto: string) => [...texto.matchAll(/[a-z0-9]{20}\.(?:png|jpg|webp|gif|mp4|webm|mov|estilo|modelo|glb|hilo)/g)].map((m) => m[0])
 
 /** De `viejas`, las que nada usa. */
 export const sueltos = (viejas: string[], usadas: Set<string>) => viejas.filter((l) => !usadas.has(l))

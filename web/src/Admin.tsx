@@ -2,12 +2,14 @@ import { type KeyboardEvent as TeclaReact, memo, type ReactNode, type Ref, useCa
 import { api } from './api'
 import { Icono, type NombreIcono } from './Iconos'
 import { coincide, type Cuenta, explicar, fechaCorta, hace, num, planCorto, planLargo, segundos, sinAcentos, STATUS } from './admin-formato'
+import type { PestanaAdmin } from './admin-acceso'
 import { DictadoAdmin } from './DictadoAdmin'
 import { FondoAdmin } from './FondoAdmin'
 import { NubeAdmin } from './NubeAdmin'
 import { RifaAdmin } from './RifaAdmin'
 
 export { fecha, num } from './admin-formato'
+export { esPestanaAdmin, type PestanaAdmin, useEsCreador } from './admin-acceso'
 import './Admin.css'
 
 /**
@@ -141,11 +143,9 @@ const PESTANAS = [
   { id: 'mensuales', nombre: 'Créditos mensuales', icono: 'calendario' },
   { id: 'llaves', nombre: 'Llaves', icono: 'escudo' },
   { id: 'tal-cual', nombre: 'Tal cual', icono: 'hilo' }
-] as const satisfies readonly { id: string; nombre: string; icono: NombreIcono }[]
-export type PestanaAdmin = (typeof PESTANAS)[number]['id']
+] as const satisfies readonly { id: PestanaAdmin; nombre: string; icono: NombreIcono }[]
 /** Las pestañas que leen lo suyo, sin el panel de Voices Cloning. */
 const PROPIAS = new Set<PestanaAdmin>(['rifa', 'fondo', 'dictado', 'nube'])
-export const esPestanaAdmin = (x: string | undefined): x is PestanaAdmin => PESTANAS.some((p) => p.id === x)
 
 // ── Lo leído, en memoria: volver a la sección la pinta en el primer cuadro ─────────────────────────────────────────
 
@@ -158,34 +158,6 @@ function guardado(): Promise<Panel | undefined> {
     () => undefined
   )
   return pidiendoGuardado
-}
-
-/**
- * Si esta Sloth es la del creador: la barra enseña Administrador solo entonces, y ya trae lo último leído. Arranca con
- * lo último que se supo en esta computadora (si no, «Administrador» salía un momento después y empujaba la lista de
- * hilos) y el servidor lo confirma.
- */
-export function useEsCreador(): boolean {
-  const [si, setSi] = useState(() => {
-    try {
-      return localStorage.getItem('sloth-creador') === '1'
-    } catch {
-      return false
-    }
-  })
-  useEffect(() => {
-    const saber = (s: boolean) => {
-      setSi(s)
-      try {
-        localStorage.setItem('sloth-creador', s ? '1' : '0')
-      } catch {}
-    }
-    void api<{ creador: boolean }>('/api/admin').then(
-      (r) => saber(!!r.creador),
-      () => setSi(false)
-    )
-  }, [])
-  return si
 }
 
 // ── La sección ─────────────────────────────────────────────────────────────────────────────────────────────────────

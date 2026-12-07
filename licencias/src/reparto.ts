@@ -137,28 +137,41 @@ async function avisarCambio(env: Env, yo: Miembro, que: string) {
   )
 }
 
+/** Parte una lista en bloques de 90 para no pasar del límite de 100 parámetros de D1. */
+function trozos<T>(lista: T[], tam = 90): T[][] {
+  const res: T[][] = []
+  for (let i = 0; i < lista.length; i += tam) res.push(lista.slice(i, i + tam))
+  return res
+}
+
 /** Lo que conviene mirar de cada parte antes de pagarla. */
 async function avisosDe(env: Env, periodo: string, partes: Map<string, { estilos: ParteReparto['estilos'] }>, correos: Map<string, string>, ahora: number): Promise<Map<string, string[]>> {
   const avisos = new Map<string, string[]>([...partes.keys()].map((id) => [id, []]))
   if (!partes.size) return avisos
-  const ids = [...partes.keys()]
-  const signos = ids.map(() => '?').join(', ')
-  const emails = [...new Set(correos.values())]
-  const [cambios, vigilados, cuentas] = await env.DB.batch([
-    env.DB.prepare(`SELECT miembro, COUNT(*) AS n, MAX(cuando) AS ultimo FROM binance_cambios WHERE miembro IN (${signos}) GROUP BY miembro`).bind(...ids),
-    emails.length ? env.DB.prepare(`SELECT DISTINCT email FROM vigilados WHERE email IN (${emails.map(() => '?').join(', ')})`).bind(...emails) : env.DB.prepare('SELECT NULL AS email WHERE 0'),
+  const bloquesIds = trozos([...partes.keys()])
+  const bloquesEmails = trozos([...new Set([...correos.values()].filter(Boolean))])
+  const lotes = await env.DB.batch([
     // De las cuentas que sumaron videos a cada estilo, cuántas se abrieron (su primera clave) ya en el periodo.
     env.DB.prepare(
       `SELECT u.publicacion, COUNT(DISTINCT u.miembro) AS cuentas,
         COUNT(DISTINCT CASE WHEN (SELECT MIN(l2.creada) FROM licencias l2 WHERE l2.email = (SELECT l.email FROM licencias l JOIN miembros m ON m.clave = l.clave WHERE m.id = u.miembro)) >= ? THEN u.miembro END) AS nuevas
       FROM estilo_usos u WHERE u.periodo = ? AND u.tipo = 'video' AND u.descartado = 0 GROUP BY u.publicacion`
-    ).bind(new Date(tramoDe(periodo).desde * 1000).toISOString(), periodo)
+    ).bind(new Date(tramoDe(periodo).desde * 1000).toISOString(), periodo),
+    ...bloquesIds.map((ids) =>
+      env.DB.prepare(`SELECT miembro, COUNT(*) AS n, MAX(cuando) AS ultimo FROM binance_cambios WHERE miembro IN (${ids.map(() => '?').join(', ')}) GROUP BY miembro`).bind(...ids)
+    ),
+    ...bloquesEmails.map((emails) =>
+      env.DB.prepare(`SELECT DISTINCT email FROM vigilados WHERE email IN (${emails.map(() => '?').join(', ')})`).bind(...emails)
+    )
   ])
-  for (const c of cambios.results as { miembro: string; n: number; ultimo: string }[]) {
+  const cuentas = lotes[0]
+  const cambios = lotes.slice(1, 1 + bloquesIds.length).flatMap((l) => l.results as { miembro: string; n: number; ultimo: string }[])
+  const vigilados = lotes.slice(1 + bloquesIds.length).flatMap((l) => l.results as { email: string }[])
+  for (const c of cambios) {
     const hace = ahora - Date.parse(c.ultimo)
     if (c.n > 1 && hace < RECIENTE) avisos.get(c.miembro)?.push(`Cambió su Binance ID hace ${Math.max(1, Math.round(hace / DIA))} ${Math.round(hace / DIA) > 1 ? 'días' : 'día'}: confirma con la persona antes de pagar.`)
   }
-  const mirados = new Set((vigilados.results as { email: string }[]).map((v) => v.email))
+  const mirados = new Set(vigilados.map((v) => v.email))
   for (const [id, email] of correos) if (mirados.has(email)) avisos.get(id)?.push('Su cuenta está vigilada por actividad sospechosa.')
   const porEstilo = new Map((cuentas.results as { publicacion: string; cuentas: number; nuevas: number }[]).map((c) => [c.publicacion, c]))
   for (const [id, p] of partes) {
@@ -172,13 +185,18 @@ async function avisosDe(env: Env, periodo: string, partes: Map<string, { estilos
 
 /** El correo y el Binance ID de unos miembros. */
 async function datosDe(env: Env, ids: string[]): Promise<Map<string, { email: string; binance: string | null }>> {
-  if (!ids.length) return new Map()
-  const { results } = await env.DB.prepare(
-    `SELECT m.id, m.binance, COALESCE((SELECT l.email FROM licencias l WHERE l.clave = m.clave), '') AS email FROM miembros m WHERE m.id IN (${ids.map(() => '?').join(', ')})`
-  )
-    .bind(...ids)
-    .all<{ id: string; binance: string | null; email: string }>()
-  return new Map(results.map((r) => [r.id, { email: r.email, binance: r.binance }]))
+  const mapa = new Map<string, { email: string; binance: string | null }>()
+  if (!ids.length) return mapa
+  // D1 acepta hasta 100 valores por consulta: van de 90 en 90.
+  for (const parte of trozos(ids)) {
+    const { results } = await env.DB.prepare(
+      `SELECT m.id, m.binance, COALESCE((SELECT l.email FROM licencias l WHERE l.clave = m.clave), '') AS email FROM miembros m WHERE m.id IN (${parte.map(() => '?').join(', ')})`
+    )
+      .bind(...parte)
+      .all<{ id: string; binance: string | null; email: string }>()
+    for (const r of results) mapa.set(r.id, { email: r.email, binance: r.binance })
+  }
+  return mapa
 }
 
 const sinNombre = (id: string): Autor => ({ id, nombre: '' })

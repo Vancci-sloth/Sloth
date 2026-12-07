@@ -24,6 +24,13 @@ export function peticionDeConfianza(req: Pick<IncomingMessage, 'headers' | 'meth
     && req.headers['sec-fetch-dest'] === 'iframe'
     && propios.some((p) => (req.headers.referer ?? '').startsWith(`http://${p}/`))
   if (marcoPropio) return true
+  // El visor 3D corre en un iframe con `sandbox="allow-scripts"` (origen `null`), sin poder llamar a la API de Sloth:
+  // solo puede pedir sus propios archivos estáticos (`GET /api/modelos3d/visor/*`), nunca otra ruta ni otro método.
+  const recursoVisor = req.method === 'GET'
+    && /^\/api\/modelos3d\/visor\//.test(req.url ?? '')
+    && (!origen || origen === 'null')
+    && req.headers['sec-fetch-dest'] !== 'document'
+  if (recursoVisor) return true
   const sitio = req.headers['sec-fetch-site']
   if (sitio && sitio !== 'same-origin' && sitio !== 'none') return false
   return propio

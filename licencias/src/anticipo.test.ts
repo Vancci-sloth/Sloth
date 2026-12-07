@@ -31,7 +31,7 @@ function r2(objetos: Record<string, unknown>) {
 }
 
 const ctx = { waitUntil: () => {}, passThroughOnException: () => {} } as never
-const base = { PAYPAL_MODO: 'produccion', MONEDA: 'USD', ORIGEN: 'https://cobro.x' }
+const base = { MP_MODO: 'produccion', MONEDA: 'USD', ORIGEN: 'https://cobro.x' }
 const EQUIPO = '0f8fad5bd9cb469fa16570867728950e'
 const OTRO_EQUIPO = 'ffffffffd9cb469fa16570867728950e'
 const manana = new Date(Date.now() + 864e5).toISOString()

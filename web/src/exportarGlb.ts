@@ -35,6 +35,7 @@ export function exportadorGlb(): ExportadorGlb {
         marco.title = 'Exportando el modelo 3D'
         marco.tabIndex = -1
         marco.setAttribute('aria-hidden', 'true')
+        marco.setAttribute('sandbox', 'allow-scripts')
         // A la vista pero transparente: uno escondido o fuera de la pantalla puede dejar de dibujar, y sin dibujar no sale.
         Object.assign(marco.style, { position: 'fixed', left: '0', top: '0', width: '320px', height: '320px', border: '0', opacity: '0', pointerEvents: 'none', zIndex: '-1' })
         const u = new URL(visor, location.origin)

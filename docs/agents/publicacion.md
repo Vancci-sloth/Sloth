@@ -200,11 +200,7 @@ Desde el 13 de noviembre de 2026 el apoyo es uno solo, de $10 USD (199 MXN), y l
 gustes» (antes, $15 de Fundador y $30 de Donador PRO). A quien había pagado más se le dio lo pagado de más como tiempo
 con `node scripts/bajar-apoyo.mjs 2026-11-14T02:40:00Z` (`licencias/src/bajar-apoyo.ts`), a 35 personas: las de Stripe
 bajaron a $10 con el cobro aplazado; las de Mercado Pago, a 199 MXN y en pausa, y el cron las reanuda ese día
-(`reanudar`). Las 11 de PayPal se cancelaron (`--cancelar-paypal`), con su folio y sus días: con la cuenta en revisión,
-PayPal no deja cambiarlas ni pausarlas (`USER_ACCOUNT_RESTRICTED`), y si quieren seguir apoyan otra vez. Desde el
-23 de noviembre, a quien apoyó con una suscripción de PayPal la licencia firmada le dice `cancelarPaypal`
-(`cancelarPaypal()` en `licencias/src/index.ts`): su app le pide en grande que la cancele en su PayPal
-(`web/src/AvisoPaypal.tsx`) y Opciones lo enseña como apoyo hasta su fecha, no como «Cancelado». Si el apoyo
+(`reanudar`). Si el apoyo
 vuelve a bajar, se cambia el precio, se despliega y se corre igual con la fecha del cambio (`--probar` primero).
 
 Los términos piden avisar por correo 30 días antes de cambiarlos a quien apoya o tiene un lugar gratis. El aviso se
@@ -226,13 +222,13 @@ quien cancela y vuelve entra con el precio de ese día. Va en la página, en el 
 cobro, al cancelar (el correo y el aviso de la app) y en la tienda; al escribir anuncios o textos del apoyo, dilo también.
 Cómo va cada una: `monto` es lo que cobra su siguiente mes, `piso` hasta dónde baja y `bajado` con qué mes bajó
 (`d1 execute … "SELECT email, monto, piso, bajado, pagado_hasta FROM licencias WHERE piso IS NOT NULL"`). Si la pasarela
-no deja cambiar el monto (PayPal en revisión), queda en el registro como «Bajar el apoyo del mes» y se reintenta en cada
+no deja cambiar el monto, queda en el registro como «Bajar el apoyo del mes» y se reintenta en cada
 lectura; el aviso de cobro dice siempre lo que de verdad se va a cobrar.
 
 Desde el 28 de noviembre de 2026 (pedido del creador) la página ofrece cada mes, un mes de una vez, **6 meses por $55**
 (plan `semestral`) y **12 meses por $100** (`anual`): `PRECIO_SEMESTRAL` y `PRECIO_ANUAL`, en pesos 1,099 y 1,999
 (`PRECIO_SEMESTRAL_MXN` y `PRECIO_ANUAL_MXN`, para Mercado Pago). Salieron a $60 y $120 y el 30 de noviembre bajaron,
-antes de que nadie los pagara. La tarjeta (Stripe), cripto y PayPal cobran el precio en dólares de `wrangler.jsonc` en
+antes de que nadie los pagara. La tarjeta (Stripe) y cripto cobran el precio en dólares de `wrangler.jsonc` en
 cada pago: no hay precios que cambiar en sus paneles. Cambiarlos es cambiar esas variables y desplegar el cobro; la
 página los lee de `/precio`. Son un solo pago sin cobro automático, no suben con la escalera, no hacen Fundador y el cron avisa
 antes de que se acaben, como el año. «Lo que gustes» (desde $1) ya no se ofrece a nadie: `APOYO_MINIMO` es $10 (199
@@ -249,7 +245,7 @@ dice) y le manda su clave por correo; si ya tenía uno así, se le suman. Con 0 
 
 ### YouTube con la app de Sloth
 
-Quien apoya conecta su canal con la app de Google de Sloth ([ADR 0021](../adr/0021-youtube-con-la-app-de-sloth.md)):
+Quien apoya conecta su canal con la app de Google de Sloth ([ADR 0033](../adr/0033-youtube-con-la-app-de-sloth.md)):
 el proyecto de Google Cloud de Sloth (`sloth-515321`, número 918300411652, creado el 20-nov-2026), con su cliente OAuth
 de tipo «App de escritorio» (`Sloth`, en producción). Su id y su secreto van en el cobro
 (`npm run licencias -- secret put YOUTUBE_CLIENT_ID` y `YOUTUBE_CLIENT_SECRET`, desde Git Bash como arriba). Sin los
@@ -317,11 +313,11 @@ avisa a Bing (de donde busca ChatGPT) con IndexNow: un `POST https://api.indexno
 `sloth.vancci.org`, la llave del archivo `<llave>.txt` de `web/public/sloth/` (su `keyLocation`) y las URL cambiadas.
 
 Con qué se paga lo dice el cobro (`/precio`): hasta que contesta, y si no contesta, la página ofrece solo tarjeta.
-PayPal sale solo si el cobro lo da (sin `sinPaypal`). Si la página enseña algo raro en el pago, mira primero `/precio`.
+Si la página enseña algo raro en el pago, mira primero `/precio`.
 
 ## App del celular: movil/
 
-La app de iOS y Android (ADR 0025) es un proyecto de Expo aparte, con su propio `package.json`: `cd movil && npm install`.
+La app de iOS y Android (ADR 0034) es un proyecto de Expo aparte, con su propio `package.json`: `cd movil && npm install`.
 No entra en `npm run compilar` ni en el instalador de escritorio. Comprobarla:
 
 - `cd movil && npx tsc --noEmit`, y `npm test` en la raíz, que corre `movil/src/*.test.ts` y `movil/src/local/*.test.ts`

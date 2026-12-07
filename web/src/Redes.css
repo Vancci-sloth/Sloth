@@ -105,5 +105,5 @@
 .redes-grupo .item + .item { border-top-color: color-mix(in srgb, var(--amber) 16%, var(--line)); }
 
 /* Los pasos para conectar una red con tus propias credenciales. */
-.guia { margin: 6px 0 8px; padding-left: 20px; }
-.guia li + li { margin-top: 5px; }
+.redes-guia { margin: 6px 0 8px; padding-left: 20px; }
+.redes-guia li + li { margin-top: 5px; }

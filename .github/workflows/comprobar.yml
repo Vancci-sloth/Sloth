@@ -72,6 +72,9 @@ jobs:
           APPLE_ID: ''
           APPLE_APP_SPECIFIC_PASSWORD: ''
           APPLE_TEAM_ID: ''
+      - name: Comprobar Node empaquetado en Mac y Linux
+        if: runner.os != 'Windows'
+        run: ./dist/Sloth/node/bin/node --version
       - name: Instalar y actualizar en Windows sin abrir Sloth
         if: runner.os == 'Windows'
         run: node scripts/comprobar-instalacion.mjs

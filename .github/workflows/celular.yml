@@ -1,4 +1,4 @@
-# La app del celular para Android (movil/, ADR 0025), en Linux: en Windows, las rutas de C++ de React Native pasan de
+# La app del celular para Android (movil/, ADR 0034), en Linux: en Windows, las rutas de C++ de React Native pasan de
 # 260 caracteres y no compila. En una PR que toca movil/ solo comprueba que compile (y que la actualización se firme) y
 # deja el .apk como artefacto. A mano, desde main (`gh workflow run celular.yml -f publicar=…`):
 # - `actualizacion`: manda lo nuevo directo a las apps ya instaladas, sin otro .apk (movil/scripts/publicar-actualizacion.mjs,

@@ -1,6 +1,6 @@
 import { entornoPerfilClaude } from './perfiles-agentes.ts'
-import { existsSync, readFileSync } from 'node:fs'
-import { extname } from 'node:path'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { dirname, extname, join, resolve, sep } from 'node:path'
 import { query, type AgentDefinition, type McpServerStatus, type ModelInfo, type Options, type Query, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { AgentEvent, Model, Tokens } from '../shared/types.ts'
 import { IMAGE_TYPES, Inbox, sinArrancar, stringify, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
@@ -15,7 +15,7 @@ import { conConsejo, otraApi } from './otra-api.ts'
 import { llaveGuardada } from './acceso.ts'
 import { conSobreTi } from './sobre-ti.ts'
 import { proveedorDe } from '../shared/providers.ts'
-import { conSkill, porSuNombre, rutaSkill } from './skills.ts'
+import { carpetaSkill, conSkill, porSuNombre, rutaSkill } from './skills.ts'
 
 /** Las herramientas que lanzan un subagente. */
 const AGENTE = 'Agent|Task'
@@ -120,6 +120,34 @@ export const SOLO_LEER = {
   agents: {}
 } satisfies Partial<Options>
 
+/** Resuelve una ruta a su ruta real (siguiendo symlinks); si aún no existe, resuelve el ancestro más cercano. */
+function rutaRealOParcial(ruta: string): string {
+  const abs = resolve(ruta)
+  const cola: string[] = []
+  let actual = abs
+  while (true) {
+    try {
+      return cola.length ? join(realpathSync(actual), ...cola) : realpathSync(actual)
+    } catch {
+      const padre = dirname(actual)
+      if (padre === actual) return abs
+      cola.unshift(actual.slice(padre.length + (padre.endsWith(sep) ? 0 : 1)))
+      actual = padre
+    }
+  }
+}
+
+/** En modo `soloLeer`, solo se permite leer dentro de las carpetas autorizadas (la de revisión y `video-base`). */
+export function permitidoSoloLeer(ruta: unknown, raices: string[], cwd: string): boolean {
+  if (typeof ruta !== 'string' || !ruta.trim()) return true
+  const norm = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p)
+  const destino = norm(rutaRealOParcial(resolve(cwd, ruta)))
+  return raices.some((raiz) => {
+    const base = norm(rutaRealOParcial(raiz))
+    return destino === base || destino.startsWith(base.endsWith(sep) ? base : base + sep)
+  })
+}
+
 /**
  * El mensaje con su skill: `/<skill>` si Claude la encuentra por su nombre y, si no (la de un estilo de la comunidad, que
  * no se enlaza en ~/.claude/skills: ADR 0030), por su ruta, como con Codex.
@@ -165,23 +193,44 @@ export function startClaude(opts: AgentOptions): AgentRun {
       // Un subagente espera su sitio en la máquina antes de arrancar (`TOPE_AGENTES`). El que lanza otro subagente ya tiene
       // el suyo: si esperara, ninguno soltaría nada.
       hooks: {
-        PreToolUse: [{
-          matcher: `${AGENTE}|${DESPIERTA}`,
-          timeout: ESPERA_AGENTE,
-          hooks: [async (entrada, id, { signal }) => {
-            if (id && !entrada.agent_id) await agentes.pedir(id, signal)
-            return {}
-          }]
-        }, {
-          // Esperar con `sleep` lo que corre de fondo es tiempo parado: se le dice cómo esperar sin perderlo.
-          matcher: 'Bash|PowerShell',
-          hooks: [async (entrada) => {
-            const { command, run_in_background } = (entrada as { tool_input?: { command?: unknown; run_in_background?: unknown } }).tool_input ?? {}
-            const por = frenarEspera(String(command ?? ''), run_in_background === true)
-            if (!por) return {}
-            return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'deny' as const, permissionDecisionReason: por } }
-          }]
-        }],
+        PreToolUse: [
+          ...(opts.soloLeer
+            ? [{
+                // Quien revisa un estilo ajeno no puede leer fuera de la carpeta de revisión y de `video-base`.
+                matcher: 'Read|Grep|Glob',
+                hooks: [async (entrada: unknown) => {
+                  const inp = (entrada as { tool_input?: { file_path?: unknown; path?: unknown } }).tool_input ?? {}
+                  const base = carpetaSkill('video-base')
+                  const raices = base ? [opts.cwd, base] : [opts.cwd]
+                  if (permitidoSoloLeer(inp.file_path ?? inp.path, raices, opts.cwd)) return {}
+                  return {
+                    hookSpecificOutput: {
+                      hookEventName: 'PreToolUse' as const,
+                      permissionDecision: 'deny' as const,
+                      permissionDecisionReason: 'En modo solo lectura solo puedes leer archivos de la carpeta de revisión y de video-base.'
+                    }
+                  }
+                }]
+              }]
+            : []),
+          {
+            matcher: `${AGENTE}|${DESPIERTA}`,
+            timeout: ESPERA_AGENTE,
+            hooks: [async (entrada, id, { signal }) => {
+              if (id && !entrada.agent_id) await agentes.pedir(id, signal)
+              return {}
+            }]
+          }, {
+            // Esperar con `sleep` lo que corre de fondo es tiempo parado: se le dice cómo esperar sin perderlo.
+            matcher: 'Bash|PowerShell',
+            hooks: [async (entrada) => {
+              const { command, run_in_background } = (entrada as { tool_input?: { command?: unknown; run_in_background?: unknown } }).tool_input ?? {}
+              const por = frenarEspera(String(command ?? ''), run_in_background === true)
+              if (!por) return {}
+              return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'deny' as const, permissionDecisionReason: por } }
+            }]
+          }
+        ],
         PostToolUse: [{
           matcher: DESPIERTA,
           hooks: [async (_, id) => {

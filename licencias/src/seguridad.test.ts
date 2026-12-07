@@ -31,7 +31,7 @@ function r2(objetos: Record<string, unknown>) {
 
 const ctx = { waitUntil: () => {}, passThroughOnException: () => {} } as never
 const pedir = (env: unknown, ruta: string, init?: RequestInit) => worker.fetch(new Request(`https://cobro.x${ruta}`, init), env as never, ctx)
-const base = { PAYPAL_MODO: 'prueba', MONEDA: 'USD', ORIGEN: 'https://cobro.x', CORREO_DE: 'Sloth <a@x.com>', CORREO_RESPUESTA: 'soporte@x.com', RESEND_API_KEY: 're_x' }
+const base = { MP_MODO: 'prueba', MONEDA: 'USD', ORIGEN: 'https://cobro.x', CORREO_DE: 'Sloth <a@x.com>', CORREO_RESPUESTA: 'soporte@x.com', RESEND_API_KEY: 're_x' }
 
 test('un apoyo no da su clave al abrir el pago: a la app de antes se le dice que apoye desde la página', async () => {
   const { DB } = d1()
@@ -169,6 +169,10 @@ test('un archivo de la comunidad es de quien lo subió, y lo que nada usa se rec
   assert.equal(esDe(undefined, 'abc'), false)
   const usada = 'aaaaaaaaaaaaaaaaaaaa.png'
   const enTexto = 'bbbbbbbbbbbbbbbbbbbb.mp4'
-  const usadas = new Set([...llavesEn(JSON.stringify([{ tipo: 'imagen', llave: usada }])), ...llavesEn(`mira https://x/comunidad/archivo/${enTexto}`)])
-  assert.deepEqual(sueltos([usada, enTexto, 'cccccccccccccccccccc.webp'], usadas), ['cccccccccccccccccccc.webp'])
+  const evidencia = 'dddddddddddddddddddd.hilo'
+  const usadas = new Set([
+    ...llavesEn(JSON.stringify([{ tipo: 'imagen', llave: usada }, { tipo: 'estilo', prueba: { evidencia } }])),
+    ...llavesEn(`mira https://x/comunidad/archivo/${enTexto}`)
+  ])
+  assert.deepEqual(sueltos([usada, enTexto, evidencia, 'cccccccccccccccccccc.webp'], usadas), ['cccccccccccccccccccc.webp'])
 })

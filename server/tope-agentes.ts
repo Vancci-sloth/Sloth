@@ -1,7 +1,7 @@
 import { freemem, totalmem } from 'node:os'
 
 /**
- * Cuántos subagentes de Claude trabajan a la vez en toda la máquina, sumando los hilos (ADR 0011): uno por cada 2 GB, y uno
+ * Cuántos subagentes de Claude trabajan a la vez en toda la máquina, sumando los hilos (ADR 0032): uno por cada 2 GB, y uno
  * más no empieza con menos de `LIBRE` libres, salvo que no haya ninguno: si no, se esperaría para siempre. Sin esto, cada
  * hilo lanzaba los suyos en un mismo mensaje: 36 a la vez en 16 GB. No le dicen al agente que espere: su herramienta tarda
  * más en arrancar (`startClaude`). Codex ya trae su tope y OpenCode no tiene por dónde frenarlo.
@@ -70,7 +70,7 @@ export function sitiosDeAgente(tope: Pick<typeof maquina, 'pedir' | 'soltar'> = 
     },
     /**
      * Un `SendMessage` despierta a un subagente dormido, que trabaja como uno nuevo (12 de golpe pasaron el tope en la
-     * prueba del ADR 0011), o solo le deja un recado a uno que sigue, y entonces nada arranca ni avisa al acabar.
+     * prueba del ADR 0032), o solo le deja un recado a uno que sigue, y entonces nada arranca ni avisa al acabar.
      */
     siNoArranca(id: string) {
       setTimeout(() => arrancados.has(id) || this.soltar(id), gracia).unref()

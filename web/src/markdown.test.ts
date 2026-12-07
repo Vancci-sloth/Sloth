@@ -34,6 +34,21 @@ test('Markdown: una imagen del disco se pide al servidor del hilo; sin hilo, que
   assert.match(bloquesDeMarkdown('![web](https://x.example/a.png)', pedir)[0], /src="https:\/\/x\.example\/a\.png"/)
 })
 
+test('Markdown: bloquea enlaces javascript: aunque vengan con entidades HTML', () => {
+  for (const mal of [
+    '[x](&#106;avascript:alert(1))',
+    '[x](&#x6a;avascript:alert(1))',
+    '[x](java&#x09;script:alert(1))',
+    '[x](javascript&colon;alert(1))',
+    '[x](&#106avascript:alert(1))',
+    '[x](&amp;#106;avascript:alert(1))',
+    '[x](data:text/html,<script>alert(1)</script>)'
+  ]) {
+    assert.doesNotMatch(markdown(mal), /<a\b/i, mal)
+  }
+  assert.match(markdown('[ok](https://ejemplo.com/?a=1&amp;b=2)'), /<a href=/)
+})
+
 test('en el editor 3D omite el enlace de entrega a la ficha abierta en los mensajes antiguos', () => {
   const ruta = '#/modelos-3d/editar/mario'
   const actual = 'http://localhost:4848/' + ruta

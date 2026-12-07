@@ -21,6 +21,7 @@ programas, con tu usuario.
 
 ## Lo que sí cuida Sloth
 
-- El servidor escucha solo en tu computadora (`localhost`).
+- Por defecto el servidor escucha solo en tu computadora (`localhost`). Si enciendes «Sloth en la web» o «Tu celular» en
+  Opciones, solo entran los dispositivos que tú conectes con su código o su llave.
 - La clave de apoyo llega firmada (Ed25519) por el cobro, y editar el archivo no la alarga.
-- Los datos de tu tarjeta los ve solo PayPal (o Mercado Pago, si tu apoyo empezó ahí).
+- Los datos de tu tarjeta los ve solo Stripe (o Mercado Pago, si pagas en pesos mexicanos; cripto va por NOWPayments).

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { faltaDeRespuesta, REVISION_CARD } from '../shared/revision.ts'
 import type { SessionMeta } from '../shared/types.ts'
-import { SOLO_LEER } from './claude.ts'
+import { permitidoSoloLeer, SOLO_LEER } from './claude.ts'
 import { EstiloMalo } from './estilos.ts'
 import { desenlaceDe, mensaje, respuestaAlAutor, revisionDeEstilos, veredictoDe } from './estilos-revision.ts'
 
@@ -381,6 +381,30 @@ test('quien lee algo ajeno solo tiene con qué leer: ni escribir, ni ejecutar, n
   assert.equal(SOLO_LEER.strictMcpConfig, true)
   assert.deepEqual(SOLO_LEER.settingSources, [])
   assert.deepEqual(SOLO_LEER.agents, {})
+})
+
+test('en modo solo lectura, solo se pueden leer archivos dentro de la carpeta de revisión y de video-base', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sloth-solo-leer-'))
+  try {
+    const rev = join(dir, 'estilos-por-revisar')
+    const base = join(dir, 'video-base')
+    const secreto = join(dir, 'admin.txt')
+    mkdirSync(join(rev, 'pub1'), { recursive: true })
+    mkdirSync(base, { recursive: true })
+    writeFileSync(join(rev, 'pub1', 'SKILL.md'), 'hola')
+    writeFileSync(join(base, 'ESTILO.md'), 'vara')
+    writeFileSync(secreto, 'secreto')
+    const raices = [rev, base]
+    assert.equal(permitidoSoloLeer(join(rev, 'pub1', 'SKILL.md'), raices, rev), true)
+    assert.equal(permitidoSoloLeer('pub1/SKILL.md', raices, rev), true)
+    assert.equal(permitidoSoloLeer(join(base, 'ESTILO.md'), raices, rev), true)
+    assert.equal(permitidoSoloLeer(undefined, raices, rev), true)
+    assert.equal(permitidoSoloLeer(secreto, raices, rev), false)
+    assert.equal(permitidoSoloLeer('../admin.txt', raices, rev), false)
+    assert.equal(permitidoSoloLeer(join(rev, '..', 'admin.txt'), raices, rev), false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('antes de pre-aprobar uno, Sloth lo vuelve a comprobar y junta lo que su revisión dijo de él', async () => {

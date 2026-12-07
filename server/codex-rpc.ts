@@ -1,5 +1,4 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { createInterface } from 'node:readline'
 import { codexConLlave, type CodexLlave } from './acceso.ts'
 import { rutaAgente } from './agentes.ts'
 
@@ -8,6 +7,7 @@ export class CodexRpc {
   private proc: ChildProcessWithoutNullStreams
   private siguiente = 0
   private pendientes = new Map<number, { ok(value: unknown): void; mal(error: Error): void; reloj: ReturnType<typeof setTimeout> }>()
+  private resto = ''
   private terminado = false
   readonly ready: Promise<void>
 
@@ -35,22 +35,9 @@ export class CodexRpc {
     this.proc = spawn(exe, args, { env, windowsHide: true, stdio: 'pipe' })
     // stderr no es el protocolo; se drena sin guardar datos de autenticación ni volcarlos a la interfaz.
     this.proc.stderr.resume()
-    createInterface({ input: this.proc.stdout }).on('line', (line) => {
-      let m: { id?: number | string; method?: string; params?: unknown; result?: unknown; error?: { message: string } }
-      try { m = JSON.parse(line) } catch { return this.finalizar(new Error('Codex envió una respuesta que no se pudo leer.')) }
-      if (m.method && m.id !== undefined) {
-        // Sloth pregunta con mensajes y botones. Una herramienta interactiva desconocida no queda esperando para siempre.
-        this.proc.stdin.write(JSON.stringify({ id: m.id, error: { code: -32601, message: 'Sloth no admite esta petición interactiva. Pregunta al usuario con un mensaje.' } }) + '\n')
-      } else if (m.method) this.onNotification(m.method, m.params)
-      else if (typeof m.id === 'number') {
-        const p = this.pendientes.get(m.id)
-        if (!p) return
-        clearTimeout(p.reloj)
-        this.pendientes.delete(m.id)
-        if (m.error) p.mal(new Error(m.error.message))
-        else p.ok(m.result)
-      }
-    })
+    // Las líneas se parten solo en `\n`: `readline` también parte en U+2028 y U+2029, que llegan dentro del texto del modelo.
+    this.proc.stdout.setEncoding('utf8')
+    this.proc.stdout.on('data', (trozo: string) => this.leer(trozo))
     this.proc.on('error', (e) => this.finalizar(e))
     this.proc.on('exit', (code) => this.finalizar(new Error(`El proceso de Codex se cerró (código ${code}).`), false))
     this.proc.stdin.on('error', (e) => this.finalizar(e))
@@ -58,6 +45,34 @@ export class CodexRpc {
       .then(() => { this.proc.stdin.write(JSON.stringify({ method: 'initialized' }) + '\n') })
     // Puede fallar antes de que el llamador llegue a esperar la inicialización.
     void this.ready.catch(() => {})
+  }
+
+  private leer(trozo: string) {
+    this.resto += trozo
+    let i
+    while ((i = this.resto.indexOf('\n')) >= 0) {
+      const line = this.resto.slice(0, i).replace(/\r$/, '')
+      this.resto = this.resto.slice(i + 1)
+      if (!line.trim()) continue
+      let m: { id?: number | string; method?: string; params?: unknown; result?: unknown; error?: { message: string } }
+      try {
+        m = JSON.parse(line)
+      } catch {
+        return this.finalizar(new Error('Codex envió una respuesta que no se pudo leer.'))
+      }
+      if (m.method && m.id !== undefined) {
+        // Sloth pregunta con mensajes y botones. Una herramienta interactiva desconocida no queda esperando para siempre.
+        this.proc.stdin.write(JSON.stringify({ id: m.id, error: { code: -32601, message: 'Sloth no admite esta petición interactiva. Pregunta al usuario con un mensaje.' } }) + '\n')
+      } else if (m.method) this.onNotification(m.method, m.params)
+      else if (typeof m.id === 'number') {
+        const p = this.pendientes.get(m.id)
+        if (!p) continue
+        clearTimeout(p.reloj)
+        this.pendientes.delete(m.id)
+        if (m.error) p.mal(new Error(m.error.message))
+        else p.ok(m.result)
+      }
+    }
   }
 
   request<T = unknown>(method: string, params: unknown = {}): Promise<T> {

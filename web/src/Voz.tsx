@@ -5,6 +5,7 @@ import { api } from './api'
 import { Picker } from './Composer'
 import { ElegirVoz, itemsDeVoz, type Musica } from './ElegirVoz'
 import { Logo } from './Logos'
+import { useSondeo } from './recordado'
 import { claveEscrita } from './Respaldo'
 
 /**
@@ -64,15 +65,7 @@ const ABRIR_VC = ' voices-cloning'
 
 /** El estado de la voz. Mientras esperas en Edge (o Chrome), se vuelve a preguntar cada 2 s. */
 export function useVoz() {
-  const [estado, setEstado] = useState<EstadoVoz>()
-  const [error, setError] = useState<string>()
-  const recibir = (p: Promise<EstadoVoz>) => p.then((e) => (setEstado(e), setError(undefined)), (e: Error) => setError(e.message))
-  useEffect(() => void recibir(api('/api/voz')), [])
-  useEffect(() => {
-    if (!estado?.conectando) return
-    const t = setInterval(() => void recibir(api('/api/voz')), 2000)
-    return () => clearInterval(t)
-  }, [estado?.conectando])
+  const { estado, error, recibir, poner: setEstado, setError } = useSondeo<EstadoVoz>('/api/voz', (e) => (e?.conectando ? 2000 : 0))
   /** Lo de Fish Audio y ElevenLabs: devuelve la promesa y falla si falla, para que su fila diga por qué. */
   const aProveedor = (p: Promise<EstadoVoz>) => p.then((e) => void setEstado(e))
   const [errorVc, setErrorVc] = useState('')

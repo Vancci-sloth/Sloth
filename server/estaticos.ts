@@ -27,7 +27,12 @@ const TIPOS: Record<string, string> = {
  */
 export function estaticos(raiz: string) {
   return (req: IncomingMessage, res: ServerResponse) => {
-    const ruta = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname)
+    let ruta: string
+    try {
+      ruta = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname)
+    } catch {
+      return void res.writeHead(400).end()
+    }
     let archivo = normalize(join(raiz, ruta))
     if (!archivo.startsWith(raiz + sep) || !existsSync(archivo) || !statSync(archivo).isFile()) archivo = join(raiz, 'index.html')
     const cabeza = {

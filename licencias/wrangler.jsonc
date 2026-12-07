@@ -1,8 +1,6 @@
 // El cobro de Sloth (ver src/index.ts), en la cuenta de Cloudflare de Sloth, como la nube. Se
 // despliega con `npm run licencias -- deploy` desde la raíz. Los secretos van con `npm run licencias -- secret put X`:
-// PAYPAL_CLIENT_ID y PAYPAL_SECRET (las de la app de PayPal del modo `PAYPAL_MODO`, en developer.paypal.com), PAYPAL_WEBHOOK_ID
-// (el id del webhook de esa app, a ORIGEN/webhook/paypal, con todos los eventos; `npm run paypal` pone los tres), y de las suscripciones de Mercado Pago
-// de antes: MP_ACCESS_TOKEN (producción de «Sloth pruebas», la app de la vendedora de prueba), MP_ACCESS_TOKEN_PRODUCCION
+// MP_ACCESS_TOKEN (producción de «Sloth pruebas», la app de la vendedora de prueba), MP_ACCESS_TOKEN_PRODUCCION
 // (producción de la aplicación «Sloth» real), MP_WEBHOOK_SECRET (la clave secreta de los webhooks de la real),
 // NOWPAYMENTS_API_KEY y NOWPAYMENTS_IPN_SECRET (la llave de la API y la clave de los avisos IPN, en Settings del panel de
 // NOWPayments, del modo `NOWPAYMENTS_MODO`; sin ellas no se ofrece pagar con cripto), STRIPE_SECRET_KEY y
@@ -36,12 +34,7 @@
   "d1_databases": [{ "binding": "DB", "database_name": "sloth-licencias", "database_id": "0de2b337-32cc-474e-bcb4-14cac3181a5e" }],
   "r2_buckets": [{ "binding": "DESCARGAS", "bucket_name": "sloth-descargas" }],
   "vars": {
-    // `prueba` cobra en el sandbox de PayPal; `produccion`, de verdad. Al cambiarlo, cambian también sus tres secretos. Al
-    // pasar a `produccion`, borra las suscripciones de prueba (no existen en la cuenta real) sin tocar los lugares gratis
-    // ni las cuentas, que son de personas de verdad:
-    // DELETE FROM licencias WHERE plan IN ('mensual', 'anual') AND modo = 'prueba'; DELETE FROM equipos WHERE clave NOT IN (SELECT clave FROM licencias);
-    "PAYPAL_MODO": "produccion",
-    // Con cuál de los dos tokens se leen y cancelan las suscripciones de Mercado Pago de antes.
+    // Con cuál de los dos tokens se leen y cancelan las suscripciones de Mercado Pago.
     "MP_MODO": "produccion",
     // `prueba` cobra en el sandbox de NOWPayments (account-sandbox.nowpayments.io, con sus propias llaves); `produccion`, de verdad.
     "NOWPAYMENTS_MODO": "produccion",
@@ -57,7 +50,7 @@
     "PRECIO_MENSUAL": 10,
     // Los 12 y los 6 meses, pagados de una vez (sin cobro automático), desde el 28 de noviembre de 2026. Desde el 30 de
     // noviembre, con descuento (pedido del creador): $100 y $55, en vez de $120 y $60 ($10 cada mes). Cobran esto la
-    // tarjeta (Stripe), cripto (NOWPayments) y PayPal; Mercado Pago, los de MXN de abajo.
+    // tarjeta (Stripe) y cripto (NOWPayments); Mercado Pago, los de MXN de abajo.
     "PRECIO_ANUAL": 100,
     "PRECIO_SEMESTRAL": 55,
     // La escalera (src/escalera.ts), desde el 18 de noviembre de 2026: por cada PRECIO_CADA personas que apoyan hoy, el
@@ -83,9 +76,6 @@
     // Con cripto, el monto elegido va desde aquí: NOWPayments no acepta menos de unos $11 en USDT por TRON, la red más
     // usada en Binance (BTC pide unos $21). El sugerido y el anual no cambian.
     "APOYO_MINIMO_CRIPTO": 12,
-    // "1": no se abren apoyos nuevos con PayPal y la página no lo ofrece (desde el 5 de noviembre de 2026, mientras PayPal
-    // revisa la cuenta). Las suscripciones de antes siguen. Para volver a ofrecerlo, quítalo y despliega.
-    "SIN_PAYPAL": "1",
     "MONEDA": "USD",
     // Los correos salen de un dominio verificado en Resend (con su RESEND_API_KEY como secreto) y se responden en soporte@vancci.org.
     // Los créditos de voz de Voices Cloning con que se da de alta a cada quien la primera vez que abre sus voces. En 0, solo

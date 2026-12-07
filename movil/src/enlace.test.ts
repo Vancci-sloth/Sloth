@@ -23,5 +23,7 @@ test('una dirección escrita a mano lleva el puerto del celular si no dice otro'
 test('los videos y el WebSocket llevan la llave en la dirección', () => {
   assert.equal(conLlave('http://h:1', 'k y', '/api/x?ruta=a'), 'http://h:1/api/x?ruta=a&llave=k%20y')
   assert.equal(conLlave('http://h:1', 'k', '/api/previas/a.jpg'), 'http://h:1/api/previas/a.jpg?llave=k')
+  assert.equal(conLlave('http://h:1', 'k', 'http://h:1/api/x'), 'http://h:1/api/x?llave=k')
+  assert.equal(conLlave('http://h:1', 'k', 'https://otro.ejemplo/video.mp4'), 'https://otro.ejemplo/video.mp4')
   assert.equal(wsDe('http://h:1', 'k'), 'ws://h:1/ws?llave=k')
 })

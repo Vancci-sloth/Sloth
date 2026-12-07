@@ -26,7 +26,7 @@ import { redactar as redactarConAgente } from './redactar.ts'
  *
  * Aquí se queda lo que es de esta computadora:
  * - `GET /api/comunidad/credencial`: con qué entra esta computadora (su clave o la llave del creador). La guarda la app del
- *   celular, que entra por su puerta (`server/celular.ts`), para ver la comunidad cuando va sin computadora (ADR 0025).
+ *   celular, que entra por su puerta (`server/celular.ts`), para ver la comunidad cuando va sin computadora (ADR 0034).
  * - `POST /api/comunidad/archivo?tipo=<mime>`, con la imagen de cuerpo: la sube. También el `.glb` de un modelo 3D que se
  *   va a compartir (`model/gltf-binary`, `web/src/exportarGlb.ts`).
  * - `POST /api/comunidad/video` `{ruta, entero?}`: uno de «Mis videos», con su primer cuadro de portada. Sube solo sus

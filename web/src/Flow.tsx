@@ -5,7 +5,7 @@ import { api, leerCuenta } from './api'
 import { Picker } from './Composer'
 import { Confirm } from './Confirm'
 import { Logo } from './Logos'
-import { useRecordado } from './recordado'
+import { useRecordado, useSondeo } from './recordado'
 import type { UsoVoz } from './Voz'
 
 /**
@@ -40,17 +40,7 @@ function AvisoDerechos({ onHecho, onCerrar }: { onHecho(e: EstadoFlow): void; on
 
 /** El estado de Flow que comparten el compositor y Opciones. Mientras entras con otra cuenta o genera, se va leyendo. */
 export function useFlow() {
-  const [estado, setEstado] = useState<EstadoFlow>()
-  const [error, setError] = useState<string>()
-  const recibir = (p: Promise<EstadoFlow>) => p.then((n) => (setEstado(n), setError(undefined)), (x: Error) => setError(x.message))
-  useEffect(() => void recibir(api('/api/flow')), [])
-  const cada = estado?.agregando ? 2000 : estado?.leyendo ? 3000 : estado?.enFila ? 5000 : 0
-  useEffect(() => {
-    if (!cada) return
-    const t = setInterval(() => { if (!document.hidden) void recibir(api('/api/flow')) }, cada)
-    return () => clearInterval(t)
-  }, [cada])
-  return { estado, error, recibir, poner: setEstado }
+  return useSondeo<EstadoFlow>('/api/flow', (e) => (e?.agregando ? 2000 : e?.leyendo ? 3000 : e?.enFila ? 5000 : 0))
 }
 
 export type UsoFlow = ReturnType<typeof useFlow>

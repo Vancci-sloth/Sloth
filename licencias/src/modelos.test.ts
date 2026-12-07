@@ -50,7 +50,7 @@ function cobro() {
     delete: async (ks: string[]) => ks.forEach((k) => archivos.delete(k)),
     list: async () => ({ objects: [...archivos].map(([key, a]) => ({ key, size: a.datos.length })), truncated: false })
   }
-  const env = { PAYPAL_MODO: 'produccion', MONEDA: 'USD', ORIGEN: 'https://cobro.x', ADMIN: 'admin', DB, DESCARGAS }
+  const env = { MP_MODO: 'produccion', MONEDA: 'USD', ORIGEN: 'https://cobro.x', ADMIN: 'admin', DB, DESCARGAS }
   const miembro = (id: string) => {
     const clave = `SLOTH-${id[0].toUpperCase().repeat(4)}-AAAA-AAAA-AAAA`
     db.prepare("INSERT INTO licencias (id, clave, email, plan, monto, fundador, estado, creada, modo) VALUES (?, ?, ?, 'cuenta', 0, 0, 'gratis', '2026-11-01', 'produccion')").run(clave, clave, `${id}@x.com`)

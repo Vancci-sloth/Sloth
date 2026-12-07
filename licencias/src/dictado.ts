@@ -23,7 +23,9 @@
  */
 import type { PanelDictado } from '../../shared/types.ts'
 import { type Env, Rechazo, apoya, json } from './index.ts'
-import { idDe, quien } from './voz.ts'
+import { type Llave, llavesDe as leerLlaves, quien } from './voz.ts'
+
+export type { Llave }
 
 const PROYECTOS = 'https://api.deepgram.com/v1/projects'
 const VIVO = 'https://api.deepgram.com/v1/listen?model=nova-3&language=multi&language_hint=es&smart_format=true&interim_results=true&endpointing=300'
@@ -44,28 +46,8 @@ export const dia = (ahora: number) => new Date(ahora).toISOString().slice(0, 10)
 /** El tope de cada quien al día, en segundos. */
 export const topeDe = (env: Pick<Env, 'DICTADO_MINUTOS'>) => (Number(env.DICTADO_MINUTOS) || 30) * 60
 
-export interface Llave {
-  nombre: string
-  valor: string
-  fin: string
-  id: string
-}
-
 /** Las llaves puestas en el cobro, en orden (`DEEPGRAM_API_KEY` es la 1), sin las vacías ni las repetidas. */
-export async function llavesDe(env: Env): Promise<Llave[]> {
-  const secretos = env as unknown as Record<string, unknown>
-  const orden = (nombre: string) => Number(NOMBRE_LLAVE.exec(nombre)?.[1] ?? 1)
-  const nombres = Object.keys(secretos)
-    .filter((k) => NOMBRE_LLAVE.test(k) && typeof secretos[k] === 'string' && (secretos[k] as string).trim())
-    .sort((a, b) => orden(a) - orden(b))
-  const llaves = await Promise.all(
-    nombres.map(async (nombre) => {
-      const valor = (secretos[nombre] as string).trim()
-      return { nombre, valor, fin: valor.slice(-4), id: await idDe(valor) }
-    })
-  )
-  return llaves.filter((l, i) => llaves.findIndex((o) => o.id === l.id) === i)
-}
+export const llavesDe = (env: Env): Promise<Llave[]> => leerLlaves(env, NOMBRE_LLAVE)
 
 /** En qué orden se prueban: las buenas en su orden y, al final, las agotadas, de la que se agotó hace más a la más reciente. */
 export function enOrden(llaves: Llave[], agotadas: Map<string, number>): Llave[] {
@@ -294,17 +276,30 @@ export async function dictado(req: Request, env: Env, ctx: ExecutionContext, url
   if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') throw new Rechazo(426, 'El dictado va por WebSocket.')
   const no = impedimento(uso, tope, q.creador, ahora)
   if (no) throw new Rechazo(429, no)
-  const remoto = await abrirDeepgram(env, llaves, agotadas)
-  await env.DB.prepare('INSERT INTO dictado_uso (externo, dia, segundos, abierto) VALUES (?, ?, 0, ?) ON CONFLICT (externo, dia) DO UPDATE SET abierto = excluded.abierto')
-    .bind(q.externo, hoy, ahora)
+  // Reserva el turno atómicamente antes de abrir Deepgram para que dos sockets simultáneos no pasen a la vez.
+  const reserva = await env.DB.prepare(
+    'INSERT INTO dictado_uso (externo, dia, segundos, abierto) VALUES (?, ?, 0, ?) ON CONFLICT (externo, dia) DO UPDATE SET abierto = excluded.abierto WHERE (dictado_uso.abierto = 0 OR dictado_uso.abierto <= ?) AND (? = 1 OR dictado_uso.segundos < ?)'
+  )
+    .bind(q.externo, hoy, ahora, ahora - ABIERTO_MS, q.creador ? 1 : 0, tope)
     .run()
+  if (!reserva.meta.changes) {
+    const actual = (await env.DB.prepare('SELECT segundos, abierto FROM dictado_uso WHERE externo = ? AND dia = ?').bind(q.externo, hoy).first<Uso>()) ?? uso
+    throw new Rechazo(429, impedimento(actual, tope, q.creador, ahora) ?? 'Ya tienes un dictado en curso.')
+  }
+  let remoto: WebSocket
+  try {
+    remoto = await abrirDeepgram(env, llaves, agotadas)
+  } catch (e) {
+    await env.DB.prepare('UPDATE dictado_uso SET abierto = 0 WHERE externo = ? AND dia = ? AND abierto = ?').bind(q.externo, hoy, ahora).run().catch(() => {})
+    throw e
+  }
   const [cliente, servidor] = Object.values(new WebSocketPair())
   remoto.accept()
   servidor.accept()
   puente(servidor, remoto, (segundos) =>
     ctx.waitUntil(
-      env.DB.prepare('UPDATE dictado_uso SET segundos = segundos + ?, abierto = 0 WHERE externo = ? AND dia = ?')
-        .bind(segundos, q.externo, hoy)
+      env.DB.prepare('UPDATE dictado_uso SET segundos = segundos + ?, abierto = CASE WHEN abierto = ? THEN 0 ELSE abierto END WHERE externo = ? AND dia = ?')
+        .bind(segundos, ahora, q.externo, hoy)
         .run()
         .catch((e) => console.error('Dictado: no se anotó el uso', e instanceof Error ? e.message : e))
     )

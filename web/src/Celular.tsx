@@ -8,7 +8,7 @@ import { Icono } from './Iconos'
 const TIPO = { casa: 'Tu red de casa', tailscale: 'Tailscale, también fuera de casa', otra: 'Otra red' } as const
 
 /**
- * Opciones → Tu celular (`server/celular.ts`, ADR 0025): deja entrar a la app de Sloth del celular. Encendido, enseña el
+ * Opciones → Tu celular (`server/celular.ts`, ADR 0034): deja entrar a la app de Sloth del celular. Encendido, enseña el
  * QR que la conecta (sus direcciones y la llave) y deja cambiar la llave, que desconecta a los que tenían la de antes.
  */
 export function TuCelular() {

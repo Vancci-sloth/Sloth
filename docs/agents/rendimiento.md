@@ -150,7 +150,7 @@ carrusel que solo prepara la previa que se mira se quedaron fuera.
 - Frenar páginas con solo animación o video: Chromium ya las detiene al esconderlas.
 - Una fila de memoria para los renders (rama `t3/7d02d58e`): evita caídas con varios videos a la vez, pero 2 de 30 s tardan
   un 48 % más y su reserva con `os.freemem()` puede rechazar el render: en Mac esa cifra no cuenta la caché y se queda baja.
-  Si se retoma, al vencer debe dejar pasar, como `turnoNavegador` (ADR 0011), no fallar.
+  Si se retoma, al vencer debe dejar pasar, como `turnoNavegador` (ADR 0032), no fallar.
 - Limitar lo que devuelve el navegador al agente: la mediana es de 0,5 a 1,4 KB.
 
 ## Sin explicar

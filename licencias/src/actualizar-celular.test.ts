@@ -20,7 +20,7 @@ function cobro() {
       objetos.set(k, { datos: typeof v === 'string' ? v : await new Response(v).text(), tipo: opciones?.httpMetadata?.contentType })
     }
   }
-  const env = { PAYPAL_MODO: 'produccion', MONEDA: 'USD', ORIGEN: 'https://cobro.x', PUBLICAR: 'llave-de-publicar', DESCARGAS }
+  const env = { MP_MODO: 'produccion', MONEDA: 'USD', ORIGEN: 'https://cobro.x', PUBLICAR: 'llave-de-publicar', DESCARGAS }
   const pedir = (ruta: string, init: RequestInit = {}) => worker.fetch(new Request(`https://cobro.x${ruta}`, init), env as never, ctx)
   const publicar = { authorization: 'Bearer llave-de-publicar' }
   const celular = (extra: Record<string, string> = {}) => ({ headers: { 'expo-protocol-version': '1', 'expo-platform': 'android', 'expo-runtime-version': '0.1.1', ...extra } })

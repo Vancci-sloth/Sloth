@@ -23,15 +23,15 @@ function cobro() {
     run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...(args as never[])).changes) } })
   })
   const FIRMA = generateKeyPairSync('ed25519').privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64')
-  const env = { PAYPAL_MODO: 'produccion', MONEDA: 'USD', ORIGEN: 'https://cobro.x', FIRMA, DB: { prepare: (sql: string) => consulta(sql, []) } }
+  const env = { MP_MODO: 'produccion', MONEDA: 'USD', ORIGEN: 'https://cobro.x', FIRMA, DB: { prepare: (sql: string) => consulta(sql, []) } }
   const fila = (clave: string, email: string, plan: string, estado: string, pagadoHasta: string | null) =>
     db.prepare("INSERT INTO licencias (id, clave, email, plan, monto, fundador, estado, pagado_hasta, creada, modo) VALUES (?, ?, ?, ?, 10, 0, ?, ?, '2026-11-01', 'produccion')").run(clave, clave, email, plan, estado, pagadoHasta)
   /** Lo que firma el cobro para esa clave en esta computadora. */
-  const firmado = async (clave: string) => {
-    const r = await worker.fetch(new Request('https://cobro.x/licencia', { method: 'POST', body: JSON.stringify({ clave, equipo: EQUIPO }) }), env as never, ctx)
-    return JSON.parse(((await r.json()) as { datos: string }).datos) as { apoya?: boolean; activa: boolean; cancelarPaypal?: { hasta?: string } }
+  const firmado = async (clave: string, equipo = EQUIPO) => {
+    const r = await worker.fetch(new Request('https://cobro.x/licencia', { method: 'POST', body: JSON.stringify({ clave, equipo }) }), env as never, ctx)
+    return JSON.parse(((await r.json()) as { datos: string }).datos) as { apoya?: boolean; activa: boolean }
   }
-  return { db, fila, firmado }
+  return { db, env, fila, firmado }
 }
 
 test('la licencia firmada dice si el correo apoya hoy, también cuando no: quien deja de pagar lo deja de hacer', async () => {
@@ -59,25 +59,13 @@ test('quien apoyó desde la tienda sigue con la clave de su cuenta gratis: apoya
   assert.equal((await c.firmado('SLOTH-GGGG-GGGG-GGGG-GGGG')).apoya, false)
 })
 
-test('solo a quien tiene una suscripción de PayPal pagada le pide cancelarla allá, con hasta cuándo vale lo que pagó', async () => {
+test('cancelar también respeta el tope de computadoras y no firma para un tercer equipo', async () => {
   const c = cobro()
-  const pp = (clave: string, email: string, estado: string, paypal: string, autorizada: string | null) => {
-    c.fila(clave, email, 'mensual', estado, manana)
-    c.db.prepare('UPDATE licencias SET paypal = ?, autorizada = ? WHERE clave = ?').run(paypal, autorizada, clave)
-  }
-  pp('SLOTH-PPPP-PPPP-PPPP-PPPP', 'paypal@x.com', 'cancelled', 'I-UNO', '2026-10-20')
-  c.fila('SLOTH-QQQQ-QQQQ-QQQQ-QQQQ', 'paypal@x.com', 'cuenta', 'gratis', null)
-  pp('SLOTH-RRRR-RRRR-RRRR-RRRR', 'sinpagar@x.com', 'pending', 'I-DOS', null)
-  pp('SLOTH-SSSS-SSSS-SSSS-SSSS', 'yastripe@x.com', 'cancelled', 'I-TRES', '2026-10-20')
-  c.fila('SLOTH-TTTT-TTTT-TTTT-TTTT', 'yastripe@x.com', 'mensual', 'authorized', manana)
-  c.db.prepare("UPDATE licencias SET stripe = 'sub_x' WHERE clave = 'SLOTH-TTTT-TTTT-TTTT-TTTT'").run()
-  c.fila('SLOTH-UUUU-UUUU-UUUU-UUUU', 'tarjeta@x.com', 'mensual', 'authorized', manana)
-
-  const conPaypal = await c.firmado('SLOTH-PPPP-PPPP-PPPP-PPPP')
-  assert.deepEqual(conPaypal.cancelarPaypal, { hasta: manana })
-  assert.equal(conPaypal.apoya, true, 'lo pagado por PayPal sigue valiendo')
-  assert.deepEqual((await c.firmado('SLOTH-QQQQ-QQQQ-QQQQ-QQQQ')).cancelarPaypal, { hasta: manana }, 'también con la clave de su cuenta gratis')
-  assert.equal((await c.firmado('SLOTH-RRRR-RRRR-RRRR-RRRR')).cancelarPaypal, undefined, 'nunca pagó: no hay nada que cancelar')
-  assert.equal((await c.firmado('SLOTH-SSSS-SSSS-SSSS-SSSS')).cancelarPaypal, undefined, 'ya apoya con tarjeta')
-  assert.equal((await c.firmado('SLOTH-UUUU-UUUU-UUUU-UUUU')).cancelarPaypal, undefined)
+  c.fila('SLOTH-KKKK-KKKK-KKKK-KKKK', 'fundador@x.com', 'gratis', 'gratis', null)
+  const eq2 = '1f8fad5bd9cb469fa16570867728950e'
+  const eq3 = '2f8fad5bd9cb469fa16570867728950e'
+  await c.firmado('SLOTH-KKKK-KKKK-KKKK-KKKK', EQUIPO)
+  await c.firmado('SLOTH-KKKK-KKKK-KKKK-KKKK', eq2)
+  const r = await worker.fetch(new Request('https://cobro.x/cancelar', { method: 'POST', body: JSON.stringify({ clave: 'SLOTH-KKKK-KKKK-KKKK-KKKK', equipo: eq3 }) }), c.env as never, ctx)
+  assert.equal(r.status, 409)
 })

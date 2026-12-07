@@ -7,9 +7,19 @@ import { marked, type Tokens } from 'marked'
  */
 const escapar = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const INOFENSIVAS = /&lt;(\/?)(br|kbd|sub|sup|b|i|em|strong|u|s|mark|details|summary)\s*\/?&gt;/gi
+/** Decodifica entidades HTML en un `href` antes de validar su esquema (`&#106;avascript:`, `&colon;`, etc.). */
+const punto = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '')
+const decodificarEntidades = (t: string) =>
+  t
+    .replace(/&#x([0-9a-f]+);?/gi, (_, h) => punto(parseInt(h, 16)))
+    .replace(/&#(\d+);?/g, (_, d) => punto(parseInt(d, 10)))
+    .replace(/&colon;?/gi, ':')
+    .replace(/&tab;?/gi, '\t')
+    .replace(/&newline;?/gi, '\n')
+    .replace(/&amp;/gi, '&')
 /** Sin esquema (relativa, `#ancla`), una letra de unidad (`C:\…`), web, correo o un archivo (el chat lo abre en su carpeta). */
 const segura = (href: string) => {
-  const limpia = href.replace(/[\u0000-\u0020]/g, '').toLowerCase()
+  const limpia = decodificarEntidades(decodificarEntidades(href)).replace(/[\u0000-\u0020]/g, '').toLowerCase()
   return !/^[a-z][a-z0-9+.-]+:/.test(limpia) || /^(https?|mailto|file):/.test(limpia)
 }
 /** La ruta del disco de una imagen (`C:\…`, `/Users/…` o `file:///…`); si no es del disco, vacía. */

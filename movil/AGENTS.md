@@ -2,7 +2,7 @@
 
 App de Expo (React Native) para iOS y Android con dos modos (`src/modo.ts`): «En este celular», donde el agente
 corre en el teléfono (`src/local/`: Claude por la API con la llave de quien la usa), y «Con mi computadora», que le pide
-el trabajo a su Sloth por la puerta del celular (`server/celular.ts`). El porqué está en `docs/adr/0025-sloth-en-el-celular.md`; compilarla y comprobarla, en
+el trabajo a su Sloth por la puerta del celular (`server/celular.ts`). El porqué está en `docs/adr/0034-sloth-en-el-celular.md`; compilarla y comprobarla, en
 `docs/agents/publicacion.md` («App del celular»).
 
 ## Expo cambia en cada versión

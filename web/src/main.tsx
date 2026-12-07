@@ -3,8 +3,8 @@ import { enLaWeb } from './web'
 import { createRoot } from 'react-dom/client'
 import { VENTA } from '../../shared/venta'
 import { App } from './App'
-import { AvisoPaypal } from './AvisoPaypal'
 import { ConexionWeb } from './ConexionWeb'
+import { ErrorBoundary } from './ErrorBoundary'
 import { Recordatorio } from './Licencia'
 import { TraerSloth } from './Respaldo'
 import { VentanasRemotas } from './VentanasRemotas'
@@ -19,17 +19,15 @@ aplicarTema()
 
 // La app que se vende recuerda, cada tantos inicios, que se puede apoyar a Sloth.
 createRoot(document.getElementById('root')!).render(
-  <>
+  <ErrorBoundary>
     <App />
     <Movimiento />
     {VENTA && <Recordatorio />}
-    {/* A quien apoyó con PayPal, que Sloth ya no cobra: que cancele su suscripción allá. */}
-    {VENTA && <AvisoPaypal />}
     {/* Con la misma clave en otra computadora, ofrece traer lo de allá. */}
     <TraerSloth />
     {/* Desde la web, si se pierde la conexión con la computadora. */}
     {enLaWeb && <ConexionWeb />}
     {/* Desde la web, los inicios de sesión que se abren en la pantalla de la computadora. */}
     {enLaWeb && <VentanasRemotas />}
-  </>
+  </ErrorBoundary>
 )

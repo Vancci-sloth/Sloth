@@ -41,6 +41,15 @@ export const wsDe = (base: string, llave: string) => `${base.replace(/^http/, 'w
 
 /** Una ruta de la API con la llave, para lo que no deja poner cabeceras: un video, una imagen, una descarga. */
 export function conLlave(base: string, llave: string, ruta: string): string {
-  const url = /^https?:\/\//.test(ruta) ? ruta : `${base}${ruta.startsWith('/') ? '' : '/'}${ruta}`
+  if (/^https?:\/\//i.test(ruta)) {
+    try {
+      // Nunca mandar la llave de tu computadora a otro origen distinto de `base`.
+      if (new URL(ruta).origin !== new URL(base).origin) return ruta
+    } catch {
+      return ruta
+    }
+    return `${ruta}${ruta.includes('?') ? '&' : '?'}llave=${encodeURIComponent(llave)}`
+  }
+  const url = `${base}${ruta.startsWith('/') ? '' : '/'}${ruta}`
   return `${url}${url.includes('?') ? '&' : '?'}llave=${encodeURIComponent(llave)}`
 }

@@ -172,6 +172,14 @@ export function modelos3d(
         res.writeHead(404).end()
         return true
       }
+      // El visor corre en sandbox (origen `null`): CORS permite cargar sus módulos/assets y la CSP lo confina a `/api/modelos3d/visor/`.
+      const proto = req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'
+      const raizVisor = req.headers.host ? `${proto}://${req.headers.host}/api/modelos3d/visor/` : "'self'"
+      res.setHeader('access-control-allow-origin', '*')
+      res.setHeader(
+        'content-security-policy',
+        `sandbox allow-scripts; default-src 'none'; script-src ${raizVisor} 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src ${raizVisor} 'unsafe-inline'; img-src ${raizVisor} data: blob:; connect-src ${raizVisor} data: blob:; worker-src ${raizVisor} blob:`
+      )
       return servir(req, res, archivo, 'no-cache')
     }
     if (pedido.pathname !== '/api/modelos3d') return false

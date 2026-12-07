@@ -49,13 +49,15 @@ const puertoLibre = () =>
 const navegador = () => chromiumDelSistema(process.platform === 'darwin')
 export const nombreNavegador = () => nombreDe(navegador() ?? (process.platform === 'win32' ? 'msedge' : undefined))
 
-/** El Edge de un perfil: lo abre, lo usa con Playwright y lo cierra. `inicio`, donde abre su ventana. También el de Meta Muse. */
-export function edgeDe(perfil: string, inicio = URL_FLOW) {
+/** El Edge de un perfil: lo abre, lo usa con Playwright y lo cierra. `inicio`, donde abre su ventana. También el de Voz y Meta Muse. */
+export function edgeDe(perfil: string | (() => string), inicio = URL_FLOW, puertoFijo?: number) {
+  const dirPerfil = typeof perfil === 'function' ? perfil : () => perfil
   // Edge solo escribe `DevToolsActivePort` con el puerto `0`: el elegido se guarda aquí, para hallar su Edge tras reiniciar.
-  const archivoPuerto = join(perfil, 'puerto-sloth')
+  const archivoPuerto = () => join(dirPerfil(), 'puerto-sloth')
   const puerto = () => {
+    if (puertoFijo) return puertoFijo
     try {
-      return Number(readFileSync(archivoPuerto, 'utf8').split('\n')[0]) || 0
+      return Number(readFileSync(archivoPuerto(), 'utf8').split('\n')[0]) || 0
     } catch {
       return 0
     }
@@ -99,13 +101,14 @@ export function edgeDe(perfil: string, inicio = URL_FLOW) {
     }
     const exe = navegador()
     if (!exe) throw new Error(SIN_CHROMIUM)
-    mkdirSync(perfil, { recursive: true })
+    const rutaPerfil = dirPerfil()
+    mkdirSync(rutaPerfil, { recursive: true })
     const extra = ventana ? [url] : [...SIN_VENTANA, 'about:blank']
     // Un puerto libre ya elegido, nunca `0`: con `0`, Edge dice a las páginas que lo maneja un programa
     // (`navigator.webdriver`) y Google no deja entrar («Es posible que el navegador no sea seguro»).
-    const nuevo = await puertoLibre()
-    writeFileSync(archivoPuerto, String(nuevo))
-    lanzarChromium(exe, [`--remote-debugging-port=${nuevo}`, `--user-data-dir=${perfil}`, '--no-first-run', '--no-default-browser-check', ...extra], ventana)
+    const nuevo = puertoFijo ?? (await puertoLibre())
+    if (!puertoFijo) writeFileSync(archivoPuerto(), String(nuevo))
+    lanzarChromium(exe, [`--remote-debugging-port=${nuevo}`, `--user-data-dir=${rutaPerfil}`, '--no-first-run', '--no-default-browser-check', ...extra], ventana)
     for (let i = 0; i < 40 && !(await responde()); i++) await espera(500)
     if (!(await responde())) throw new Error(`${nombreNavegador()} no abrió.`)
   }
@@ -127,7 +130,10 @@ export function edgeDe(perfil: string, inicio = URL_FLOW) {
   return {
     lanzar,
     cerrar,
+    responde,
     paginas,
+    alNavegador,
+    conectar: () => conectarCDP(direccion()),
     tiene,
     /**
      * Si ya tiene la sesión de Google y la de Flow. La de Flow (`OSID` en su dominio) la pone Google un momento después de

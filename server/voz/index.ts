@@ -6,13 +6,13 @@ import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { McpStdioServerConfig } from '@anthropic-ai/claude-agent-sdk'
 import type { Browser, Page, Response as Respuesta } from 'playwright-core'
-import { WebSocket } from 'ws'
 import { conectarCDP } from '../playwright.ts'
 import { type EstadoVoz, type ProveedorVoz, NAVEGADOR_VOZ, type TrabajoVoz, type VozApi, type VozStudio } from '../../shared/types.ts'
 import { VENTA } from '../../shared/venta.ts'
 import { INTENTOS_STUDIO, juntarVoces, motivoDeStudio, MOTORES, motorDe, repetirStudio, segundosWav, textoParaVoz, vocesDeLista, vocesDelPanel, vozNegada } from '../../shared/voz.ts'
-import { chromiumDelSistema, lanzarChromium, nombreDe, paginaNueva, SIN_CHROMIUM, SIN_VENTANA } from '../chromium.ts'
+import { paginaNueva } from '../chromium.ts'
 import { guardar } from '../disco.ts'
+import { edgeDe, nombreNavegador as nombreEdge } from '../flow/cuentas.ts'
 import { bytes, cuerpo } from '../http.ts'
 import { integrado } from '../navegador-agente.ts'
 import { vozPorApi } from './apis.ts'
@@ -61,13 +61,6 @@ const ENTRAR = `https://accounts.google.com/ServiceLogin?continue=${encodeURICom
 const VERIFICAR = 'https://aistudio.google.com/verify-account'
 /** El del script con que El Diff generaba antes la voz: si dejó abierto su Edge, con el mismo perfil, se usa ese. */
 const PUERTO = 9336
-/**
- * Donde se entra con Google, el primero que haya: en Windows Edge, que viene con el sistema; en Mac Chrome, que es el que
- * suele haber (allí la comunidad no podía entrar en Edge). Safari no sirve (`server/chromium.ts`).
- */
-const navegadorDeGoogle = () => chromiumDelSistema(process.platform === 'darwin')
-/** Su nombre, para decirte dónde entrar. */
-const nombreEdge = () => nombreDe(navegadorDeGoogle() ?? (process.platform === 'win32' ? 'msedge' : undefined))
 /** Lo más que espera una petición a que acabe su voz: el MCP repite, y Codex corta una herramienta a los 60 s. */
 const ESPERA_MAXIMA = 50_000
 /** Lo más largo que se prueba una voz en el menú, en letras: una frase, no un guion. */
@@ -137,69 +130,17 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     return r
   }
 
-  // ── Edge, con el perfil donde se entra ──────────────────────────────────────────────────────────────────────────
-
-  const responde = () => fetch(`http://127.0.0.1:${PUERTO}/json/version`).then((r) => r.ok, () => false)
+  // ── Edge, con el perfil donde se entra (`edgeDe` de `server/flow/cuentas.ts`) ─────────────────────────────────
+  const edge = edgeDe(perfil, ENTRAR, PUERTO)
+  const { responde, alNavegador, lanzar: lanzarEdge, cerrar: cerrarEdge } = edge
   /** ¿Le queda alguna ventana? En Mac, cerrar la ventana no cierra el navegador. */
-  const conVentana = () =>
-    fetch(`http://127.0.0.1:${PUERTO}/json/list`)
-      .then((r) => r.json() as Promise<{ type: string }[]>)
-      .then((l) => l.some((t) => t.type === 'page'), () => false)
-  /**
-   * ¿Ya volvió a AI Studio, y no a su bienvenida? Google pone la sesión antes de llegar ahí, y lo que falta lo pone al
-   * llegar.
-   */
-  const enAIStudio = () =>
-    fetch(`http://127.0.0.1:${PUERTO}/json/list`)
-      .then((r) => r.json() as Promise<{ type: string; url: string }[]>)
-      .then((l) => l.some((t) => t.type === 'page' && t.url.startsWith('https://aistudio.google.com/') && !BIENVENIDA.test(t.url)), () => false)
-
-  /**
-   * Abre Edge con el perfil, si no lo estaba. `ventana`, con `url`, para entrar: ahí no se engancha Playwright (que toca
-   * cada pestaña y Google lo nota), y es un Edge como cualquiera. Si no, sin ventana ni sonido.
-   */
-  async function lanzarEdge(ventana: boolean, url = ENTRAR) {
-    if (await responde()) {
-      if (!ventana) return
-      // Para entrar hace falta la ventana: se cierra el de sin ventana (la sesión vive en el perfil).
-      await cerrarEdge()
-    }
-    const edge = navegadorDeGoogle()
-    if (!edge) throw new Error(SIN_CHROMIUM)
-    mkdirSync(perfil(), { recursive: true })
-    const extra = ventana ? [url] : [...SIN_VENTANA, 'about:blank']
-    lanzarChromium(edge, [`--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil()}`, '--no-first-run', '--no-default-browser-check', ...extra], ventana)
-    for (let i = 0; i < 40 && !(await responde()); i++) await espera(500)
-  }
-
+  const conVentana = () => edge.paginas().then((l) => l.length > 0)
+  /** ¿Ya volvió a AI Studio, y no a su bienvenida? Google pone la sesión antes de llegar ahí, y lo que falta al llegar. */
+  const enAIStudio = () => edge.paginas().then((l) => l.some((t) => t.url.startsWith('https://aistudio.google.com/') && !BIENVENIDA.test(t.url)))
   /** El Edge sin ventana, con Playwright, para trabajar en él. */
   async function abrirEdge(): Promise<Browser> {
     await lanzarEdge(false)
-    return conectarCDP(`http://127.0.0.1:${PUERTO}`)
-  }
-
-  async function cerrarEdge() {
-    await alNavegador('Browser.close').catch(() => {})
-    for (let i = 0; i < 20 && (await responde()); i++) await espera(250)
-  }
-
-  /** Un comando a Edge por CDP, sin Playwright ni tocar sus pestañas. */
-  async function alNavegador<T>(metodo: string): Promise<T> {
-    const { webSocketDebuggerUrl } = (await (await fetch(`http://127.0.0.1:${PUERTO}/json/version`)).json()) as { webSocketDebuggerUrl: string }
-    const ws = new WebSocket(webSocketDebuggerUrl)
-    try {
-      return await new Promise<T>((ok, mal) => {
-        ws.once('open', () => ws.send(JSON.stringify({ id: 1, method: metodo })))
-        ws.on('message', (d) => {
-          const m = JSON.parse(String(d)) as { id?: number; result?: T; error?: { message: string } }
-          if (m.id === 1) m.error ? mal(new Error(m.error.message)) : ok(m.result as T)
-        })
-        ws.once('error', mal)
-        ws.once('close', () => mal(new Error('Edge se cerró.')))
-      })
-    } finally {
-      ws.close()
-    }
+    return edge.conectar()
   }
 
   /** Las cookies de Google del Edge, y si tienen la sesión. */

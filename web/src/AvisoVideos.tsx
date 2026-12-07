@@ -4,7 +4,7 @@ import { alPreguntar } from './api'
 import { Confirm } from './Confirm'
 
 /**
- * Antes de arrancar más videos de los que van sin aviso, el servidor pide confirmar y aquí se pregunta (ADR 0011). Cualquier
+ * Antes de arrancar más videos de los que van sin aviso, el servidor pide confirmar y aquí se pregunta (ADR 0032). Cualquier
  * cosa que arranque uno pasa por `api`: un hilo nuevo, un lote, la voz que le llega a un video quieto o «Empezar ya». Un
  * hilo nuevo también se puede poner en la cola: arranca solo cuando acabe uno de los que trabajan.
  */

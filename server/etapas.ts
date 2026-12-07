@@ -163,6 +163,8 @@ interface Forma {
 }
 const formas = new Map<string, Forma>()
 
+const MAX_MOOV = 32 * 1024 * 1024
+
 export function leerForma(file: string): Forma {
   let fd: number
   try {
@@ -178,11 +180,16 @@ export function leerForma(file: string): Forma {
       readSync(fd, cab, 0, 16, pos)
       let largo = cab.readUInt32BE(0)
       let salto = 8
-      if (largo === 1) (largo = Number(cab.readBigUInt64BE(8))), (salto = 16)
-      else if (largo === 0) largo = size - pos
-      if (largo < salto) return {}
+      if (largo === 1) {
+        if (pos + 16 > size) return {}
+        largo = Number(cab.readBigUInt64BE(8))
+        salto = 16
+      } else if (largo === 0) largo = size - pos
+      if (largo < salto || !Number.isFinite(largo) || pos + largo > size) return {}
       if (cab.toString('latin1', 4, 8) === 'moov') {
-        const moov = Buffer.alloc(largo - salto)
+        const cuerpo = largo - salto
+        if (cuerpo <= 0 || cuerpo > MAX_MOOV) return {}
+        const moov = Buffer.alloc(cuerpo)
         readSync(fd, moov, 0, moov.length, pos + salto)
         const forma: Forma = {}
         for (const [tipo, caja] of cajas(moov)) {

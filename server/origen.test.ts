@@ -34,6 +34,15 @@ test('la vista en vivo del estudio se abre desde la otra dirección, solo como m
   assert.equal(peticionDeConfianza({ ...req, method: 'POST' }, 4848), false)
 })
 
+test('el visor 3D en sandbox (origen null) solo puede leer sus propios archivos, nunca la API', () => {
+  const base = { host: '127.0.0.1:4848', origin: 'null', 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'script' }
+  assert.equal(peticionDeConfianza({ method: 'GET', url: '/api/modelos3d/visor/assets/index.js', headers: base }, 4848), true)
+  assert.equal(peticionDeConfianza({ method: 'GET', url: '/api/modelos3d/visor/index.html', headers: { ...base, 'sec-fetch-dest': 'document' } }, 4848), false)
+  assert.equal(peticionDeConfianza({ method: 'POST', url: '/api/sessions', headers: base }, 4848), false)
+  assert.equal(peticionDeConfianza({ method: 'GET', url: '/api/state', headers: base }, 4848), false)
+  assert.equal(peticionDeConfianza({ method: 'POST', url: '/api/modelos3d/visor/x', headers: base }, 4848), false)
+})
+
 test('la ventana de Sloth, los scripts locales y el WebSocket mantienen sus permisos', () => {
   assert.equal(peticionDeConfianza({ method: 'POST', url: '/api/youtube/subida', headers: { host: 'localhost:4848', origin: 'http://localhost:4848', 'sec-fetch-site': 'same-origin' } }, 4848), true)
   assert.equal(peticionDeConfianza({ method: 'GET', url: '/api/state', headers: { host: '127.0.0.1:4848' } }, 4848), true)

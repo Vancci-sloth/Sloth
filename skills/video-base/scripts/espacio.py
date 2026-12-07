@@ -93,13 +93,13 @@ def casa_de(estilo: str, plantilla: Path) -> Path:
     return MODULOS / f"{estilo}-{huella}"
 
 
-def _compartidos(estilo: str, plantilla: Path, vecinos: list[Path]) -> Path:
+def _compartidos(estilo: str, plantilla: Path, vecinos: list[Path], casa: Path | None = None) -> Path:
     """
     El node_modules compartido de la plantilla. La primera vez lo llena: con el de un video viejo del mismo árbol (copiar
     tarda menos que `npm ci`) o, si no hay, con `npm ci`. Los videos de un lote esperan su turno.
     """
     lock = (plantilla / "package-lock.json").read_bytes()
-    casa = casa_de(estilo, plantilla)
+    casa = casa or casa_de(estilo, plantilla)
     nm = casa / "node_modules"
     casa.mkdir(parents=True, exist_ok=True)
     with turno(f"modulos-{casa.name}", "Esperando: otro video está instalando node_modules."):
@@ -120,7 +120,7 @@ def _compartidos(estilo: str, plantilla: Path, vecinos: list[Path]) -> Path:
     return nm
 
 
-def enlazar_modulos(raiz: Path, estilo: str, plantilla: Path, vecinos: list[Path] = ()) -> None:
+def enlazar_modulos(raiz: Path, estilo: str, plantilla: Path, vecinos: list[Path] = (), casa: Path | None = None) -> None:
     """
     Que el proyecto tenga su `node_modules`: una unión (junction) a la carpeta que comparten todos los videos de la
     plantilla, en %LOCALAPPDATA%/sloth-modulos/<estilo>-<huella>. Antes cada video copiaba el suyo (~1 GB): 14 videos
@@ -137,7 +137,7 @@ def enlazar_modulos(raiz: Path, estilo: str, plantilla: Path, vecinos: list[Path
         os.rmdir(propio)
     elif propio.exists():
         shutil.rmtree(propio)  # una copia a medias
-    nm = _compartidos(estilo, plantilla, list(vecinos))
+    nm = _compartidos(estilo, plantilla, list(vecinos), casa=casa)
     if os.name != "nt":
         os.symlink(nm, propio, target_is_directory=True)
     else:

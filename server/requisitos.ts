@@ -191,7 +191,7 @@ const PIP_SIN_TORCH = [PARAKEET, 'huggingface_hub', 'hf_xet', 'yt-dlp[default]',
 const BAJAR_MODELOS = [
   'import sys,pathlib,modelos_transcripcion as m',
   'd=pathlib.Path(sys.argv[1]); motor=sys.argv[2]',
-  "xs=m.needed('voxpopuli-es',motor)",
+  'xs=m.needed(m.DEFAULT_ALIGNER,motor)',
   "if motor!='parakeet-solo':",
   '  from vectores import E5; xs.append(E5)',
   'for x in xs:',

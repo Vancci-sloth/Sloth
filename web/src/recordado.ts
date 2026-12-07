@@ -1,4 +1,5 @@
 import { type DependencyList, useEffect, useState } from 'react'
+import { api } from './api'
 
 /**
  * Lo que el inicio pregunta al servidor al abrirse (las series de un estilo, sus marcas, si hay ChatGPT) llegaba un
@@ -56,4 +57,24 @@ export function useRecordado<T>(clave: string, inicial: T, cargar: () => Promise
     }
   }, deps)
   return valor
+}
+
+/**
+ * Lee una ruta del servidor y la vuelve a pedir mientras `cada(estado)` dé milisegundos (> 0), sin sondear si la pestaña
+ * está oculta. Lo usan `Flow.tsx`, `Meta.tsx` y `Voz.tsx`.
+ */
+export function useSondeo<T>(ruta: string, cada: (estado?: T) => number) {
+  const [estado, setEstado] = useState<T>()
+  const [error, setError] = useState<string>()
+  const recibir = (p: Promise<T>) => p.then((n) => (setEstado(n), setError(undefined)), (x: Error) => setError(x.message))
+  useEffect(() => void recibir(api<T>(ruta)), [ruta])
+  const ms = cada(estado)
+  useEffect(() => {
+    if (!ms) return
+    const t = setInterval(() => {
+      if (!document.hidden) void recibir(api<T>(ruta))
+    }, ms)
+    return () => clearInterval(t)
+  }, [ruta, ms])
+  return { estado, error, recibir, poner: setEstado, setError }
 }

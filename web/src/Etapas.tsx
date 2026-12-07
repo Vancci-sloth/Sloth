@@ -2,11 +2,11 @@ import { markdown } from './markdown'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { enCurso } from '../../shared/etapas'
 import { textoParaVoz } from '../../shared/voz'
-import type { AgentEvent, Avance, CarpetaDeVideo, FileDraft } from '../../shared/types'
+import type { Avance, CarpetaDeVideo, FileDraft } from '../../shared/types'
 import { api } from './api'
 import { Picker } from './Composer'
+import type { EventosEstudio } from './eventos'
 import { imageUrl } from './Images'
-import { buildTimeline } from './items'
 import { GenerarVoz } from './Voz' // voz de AI Studio
 import './Etapas.css'
 import { subir } from './web'
@@ -64,11 +64,10 @@ export type Pasos = ReturnType<typeof usePasos>
  * Lo que se sabe de cada etapa: en cuál va, qué está escribiendo el agente y qué entregó ya el usuario. Es lo que enseña
  * el estudio de video (`Estudio.tsx`). Lo que piensa el agente va en el chat, que en el estudio está siempre a la vista.
  */
-export function usePasos(avance: Avance | null, events: AgentEvent[], escritos: FileDraft[], working: boolean) {
+export function usePasos(avance: Avance | null, estudio: EventosEstudio, escritos: FileDraft[], working: boolean) {
   const etapas = avance?.etapas ?? []
   // En cuál va y cuáles se saltó: lo mismo que lee la barra lateral (`shared/etapas.ts`).
   const { current, saltada } = enCurso(etapas)
-  const items = useMemo(() => buildTimeline(events), [events])
   // Lo que el agente está escribiendo (con `Write` o con un heredoc en la consola) va a la etapa que enseña ese archivo,
   // hasta que el archivo de verdad lo alcanza. Una ruta relativa es de la carpeta del video, o de la de su card si empieza
   // por el nombre de esa carpeta. Una herramienta que falló no deja nada.
@@ -82,7 +81,7 @@ export function usePasos(avance: Avance | null, events: AgentEvent[], escritos: 
       ? path.replace(/^\.\//, '').replace(new RegExp(`^${nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i'), '')
       : path.toLowerCase().startsWith(folder) && path.slice(folder.length)
     if (!ruta) continue
-    if (items.some((i) => i.kind === 'tool' && i.key === `tool:${d.id.split('#')[0]}` && i.error)) continue
+    if (estudio.fallidas.has(d.id.split('#')[0])) continue
     const i = etapas.findIndex((e) => e.muestra && globRegex(e.muestra).test(ruta))
     if (i < 0 || etapas[i].archivos.some((a) => a.ruta === ruta && a.t >= d.at)) continue
     writing[i] = d.text
@@ -95,13 +94,13 @@ export function usePasos(avance: Avance | null, events: AgentEvent[], escritos: 
     const ext = /\.\w+$/.exec(e.listo)?.[0]
     const since = etapas[i - 1]?.hechaEn ?? 0
     const file = new RegExp(`(?:[A-Za-z]:\\\\|(?<![\\w:/])/(?:Users|home|Volumes|media|mnt|tmp)/)[^"\\n]*?${ext ? ext.replace('.', '\\.') : '\\.\\w+'}(?=["\\s]|$)`, 'i')
-    const sent = events.findLast((ev): ev is Extract<AgentEvent, { t: 'user' }> => ev.t === 'user' && ev.at >= since && file.test(ev.text))
+    const sent = estudio.usuarios.findLast((ev) => ev.at >= since && file.test(ev.text))
     return sent?.text.match(file)?.[0]
   })
   const espera = (i: number) => !!etapas[i].espera && !etapas[i].hecha && !recibido[i]
   const state = (i: number) =>
     etapas[i].hecha ? 'hecha' : saltada(i) ? 'saltada' : i === current ? (espera(i) ? 'espera' : working ? 'en curso' : recibido[i] ? 'recibido' : 'en pausa') : 'pendiente'
-  return { etapas, current, items, writing, recibido, espera, state, saltada, working }
+  return { etapas, current, ultimaHerramienta: estudio.ultimaHerramienta, writing, recibido, espera, state, saltada, working }
 }
 
 /** Las carpetas de video como opciones de un `Picker`: el nombre y, si se sabe, el hilo que la tiene. */
