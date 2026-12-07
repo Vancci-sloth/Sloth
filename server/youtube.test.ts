@@ -10,6 +10,7 @@ import { Sessions } from './sessions.ts'
 import { clienteYoutube, youtube } from './youtube.ts'
 import { peticionDeConfianza } from './origen.ts'
 import { huella } from './disco.ts'
+import { sinFfmpeg } from './ffmpeg-pruebas.ts'
 
 test('las credenciales deben ser OAuth de escritorio, nunca la llave de Ideas', () => {
   assert.throws(() => clienteYoutube('llave-de-api'), /Aplicación de escritorio/)
@@ -17,7 +18,7 @@ test('las credenciales deben ser OAuth de escritorio, nunca la llave de Ideas', 
   assert.deepEqual(clienteYoutube({ installed: { client_id: '123.apps.googleusercontent.com', client_secret: 'prueba' } }), { id: '123.apps.googleusercontent.com', secreto: 'prueba' })
 })
 
-test('OAuth comprueba el estado y el canal; solo sube finales y evita repetir una subida terminada', async (t) => {
+test('OAuth comprueba el estado y el canal; solo sube finales y evita repetir una subida terminada', { skip: sinFfmpeg }, async (t) => {
   const base = resolve('data')
   mkdirSync(base, { recursive: true })
   const dir = mkdtempSync(join(base, 'prueba-youtube-api-'))

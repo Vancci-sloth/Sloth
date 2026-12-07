@@ -3,7 +3,7 @@ import { createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, rmdir
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { MAX_PROMPT_3D, MAX_REFERENCIAS_3D, MODELO3D_CARD, OPERACIONES_3D, TIPOS_REFERENCIA_3D, type OperacionModelo3D, type TipoReferencia3D, type TrabajoModelo3D } from '../shared/modelos3d.ts'
+import { MAX_PROMPT_3D, MAX_REFERENCIAS_3D, MODELO3D_CARD, OPERACIONES_3D, TIPOS_REFERENCIA_3D, type CamaraModelo3D, type TipoReferencia3D, type TrabajoModelo3D } from '../shared/modelos3d.ts'
 import type { Model, SessionMeta } from '../shared/types.ts'
 import { proveedorDe } from '../shared/providers.ts'
 import type { SkillRef } from './agent.ts'
@@ -35,11 +35,25 @@ export const idDe = (texto: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '') || 'modelo'
 
+// Lo que un pedido dice antes de nombrar la cosa («Créame este dinosaurio»): no entra en el nombre de la carpeta.
+const VACIAS = new Set(['crea', 'creame', 'hazme', 'haz', 'quiero', 'este', 'esta', 'un', 'una', 'el', 'la', 'de', 'modelo', '3d'])
+
+/** El nombre de la carpeta de un pedido: sus cuatro primeras palabras con sentido («Créame este dinosaurio» → `dinosaurio`). */
+export function baseDe(descripcion: string): string {
+  const palabras = idDe(descripcion).split('-')
+  const utiles = palabras.filter((p) => !VACIAS.has(p))
+  return (utiles.length ? utiles : palabras).slice(0, 4).join('-').slice(0, 40).replace(/-+$/, '')
+}
+
 /** El primer mensaje del hilo: lo pedido y por dónde empieza la skill (su §6). */
 export function mensajeNuevo(descripcion: string, conImagen: boolean, trabajo?: TrabajoModelo3D, tipoReferencia?: TipoReferencia3D): string {
   const pide = trabajo?.editando ? `Continúa la edición del modelo «${trabajo.editando}» en este chat con la skill modelos-3d.` : 'Hazme un modelo 3D nuevo para la biblioteca de «Modelos 3D», sin video: sigue la skill modelos-3d, «Un modelo sin video».'
-  const imagen = conImagen ? '\nCada imagen que te mando es una referencia. Mira todas y usa las proporciones, el perfil y los rasgos que permiten reconocer al sujeto. Antes de guardar, ejecuta modelos.py revisar con el id del modelo, abre sus tres renders y compara el ángulo más cercano con la referencia. Corrige las diferencias visibles y vuelve a renderizar.' : ''
-  const tipo = tipoReferencia ? `\nClasificación de la referencia: «${TIPOS_REFERENCIA_3D.find((t) => t.id === tipoReferencia)?.nombre}». La categoría orienta la construcción. Conserva la identidad, el vestuario, las marcas y los materiales visibles aunque el texto del pedido sea breve.` : ''
+  const imagen = conImagen ? '\nCada imagen que te mando es una referencia y ES el pedido: el modelo sale de ella y es siempre uno nuevo, sin buscar en la biblioteca ni reutilizar un modelo guardado. Ábrela con Read. Antes de modelar, lee IMAGEN.md de la skill y síguelo: observa, mide la referencia con modelos.py medir y escribe el plan. Antes de guardar, ejecuta modelos.py revisar con --referencia y la ruta de la imagen principal, y corrige hasta cumplir su criterio o llegar a su tope.' : ''
+  // Con imagen, el tipo clasifica la referencia; sin ella no hay referencia de la que conservar nada: solo dice qué se hace.
+  const nombreTipo = TIPOS_REFERENCIA_3D.find((t) => t.id === tipoReferencia)?.nombre
+  const tipo = !nombreTipo ? ''
+    : conImagen ? `\nClasificación de la referencia: «${nombreTipo}». La categoría orienta la construcción. Conserva la identidad, el vestuario, las marcas y los materiales visibles aunque el texto del pedido sea breve.`
+    : `\nTipo de modelo: «${nombreTipo}». La categoría orienta la construcción.`
   const operacion = trabajo?.operacion ? OPERACIONES_3D.find((o) => o.id === trabajo.operacion) : undefined
   const modo = operacion ? [
     `\nOperación elegida: «${operacion.nombre}».`,
@@ -121,6 +135,9 @@ function borrar(carpeta: string) {
   rmSync(carpeta, { recursive: true, force: true })
 }
 
+/** Lo más que se espera a `modelos.py importar` (optimiza, arma el proyecto y saca la vista): colgado, bloqueaba las demás. */
+const LIMITE_IMPORTAR = 20 * 60_000
+
 export function modelos3dAcciones(d: Dependencias) {
   let importando = false
   const run = d.ejecutar ?? ejecutar
@@ -134,6 +151,9 @@ export function modelos3dAcciones(d: Dependencias) {
     if (Number(req.headers['content-length'] ?? 0) > TOPE_GLB) return json(res, 413, { error: 'El archivo pasa de 300 MB.' })
     if (importando) return json(res, 409, { error: 'Ya se está importando un modelo. Espera a que termine.' })
     if (existe(idDe(nombre))) return json(res, 409, { error: `Ya hay un modelo «${idDe(nombre)}» en la biblioteca: ponle otro nombre.` })
+    // Un chat que genera un modelo reserva su nombre con su carpeta de trabajo, antes de guardarlo. Si se importara otro
+    // con ese nombre, al guardar el suyo el agente lo trataría como una actualización y borraría el .glb importado.
+    if (existsSync(join(d.trabajo, idDe(nombre)))) return json(res, 409, { error: `Un chat de Modelos 3D ya usa el nombre «${idDe(nombre)}»: ponle otro nombre.` })
     importando = true
     mkdirSync(d.trabajo, { recursive: true })
     const tmp = mkdtempSync(join(d.trabajo, '.importar-'))
@@ -153,15 +173,21 @@ export function modelos3dAcciones(d: Dependencias) {
       )
       const args = ['-B', '-X', 'utf8', join(d.biblioteca, 'scripts', 'modelos.py'), 'importar', archivo, '--nombre', nombre, '--categoria', categoria, '--proyecto', join(tmp, 'proyecto')]
       if (licencia) args.push('--licencia', licencia)
-      const r = await run(d.python(), args, tmp, { SLOTH_SKILLS: dirname(d.biblioteca) })
+      const r = await run(d.python(), args, tmp, { SLOTH_SKILLS: dirname(d.biblioteca) }, LIMITE_IMPORTAR)
       const id = /^importado: (\S+)$/m.exec(r.salida)?.[1]
       if (r.codigo !== 0 || !id) return json(res, 500, { error: cola(r.salida) || 'No se pudo importar el modelo.' })
       return json(res, 200, { id })
     } catch (error) {
       return json(res, 500, { error: error instanceof Error ? error.message : String(error) })
     } finally {
-      borrar(tmp)
+      // Primero se suelta: si la carpeta temporal no se deja borrar (un archivo tomado), las demás importaciones y
+      // «Reiniciar backend» no se quedan bloqueados para siempre.
       importando = false
+      try {
+        borrar(tmp)
+      } catch (error) {
+        console.error(`Modelos 3D: no se pudo borrar ${tmp}: ${error instanceof Error ? error.message : error}`)
+      }
     }
   }
 
@@ -176,7 +202,7 @@ export function modelos3dAcciones(d: Dependencias) {
   }
 
   async function nuevo(req: IncomingMessage, res: ServerResponse) {
-    const i = await cuerpo<{ descripcion?: string; zonas?: PuntoModelo3D[][]; referencia?: string; referencias?: string[]; origen?: string; operacion?: string | null; tipoReferencia?: string; model?: string; effort?: string }>(req)
+    const i = await cuerpo<{ descripcion?: string; zonas?: PuntoModelo3D[][]; camara?: Partial<CamaraModelo3D>; referencia?: string; referencias?: string[]; origen?: string; operacion?: string | null; tipoReferencia?: string; model?: string; effort?: string }>(req)
     const descripcion = typeof i?.descripcion === 'string' ? i.descripcion.trim() : ''
     if (!descripcion) return json(res, 400, { error: 'Describe el objeto que quieres.' })
     if (descripcion.length > MAX_PROMPT_3D) return json(res, 400, { error: `Describe el modelo en hasta ${MAX_PROMPT_3D} caracteres.` })
@@ -200,7 +226,11 @@ export function modelos3dAcciones(d: Dependencias) {
       || (!(enCurso && origen === destinoActual) && !lstatSync(join(d.biblioteca, 'modelos', origen, 'modelo.json'), { throwIfNoEntry: false })?.isFile())))
       return json(res, 404, { error: 'El modelo que quieres editar ya no está en la biblioteca.' })
     const porDefecto = origen ? (i.operacion === null ? undefined : 'mejorar') : referencias.length ? 'imagen' : 'texto'
-    const operacion = OPERACIONES_3D.find(o => o.id === i.operacion)?.id ?? porDefecto
+    const pedida = OPERACIONES_3D.find(o => o.id === i.operacion)
+    // Crear («Texto → modelo», «Imagen → modelo») no es una edición: sobre un modelo abierto escribiría encima de él.
+    const operacion = origen && (pedida?.id === 'texto' || pedida?.id === 'imagen') ? porDefecto : pedida?.id ?? porDefecto
+    if (origen && OPERACIONES_3D.some(o => o.id === operacion && 'requiereZona' in o) && !zonas.length)
+      return json(res, 400, { error: 'Fija la vista y marca la zona en el visor antes de enviar.' })
     const catalogo = d.modelos()
     const eleccion = i.model ?? previo?.model
     const modelo = eleccion === undefined
@@ -208,7 +238,12 @@ export function modelos3dAcciones(d: Dependencias) {
       : catalogo.find((m) => m.id === eleccion)
     if (!modelo) return json(res, 409, { error: i.model ? 'El modelo elegido ya no está disponible. Selecciona otro para continuar.' : 'Todavía no hay ningún agente con que hacerlo.' })
     const marcas = zonas.map((z, n) => `${tipoMarca3D(z)} ${n + 1}: ${z.map(p => `${p.x},${p.y}`).join(' ')}`)
-    const pedido = marcas.length ? `${descripcion}\n\nMarcas en la vista fijada (x e y de 0 a 100, desde la esquina superior izquierda):\n${marcas.join('\n')}` : descripcion
+    // Con las marcas va desde dónde se miraba al dibujarlas (si el visor lo dijo): sin eso son puntos sueltos en un plano.
+    const c = i.camara
+    const camara = c && [c.azimut, c.elevacion, c.ancho, c.alto].every(n => typeof n === 'number' && Number.isFinite(n)) && c.ancho! > 0 && c.alto! > 0
+      ? `\nCámara de la vista fijada: azimut ${c.azimut}° (la cámara gira alrededor del eje Y: a 0° está en +Z y a 90° en +X), elevación ${c.elevacion}° sobre el horizonte, mirando al centro del modelo; visor de ${Math.round(c.ancho!)}×${Math.round(c.alto!)} px, con el modelo encajado en el cuadrado centrado del 92 % de su lado corto.`
+      : ''
+    const pedido = marcas.length ? `${descripcion}\n\nMarcas en la vista fijada (x e y de 0 a 100, desde la esquina superior izquierda):\n${marcas.join('\n')}${camara}` : descripcion
     const effort = i.effort && modelo.efforts.includes(i.effort) ? i.effort : modelo.defaultEffort
     if (previo && origen) {
       if (enCurso && (modelo.id !== previo.model || origen !== destinoActual))
@@ -222,14 +257,15 @@ export function modelos3dAcciones(d: Dependencias) {
       return json(res, 200, previo)
     }
     // Los modelos importados abren su primer chat aquí. Cada chat conserva su carpeta durante las correcciones.
-    const base = origen ? origen.slice(0, 40).replace(/-+$/, '') + '-variante' : idDe(descripcion.split(/\s+/).slice(0, 4).join(' ')).slice(0, 40).replace(/-+$/, '')
+    const base = origen ? origen.slice(0, 40).replace(/-+$/, '') + '-variante' : baseDe(descripcion)
     let cwd = join(d.trabajo, base)
     for (let n = 2; existsSync(cwd) || existe(basename(cwd)); n++) cwd = join(d.trabajo, `${base}-${n}`)
     mkdirSync(cwd, { recursive: true })
     const title = `Modelo 3D: ${origen ?? descripcion.split('\n')[0]}`.slice(0, 80)
-    const modelo3d = { resultado: origen ?? basename(cwd), ...(origen ? { editando: origen } : {}), operacion }
+    // La operación va en cada mensaje, no en el hilo: el siguiente pedido puede traer otra, y guardada quedaba la primera.
+    const modelo3d = { resultado: origen ?? basename(cwd), ...(origen ? { editando: origen } : {}) }
     const meta = d.sessions.create({ cardId: MODELO3D_CARD.id, title, model: modelo.id, effort, cwd, modelo3d })
-    d.sessions.send(meta.id, mensajeNuevo(pedido, !!referencias.length, modelo3d, tipoReferencia), d.skillRef(SKILL), referencias, descripcion)
+    d.sessions.send(meta.id, mensajeNuevo(pedido, !!referencias.length, { ...modelo3d, operacion }, tipoReferencia), d.skillRef(SKILL), referencias, descripcion)
     return json(res, 200, meta)
   }
 

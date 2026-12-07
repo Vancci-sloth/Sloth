@@ -385,6 +385,9 @@ export function NewSession(props: {
   )
 }
 
+/** Los estilos con una muestra en `web/public/muestras`, sacada de un video hecho con ellos, como las previas. */
+const CON_MUESTRA = new Set(['motion-graphics'])
+
 type AccionesCartel = { elegir(c: Card): void; duplicar(c: Card): void; borrar(c: Card): void; compartir(c: Card): void }
 
 /**
@@ -478,7 +481,10 @@ const Carteles = memo(function Carteles({ cards, activa, sessions, acciones }: {
           if (distancia > cards.length / 2) distancia -= cards.length
           const profundidad = Math.abs(distancia)
           const muestra = c.cambio?.comparacion?.ahora
-          const previa = previas[c.id] ?? (muestra?.video && muestra.portada ? { video: muestra.video, cuadro: muestra.portada } : undefined)
+          // Tu último video con el estilo; si aún no tienes, la muestra que trae Sloth.
+          const previa = previas[c.id]
+            ?? (muestra?.video && muestra.portada ? { video: muestra.video, cuadro: muestra.portada } : undefined)
+            ?? (CON_MUESTRA.has(c.id) ? { video: `/muestras/${c.id}.mp4`, cuadro: `/muestras/${c.id}.jpg` } : undefined)
           return (
             <button
               key={c.id}

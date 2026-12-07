@@ -15,6 +15,13 @@ test('las ediciones de un modelo 3D conservan solo rutas de pieza y cambios bien
   )
 })
 
+test('la huella de la pieza se conserva con su edición, y sola no cuenta', () => {
+  assert.deepEqual(limpiarEdiciones({ '0': { p: [1, 0, 0], n: 'tapa#24' }, '1': { n: 'suelta#8' }, '2': { r: [0, 1, 0], n: 7 } }), {
+    '0': { p: [1, 0, 0], n: 'tapa#24' },
+    '2': { r: [0, 1, 0] },
+  })
+})
+
 test('una entrada que no es un mapa de ediciones se descarta entera', () => {
   assert.deepEqual(limpiarEdiciones(null), {})
   assert.deepEqual(limpiarEdiciones([1, 2]), {})

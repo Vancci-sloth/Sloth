@@ -71,12 +71,6 @@
 .miperfil-boton[data-color='encuadrar'] { --tono: var(--acento-imagen); }
 .miperfil-boton[data-color='quitar'] { --tono: var(--bad); }
 
-/* Tu foto: grande, porque es lo que se mira. */
-.miperfil-cara { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-.miperfil-cara > button { border-radius: 50%; transition: box-shadow 0.15s; }
-.miperfil-cara > button:hover { box-shadow: 0 0 0 5px color-mix(in srgb, var(--acento-imagen) 26%, transparent); }
-.miperfil-cara > button.subiendo { opacity: 0.5; }
-.miperfil-cara .com-cara.enorme { width: 104px; height: 104px; font-size: 40px; }
 .miperfil-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 .miperfil-nombre {
@@ -88,41 +82,127 @@
 .miperfil .com-creditos { margin-top: 0; cursor: pointer; }
 .miperfil .com-creditos input { accent-color: var(--ok); }
 
-/* Tus números: cada uno con su nombre debajo. */
-.miperfil-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 0; }
-.miperfil-numeros div { padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); background: color-mix(in srgb, var(--bg) 50%, transparent); }
-.miperfil-numeros dt { color: var(--muted); font-size: 12.5px; }
-.miperfil-numeros dd { margin: 4px 0 0; color: var(--text); font-size: 20px; font-weight: 750; font-variant-numeric: tabular-nums; }
-.miperfil-numeros .miperfil-insignia { color: var(--ok); font-size: 18px; }
 
 .miperfil-error { margin: 0; }
 
-/* La barra de guardar: pegada abajo mientras haya algo sin guardar. */
-.miperfil-pie { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 4px; padding: 14px 18px; border-radius: 18px; border: 1px solid transparent; color: var(--muted); font-size: 13.5px; }
-.miperfil-pie.con-cambios {
-  position: sticky; bottom: 14px; color: var(--text);
-  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
-  background: linear-gradient(160deg, color-mix(in srgb, var(--ok) 10%, transparent), transparent 60%), color-mix(in srgb, var(--bg) 82%, transparent);
-  backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 13%, transparent), 0 16px 40px color-mix(in srgb, var(--bg) 60%, transparent);
-}
 
-/* Guardar: cristal verde, el color del sí en Sloth. */
-.miperfil-pie .esc-listo {
-  padding: 10px 22px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--ok) 60%, var(--bg));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--ok) 55%, var(--text)) 0%, var(--ok) 52%, color-mix(in srgb, var(--ok) 72%, var(--bg)) 100%);
-  color: var(--sobre-ambar); font-size: 14px; font-weight: 800;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 55%, transparent), inset 0 -3px 6px color-mix(in srgb, var(--ok) 35%, var(--bg)), 0 8px 24px color-mix(in srgb, var(--ok) 26%, transparent);
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
+
+/* La barra lateral: filas bajas que se pliegan a solo iconos. */
+.miperfil .miperfil-tres.compacto { grid-template-columns: 200px 340px minmax(0, 1fr); transition: grid-template-columns 0.3s cubic-bezier(.2,.8,.2,1); }
+.miperfil .miperfil-tres.compacto.miperfil-plegada { grid-template-columns: 52px 340px minmax(0, 1fr); }
+.miperfil-barra { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); background: color-mix(in srgb, var(--bg) 72%, transparent); overflow: hidden; }
+.miperfil-grupo { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
+.miperfil-grupo-nombre { padding: 0 10px 4px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.miperfil-item { position: relative; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 11px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 650; white-space: nowrap; text-align: left; transition: background 0.15s, color 0.15s; }
+.miperfil-item .ico { flex: none; width: 16px; height: 16px; transition: transform 0.2s cubic-bezier(.3,1.8,.5,1); }
+.miperfil-item span { overflow: hidden; text-overflow: ellipsis; }
+.miperfil-item:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.miperfil-item:hover .ico { transform: scale(1.2) rotate(-8deg); }
+.miperfil-item[aria-current='true'] { color: var(--text); background: color-mix(in srgb, var(--text) 13%, transparent); }
+.miperfil-item::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--text); transform: scaleY(0); transition: transform 0.2s cubic-bezier(.3,1.6,.5,1); }
+.miperfil-item[aria-current='true']::before { transform: scaleY(1); }
+.miperfil-plegada .miperfil-item span, .miperfil-plegada .miperfil-grupo-nombre { display: none; }
+
+/* La tarjeta sigue al puntero. */
+.miperfil-inclina { transform: perspective(900px) rotateX(var(--gy, 0deg)) rotateY(var(--gx, 0deg)); transition: transform 0.18s ease-out; animation: miperfil-entra 0.45s cubic-bezier(.2,.8,.2,1) backwards; }
+
+/* El panel de una sección entra desde la derecha. */
+.miperfil-editor.miperfil-panel { animation: miperfil-lado 0.32s cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes miperfil-lado { from { opacity: 0; transform: translateX(36px); } }
+.miperfil-cerrar { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); background: color-mix(in srgb, var(--bg) 70%, transparent); color: var(--muted); font-size: 12px; font-weight: 700; }
+.miperfil-cerrar:hover { color: var(--text); }
+.miperfil-cerrar .ico { width: 13px; height: 13px; }
+
+@media (max-width: 1180px) {
+  .miperfil .miperfil-tres.compacto { grid-template-columns: 200px minmax(0, 1fr); }
+  .miperfil .miperfil-tres.compacto.miperfil-plegada { grid-template-columns: 52px minmax(0, 1fr); }
+  .miperfil-tres > .miperfil-barra { grid-row: 1 / span 2; }
 }
-.miperfil-pie .esc-listo:hover:not(:disabled) { transform: translateY(-2px); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 60%, transparent), inset 0 -3px 6px color-mix(in srgb, var(--ok) 35%, var(--bg)), 0 12px 30px color-mix(in srgb, var(--ok) 36%, transparent); }
-.miperfil-pie .esc-listo:disabled { opacity: 0.4; box-shadow: none; }
+@media (max-width: 760px) {
+  .miperfil .miperfil-tres.compacto { grid-template-columns: minmax(0, 1fr); }
+  .miperfil-tres > .miperfil-barra { position: static; grid-row: auto; flex-direction: row; flex-wrap: wrap; }
+  .miperfil-grupo { display: contents; }
+  .miperfil-grupo-nombre, .miperfil-item.miperfil-plegar, .miperfil-barra .miperfil-item span { display: none; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .miperfil-tarjeta { animation: none; }
+  .miperfil-tarjeta, .miperfil-inclina, .miperfil-editor.miperfil-panel { animation: none; }
+  .miperfil-inclina { transform: none; }
 }
 
 @media (max-width: 760px) {
   .miperfil-centro { padding: 24px 18px 48px; }
   .miperfil-cabeza h1 { font-size: 24px; }
 }
+
+/* Cada sección con su color, en la barra y en su ficha, como en la barra general. */
+.miperfil .miperfil-item[data-de='foto'] { --color: var(--acento-imagen); }
+.miperfil .miperfil-item[data-de='efectos'] { --color: var(--acento-gemini); }
+.miperfil .miperfil-item[data-de='tienda'] { --color: var(--acento-fal); }
+.miperfil .miperfil-item[data-de='nombre'] { --color: var(--acento-claude); }
+.miperfil .miperfil-item[data-de='tema'] { --color: var(--acento-heygen); }
+.miperfil .miperfil-item[data-de='sobre'] { --color: var(--acento-codex); }
+.miperfil .miperfil-item[data-de='redes'] { --color: var(--acento-voz); }
+.miperfil .miperfil-item[data-de='estado'] { --color: var(--acento-pi); }
+.miperfil .miperfil-item[data-de='creditos'] { --color: var(--acento-did); }
+.miperfil .miperfil-item[data-de] .ico { color: var(--color); }
+.miperfil .miperfil-item[data-de]::before { background: var(--color); }
+.miperfil .miperfil-item[data-de]:hover { background: color-mix(in srgb, var(--color) 13%, transparent); }
+.miperfil .miperfil-item[data-de][aria-current='true'] { background: linear-gradient(90deg, color-mix(in srgb, var(--color) 28%, transparent), color-mix(in srgb, var(--color) 7%, transparent)); }
+.miperfil-barra > .miperfil-item, .miperfil-grupo > .miperfil-item { transform-origin: 18px 50%; animation: miperfil-boom 460ms ease-out calc(var(--i, 0) * 34ms) backwards; }
+@keyframes miperfil-boom { 0% { opacity: 0; transform: scale(.5); } 55% { opacity: 1; transform: scale(1.1); } 78% { transform: scale(.97); } }
+
+
+@keyframes miperfil-sube { from { opacity: 0; transform: translateY(24px); } }
+@keyframes miperfil-aviso { 50% { scale: 1.3; } }
+@keyframes miperfil-barrido { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes miperfil-vuelta { to { rotate: 360deg; } }
+@keyframes miperfil-listo { from { transform: scale(0.94); } }
+
+@media (prefers-reduced-motion: reduce) {
+}
+
+.miperfil .miperfil-centro { gap: 10px; padding-top: 18px; padding-bottom: 12px; }
+
+/* Las opciones de la sección elegida: cristal negro con su color. */
+.miperfil .miperfil-tarjeta { --tinte: var(--acento-imagen); border-color: color-mix(in srgb, var(--tinte) 34%, transparent); background: linear-gradient(155deg, color-mix(in srgb, var(--tinte) 18%, transparent), transparent 46%), color-mix(in srgb, var(--negro) 64%, transparent); }
+.miperfil .miperfil-tarjeta[data-de='estilo-nombre'] { --tinte: var(--acento-claude); }
+.miperfil .miperfil-tarjeta[data-de='tema'] { --tinte: var(--acento-heygen); }
+.miperfil .miperfil-tarjeta[data-de='efectos'] { --tinte: var(--acento-gemini); }
+.miperfil .miperfil-tarjeta:is([data-de='nombre'], [data-de='bio']) { --tinte: var(--acento-codex); }
+.miperfil .miperfil-tarjeta[data-de='redes'] { --tinte: var(--acento-voz); }
+.miperfil .miperfil-tarjeta[data-de='estado'] { --tinte: var(--acento-pi); }
+.miperfil .miperfil-tarjeta[data-de='creditos'] { --tinte: var(--acento-did); }
+
+/* En ventanas medianas, la barra se queda en iconos para que el panel siga al lado de la tarjeta. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .miperfil .miperfil-tres.compacto { grid-template-columns: 52px minmax(0, 300px) minmax(0, 1fr); gap: 12px; }
+  .miperfil .miperfil-tres > .miperfil-barra { grid-row: auto; }
+  .miperfil .miperfil-tres > :is(.miperfil-vista, .miperfil-editor) { grid-column: auto; grid-row: auto; }
+  .miperfil .miperfil-tres .miperfil-barra :is(.miperfil-item span, .miperfil-grupo-nombre, .miperfil-plegar) { display: none; }
+}
+
+/* Los cuadros, de negro transparente, sin color ni desenfoque: detrás se ve el ASCII del fondo. */
+.miperfil .miperfil-tarjeta, .miperfil .miperfil-barra {
+  border-color: color-mix(in srgb, var(--gris-50) 13%, transparent); background: color-mix(in srgb, var(--negro) 42%, transparent);
+  backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
+}
+
+
+/* Guardar y descartar, arriba junto a «Volver»: sobrios, en blanco y cristal negro. */
+.miperfil-cabeza-botones, .miperfil-guardar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.miperfil-guardar-arriba, .miperfil-descartar-arriba, .miperfil-guardado { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 12px; font-size: 13.5px; font-weight: 700; border: 1px solid color-mix(in srgb, var(--gris-50) 14%, transparent); }
+.miperfil-guardar-arriba:disabled { opacity: 0.5; }
+.miperfil-descartar-arriba { background: color-mix(in srgb, var(--negro) 45%, transparent); color: var(--suave); }
+.miperfil-descartar-arriba:hover:not(:disabled) { color: var(--text); border-color: color-mix(in srgb, var(--gris-50) 30%, transparent); }
+.miperfil-guardado { color: var(--muted); }
+:is(.miperfil-guardar-arriba, .miperfil-guardado) .ico { width: 15px; height: 15px; }
+
+/* Verde para guardar, naranja para descartar. Su movimiento es de GSAP (MiPerfil.tsx). */
+.miperfil-aviso-guardar { position: relative; display: inline-flex; }
+.miperfil-onda { position: absolute; inset: 0; border-radius: 12px; border: 2px solid var(--ok); opacity: 0; visibility: hidden; pointer-events: none; }
+.miperfil-guardar-arriba { position: relative; border-color: var(--ok); background: linear-gradient(120deg, var(--ok), var(--acento-voz)); color: var(--gris-950); box-shadow: 0 6px 22px color-mix(in srgb, var(--ok) 40%, transparent); }
+.miperfil-guardar-arriba:hover:not(:disabled) { filter: brightness(1.12); }
+.miperfil-descartar-arriba { border-color: color-mix(in srgb, var(--acento-did) 60%, transparent); background: color-mix(in srgb, var(--acento-did) 18%, transparent); color: var(--acento-did); }
+.miperfil-descartar-arriba:hover:not(:disabled) { color: var(--gris-950); border-color: var(--bad); background: var(--bad); }
+.miperfil-guardado { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 55%, transparent); background: color-mix(in srgb, var(--ok) 15%, transparent); }

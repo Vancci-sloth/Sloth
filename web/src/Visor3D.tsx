@@ -24,7 +24,7 @@ const aparte = (ruta: string) => enLaWeb ? ruta : `${location.protocol}//${locat
 
 /** Lo que dice el visor. */
 export type AvisoVisor = {
-  que: 'hola' | 'listo' | 'falta' | 'toca' | 'tecla' | 'rueda' | 'estadisticas' | 'pieza' | 'ediciones' | 'historial' | 'herramienta'
+  que: 'hola' | 'listo' | 'falta' | 'toca' | 'tecla' | 'rueda' | 'estadisticas' | 'pieza' | 'ediciones' | 'historial' | 'herramienta' | 'camara'
   id?: string
   key?: string
   dy?: number
@@ -41,6 +41,11 @@ export type AvisoVisor = {
   rehacer?: boolean
   /** Con `herramienta`: la que el visor acaba de usar (al elegir una pieza con «Ver»). */
   herramienta?: HerramientaEdicion
+  /** Con `camara`: desde dónde se mira (grados) y el tamaño del visor (px). */
+  azimut?: number
+  elevacion?: number
+  ancho?: number
+  alto?: number
 }
 
 /** La vista de la ficha: la malla (alambre) y la cuadrícula del suelo. */
@@ -61,8 +66,10 @@ export interface Visor3D {
   vista(opciones: VistaVisor): void
   /** Vuelve a encuadrar el modelo, como cuando se abrió. */
   encuadrar(): void
-  /** La barra de edición: la herramienta, o deshacer, rehacer o restablecer. */
-  edicion(orden: { herramienta?: HerramientaEdicion; accion?: 'deshacer' | 'rehacer' | 'restablecer' }): void
+  /** La barra de edición: la herramienta, o deshacer, rehacer o restablecer. `activa`: si en esta ficha se editan piezas. */
+  edicion(orden: { herramienta?: HerramientaEdicion; accion?: 'deshacer' | 'rehacer' | 'restablecer'; activa?: boolean }): void
+  /** Pide desde dónde se mira ahora: contesta con el aviso `camara`. */
+  camara(): void
   /** Dónde va (el lugar del modelo en la ficha) y si se ve; `null`, escondido. */
   colocar(lugar: HTMLElement | null, visible?: boolean): void
   /** Quién oye sus avisos (la ficha abierta). */
@@ -92,13 +99,23 @@ export function useVisor3D(modelos: Modelo3D[]): { visor: Visor3D; listo: ListoV
   const [listo, setListo] = useState<ListoVisor>(null)
   /** Lo último que se le pidió enseñar: si el visor se vuelve a cargar (se armó otra vez), se le pide de nuevo. */
   const ultimo = useRef<unknown>(null)
+  /** La última vista (malla, cuadrícula) y si se editan piezas: el visor que se vuelve a cargar las olvida. */
+  const ultimaVista = useRef<unknown>(null)
+  const ultimaEdicion = useRef<unknown>(null)
   const oyente = useRef<((aviso: AvisoVisor) => void) | null>(null)
   const lugar = useRef<{ el: HTMLElement; visible: boolean } | null>(null)
+  /** Sigue el tamaño del lugar: cambia sin que cambie la ventana (la barra lateral se pliega, «Simular» lo agranda). */
+  const observador = useRef<ResizeObserver | null>(null)
+  /** En angosto la rueda desplaza la ficha de la biblioteca; en el editor no hay ficha que desplazar y la rueda acerca. */
+  const esAngosto = () => matchMedia(ANGOSTO).matches && !!lugar.current?.el.closest('.m3d-ficha')
   const primero = useRef<string | undefined>(undefined)
   primero.current = modelos.find((m) => m.visor)?.id
 
   const enviar = useCallback((m: unknown) => {
     if ((m as { mostrar?: string }).mostrar) ultimo.current = m
+    if ((m as { vista?: unknown }).vista) ultimaVista.current = m
+    const activa = (m as { edicion?: { activa?: boolean } }).edicion?.activa
+    if (typeof activa === 'boolean') ultimaEdicion.current = { edicion: { activa } }
     if (cargado.current) marco.current?.contentWindow?.postMessage(m, '*')
     else {
       cola.current.push(m)
@@ -121,7 +138,10 @@ export function useVisor3D(modelos: Modelo3D[]): { visor: Visor3D; listo: ListoV
         cargado.current = true
         const guardado = cola.current.splice(0)
         if (!guardado.some((m) => (m as { mostrar?: string }).mostrar)) guardado.push(ultimo.current ?? (primero.current && { mostrar: primero.current }))
-        guardado.unshift({ angosto: matchMedia(ANGOSTO).matches })
+        // Y cómo se ve y si se edita, si no van ya en lo guardado (el botón «Cuadrícula» encendido y el suelo sin poner).
+        if (ultimaVista.current && !guardado.some((m) => (m as { vista?: unknown })?.vista)) guardado.unshift(ultimaVista.current)
+        if (ultimaEdicion.current && !guardado.some((m) => typeof (m as { edicion?: { activa?: boolean } })?.edicion?.activa === 'boolean')) guardado.unshift(ultimaEdicion.current)
+        guardado.unshift({ angosto: esAngosto() })
         for (const m of guardado) if (m) marco.current?.contentWindow?.postMessage(m, '*')
         ajustar()
       }
@@ -134,7 +154,7 @@ export function useVisor3D(modelos: Modelo3D[]): { visor: Visor3D; listo: ListoV
   // Angosto o no, también si cambia el ancho con la ficha abierta.
   useEffect(() => {
     const mq = matchMedia(ANGOSTO)
-    const avisa = () => enviar({ angosto: mq.matches })
+    const avisa = () => enviar({ angosto: esAngosto() })
     mq.addEventListener('change', avisa)
     return () => mq.removeEventListener('change', avisa)
   }, [enviar])
@@ -173,8 +193,16 @@ export function useVisor3D(modelos: Modelo3D[]): { visor: Visor3D; listo: ListoV
   }, [ajustar])
   const colocar = useCallback(
     (el: HTMLElement | null, visible = false) => {
+      const cambia = lugar.current?.el !== el
       lugar.current = el ? { el, visible } : null
       ajustar()
+      if (cambia) {
+        observador.current?.disconnect()
+        observador.current = el ? new ResizeObserver(() => ajustar()) : null
+        if (el) observador.current?.observe(el)
+        // Angosto vale solo dentro de la ficha: se dice cada vez que cambia de lugar.
+        if (el && cargado.current) marco.current?.contentWindow?.postMessage({ angosto: esAngosto() }, '*')
+      }
       if (!el) return
       if (!visible) setMontado(true)
       // La ficha entra con una animación de 0,22 s: se sigue su lugar mientras tanto.
@@ -196,6 +224,7 @@ export function useVisor3D(modelos: Modelo3D[]): { visor: Visor3D; listo: ListoV
       vista: (opciones) => enviar({ vista: opciones }),
       encuadrar: () => enviar({ encuadrar: true }),
       edicion: (orden) => enviar({ edicion: orden }),
+      camara: () => enviar({ camara: true }),
       precalentar: (ids) => ids.length && enviar({ precalentar: ids }),
       pausar: (si) => cargado.current && marco.current?.contentWindow?.postMessage({ pausa: si }, '*'),
       colocar,

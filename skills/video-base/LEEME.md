@@ -64,6 +64,11 @@ en el script.
   el video, cópiala a `public/` de la raíz del proyecto (la carpeta con su `package.json`, la de `Carpeta:`) y úsala con
   `staticFile('<nombre>')`: Remotion no sirve una ruta absoluta ni una de fuera de `public/`, y el primer render salía
   sin ella. No la busques por el disco ni la pidas otra vez.
+- **Una imagen adjunta es la referencia del usuario y manda sobre lo guardado** (biblioteca de modelos, poses, estilos,
+  fichas): ábrela con Read antes de planear, haz el trabajo desde ella y no la sustituyas por algo que ya haya. Lo
+  guardado solo se reutiliza si coincide con lo que se ve en la imagen, no con su ficha. Si no puedes verla (un modelo sin
+  visión), dilo **una sola vez** en una línea, sigue con lo que sí puedes hacer (medirla, el texto del pedido) y marca como
+  supuesto lo que no viste; no cambies de sujeto ni te quedes repitiéndolo. Las skills de video remiten a esta regla.
 
 ### Chrome y la captura
 
@@ -125,6 +130,7 @@ Todos dicen cómo se usan si los corres sin argumentos. Node sin dependencias y 
 | `render.cjs <salida.mp4> --id=<composición>` | El render de un proyecto de Remotion con un solo Chrome, diciendo cuánto falta, y puesto en su sitio aunque el estudio tenga abierto el de antes. `--antes=<módulo>` prepara algo en el paquete antes de dibujar (el documental saca ahí los cuadros de sus clips: 6 veces más rápido) |
 | `remotion.cjs` (librería) | `empaquetar(raiz)`: el `bundle()` de Remotion en una carpeta de %TEMP% que se borra al terminar (la de Remotion se quedaba, con una copia de `public/`). Todo script que empaquete usa este |
 | `recorte.py foto.jpg salida.png [--borde]` | Quita el fondo con rembg (o respeta el alfa que traiga) y corta al contenido; con `--borde`, un borde blanco de tijera. También una carpeta entera |
+| `fundir.py original editada salida --plan='{…}'` | Funde una imagen editada por IA sobre su original: solo lo de dentro de las zonas del plan viene de la editada, y lo demás son los píxeles del original (iguala antes el color). Lo usa el editor de Imágenes; sale con 3 si cambió la proporción |
 
 ## Cambiar la base
 

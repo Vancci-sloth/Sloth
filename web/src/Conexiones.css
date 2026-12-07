@@ -1,0 +1,33 @@
+[data-red='youtube'] { --tono-red: var(--acento-youtube); }
+[data-red='tiktok'] { --tono-red: var(--acento-tiktok); }
+[data-red='instagram'] { --tono-red: var(--acento-instagram); }
+[data-red='x'] { --tono-red: var(--acento-x); }
+
+.conex-cuenta { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 12px; color: var(--suave); font-size: 12px; font-weight: 700; }
+.conex-cuenta > div { display: flex; gap: 5px; }
+.conex-cuenta i { width: 34px; height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--gris-50) 12%, transparent); transition: background 0.3s, box-shadow 0.3s; }
+.conex-cuenta i[data-lista] { background: var(--tono-red); box-shadow: 0 0 10px color-mix(in srgb, var(--tono-red) 70%, transparent); }
+
+.conex-malla { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.conex { display: flex; flex-direction: column; gap: 11px; min-width: 0; padding: 13px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--gris-50) 12%, transparent); background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--tono-red) 22%, transparent), transparent 60%), color-mix(in srgb, var(--negro) 60%, transparent); animation: conex-entra 0.4s cubic-bezier(.3,1.5,.5,1) backwards; animation-delay: calc(var(--turno) * 60ms); transition: translate 0.2s cubic-bezier(.3,1.6,.5,1), border-color 0.2s, box-shadow 0.2s; }
+@keyframes conex-entra { from { opacity: 0; transform: translateY(14px) scale(0.94); } }
+.conex:is(:hover, :focus-within) { translate: 0 -3px; border-color: color-mix(in srgb, var(--tono-red) 65%, transparent); box-shadow: 0 14px 30px color-mix(in srgb, var(--tono-red) 18%, transparent); }
+.conex[data-lista] { border-color: color-mix(in srgb, var(--tono-red) 50%, transparent); }
+.conex[data-mala] { border-color: var(--bad); }
+
+.conex-arriba { display: flex; align-items: center; gap: 10px; }
+.conex-arriba .logo { flex: none; width: 40px; height: 40px; border-radius: 12px; transition: scale 0.25s cubic-bezier(.3,1.8,.5,1), rotate 0.25s; }
+.conex:is(:hover, :focus-within) .conex-arriba .logo { scale: 1.12; rotate: -7deg; }
+.conex-arriba > div { display: flex; flex-direction: column; min-width: 0; margin-right: auto; }
+.conex-arriba b { font-size: 14px; }
+.conex-arriba small { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; font-weight: 700; }
+.conex[data-lista] small { color: var(--ok); }
+.conex-arriba small .ico { width: 12px; height: 12px; }
+.conex-arriba :is(a, button) { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--gris-50) 9%, transparent); color: var(--suave); transition: background 0.15s, color 0.15s; }
+.conex-arriba :is(a, button):hover { background: var(--gris-50); color: var(--gris-950); }
+.conex-arriba :is(a, button) .ico { width: 14px; height: 14px; }
+
+.conex input { width: 100%; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--gris-50) 10%, transparent); background: color-mix(in srgb, var(--negro) 70%, transparent); color: var(--text); font: inherit; font-size: 13px; outline: none; text-overflow: ellipsis; }
+.conex input:focus { border-color: var(--tono-red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tono-red) 20%, transparent); }
+.conex > p { margin: -3px 0 0; color: var(--bad); font-size: 11.5px; line-height: 1.4; }
+@media (prefers-reduced-motion: reduce) { .conex { animation: none; transition: none; } }

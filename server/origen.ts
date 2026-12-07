@@ -15,6 +15,14 @@ export function peticionDeConfianza(req: Pick<IncomingMessage, 'headers' | 'meth
     && req.headers['sec-fetch-mode'] === 'navigate'
     && req.headers['sec-fetch-dest'] === 'document'
   if (retornoYoutube && (propio || origen === 'https://accounts.google.com')) return true
+  // Lo mismo al entrar con la cuenta de un proveedor UGC (`server/ugc-oauth.ts`). Aquí el proveedor no se sabe de
+  // antemano, así que no se puede esperar un origen concreto; lo que protege es el `state` único y el PKCE, que
+  // `volverUgc` comprueba antes de guardar nada. Una página cualquiera que mande aquí al usuario solo logra un error.
+  const retornoUgc = req.method === 'GET'
+    && req.url?.split('?')[0] === '/api/ugc/oauth'
+    && req.headers['sec-fetch-mode'] === 'navigate'
+    && req.headers['sec-fetch-dest'] === 'document'
+  if (retornoUgc) return true
   // La vista en vivo del estudio (el motor o la de la skill) y el visor 3D de «Modelos 3D» se abren desde la otra
   // dirección de esta computadora (`127.0.0.1` si la ventana es `localhost`): para el navegador es otro sitio y los carga
   // en su propio proceso, sin frenar la interfaz (web/src/Monitor.tsx, web/src/Modelos3D.tsx). Solo como marco de la

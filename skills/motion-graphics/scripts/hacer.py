@@ -80,7 +80,8 @@ def texto_de(valor) -> str:
     return " ".join(str(valor or "").split())
 
 
-def plan_de(datos: dict, guion: str = "", voz_en: tuple[list[float], float] | None = None) -> tuple[dict, list[str]]:
+def plan_de(datos: dict, guion: str = "", voz_en: tuple[list[float], float] | None = None,
+             raiz: Path | None = None) -> tuple[dict, list[str]]:
     """
     Comprueba momentos.json y, si está bien, devuelve el plan que dibuja el director. Dice todos los ✗ de una vez.
 
@@ -199,8 +200,13 @@ def plan_de(datos: dict, guion: str = "", voz_en: tuple[list[float], float] | No
         if plano == "modelo":
             cual3d = texto_de(m.get("modelo3d"))
             if cual3d and not (MODELOS_3D / cual3d / "vuelta.webm").is_file():
-                hay = ", ".join(sorted(d.name for d in MODELOS_3D.glob("*") if d.is_dir())) or "ninguno todavía"
-                e.append(f"{donde} (modelo): «{cual3d}» no está en la biblioteca 3D. Hay: {hay}")
+                # Si el video ya sacó sus cuadros, sigue rehaciéndose aunque el modelo se haya ido de la biblioteca:
+                # un video terminado no se rompe porque alguien borre un modelo después (se borra de verdad, sin
+                # papelera: `borrarModelo` de server/modelos3d-acciones.ts).
+                guardados = raiz and (raiz / "material" / f"mod-{cual3d}")
+                if not (guardados and guardados.is_dir() and any(guardados.glob("f*.jpg"))):
+                    hay = ", ".join(sorted(d.name for d in MODELOS_3D.glob("*") if d.is_dir())) or "ninguno todavía"
+                    e.append(f"{donde} (modelo): «{cual3d}» no está en la biblioteca 3D. Hay: {hay}")
         if plano == "cierre" and i != len(momentos) - 1:
             e.append(f"{donde}: «cierre» es el último plano del video")
 
@@ -323,7 +329,7 @@ def main() -> None:
     guion_md = raiz / "guion.md"
     guion = guion_md.read_text(encoding="utf-8") if guion_md.is_file() else ""
     con_voz = bool(datos.get("voz"))
-    plan, errores = plan_de(datos, guion)
+    plan, errores = plan_de(datos, guion, raiz=raiz)
     parar(errores)
     pegar_material(raiz, plan)
     guardar(raiz / "revision" / "plan.json", plan)
@@ -348,7 +354,7 @@ def main() -> None:
         dichos = palabras_de_la_voz(raiz, reloj)
         indices, fallos = anclar(datos["momentos"], [normal(p["w"]) for p in dichos], "la voz")
         parar(fallos)
-        plan, errores = plan_de(datos, guion, ([dichos[k]["s"] for k in indices], dichos[-1]["e"]))
+        plan, errores = plan_de(datos, guion, ([dichos[k]["s"] for k in indices], dichos[-1]["e"]), raiz)
         parar(errores)
         pegar_material(raiz, plan)
         guardar(raiz / "revision" / "plan.json", plan)
@@ -368,9 +374,14 @@ def main() -> None:
         reloj.paso(f"{len(objetos)} objeto(s) de la biblioteca 3D")
         for e in objetos:
             carpeta = raiz / "material" / ("mod-" + e["modelo3d"])
+            vuelta = MODELOS_3D / e["modelo3d"] / "vuelta.webm"
             e["cuadros"] = f"material/mod-{e['modelo3d']}"
-            e["n"] = mat.sacar_cuadros(MODELOS_3D / e["modelo3d"] / "vuelta.webm", carpeta, plan["ancho"],
-                                       plan["alto"], plan["fps"], e["dura"], cuadrado=True, repetir=True)
+            if vuelta.is_file():
+                e["n"] = mat.sacar_cuadros(vuelta, carpeta, plan["ancho"], plan["alto"], plan["fps"], e["dura"],
+                                           cuadrado=True, repetir=True)
+            else:
+                e["n"] = len(list(carpeta.glob("f*.jpg")))
+                print(f"  «{e['modelo3d']}» ya no está en la biblioteca: van los {e['n']} cuadros de antes", flush=True)
     # La semilla de los clips que siguen del plano anterior: se dibuja **antes** de calcular los pedidos, porque
     # entra en la huella de cada uno (cambiar el plano anterior cambia el clip).
     semillas = [(i, e["desde"] - 1 / plan["fps"]) for i, e in enumerate(plan["escenas"])

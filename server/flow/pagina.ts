@@ -67,6 +67,27 @@ export class Rechazado extends Error {
   }
 }
 
+/**
+ * La página de Flow no atendió un clic o una espera a tiempo (tardó de más, o Google la cambió). El mensaje dice en qué
+ * paso y si gastó; `detalle` es lo que dijo Playwright, con el selector: va a `error.txt`, no a quien mira.
+ */
+export class Atascado extends Error {
+  constructor(
+    mensaje: string,
+    readonly detalle: string
+  ) {
+    super(mensaje)
+  }
+}
+
+const agotado = (e: unknown): e is Error => e instanceof Error && e.name === 'TimeoutError'
+
+/** Para el `catch` de un paso: un tiempo agotado sale dicho en claro (`que` es el paso; `nota`, si gastó); lo demás pasa igual. */
+export const atascado = (que: string, nota = 'No se generó ni se gastó nada: se puede reintentar.') => (e: unknown): never => {
+  if (!agotado(e)) throw e
+  throw new Atascado(`Google Flow no respondió al ${que}: su página tardó de más o cambió. ${nota}`, e.message)
+}
+
 export const URL_FLOW = 'https://flow.google.com/'
 const ANCHO = 800
 const ALTO = 1000
@@ -383,13 +404,18 @@ export function mirarEnvios(page: Page) {
 async function subir(page: Page, hueco: Locator, ruta: string): Promise<boolean> {
   // Desde antes de poner el archivo: la subida sale al ponerlo, y una petición que ya iba en camino no contaría.
   const envios = mirarEnvios(page)
-  const panel = page.locator('.cdk-overlay-pane').filter({ has: page.locator('mat-icon:text-is("upload")') }).last()
   const ext = extname(ruta).toLowerCase()
   const nombre = `sloth-${randomBytes(4).toString('hex')}${ext}`
-  const item = panel.locator('button[role=option]').filter({ hasText: nombre })
+  // El panel suele ser un `.cdk-overlay-pane`, pero Flow lo ha cambiado de contenedor: si ahí no aparece, valen el
+  // último botón de subir y la lista de toda la página (el nombre del archivo es único).
+  let item = page.locator('[role=option]').filter({ hasText: nombre })
+  let visto = false
   try {
     await hueco.click({ timeout: 10_000 })
-    const [selector] = await Promise.all([page.waitForEvent('filechooser', { timeout: 15_000 }), panel.locator('button:has(mat-icon:text-is("upload"))').click({ timeout: 10_000 })])
+    const flotante = page.locator('.cdk-overlay-pane').filter({ has: page.locator('mat-icon:text-is("upload")') }).last()
+    const panel = (await flotante.waitFor({ timeout: 5000 }).then(() => true, () => false)) ? flotante : page.locator('body')
+    item = panel.locator('[role=option]').filter({ hasText: nombre })
+    const [selector] = await Promise.all([page.waitForEvent('filechooser', { timeout: 15_000 }), panel.locator('button:has(mat-icon:text-is("upload"))').last().click({ timeout: 10_000 })])
     await selector.setFiles({ name: nombre, mimeType: ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg', buffer: readFileSync(ruta) })
     await page.locator('mat-dialog-container button').last().click({ timeout: 3000 }).catch(() => {})
     // Elegirla mientras sube la deja marcada sin entrar al compositor. Subiendo, su renglón lleva una rueda (antes, una
@@ -401,11 +427,24 @@ async function subir(page: Page, hueco: Locator, ruta: string): Promise<boolean>
     const yaSubio = item.filter({ hasNot: page.locator('[role=progressbar], img:not([src^="https://"])') }).first()
     const desde = Date.now()
     while (!(await yaSubio.count())) {
+      const hay = (await item.count()) > 0
+      // Estaba en la lista y ya no: Flow la quitó (abajo se dice por qué).
+      if (visto && !hay) break
+      visto ||= hay
       if (envios.quieta() > SUBIDA_QUIETA || Date.now() - desde > SUBIDA_MAXIMA) break
       await page.waitForTimeout(1000)
     }
   } finally {
     envios.soltar()
+  }
+  // La imagen que Flow no acepta (piel o pose sugerente, una cara conocida, un menor) sale en la lista mientras sube y
+  // desaparece al acabar, con un aviso que dura poco: se lee ya, y se dice eso en vez de esperar un clic imposible.
+  if (visto) {
+    await page.waitForTimeout(1500)
+    if (!(await item.first().isVisible().catch(() => false))) {
+      const aviso = await avisos(page)
+    throw new Error(`Google Flow no aceptó la foto: la subió y la quitó de su lista${aviso || ', sin decir por qué. Suele pasar con fotos con mucha piel o una pose sugerente, con caras conocidas y con menores'}. Cambia la foto por otra y pulsa Reintentar. No se generó ni se gastó nada.`)
+    }
   }
   return item.first().click({ timeout: 10_000 }).then(() => true, () => false)
 }
@@ -666,10 +705,16 @@ export async function generarEnFlow(b: Browser, page: Page, proyecto: string | u
   // compositor (el clic en la caja del prompt fallaba). Entrar al proyecto recarga la página y lo cierra.
   const saldoAntes = p.tipo === 'video' ? await saldoEnFlow(page).catch(() => null) : null
   alAvanzar?.('configurar')
-  // Hasta pulsar la flecha no se gasta nada: un corte de la red hasta ahí se puede reintentar (`SinConexion`).
-  const creditos = await prepararEnFlow(page, proyecto, p, alEntrar).catch((e: unknown) => {
-    throw esDeRed(e) ? new SinConexion(`La conexión con Flow falló antes de pedirlo (${primeraLinea(e)}). No se gastó nada.`) : e
-  })
+  // Hasta pulsar la flecha no se gasta nada. Si la página se atasca al prepararlo (un panel que no abre, una subida que
+  // no arranca), se entra otra vez al proyecto, que la recarga, y se prepara de nuevo, una sola vez; si vuelve a fallar
+  // así, o se corta la red, se puede reintentar (`SinConexion`).
+  let suyo = proyecto
+  const preparar = () => prepararEnFlow(page, suyo, p, (entro) => { suyo = entro; alEntrar(entro) })
+  const creditos = await preparar()
+    .catch((e: unknown) => { if (!agotado(e)) throw e; return preparar() })
+    .catch((e: unknown) => {
+      throw esDeRed(e) ? new SinConexion(`La conexión con Flow falló antes de pedirlo (${primeraLinea(e)}). No se gastó nada.`) : e
+    })
   // Después de preparar: cada imagen subida también es una tarjeta del proyecto, y se queda en su «100 %» un momento
   // más. Se espera a que acabe: si cambia después, parecería la tarjeta del pedido.
   await page.waitForFunction(() => !/\d+\s*%/.test(document.querySelector<HTMLElement>('flow-tile-container')?.innerText ?? ''), null, { timeout: 15_000 }).catch(() => {})
@@ -678,10 +723,10 @@ export async function generarEnFlow(b: Browser, page: Page, proyecto: string | u
   const antes = hay ? await firmaDe(tarjeta) : ''
   const antesTexto = hay ? await textoDe(tarjeta) : ''
   const salio = await aparece(page, tarjeta, antes, async () => {
-    await page.locator('.base-prompt-box [role=textbox]').first().click({ timeout: 10_000 })
+    await page.locator('.base-prompt-box [role=textbox]').first().click({ timeout: 10_000 }).catch(atascado('escribir el texto'))
     await page.keyboard.insertText(p.prompt.split(/\s+/).join(' '))
     await page.waitForTimeout(500)
-    await icono(page, 'arrow_forward').last().click({ timeout: 10_000 })
+    await icono(page, 'arrow_forward').last().click({ timeout: 10_000 }).catch(atascado('mandar el pedido'))
     alAvanzar?.('generar')
   })
   try {

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CAMPOS_GUIA, CON_QUE, HERRAMIENTAS, PARA_QUE_AGENTES } from '../../shared/guia'
-import { NOMBRE_AGENTE, PROVEEDORES, type Proveedor } from '../../shared/providers'
+import { NOMBRE_AGENTE, type Proveedor } from '../../shared/providers'
+import { PROVEEDORES_VISIBLES } from './extras'
 import type { GuiaEstilo, PruebaEstilo } from '../../shared/types'
 import { Icono } from './Iconos'
 import './Guia.css'
@@ -64,7 +65,7 @@ export function GuiaCampos({ valor, onCambio }: { valor: Partial<GuiaEstilo>; on
         <legend>
           {PARA_QUE_AGENTES} <em>· solo con los que lo probaste</em>
         </legend>
-        {PROVEEDORES.map((p) => (
+        {PROVEEDORES_VISIBLES.map((p) => (
           <label key={p}>
             <input type="checkbox" checked={!!valor.agentes?.includes(p)} onChange={() => onCambio({ ...valor, agentes: alternar(valor.agentes, p) })} />
             <span>

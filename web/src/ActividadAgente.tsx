@@ -24,7 +24,7 @@ function resumen(filas: ActividadDiaria[]) {
   }), { turnos: 0, turnosFallidos: 0, turnosConTokens: 0, input: 0, output: 0, cacheRead: 0 })
 }
 
-export function ActividadAgente({ proveedor, navegacion, conexion }: { proveedor: Proveedor; navegacion: ReactNode; conexion: ReactNode }) {
+export function ActividadAgente({ proveedor, navegacion, conexion, ugc, antes }: { proveedor: Proveedor; navegacion: ReactNode; conexion: ReactNode; ugc?: ReactNode; /** Lo propio de un proveedor, encima de su actividad. */ antes?: ReactNode }) {
   const [lectura, setLectura] = useState<{ proveedor: Proveedor; datos?: ActividadDiaria[]; error?: string }>()
   const [filtro, setFiltro] = useState({ proveedor, modelo: '' })
   useEffect(() => {
@@ -43,6 +43,7 @@ export function ActividadAgente({ proveedor, navegacion, conexion }: { proveedor
   const opciones = [['', 'Todos los modelos'], ...modelos.map(m => [m, m.replace(/^[^:]+:/, '')]), ...(antiguos ? [['sin-modelo', 'Modelo sin registrar']] : [])]
 
   return <div className="opciones-agentes" data-proveedor={proveedor}>
+    <div className="opciones-columna">
     <aside className="opciones-agentes-lateral" aria-label="Filtros de agentes">
       {navegacion}
       {!!datos?.length && <div className="opciones-agentes-modelos" role="group" aria-labelledby="lista-modelos">
@@ -50,8 +51,11 @@ export function ActividadAgente({ proveedor, navegacion, conexion }: { proveedor
         {opciones.map(([id, texto]) => <button key={id} type="button" title={texto} aria-pressed={id === modelo} onClick={() => setFiltro({ proveedor, modelo: id })}>{texto}</button>)}
       </div>}
     </aside>
+    {ugc}
+    </div>
     <div className="opciones-agentes-principal">
       <header className="actividad-cabecera"><Logo de={proveedor} nombre={nombre} /><h2>{nombre}</h2></header>
+      {antes}
       <section className="panel actividad-agente" aria-label="Actividad de uso">
         <div className="actividad-titulo"><h3>Actividad</h3><span>Últimos {DIAS_ACTIVIDAD} días</span></div>
         {error ? <p className="bad" role="alert">{error}</p> : datos ? <Calendario key={`${proveedor}/${modelo}`} datos={datos} modelo={modelo} /> : <p className="muted" role="status">Leyendo actividad…</p>}

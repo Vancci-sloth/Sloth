@@ -1,9 +1,10 @@
+import { sinRetirados } from '../shared/retirados.ts'
 import type { AgentEvent } from '../shared/types.ts'
 
 /** Recupera entregas editoriales de archivos y mensajes, sin confundirlas con los rótulos del montaje. */
 export function textosDeEntrega(events: AgentEvent[]): string[] {
   const mensajes = new Map<string, string>()
-  for (const e of events) if (e.t === 'text' && !e.parent) mensajes.set(e.id, (mensajes.get(e.id) ?? '') + e.delta)
+  for (const e of sinRetirados(events)) if (e.t === 'text' && !e.parent) mensajes.set(e.id, (mensajes.get(e.id) ?? '') + e.delta)
   return [...mensajes.values()].filter((s) => /t[ií]tulo|miniatura|thumbnail/i.test(s)).slice(-15)
 }
 

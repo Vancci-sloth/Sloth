@@ -89,6 +89,23 @@ _, errores7 = plan_de({**CON_CLIP, "momentos": [CON_CLIP["momentos"][0],
 if not any("sigue" in x for x in errores7):
     fallos.append("un «desde» viejo debería avisar que ahora es «sigue»")
 
+# ── Un modelo 3D que ya no está en la biblioteca: falla en un proyecto nuevo, pero no en uno que ya sacó sus cuadros
+#    (la app borra un modelo de verdad, sin papelera, y un video terminado no se puede romper por eso).
+import tempfile  # noqa: E402
+
+CON_MODELO = {**BASE, "momentos": [BASE["momentos"][0], {"plano": "modelo", "modelo3d": "no-existe-ninguno"},
+                                   BASE["momentos"][1], BASE["momentos"][-1]]}
+_, errores8 = plan_de(CON_MODELO)
+if not any("biblioteca 3D" in x for x in errores8):
+    fallos.append("un modelo que no está debería fallar")
+with tempfile.TemporaryDirectory() as tmp:
+    cuadros = Path(tmp) / "material" / "mod-no-existe-ninguno"
+    cuadros.mkdir(parents=True)
+    (cuadros / "f0001.jpg").write_bytes(b"x")
+    _, errores9 = plan_de(CON_MODELO, raiz=Path(tmp))
+    if any("biblioteca 3D" in x for x in errores9):
+        fallos.append("con sus cuadros ya sacados debería seguir valiendo")
+
 # ── El último plano es el cierre.
 _, errores5 = plan_de({**BASE, "momentos": BASE["momentos"][:-1] + [{"plano": "titular", "texto": "Fin"}]})
 if not any("cierre" in x for x in errores5):

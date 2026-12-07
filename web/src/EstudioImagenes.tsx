@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { usePegarImagenes } from './pegar'
 import { ESTILOS_IMAGEN, MODELO_RECORTE, MODELO_SUBIDA, PASOS_IMAGEN, type AjusteEdicionImagen, type EstiloImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen } from '../../shared/estilos-imagen'
 import { FORMATOS_IMAGEN, IMAGEN_CHATGPT, MODELOS_IMAGEN } from '../../shared/flow'
 import { proveedorDe } from '../../shared/providers'
@@ -10,6 +11,7 @@ import { Confirm } from './Confirm'
 import { Dictado } from './Dictado'
 import { EditorImagen } from './EditorImagen'
 import { Icono } from './Iconos'
+import { EXTRAS, imagenDelPlan } from './extras'
 import './EstudioImagenes.css'
 
 /**
@@ -30,7 +32,7 @@ function avisoDeImagen(error: string) {
   const hora = /(?:después de las|desde las)\s+(\d{1,2}:\d{2}(?:\s*[ap]\.\s*m\.)?)/i.exec(error)?.[1]
   return hora ? `Flow pausó la generación. Puedes volver a probar después de las ${hora}.` : 'Flow pausó la generación temporalmente.'
 }
-const nombreModelo = (id: string) => id === IMAGEN_CHATGPT ? 'ChatGPT' : id === MODELO_RECORTE ? 'Recorte local' : id === MODELO_SUBIDA ? 'Subida' : id
+const nombreModelo = (id: string) => id === IMAGEN_CHATGPT ? 'ChatGPT' : id === MODELO_RECORTE ? 'Recorte local' : id === MODELO_SUBIDA ? 'Subida' : imagenDelPlan(id)?.label ?? id
 const unirDictado = (base: string, texto: string) => (base.trimEnd() + (base.trim() ? ' ' : '') + texto.trim()).slice(0, 4000)
 const formatos = {
   '1:1': 'Cuadrado',
@@ -152,8 +154,11 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
   const galeria = useRef<HTMLElement>(null)
   const desplazamiento = useRef(0)
   const esChatGPT = modelo === IMAGEN_CHATGPT
-  const faltaFlow = !!estado && !esChatGPT && !estado.conectado
-  const disponible = esChatGPT ? estado?.chatgpt : estado?.conectado
+  const premium = imagenDelPlan(modelo)
+  // Con plan activo hay modelos suyos en el catálogo: entonces salen también los que dibujan.
+  const hayPlan = models.some((m) => proveedorDe(m.id) === 'sloth')
+  const faltaFlow = !!estado && !esChatGPT && !premium && !estado.conectado
+  const disponible = premium ? hayPlan : esChatGPT ? estado?.chatgpt : estado?.conectado
   const modeloPrompt = models.find((m) => m.id === orquestador)
   const puedeGenerar = !dictando && !enviando && !!prompt.trim() && !!disponible
 
@@ -221,6 +226,11 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
     } catch (e) { setError((e as Error).message) }
     finally { setSubiendo(false) }
   }
+  // Una imagen copiada se pega con Ctrl+V en la galería: se sube y se abre como la elegida desde el disco.
+  usePegarImagenes(([archivo]) => {
+    if (!['image/png', 'image/jpeg'].includes(archivo.type)) return setError('Pega una imagen PNG o JPG.')
+    void subirImagen(archivo)
+  }, !imagenId && !subiendo && !dictando)
   const borrar = async (imagen: ImagenEstudio, terminada = false) => {
     if (borrando) return
     setBorrando(imagen.id)
@@ -299,12 +309,14 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
               label={`Prompt: ${modeloPrompt?.label ?? 'Directo'}`}
               groups={[{ label: 'Directo', options: [{ value: '', label: 'Mi descripción' }] }, ...gruposModelos(models)]} />
           </div>
-          <div className="imagen-selector" data-proveedor={esChatGPT ? 'codex' : 'gemini'}>
+          {EXTRAS && <EXTRAS.BotonPlan models={models} />}
+          <div className="imagen-selector" data-proveedor={premium ? 'sloth' : esChatGPT ? 'codex' : 'gemini'} data-marca={premium?.marca}>
             <Picker flotante value={modelo} onChange={setModelo}
               label={`Imágenes: ${nombreModelo(modelo)}`}
               groups={[
                 { label: 'ChatGPT', options: [{ value: IMAGEN_CHATGPT, label: 'ChatGPT', logo: 'codex' }] },
-                { label: 'Google Flow · 0 créditos', options: MODELOS_IMAGEN.map((m) => ({ value: m, label: m, logo: 'flow' })) }
+                { label: 'Google Flow · 0 créditos', options: MODELOS_IMAGEN.map((m) => ({ value: m, label: m, logo: 'flow' })) },
+                ...(hayPlan && EXTRAS ? [{ label: 'Premium · Sloth Agents', options: EXTRAS.imagenes.map((m) => ({ value: m.value, label: m.label, logo: m.logo, detalle: m.usd ? `$${m.usd} c/u` : 'Gratis' })) }] : [])
               ]} />
           </div>
           <div className="imagen-selector">
@@ -327,7 +339,8 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
             <button className="send" type="submit" disabled={!puedeGenerar} title="Generar imagen (Ctrl + Enter)" aria-label="Generar imagen">↑</button>
           </div>
         </div>
-        {(faltaFlow || esChatGPT || error) && <div className="imagen-estado">
+        {(faltaFlow || esChatGPT || premium || error) && <div className="imagen-estado">
+          {premium && <p>{!hayPlan ? 'Tu plan Sloth Agents no está activo.' : premium.edita ? 'Va con tu plan Sloth Agents. También sirve para editar.' : 'Va con tu plan Sloth Agents. Solo crea imágenes nuevas.'}</p>}
           {faltaFlow && <a href="#/opciones/creacion/flow">Conectar Google Flow en Opciones</a>}
           {esChatGPT && <p>Usa tu cuenta de <a href="#/opciones/agentes">ChatGPT en Sloth</a>. La proporción se pide al modelo y puede variar.</p>}
           {error && <p className="bad" role="alert">{error}</p>}

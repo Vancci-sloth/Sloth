@@ -7,7 +7,7 @@ import { basename, join } from 'node:path'
 import test from 'node:test'
 import { MODELO3D_CARD } from '../shared/modelos3d.ts'
 import type { SessionMeta } from '../shared/types.ts'
-import { idDe, mensajeNuevo, modelos3dAcciones } from './modelos3d-acciones.ts'
+import { baseDe, idDe, mensajeNuevo, modelos3dAcciones } from './modelos3d-acciones.ts'
 
 test('el id sale del nombre, sin acentos ni signos', () => {
   assert.equal(idDe('Caja Fuerte Mágica!'), 'caja-fuerte-magica')
@@ -18,8 +18,21 @@ test('el primer mensaje lleva lo pedido y apunta a la skill', () => {
   const m = mensajeNuevo('  Una caja fuerte que se abre ', true)
   assert.match(m, /skill modelos-3d/)
   assert.match(m, /imagen que te mando/)
+  // Con imagen manda al método escrito y a la revisión medida contra la foto.
+  assert.match(m, /IMAGEN\.md/)
+  assert.match(m, /--referencia/)
   assert.match(m, /\n\nUna caja fuerte que se abre$/)
-  assert.doesNotMatch(mensajeNuevo('x', false), /imagen/)
+  assert.doesNotMatch(mensajeNuevo('x', false), /imagen|IMAGEN/)
+})
+
+test('la carpeta de un pedido se llama como la cosa, sin las palabras de pedir', () => {
+  assert.equal(baseDe('Créame este dinosaurio'), 'dinosaurio')
+  assert.equal(baseDe('Hazme un modelo 3D de una caja fuerte con rueda dorada y patas'), 'caja-fuerte-con-rueda')
+  assert.equal(baseDe('Caja fuerte con rueda'), 'caja-fuerte-con-rueda')
+  // Si todo son palabras de pedir, se queda con ellas; sin letras, con «modelo».
+  assert.equal(baseDe('Quiero un modelo'), 'quiero-un-modelo')
+  assert.equal(baseDe('¡¡'), 'modelo')
+  assert.ok(baseDe('x'.repeat(90)).length <= 40)
 })
 
 /** Un servidor con las rutas, una biblioteca de mentira y sesiones que apuntan lo que se les manda. */
@@ -128,6 +141,22 @@ test('POST /importar pasa el .glb a modelos.py y no deja nada temporal, salga bi
   }
 })
 
+test('no se importa con el nombre que un chat ya reservó para el modelo que está generando', async () => {
+  const m = await montar()
+  try {
+    assert.equal((await post(`${m.base}/api/modelos3d/nuevo`, { descripcion: 'Dinosaurio' })).status, 200)
+    assert.equal(m.hilos[0].meta.modelo3d?.resultado, 'dinosaurio')
+    // El agente aún no guardó nada en la biblioteca: lo único que hay es su carpeta de trabajo.
+    const r = await fetch(`${m.base}/api/modelos3d/importar?nombre=Dinosaurio`, { method: 'POST', body: Buffer.from('glTF') })
+    assert.equal(r.status, 409)
+    assert.match(((await r.json()) as { error: string }).error, /ya usa el nombre «dinosaurio»/)
+    assert.equal(m.corridas.length, 0)
+    assert.equal((await fetch(`${m.base}/api/modelos3d/importar?nombre=${encodeURIComponent('Otro dinosaurio')}`, { method: 'POST', body: Buffer.from('glTF') })).status, 200)
+  } finally {
+    await m.cerrar()
+  }
+})
+
 test('editar un modelo importado abre un chat y las correcciones retoman ese chat y ese modelo', async () => {
   const m = await montar()
   try {
@@ -138,7 +167,7 @@ test('editar un modelo importado abre un chat y las correcciones retoman ese cha
     const pedido = { descripcion: 'Cambia el material a bronce', origen: 'moneda', referencias: [frente, perfil] }
     const respuesta = await post(endpoint, pedido)
     assert.equal(respuesta.status, 200)
-    assert.deepEqual((await respuesta.json()).modelo3d, { editando: 'moneda', resultado: 'moneda', operacion: 'mejorar' })
+    assert.deepEqual((await respuesta.json()).modelo3d, { editando: 'moneda', resultado: 'moneda' })
     assert.deepEqual(m.hilos[0].imagenes, [frente, perfil])
     assert.match(m.hilos[0].texto ?? '', /Guarda la corrección bajo el mismo id/)
     assert.doesNotMatch(m.hilos[0].texto ?? '', /Abrir en el editor 3D/)
@@ -152,6 +181,16 @@ test('editar un modelo importado abre un chat y las correcciones retoman ese cha
     assert.equal((await segunda.json()).id, m.hilos[0].meta.id)
     assert.equal(m.hilos.length, 1)
     assert.match(m.hilos[0].texto ?? '', /Zona 1: 10,20 15,22 12,27 10,20\nPunto 2: 75,30\nTrazo 3: 1,2 3,4/)
+    assert.doesNotMatch(m.hilos[0].texto ?? '', /Cámara de la vista fijada/)
+    // Una operación sobre una zona no se manda sin marca; con ella, va la cámara desde la que se dibujó.
+    assert.equal((await post(endpoint, { ...pedido, operacion: 'borrar' })).status, 400)
+    assert.equal((await post(endpoint, { ...pedido, operacion: 'borrar', zonas, camara: { azimut: 40.5, elevacion: 18, ancho: 900, alto: 600 } })).status, 200)
+    assert.match(m.hilos[0].texto ?? '', /Borrar una pieza/)
+    assert.match(m.hilos[0].texto ?? '', /Cámara de la vista fijada: azimut 40\.5° .* elevación 18° .* visor de 900×600 px/)
+    // Crear no es una edición: sobre un modelo abierto se queda en «Mejorar modelo».
+    assert.equal((await post(endpoint, { ...pedido, operacion: 'texto' })).status, 200)
+    assert.match(m.hilos[0].texto ?? '', /Operación elegida: «Mejorar modelo»/)
+    assert.doesNotMatch(m.hilos[0].texto ?? '', /Texto → modelo/)
   } finally {
     await m.cerrar()
   }

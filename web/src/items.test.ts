@@ -261,3 +261,10 @@ test('sin conexión: lo dice en llano, sugiere firewall o proxy, y «Reintentar�
   const fin2 = algo.at(-1)
   assert.equal(fin2?.kind === 'turn_end' && fin2.pedido, undefined)
 })
+
+test('un corte a mitad del trabajo ofrece «Seguir por partes»; un error común no', () => {
+  assert.equal(errorLlano('', true).cortado, true)
+  assert.equal(errorLlano('error_during_execution').cortado, true)
+  assert.equal(errorLlano('connect ECONNREFUSED 127.0.0.1:443').cortado, undefined)
+  assert.equal(errorLlano('', true).titulo, 'Se cortó a mitad del trabajo')
+})

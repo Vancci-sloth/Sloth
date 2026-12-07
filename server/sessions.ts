@@ -1,6 +1,7 @@
 import { appendFileSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statfsSync, statSync, writeSync } from 'node:fs'
 import { cpus, freemem, totalmem } from 'node:os'
 import { join } from 'node:path'
+import { sinRetirados } from '../shared/retirados.ts'
 import { historialLigero } from '../shared/historial.ts'
 import { decodificarTitulo, tituloGenerado, tituloInicial } from './titulos.ts'
 import { leerHistorial, primerUsuario } from './historial.ts'
@@ -127,7 +128,8 @@ function preguntaAlFinal(texto: string): boolean {
   return /<opciones>[\s\S]*<\/opciones>\s*$/.test(texto) || /\?[\s*_`)"»]*$/.test(texto)
 }
 /** El último mensaje del agente en estos eventos (no el de un subagente), entero. */
-export function ultimoTexto(events: AgentEvent[]): string {
+export function ultimoTexto(todos: AgentEvent[]): string {
+  const events = sinRetirados(todos)
   const ultimo = events.findLast((e) => e.t === 'text' && !e.parent)
   if (ultimo?.t !== 'text') return ''
   return events.map((e) => (e.t === 'text' && e.id === ultimo.id ? e.delta : '')).join('')

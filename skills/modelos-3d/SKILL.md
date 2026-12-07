@@ -1,6 +1,6 @@
 ---
 name: modelos-3d
-description: La biblioteca de modelos 3D de los videos (three.js en Remotion), para no hacer dos veces el mismo. Antes de modelar cualquier objeto 3D, búscalo aquí y tráelo al proyecto; si no está o no alcanza, hazlo o mejóralo con el formato de la biblioteca y guárdalo para los siguientes videos. Se ve en Sloth, en «Modelos 3D».
+description: La biblioteca de modelos 3D de los videos (three.js en Remotion), para no hacer dos veces el mismo. Sin imagen de referencia, antes de modelar cualquier objeto 3D búscalo aquí y tráelo al proyecto (con una imagen del usuario NO se busca: el modelo sale de esa imagen, ver IMAGEN.md); si no está o no alcanza, hazlo o mejóralo con el formato de la biblioteca y guárdalo para los siguientes videos. Se ve en Sloth, en «Modelos 3D».
 ---
 
 # La biblioteca de modelos 3D
@@ -23,17 +23,20 @@ python -B -X utf8 <esta skill>/scripts/modelos.py guardar caja-fuerte --nombre "
 
 ## 1. Buscar
 
+(Si el pedido trae una imagen del usuario —«Imagen adjunta: <ruta>»—, nada de esta sección: esa imagen es el pedido y se sigue `IMAGEN.md`.)
+
 Al diseñar el mundo del video, por cada objeto que vayas a necesitar, `buscar` con varias palabras: la cosa, sus
 sinónimos y lo que representa («caja regalo premio airdrop»). Sin palabras, lista todo. De cada uno dice qué exporta,
-qué es y dónde está su vista: **mírala** (Read) antes de decidir. Si sirve, se usa; si casi sirve, se mejora (3); solo
+qué es y dónde está su vista: **mírala** (Read) antes de decidir; si no puedes abrirla como imagen, decide por su descripción y etiquetas, dilo una sola vez y sigue (nunca te quedes repitiéndolo). Si sirve, se usa; si casi sirve, se mejora (3); solo
 si nada se le parece, se hace uno nuevo (4).
 
 ## 2. Usar
 
-`usar <id>…` copia al proyecto el modelo a `src/modelos/<id>.tsx`, con los modelos que usa, `comun.tsx`, sus archivos a
+`usar <id>…` copia al proyecto el modelo a `src/modelos/<id>.tsx`, con los modelos que usa, `comun.tsx` y `formas.ts`, sus archivos a
 `public/modelos/<id>/` y sus íconos a `public/iconos/`. Imprime el `import` (`from "../modelos/<id>"`). Lee su
 comentario de cabecera y sus props: los colores con significado, las imágenes y los tiempos se le pasan desde el video.
-Si el proyecto ya tiene una copia distinta, no la pisa (con `--pisa`, sí).
+Si el proyecto ya tiene una copia distinta de un modelo, no la pisa (con `--pisa`, sí). `comun.tsx` y `formas.ts` son
+siempre los de la biblioteca: `usar` y `revisar` los ponen al día, avisan y dejan el que había como `<nombre>.anterior`.
 Los modelos sin íconos no requieren `@phosphor-icons/core`; solo se exige cuando hay íconos que copiar.
 La regresión de esta CLI (`scripts/modelos.test.py`) corre desde la raíz con
 `node --import tsx --test server/modelos3d-script.test.ts`, también en `npm test` y en CI; necesita Python en el PATH.
@@ -59,8 +62,8 @@ Se escribe directo en `src/modelos/<id>.tsx` del proyecto, con estas reglas, par
   (`CajaFuerte`).
 - **El comentario de cabecera** dice qué es, para qué sirve, cuánto mide y dónde está su origen («mide 1 de lado y se
   para en el piso, en el origen»). Mide de 1 a 2 metros, para que las escalas se parezcan de un video a otro.
-- **Solo importa** `react`, `three` (y `three/examples/jsm/…`), `@react-three/fiber`, `remotion`, `./comun` y otros
-  modelos (`./icono-3d`). Nada del video (`../tema`, `../mundo/guion`): lo que es de cada video le llega por props, con
+- **Solo importa** `react`, `three` (y `three/examples/jsm/…`), `@react-three/fiber`, `remotion`, `./comun`, `./formas`
+  y otros modelos (`./icono-3d`). Nada del video (`../tema`, `../mundo/guion`): lo que es de cada video le llega por props, con
   valores por omisión que se vean bien.
 - **No se mueve solo.** Sus animaciones son funciones del cuadro (`useCurrentFrame`) y empiezan en el cuadro que le
   pasen (`abre`, `aparece`); sin él, quieto. Lo que pueda quedar de fondo usa `conGris` (pasa a gris y se apaga).
@@ -72,8 +75,14 @@ Se escribe directo en `src/modelos/<id>.tsx` del proyecto, con estas reglas, par
 - **No frena el render**: nada de `delayRender` propio. Las letras ya las carga el video (`tema.ts`, con su espera); un
   texto en un lienzo mira `document.fonts.check` y se vuelve a dibujar cuando llega la letra. En nuevo-10 uno esperaba
   una letra que nunca llegó y tumbó el borrador.
-- **De buena calidad**: biseles (`RoundedBoxGeometry`, `bevel`), materiales con brillo (`clearcoat`), que dé sombra
-  (`castShadow`). Si un objeto real tiene detalle que lo hace reconocible, que lo lleve.
+- **De buena calidad**, un objeto duro: biseles (`RoundedBoxGeometry`, `bevel`), materiales con brillo (`clearcoat`),
+  que dé sombra (`castShadow`). Si un objeto real tiene detalle que lo hace reconocible, que lo lleve.
+- **Lo orgánico** (un animal, un personaje, una planta) nunca es cajas, esferas y cilindros apilados: se hace con
+  `./formas` (su cabecera dice cómo). El cuerpo, con `piel`; lo largo que se dobla (cuello, cola, patas), una parte con
+  `curva` dentro de la piel; lo fino o en punta (garras, cuernos), con `tubo`. Una piel
+  por grupo que se mueve (cuerpo, cabeza y cuello, cola, cada pata), la de cada hijo con las partes de su padre en
+  `sobre` para que no se vea la unión, y cada `<mesh name="…">` con su nombre. El color, con `pintar` y `escamas`.
+  `nuevo <id> --organico` deja el andamio y `usar cuadrupedo` trae el ejemplo entero.
 - **Un escenario con piso propio** (una pantalla, un cuarto) lo pone a ras, entre 0.001 y 0.003 y con `polygonOffset`
   −1 como mucho, y la sombra del mundo (a 0.004) cae encima; o claramente encima, a 0.01 o más, con `receiveShadow`, y
   da sus propias sombras. En medio, o a ras con más `polygonOffset`, se pelea con la sombra y las sombras aparecen y
@@ -85,7 +94,7 @@ Se escribe directo en `src/modelos/<id>.tsx` del proyecto, con estas reglas, par
 - **Su `Muestra`**: `export const Muestra: React.FC` con el modelo solo, en el estado que mejor lo explica (abierto, a
   medio llenar, con dos variantes al lado). Es su miniatura; si se anima, `--cuadro` dice qué cuadro sale.
 
-`comun.tsx` no se cambia desde un video: lo que necesite un solo modelo va en su archivo. Si algo de verdad es común,
+`comun.tsx` y `formas.ts` no se cambian desde un video: lo que necesite un solo modelo va en su archivo. Si algo de verdad es común,
 se cambia aquí y se vuelven a sacar las vistas de los modelos (`vista <id>…`) para ver que nada se rompió.
 
 ## 5. Guardar
@@ -127,16 +136,40 @@ entregar el video, dile al usuario qué modelos sumaste o mejoraste.
 
 ## 6. Un modelo sin video («Nuevo modelo» en Sloth)
 
-Desde «Modelos 3D», el usuario describe un objeto (a veces con una imagen de referencia, que llega en su mensaje: **mírala**
+Desde «Modelos 3D», el usuario describe un objeto (a veces con una imagen de referencia, que llega en su mensaje como «Imagen adjunta: <ruta>»: **ES el pedido**, mírala
 antes de modelar) y se abre un hilo en una carpeta propia, vacía. Ahí:
 
-1. `buscar` (1): si ya hay uno que sirve o casi, dilo y mejora ese (3) en vez de hacer otro.
+1. **Con imagen: no uses `buscar` ni la biblioteca.** El modelo es siempre uno nuevo, hecho desde esa imagen, aunque ya haya
+   otro parecido; solo se reutiliza o se mejora uno guardado si el usuario lo nombra y lo pide. **Sin imagen:** `buscar` (1): si
+   ya hay uno que sirve o casi, dilo y mejora ese (3) en vez de hacer otro.
 2. `python -B -X utf8 <esta skill>/scripts/modelos.py nuevo <id> --nombre "…" --descripcion "…"` hace de la carpeta un
    proyecto de prueba (Remotion y three, con el `node_modules` que comparten los videos explicativos) y deja el andamio en
-   `src/modelos/<id>.tsx`.
-3. Identifica en la referencia los rasgos que determinan el parecido. En un personaje, compara la altura de la cabeza con la del cuerpo, la separación de los ojos, el perfil de nariz y mentón, los bordes de la ropa, los dedos y el calzado. Modela el relieve y las uniones que se ven al girarlo. Ajusta el material de cada superficie según la luz de la referencia.
-4. Escribe el modelo con las reglas de (4) y ejecuta `revisar <id>`. Abre los tres PNG de `out/revision-3d/<id>/` y compáralos con las imágenes originales. Usa la vista más próxima a la foto para comprobar el parecido y las otras dos para detectar piezas flotantes, intersecciones o caras planas. Corrige las diferencias visibles y repite la revisión. Luego ejecuta `guardar` (5) con su ficha y solo las acciones implementadas.
-5. Dile al usuario que ya está en «Modelos 3D» y qué puede hacer.
+   `src/modelos/<id>.tsx`: un cubo. Si es orgánico (un animal, un personaje, una planta), con o sin imagen, pásale
+   `--organico` y deja una piel continua.
+3. **Con imagen, lee `IMAGEN.md` (junto a este archivo) y síguelo entero**: observar, medir, plan, pasadas con
+   `revisar --referencia` y cuándo parar. No escribas el modelo antes.
+4. Sin imagen: escribe el modelo con las reglas de (4) y ejecuta `revisar <id>` (con `--arcilla` si es orgánico). Lee sus
+   avisos y abre `out/revision-3d/<id>/hoja.png`, con las seis tomas: que se entienda qué es desde todas y no haya
+   piezas flotantes, planas ni uniones marcadas. Corrige y repite.
+5. `guardar` (5) con su ficha y solo las acciones implementadas. Dile al usuario que ya está en «Modelos 3D» y qué
+   puede hacer.
 
 `importar` es de Sloth («Importar .glb», sin agente): mete un `.glb` hecho fuera con un componente que lo carga, lo centra
 y lo escala, y abre los comprimidos con Draco o Meshopt.
+
+## 7. Operaciones del editor
+
+Desde el editor de «Modelos 3D» el pedido puede traer una «Operación elegida». Todas se hacen sobre el componente
+(`src/modelos/<id>.tsx`), que es React Three Fiber: no hay desplegado UV, esqueleto ni archivo que exportar.
+
+- **Simplificar la malla / Optimizar**: menos geometrías y segmentos, materiales repetidos reunidos, texturas más chicas.
+  Di los triángulos y las piezas de antes y de después.
+- **Reconstruir superficie / Suavizar o definir / Simetría**: rehacer o ajustar solo las geometrías afectadas.
+- **Separar partes / Articular piezas**: cada parte en su `<group>` con nombre y su pivote donde gira de verdad.
+- **Materiales / Pintar textura**: materiales con nombre y el color como prop; una textura se pinta en un lienzo en el código.
+- **Animar**: el movimiento sale del cuadro (`useCurrentFrame`), con duración y bucle claros.
+
+Si el pedido trae «Marcas en la vista fijada», son puntos, trazos o zonas que el usuario dibujó sobre el visor, en
+porcentajes de su rectángulo (x e y de 0 a 100 desde arriba a la izquierda). La línea «Cámara de la vista fijada» dice
+desde dónde miraba (azimut alrededor del eje Y, elevación sobre el horizonte) y el tamaño del visor: el modelo ocupa el
+cuadrado centrado del 92 % del lado corto. Saca una vista desde ese ángulo para saber qué pieza cae bajo cada marca.

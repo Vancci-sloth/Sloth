@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { MAX_PROMPT_3D, MAX_REFERENCIAS_3D, OPERACIONES_3D, TIPOS_REFERENCIA_3D, type OperacionModelo3D, type PuntoModelo3D, type TipoReferencia3D } from '../../shared/modelos3d'
+import { MAX_PROMPT_3D, MAX_REFERENCIAS_3D, OPERACIONES_3D, TIPOS_REFERENCIA_3D, type CamaraModelo3D, type OperacionModelo3D, type PuntoModelo3D, type TipoReferencia3D } from '../../shared/modelos3d'
 import type { Model, Modelo3D, SessionMeta } from '../../shared/types'
 import { proveedorDe } from '../../shared/providers'
 import { api } from './api'
+import { usePegarImagenes } from './pegar'
 import { Dictado, useDictadoEnCampo } from './Dictado'
 import { Icono } from './Iconos'
 import { gruposModelos, Picker } from './Composer'
+import { EXTRAS } from './extras'
+import { marcaDelPlan } from '../../shared/modelos'
 
 const TIPOS = 'image/png,image/jpeg,image/webp,image/gif'
 const MAX_MB = 10
@@ -16,8 +19,10 @@ function preferido() {
   catch { return undefined }
 }
 
-export function BorradorModelo3D({ modelos, origen, agente, zonas, herramienta, onQuitarHerramienta, onCreado, onModelo }: {
+export function BorradorModelo3D({ modelos, origen, agente, zonas, camara, herramienta, onQuitarHerramienta, onCreado, onModelo }: {
   modelos: Model[]; origen?: Pick<Modelo3D, 'id' | 'nombre'>; agente?: string; zonas?: PuntoModelo3D[][]
+  /** Desde dónde se miraba el modelo al marcar las zonas (la vista fijada). */
+  camara?: CamaraModelo3D
   herramienta?: OperacionModelo3D; onQuitarHerramienta?(): void; onCreado(sesion: SessionMeta): void; onModelo?(id?: string): void
 }) {
   const campo = useRef<HTMLTextAreaElement>(null)
@@ -38,6 +43,8 @@ export function BorradorModelo3D({ modelos, origen, agente, zonas, herramienta, 
   useEffect(() => onModelo?.(modelo?.id), [modelo?.id])
   const operacionActual = OPERACIONES_3D.find((herramienta) => herramienta.id === operacion)
   const faltaImagen = operacion === 'imagen' && !referencias.length
+  // Las operaciones sobre una zona («Borrar una pieza», «Marcar zona»…) no se mandan sin haberla marcado en el visor.
+  const faltaZona = !!origen && !!operacionActual && 'requiereZona' in operacionActual && !zonas?.length
   const bloqueado = ocupado || dictado.activo
   const enfocar = () => campo.current?.focus()
   const elegirModelo = (id: string) => {
@@ -64,6 +71,9 @@ export function BorradorModelo3D({ modelos, origen, agente, zonas, herramienta, 
     setReferencias(refs.current)
   }
 
+  // Ctrl+V con una imagen copiada vale en toda la pantalla, no solo con el cursor en la caja.
+  usePegarImagenes(agregar)
+
   function quitar(referencia: Referencia) {
     URL.revokeObjectURL(referencia.vista)
     refs.current = refs.current.filter((r) => r !== referencia)
@@ -71,7 +81,7 @@ export function BorradorModelo3D({ modelos, origen, agente, zonas, herramienta, 
   }
 
   async function enviar() {
-    if (enviando.current || !modelo || !dictado.texto.trim() || dictado.activo || faltaImagen) return
+    if (enviando.current || !modelo || !dictado.texto.trim() || dictado.activo || faltaImagen || faltaZona) return
     enviando.current = true
     setOcupado(true)
     setError('')
@@ -90,7 +100,7 @@ export function BorradorModelo3D({ modelos, origen, agente, zonas, herramienta, 
       }
       if (!vigente.current) return
       const sesion = await api<SessionMeta>('/api/modelos3d/nuevo', {
-        descripcion: dictado.texto.trim(), zonas, referencias: rutas, origen: origen?.id, operacion, tipoReferencia, model: modelo.id,
+        descripcion: dictado.texto.trim(), zonas, camara: zonas?.length ? camara : undefined, referencias: rutas, origen: origen?.id, operacion, tipoReferencia, model: modelo.id,
       })
       if (vigente.current) {
         dictado.setTexto('')
@@ -107,7 +117,7 @@ export function BorradorModelo3D({ modelos, origen, agente, zonas, herramienta, 
     }
   }
 
-  return <form className={`composer m3d-borrador${origen ? '' : ' m3d-compositor'}`} data-proveedor={modelo ? proveedorDe(modelo.id) : undefined} aria-label={origen ? 'Editar el modelo 3D' : 'Crear un modelo 3D'} onSubmit={(e) => { e.preventDefault(); void enviar() }}
+  return <form className={`composer m3d-borrador${origen ? '' : ' m3d-compositor'}`} data-proveedor={modelo ? proveedorDe(modelo.id) : undefined} data-marca={marcaDelPlan(modelo?.id)} aria-label={origen ? 'Editar el modelo 3D' : 'Crear un modelo 3D'} onSubmit={(e) => { e.preventDefault(); void enviar() }}
     onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
     onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); agregar(Array.from(e.dataTransfer.files)) } }}>
     {origen && <div className="m3d-borrador-titulo">
@@ -134,6 +144,7 @@ export function BorradorModelo3D({ modelos, origen, agente, zonas, herramienta, 
     {error && <p className="bad small" role="alert">{error}</p>}
     {elegido && modelos.length > 0 && !modelo && <p className="bad small" role="alert">El agente elegido ya no está disponible. Elige otro para continuar.</p>}
     {faltaImagen && <p className="m3d-ayuda-operacion">Adjunta al menos una imagen para convertirla en 3D.</p>}
+    {faltaZona && <p className="m3d-ayuda-operacion">Fija la vista y marca la zona en el visor antes de enviar.</p>}
     <div className="composer-bar m3d-borrador-controles">
       <input ref={entrada} type="file" multiple accept={TIPOS} hidden
         onChange={(e) => { agregar(Array.from(e.currentTarget.files ?? [])); e.currentTarget.value = '' }} />
@@ -142,16 +153,17 @@ export function BorradorModelo3D({ modelos, origen, agente, zonas, herramienta, 
           onClick={() => entrada.current?.click()} aria-label={`Referencias ${referencias.length} de ${MAX_REFERENCIAS_3D}`} title={`Referencias ${referencias.length} de ${MAX_REFERENCIAS_3D}`}>
           <Icono de="imagen" />{!origen && <> Referencias {referencias.length}/{MAX_REFERENCIAS_3D}</>}
         </button>
-        <Picker flotante etiqueta="Agente para modelar" label={modelo?.label ?? 'Agente'} value={modelo?.id ?? ''}
+        <Picker flotante buscar="Buscar modelo…" etiqueta="Agente para modelar" label={modelo?.label ?? 'Agente'} value={modelo?.id ?? ''}
           groups={gruposModelos(modelos)} disabled={bloqueado || !modelos.length} onChange={elegirModelo} />
+        {EXTRAS && <EXTRAS.BotonPlan models={modelos} />}
         {!origen && <div className="m3d-ejemplos" role="group" aria-label="Tipo de referencia">
           {TIPOS_REFERENCIA_3D.map((tipo) => <button key={tipo.id} type="button" className={`ghost small${tipoReferencia === tipo.id ? ' activa' : ''}`}
-            disabled={bloqueado} aria-pressed={tipoReferencia === tipo.id} onClick={() => { setTipoReferencia(tipo.id); enfocar() }}>{tipo.nombre}</button>)}
+            disabled={bloqueado} aria-pressed={tipoReferencia === tipo.id} onClick={() => { setTipoReferencia((t) => (t === tipo.id ? undefined : tipo.id)); enfocar() }}>{tipo.nombre}</button>)}
         </div>}
       </div>
       <div className="m3d-borrador-enviar">
         {!ocupado && <Dictado {...dictado.eventos} />}
-        <button className="send m3d-generar" type="submit" disabled={bloqueado || !modelo || !dictado.texto.trim()}
+        <button className="send m3d-generar" type="submit" disabled={bloqueado || !modelo || !dictado.texto.trim() || faltaImagen || faltaZona}
           aria-label={origen ? 'Enviar cambio' : 'Generar modelo'} title={origen ? 'Enviar cambio (Ctrl + Enter)' : 'Generar modelo (Ctrl + Enter)'}>
           {ocupado ? <span className="spinner" /> : <Icono de="flechaArriba" />}
         </button>

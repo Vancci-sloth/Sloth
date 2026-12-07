@@ -4,7 +4,7 @@ import test from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
 import { AVISO_BINANCE, COMO_PONER_BINANCE } from '../../shared/fondo.ts'
 import { gzipSync } from 'node:zlib'
-import { adjuntosDe, consultaBuscar, consultaFeed, consultaIndice, esGzip, estiloEnSuSitio, FALTA_BINANCE, fotosDeComentario, palabrasDe } from './comunidad.ts'
+import { adjuntosDe, animadaDe, BIO, bioDe, EN_LINEA, presenciaDe, consultaBuscar, consultaFeed, consultaIndice, consultaPerfil, esGzip, estiloEnSuSitio, FALTA_BINANCE, fotosDeComentario, insigniasDe, palabrasDe, redesDe, redesGuardadas, temaGuardado } from './comunidad.ts'
 
 const imagen = (n: number) => ({ tipo: 'imagen', llave: `${String(n).padStart(20, 'a')}.png` })
 const video = { tipo: 'video', llave: 'bbbbbbbbbbbbbbbbbbbb.mp4', poster: 'cccccccccccccccccccc.webp', vertical: true }
@@ -214,6 +214,90 @@ test('el índice del buscador trae lo que cada quien ve, sin lo oculto ni lo que
   assert.deepEqual(filas({ id: 'yo', creador: true }).map((f) => f.id), ['a', 'b', 'c'])
 })
 
+test('el perfil de alguien: sus publicaciones que tú puedes ver, lo más nuevo primero, y sus números sin delatar lo oculto', () => {
+  const db = new DatabaseSync(':memory:', COMO_D1)
+  for (const m of ['0004_comunidad', '0009_comentarios_adjuntos', '0019_estilos', '0026_comunidad_recientes', '0035_preaprobados']) db.exec(readFileSync(new URL(`../migrations/${m}.sql`, import.meta.url), 'utf8'))
+  const pub = db.prepare('INSERT INTO publicaciones (id, autor, categoria, titulo, texto, creada, actividad, reportes, aprobada) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+  pub.run('a1', 'ana', 'general', 'Hola', '', '2026-11-01', '2026-11-09', 0, 1)
+  pub.run('a2', 'ana', 'hice', 'Mi video', '', '2026-11-03', '2026-11-03', 0, 1)
+  pub.run('a3', 'ana', 'general', 'Reportada', '', '2026-11-04', '2026-11-04', 3, 1)
+  pub.run('a4', 'ana', 'estilos', 'Mi estilo', '', '2026-11-05', '2026-11-05', 0, 1)
+  pub.run('a5', 'ana', 'estilos', 'Sin aprobar', '', '2026-11-06', '2026-11-06', 0, 0)
+  pub.run('b1', 'beto', 'general', 'De otro', '', '2026-11-07', '2026-11-07', 0, 1)
+  const com = db.prepare("INSERT INTO comentarios (id, publicacion, autor, texto, creada, reportes) VALUES (?, 'b1', 'ana', '', ?, ?)")
+  com.run('c1', '2026-11-08', 0)
+  com.run('c2', '2026-11-09', 3)
+  const ver = (yo: { id: string; creador: boolean }, antes = '') => {
+    const { pagina, cuentas } = consultaPerfil(yo, 'ana', antes)
+    return { ids: (db.prepare(pagina.sql).all(...pagina.valores) as { id: string }[]).map((f) => f.id), ...(db.prepare(cuentas.sql).get(...cuentas.valores) as object) }
+  }
+  // Los demás ven sus estilos aprobados, apoyen o no; nadie más ve lo reportado ni lo que falta aprobar.
+  assert.deepEqual(ver({ id: 'caro', creador: false }), { ids: ['a4', 'a2', 'a1'], publicaciones: 3, comentarios: 1, estilos: 1 })
+  // Ella misma y el creador, todo.
+  assert.deepEqual(ver({ id: 'ana', creador: false }), { ids: ['a5', 'a4', 'a3', 'a2', 'a1'], publicaciones: 5, comentarios: 2, estilos: 1 })
+  assert.deepEqual(ver({ id: 'yo', creador: true }), { ids: ['a5', 'a4', 'a3', 'a2', 'a1'], publicaciones: 5, comentarios: 2, estilos: 1 })
+  // La página siguiente sigue desde la última; los números no cambian.
+  assert.deepEqual(ver({ id: 'caro', creador: false }, '2026-11-03'), { ids: ['a1'], publicaciones: 3, comentarios: 1, estilos: 1 })
+})
+
+test('las redes del perfil se guardan como la URL de cada una, y lo que no es un perfil de esa red no entra', () => {
+  // La migración solo añade la columna: lo que ya había queda sin redes.
+  const db = new DatabaseSync(':memory:', COMO_D1)
+  for (const m of ['0004_comunidad', '0040_redes_perfil']) db.exec(readFileSync(new URL(`../migrations/${m}.sql`, import.meta.url), 'utf8'))
+  db.prepare("INSERT INTO miembros (id, clave, nombre, creado, visto) VALUES ('ana', 'k1', 'Ana', '2026-11-01', '2026-11-01')").run()
+  assert.equal((db.prepare("SELECT redes FROM miembros WHERE id = 'ana'").get() as { redes: string | null }).redes, null)
+
+  const guardadas = redesDe({ youtube: '@Sloth', tiktok: 'tigrillo', instagram: '', x: '@vancci' })
+  assert.deepEqual(JSON.parse(guardadas!), { youtube: 'https://www.youtube.com/@Sloth', tiktok: 'https://www.tiktok.com/@tigrillo', x: 'https://x.com/vancci' })
+  assert.deepEqual(redesGuardadas(guardadas), JSON.parse(guardadas!))
+  // Sin ninguna, no se guarda nada.
+  assert.equal(redesDe({ youtube: ' ' }), null)
+  assert.equal(redesDe('nada'), null)
+  assert.throws(() => redesDe({ youtube: 'javascript:alert(1)' }), /no es un perfil de YouTube/)
+  assert.throws(() => redesDe({ instagram: 'https://malo.com/yo' }), /no es un perfil de Instagram/)
+  assert.throws(() => redesDe({ x: { toString: () => 'vancci' } }), /no es un perfil de X/)
+  // Lo guardado que ya no vale (tocado a mano, o ilegible) no sale.
+  assert.deepEqual(redesGuardadas('{"x":"javascript:alert(1)","tiktok":"https://www.tiktok.com/@a.b"}'), { tiktok: 'https://www.tiktok.com/@a.b' })
+  assert.deepEqual(redesGuardadas('no es json'), {})
+  assert.deepEqual(redesGuardadas(null), {})
+})
+
+test('las insignias de un perfil las decide el Worker: hoy, las que ya existían, una por persona', () => {
+  assert.deepEqual(insigniasDe({ clave: 'admin', insignia: 'fundador' }).map((i) => i.id), ['creador'])
+  assert.deepEqual(insigniasDe({ clave: 'k1', insignia: 'fundador' }).map((i) => i.id), ['fundador'])
+  assert.deepEqual(insigniasDe({ clave: 'k1', insignia: 'grande' }).map((i) => i.nombre), ['Donador PRO'])
+  assert.deepEqual(insigniasDe({ clave: 'k1', insignia: 'apoya' }).map((i) => i.id), ['apoya'])
+  assert.deepEqual(insigniasDe({ clave: 'k1', insignia: null }), [])
+  assert.deepEqual(insigniasDe({ clave: 'k1' }), [])
+  // Cada una dice qué es al pasar por encima.
+  for (const m of ['fundador', 'grande', 'apoya'] as const) for (const i of insigniasDe({ clave: 'k1', insignia: m })) assert.ok(i.nombre && i.descripcion && i.icono && i.color)
+})
+
+test('lo que alguien cuenta de sí se guarda limpio y con tope, y el banner y la bio tienen su columna', () => {
+  assert.equal(bioDe('  Hago videos de fábulas.  \r\n\r\n\r\n\r\nEscríbeme.  '), 'Hago videos de fábulas.\n\nEscríbeme.')
+  assert.equal(bioDe('a'.repeat(BIO + 50)).length, BIO)
+  assert.equal(bioDe(undefined), '')
+  assert.equal(bioDe(42), '42')
+  const db = new DatabaseSync(':memory:', COMO_D1)
+  for (const m of ['0004_comunidad', '0040_redes_perfil']) db.exec(readFileSync(new URL(`../migrations/${m}.sql`, import.meta.url), 'utf8'))
+  db.prepare("INSERT INTO miembros (id, clave, nombre, creado, visto) VALUES ('ana', 'k1', 'Ana', '2026-11-01', '2026-11-01')").run()
+  assert.deepEqual({ ...(db.prepare("SELECT banner, bio FROM miembros WHERE id = 'ana'").get() as object) }, { banner: null, bio: '' })
+})
+
+test('el GIF de una foto o un banner es un GIF de la comunidad, y el tema se guarda limpio', () => {
+  assert.equal(animadaDe('aaaaaaaaaaaaaaaaaaaa.gif'), 'aaaaaaaaaaaaaaaaaaaa.gif')
+  for (const no of ['aaaaaaaaaaaaaaaaaaaa.webp', 'aaaaaaaaaaaaaaaaaaaa.mp4', 'https://otro.com/x.gif', '../x.gif', null, 7]) assert.equal(animadaDe(no), null, String(no))
+  assert.deepEqual(temaGuardado('{"colores":["#b9aff2","#90d6cb"],"nombre":{"efecto":"brillo"}}'), { colores: ['#b9aff2', '#90d6cb'], nombre: { efecto: 'brillo' } })
+  // Lo guardado que ya no vale (tocado a mano, o ilegible) no sale.
+  assert.equal(temaGuardado('{"colores":["red","url(x)"]}'), null)
+  assert.equal(temaGuardado('no es json'), null)
+  assert.equal(temaGuardado(null), null)
+  const db = new DatabaseSync(':memory:', COMO_D1)
+  for (const m of ['0004_comunidad', '0040_redes_perfil']) db.exec(readFileSync(new URL(`../migrations/${m}.sql`, import.meta.url), 'utf8'))
+  db.prepare("INSERT INTO miembros (id, clave, nombre, creado, visto) VALUES ('ana', 'k1', 'Ana', '2026-11-01', '2026-11-01')").run()
+  assert.deepEqual({ ...(db.prepare("SELECT foto_animada, banner_animado, tema FROM miembros WHERE id = 'ana'").get() as object) }, { foto_animada: null, banner_animado: null, tema: null })
+})
+
 test('los estilos de otros le salen a cualquiera, apoye o no: en el feed, en el buscador y en su índice', () => {
   const db = new DatabaseSync(':memory:', COMO_D1)
   for (const m of ['0004_comunidad', '0009_comentarios_adjuntos', '0019_estilos', '0026_comunidad_recientes', '0035_preaprobados']) db.exec(readFileSync(new URL(`../migrations/${m}.sql`, import.meta.url), 'utf8'))
@@ -257,4 +341,24 @@ test('a quien le aprueban un estilo y no ha puesto su Binance ID se le dice cóm
   assert.doesNotMatch(FALTA_BINANCE, /LIKE|GLOB/i)
   assert.match(COMO_PONER_BINANCE, /1\. En Sloth, abre Comunidad y dale clic al renglón «Fondo», arriba\.\n2\. Pulsa «¿Quieres participar\?» y baja a «Pon tu Binance ID y cobra»\.\n3\. Escribe tu Binance ID y pulsa «Participar»\./)
   db.close()
+})
+
+test('cómo se ve a alguien: su estado si pasó hace poco, y sin conexión si no o si eligió ser invisible', () => {
+  const ahora = Date.parse('2026-12-01T12:00:00.000Z')
+  const hace = (ms: number) => new Date(ahora - ms).toISOString()
+  assert.equal(presenciaDe({ visto: hace(60_000), estado: null }, ahora), 'en-linea')
+  assert.equal(presenciaDe({ visto: hace(60_000), estado: 'ausente' }, ahora), 'ausente')
+  assert.equal(presenciaDe({ visto: hace(60_000), estado: 'no-molestar' }, ahora), 'no-molestar')
+  assert.equal(presenciaDe({ visto: hace(60_000), estado: 'invisible' }, ahora), 'desconectado')
+  // Justo en el margen sigue; pasado, ya no, elija lo que elija.
+  assert.equal(presenciaDe({ visto: hace(EN_LINEA), estado: null }, ahora), 'en-linea')
+  assert.equal(presenciaDe({ visto: hace(EN_LINEA + 1000), estado: null }, ahora), 'desconectado')
+  assert.equal(presenciaDe({ visto: hace(3_600_000), estado: 'no-molestar' }, ahora), 'desconectado')
+  // Un estado que no existe (tocado a mano) cuenta como en línea; sin fecha, sin conexión.
+  assert.equal(presenciaDe({ visto: hace(60_000), estado: 'bailando' }, ahora), 'en-linea')
+  assert.equal(presenciaDe({ estado: null }, ahora), 'desconectado')
+  const db = new DatabaseSync(':memory:', COMO_D1)
+  for (const m of ['0004_comunidad', '0040_redes_perfil']) db.exec(readFileSync(new URL(`../migrations/${m}.sql`, import.meta.url), 'utf8'))
+  db.prepare("INSERT INTO miembros (id, clave, nombre, creado, visto) VALUES ('ana', 'k1', 'Ana', '2026-11-01', '2026-11-01')").run()
+  assert.equal((db.prepare("SELECT estado FROM miembros WHERE id = 'ana'").get() as { estado: string | null }).estado, null)
 })

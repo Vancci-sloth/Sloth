@@ -107,7 +107,9 @@ salen para todos (`[para todos]`) son de dos clases, y el aviso dice cuál es (p
    del push, como dice «Cobro y comunidad»: `venta` no lo hace.
 3. Tras verificar la cuenta de GitHub indicada en `AGENTS.md`, `git push origin main:venta` inicia
    `.github/workflows/venta.yml`. Genera una versión común, compila los tres instaladores con `npm run compilar` y los
-   sube al cobro con `npm run publicar`. No hace falta compilar localmente para publicar.
+   sube al cobro con `npm run publicar`. No hace falta compilar localmente para publicar. Con los secretos
+   `PRIVADO_REPO` (`dueño/repo`) y `PRIVADO_LLAVE` (la privada de una llave de despliegue de ese repo, de solo
+   lectura), trae antes `privado/` y la app sale con ello.
    Quien apoya recibe cada versión 7 días antes (`ANTICIPO` en `licencias/`): los demás siguen con la anterior en la app,
    en `/version` y en `/descargar`. Un arreglo urgente sale para todos de inmediato con `[para todos]` en el mensaje del
    último commit que llega a `venta`, o con la opción `para_todos` al correr el workflow a mano. Ya publicada, el
@@ -165,6 +167,7 @@ npm run licencias -- deploy
 Despliega desde `origin/main` al día (un worktree aparte si tu checkout va atrás o tiene cambios sin guardar), con tu
 cambio encima y subido a `main`: lo publicado suele llevar commits de otros hilos, y desplegar una copia atrasada los
 borra. Si pasa, `npm run licencias -- deployments list` y `npm run licencias -- rollback <versión> -y` vuelven a la de antes.
+La copia tiene que tener `privado/` (`licencias/src/extras.ts`): sin la carpeta, el cobro sale sin lo suyo.
 Aplica las migraciones cuando el cambio incluya alguna, antes de desplegar código que necesite esas columnas.
 Comprueba la ruta afectada en `https://api.sloth.vancci.org`. Este despliegue es independiente de
 `main` y `venta`; subir la app no actualiza el Worker. Los nombres de sus secretos están en la cabecera de su configuración.

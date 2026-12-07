@@ -77,7 +77,8 @@ function conOtro(model: string, prompt: string, nombre: string): Promise<string>
   if (!start) return Promise.reject(new Error(`${nombre} no puede escribir esto.`))
   const cwd = mkdtempSync(join(tmpdir(), 'sloth-redactar-'))
   return new Promise((ok, mal) => {
-    let texto = ''
+    // Por bloque: uno que se corta y se vuelve a pedir se quita.
+    const dicho = new Map<string, string>()
     let hecho = false
     const acabar = (error?: string) => {
       if (hecho) return
@@ -86,14 +87,15 @@ function conOtro(model: string, prompt: string, nombre: string): Promise<string>
       run.close()
       setTimeout(() => rmSync(cwd, { recursive: true, force: true }), 5000).unref()
       if (error) mal(new Error(error))
-      else ok(texto)
+      else ok([...dicho.values()].join(''))
     }
     const plazo = setTimeout(() => acabar(`${nombre} no respondió a tiempo. Intenta otra vez.`), 180_000)
     const run = conAgente(p, {
       cwd,
       model,
       onEvent(e) {
-        if (e.t === 'text' && !e.parent) texto += e.delta
+        if (e.t === 'text' && !e.parent) dicho.set(e.id, (dicho.get(e.id) ?? '') + e.delta)
+        if (e.t === 'retira') for (const id of e.ids) dicho.delete(id)
         if (e.t === 'turn_end') acabar(e.ok ? undefined : (e.error ?? `${nombre} no pudo responder. Intenta otra vez.`))
       },
       onProviderSession() {},

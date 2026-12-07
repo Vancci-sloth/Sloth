@@ -67,7 +67,7 @@ Antes de inventar a uno, mira si ya está.
    comillas y con quién lo dice. Que sean de 8 a 14 escenas (de 64 a 112 s). En cada escena caben unas 20 palabras, de uno
    o dos personajes. Listo cuando el primer clip ya es el conflicto, cada escena empuja la historia y el último deja la
    pregunta.
-3. **Personajes.** Los que falten, con `generar_imagen` en `formato` `9:16`, a `personajes/<nombre>.jpg`. Cada uno de
+3. **Personajes.** Si el mensaje trae `Imagen adjunta:`, ábrela con Read: es el personaje o lugar pedido; pásala en `referencias` de `generar_imagen` y no la cambies por uno ya hecho (regla de `video-base/LEEME.md`). Los que falten, con `generar_imagen` en `formato` `9:16`, a `personajes/<nombre>.jpg`. Cada uno de
    cuerpo entero, de frente, de pie, con su ropa, sobre un fondo liso claro y sin texto. El pedido, en inglés: `3D
    animated character, Pixar style, a <fruit> with a human body, <rasgos>, wearing <ropa>, full body, front view,
    standing, neutral expression, plain light background, no text`. Míralos. Si uno no salió como dice `ELENCO.md`, pídelo

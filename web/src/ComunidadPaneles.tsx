@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import type { Autor, AvisoComunidad, CategoriaComunidad, PublicacionComunidad, RoadmapComunidad } from '../../shared/types'
 import { api } from './api'
+import { guardaPerfil } from './apiPerfil'
 import { Cara, escribeEn, fechaLarga, hace, hayDialogo, Icono, seccionDe, type Yo } from './ComunidadBase'
 import { BORRADA, buscarAqui, conocidas, indiceListo, palabrasDe, pedirIndice, precargarPublicacion } from './comunidadDatos'
 
@@ -338,7 +339,7 @@ export function Perfil({ yo, onListo, onCerrar }: { yo: Yo; onListo(a: Autor): v
     setError('')
     try {
       onListo(
-        await api<Autor>('/api/comunidad/perfil', {
+        await guardaPerfil({
           nombre: nombre.trim(),
           ...(foto !== undefined ? { foto: foto?.llave ?? null } : {}),
           ...(yo.insignia === 'fundador' ? { creditos } : {})

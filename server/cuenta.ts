@@ -7,6 +7,7 @@ import type { CuentaClaude, LimitesClaude } from '../shared/types.ts'
 import { conLlave, entornoSinLlaves, llaveDe, llaveEnUso } from './acceso.ts'
 import { Inbox } from './agent.ts'
 import { asegurarAgente, descartarRoto, programaClaude, rutaAgente } from './agentes.ts'
+import { correrFuera } from './fuera-del-hilo.ts'
 import { enTubo } from './ventanas-remotas.ts'
 import { entornoPerfilClaude, ORIGINAL, perfilesAgente, variablesPerfilClaude } from './perfiles-agentes.ts'
 
@@ -46,45 +47,64 @@ let conectada: CuentaClaude | null = null
  * `claude auth status` sale con 1 cuando no hay sesión, pero escribe el JSON igual. Sin el programa de Claude Code (aún
  * no se bajó, `server/agentes.ts`), no hay sesión: mirarla no lo baja; conectarla, sí.
  */
-function estado(_app: string, id = cuentas().leer().activa): Promise<{ loggedIn?: boolean; email?: string; subscriptionType?: string; apiKeySource?: string }> {
+async function estado(_app: string, id = cuentas().leer().activa): Promise<{ loggedIn?: boolean; email?: string; subscriptionType?: string; apiKeySource?: string }> {
   const dir = cuentas().configuracion(id)
-  return new Promise((ok) => {
-    const exe = rutaAgente('claude')
-    if (!exe) return ok({})
-    try {
-      execFile(exe, ['auth', 'status', '--json'], { timeout: 10000, windowsHide: true, ...(dir ? { env: entornoPerfilClaude(dir) } : {}) }, (_error, salida) => {
-        try {
-          ok(JSON.parse(salida))
-        } catch {
-          ok({})
-        }
-      })
-    } catch (e) {
-      // No arrancó (EFTYPE sale de golpe): si se bajó a medias, se borra y «Conectar con Claude» lo baja otra vez.
-      fallo = descartarRoto('claude', e)
-        ? 'El programa de Claude Code se había bajado a medias. «Conectar con Claude» lo baja otra vez.'
-        : `No se pudo abrir Claude Code (${e instanceof Error ? e.message : e}).`
-      ok({})
-    }
-  })
+  const exe = rutaAgente('claude')
+  if (!exe) return {}
+  // En un hilo aparte: abrir Claude Code (300 MB) tarda segundos, y con `execFile` aquí el servidor entero se quedaba
+  // sin contestar ese rato (`server/fuera-del-hilo.ts`). El plazo es largo porque ese arranque puede pasar de 20 s.
+  const r = await correrFuera(exe, ['auth', 'status', '--json'], { timeout: 45_000, env: dir ? entornoPerfilClaude(dir) : undefined })
+  if (r.lanzo) {
+    // No arrancó (EFTYPE): si se bajó a medias, se borra y «Conectar con Claude» lo baja otra vez.
+    const e = Object.assign(new Error(r.lanzo.message), { code: r.lanzo.code })
+    fallo = descartarRoto('claude', e)
+      ? 'El programa de Claude Code se había bajado a medias. «Conectar con Claude» lo baja otra vez.'
+      : `No se pudo abrir Claude Code (${r.lanzo.message}).`
+    return {}
+  }
+  try {
+    return JSON.parse(r.salida)
+  } catch {
+    return {}
+  }
 }
+
+/**
+ * La última respuesta de «no conectada», un rato: sin sesión no hay nada que guardar en `conectada`, y cada pantalla
+ * que preguntaba volvía a abrir Claude Code. Y la pregunta en curso, para que varias a la vez compartan una sola.
+ */
+const SIN_SESION = 30_000
+let sinSesion: { cuando: number; perfil: string; cuenta: CuentaClaude } | undefined | null
+let preguntando: { perfil: string; valor: Promise<CuentaClaude> } | undefined
 
 export async function cuentaClaude(app: string, fresco = false): Promise<CuentaClaude> {
   if (llaveEnUso('claude')) return conLlave('claude')
   if (conectada && !fresco && !login) return conectada
   const { activa, perfiles } = cuentas().leer()
   if (perfiles.some((c) => c.id === activa && c.bloqueado)) return { conectada: false, error: fallo || 'Vuelve a autorizar esta cuenta de Claude con su correo.', llave: llaveDe('claude') }
-  const s = await estado(app, activa)
-  const cuenta = {
-    conectada: !!s.loggedIn,
-    quien: s.email ?? (s.apiKeySource ? `llave de API (${s.apiKeySource})` : undefined),
-    plan: s.subscriptionType,
-    conectando: login ? {} : undefined,
-    error: fallo || undefined,
-    llave: llaveDe('claude')
+  // Sin sesión hace un momento, con la misma cuenta: no se vuelve a abrir Claude Code para oír lo mismo.
+  if (!fresco && sinSesion && sinSesion.perfil === activa && Date.now() - sinSesion.cuando < SIN_SESION) return { ...sinSesion.cuenta, llave: llaveDe('claude') }
+  if (preguntando?.perfil === activa) return preguntando.valor
+  const valor = (async (): Promise<CuentaClaude> => {
+    const s = await estado(app, activa)
+    const cuenta = {
+      conectada: !!s.loggedIn,
+      quien: s.email ?? (s.apiKeySource ? `llave de API (${s.apiKeySource})` : undefined),
+      plan: s.subscriptionType,
+      conectando: login ? {} : undefined,
+      error: fallo || undefined,
+      llave: llaveDe('claude')
+    }
+    conectada = cuenta.conectada && !login && !fallo ? cuenta : null
+    sinSesion = conectada || login ? undefined : { cuando: Date.now(), perfil: activa, cuenta }
+    return cuenta
+  })()
+  preguntando = { perfil: activa, valor }
+  try {
+    return await valor
+  } finally {
+    if (preguntando?.valor === valor) preguntando = undefined
   }
-  conectada = cuenta.conectada && !login && !fallo ? cuenta : null
-  return cuenta
 }
 
 /**
@@ -99,6 +119,7 @@ export function conectarClaude(app: string, remoto = false, perfil?: string): Pr
     if (id !== ORIGINAL && !cuentas().leer().perfiles.some((c) => c.id === id)) return Promise.reject(new Error('No hay esa cuenta de Claude.'))
     const dir = cuentas().configuracion(id)
     login = id
+    sinSesion = null
     fallo = ''
     conectada = null
     // Sin el programa de Claude Code, primero se baja (mientras, Opciones dice que se está conectando).
@@ -123,7 +144,7 @@ export function conectarClaude(app: string, remoto = false, perfil?: string): Pr
 export function usarPerfilClaude(id: string) {
   if (login) throw new Error('Termina antes de autorizar la cuenta de Claude que estás conectando.')
   cuentas().usar(id)
-  conectada = null
+  conectada = sinSesion = null
   fallo = ''
 }
 
@@ -132,7 +153,7 @@ export function quitarPerfilClaude(id: string) {
   if (login) throw new Error('Termina antes de autorizar la cuenta de Claude que estás conectando.')
   cuentas().quitar(id)
   limites.delete(id)
-  conectada = null
+  conectada = sinSesion = null
 }
 
 /**
@@ -144,7 +165,7 @@ export async function salirClaude(app: string): Promise<CuentaClaude> {
   const id = cuentas().leer().activa
   const dir = cuentas().configuracion(id)
   if (exe && !login) await new Promise<void>((ok) => execFile(exe, ['auth', 'logout'], { timeout: 30_000, windowsHide: true, ...(dir ? { env: entornoPerfilClaude(dir) } : {}) }, () => ok()))
-  conectada = null
+  conectada = sinSesion = null
   limites.delete(id)
   fallo = ''
   for (const f of alEntrar) f(id)
@@ -165,6 +186,7 @@ function cerrar(app: string, id: string, error?: Error) {
     try {
       if (!s.loggedIn || (id !== ORIGINAL && !s.email)) throw error ?? new Error('No se terminó de autorizar la cuenta. Vuelve a intentarlo.')
       cuentas().autorizar(id, s.email ?? '')
+      conectada = sinSesion = null
       // Los límites guardados eran de la sesión de antes.
       limites.delete(id)
       for (const f of alEntrar) f(id)

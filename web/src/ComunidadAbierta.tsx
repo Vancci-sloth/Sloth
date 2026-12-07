@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { AdjuntoComunidad, CategoriaComunidad, ComentarioComunidad, PublicacionComunidad } from '../../shared/types'
 import { api, ErrorApi } from './api'
-import { Cara, ElegirSeccion, EstadoEstilo, EstadoMejora, fechaLarga, hace, Icono, Nombre, seccionDe, Texto, type Yo } from './ComunidadBase'
+import { Cara, ElegirSeccion, EstadoEstilo, EstadoMejora, fechaLarga, hace, Icono, Nombre, Persona, seccionDe, Texto, type Yo } from './ComunidadBase'
 import { abiertaGuardada, guardarAbierta, pedirPublicacion } from './comunidadDatos'
 import { ModeloParaInstalar, ParaInstalar } from './ComunidadInstalar'
 import { Confirm } from './Confirm'
@@ -147,9 +147,13 @@ export function Abierta(props: {
         {p && (
           <>
             <header className="com-post-cabeza">
-              <Cara autor={p.autor} tam="grande" />
+              <Persona autor={p.autor} punto>
+                <Cara autor={p.autor} tam="grande" />
+              </Persona>
               <div className="com-post-quien">
-                <Nombre autor={p.autor} />
+                <Persona autor={p.autor}>
+                  <Nombre autor={p.autor} />
+                </Persona>
                 <span className="com-meta">
                   <time dateTime={p.creada} title={fechaLarga(p.creada)}>
                     {hace(p.creada)}
@@ -418,11 +422,15 @@ function Comentario(props: {
 
   return (
     <div className={`com-comentario${c.responde ? ' respuesta' : ''}`}>
-      <Cara autor={c.autor} />
+      <Persona autor={c.autor} punto>
+        <Cara autor={c.autor} />
+      </Persona>
       <div className="com-comentario-columna">
         <div className="com-comentario-cuerpo">
           <div className="com-comentario-cabeza">
-            <Nombre autor={c.autor} />
+            <Persona autor={c.autor}>
+              <Nombre autor={c.autor} />
+            </Persona>
             <time dateTime={c.creada} title={fechaLarga(c.creada)}>
               {hace(c.creada)}
             </time>

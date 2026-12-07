@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { LLAVE_OLLAMA, proveedorDe } from '../../shared/providers'
+import { EXTRAS } from './extras'
+import { api } from './api'
 import { Arranque } from './Arranque'
 import { Picker } from './Composer'
 import { Logo } from './Logos'
@@ -14,6 +16,8 @@ import { AvisoClaude, Bajando, CuentaCodex, Limites, OTROS_AGENTES, type OtroAge
  */
 export function CuentaClaude({ model, onFalta, aAgentes }: { model?: string; onFalta?(falta?: boolean): void; aAgentes?: boolean }) {
   const p = proveedorDe(model ?? '')
+  // Un modelo del plan no pide cuenta de Claude: su cuenta es el plan (`EXTRAS.AvisoPlan`).
+  if (p === 'sloth') return EXTRAS ? <EXTRAS.AvisoPlan onFalta={onFalta} /> : null
   if ((OTROS_AGENTES as readonly string[]).includes(p)) return <CuentaAgente key={p} p={p as OtroAgente} aviso onFalta={onFalta} />
   return p === 'codex' ? <CuentaCodex aviso onFalta={onFalta} /> : p === 'opencode' ? <CuentaOpenCode aviso onFalta={onFalta} /> : <AvisoClaude onFalta={onFalta} aAgentes={aAgentes} />
 }

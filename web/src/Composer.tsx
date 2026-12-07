@@ -2,12 +2,13 @@ import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } f
 import { consultaBarra, filtrarBarra, type OpcionBarra } from './menu-estilos'
 import type { Afinado, GastoFlow, Hueco, Model } from '../../shared/types'
 import { proveedorDe, type Proveedor } from '../../shared/providers'
-import { gruposModelos } from '../../shared/modelos'
+import { coincideModelo, gruposModelos, marcaDelPlan } from '../../shared/modelos'
 import { imageUrl, Thumbs, type Attached } from './Images'
 import { esIcono, Icono } from './Iconos'
 import { FlowEnUso, LimitesContexto } from './LimitesContexto'
 import { Dictado } from './Dictado'
 import { Logo } from './Logos'
+import { Segmento } from './Segmento'
 import { VistaAyuda } from './Ayuda'
 import type { Resumen } from './eventos'
 import { compact } from './items'
@@ -134,7 +135,9 @@ function etiquetarInvocacion(el: HTMLElement) {
     if (!el.firstChild?.textContent) el.firstChild?.remove()
   }
 
-  if (cursor && sel) {
+  // El cursor se repone solo con el campo enfocado: reponerlo al perder el foco se lo devolvía, y lo que se escribía en
+  // el buscador de modelos caía en el mensaje.
+  if (cursor && sel && document.activeElement === el) {
     const r = document.createRange()
     r.selectNodeContents(el)
     r.collapse(true)
@@ -448,6 +451,25 @@ function TokensDelChat({ g }: { g: Resumen }) {
   )
 }
 
+/** Dónde va la lista de un `Picker`. Con `junto` (el panel que lo contiene), a su lado, a ras de su borde de abajo: a
+ * la derecha y, si no cabe, a la izquierda; sin sitio, como siempre. */
+function lugarMenu(r: DOMRect, abajo: boolean | undefined, ancho: number | undefined, junto?: DOMRect) {
+  if (junto) {
+    const derecha = innerWidth - junto.right - 20
+    const hueco = derecha >= 300 ? derecha : junto.left - 20
+    if (hueco >= 300) {
+      const width = Math.min(ancho ?? 280, hueco)
+      const edge = Math.max(8, innerHeight - junto.bottom)
+      return { down: false, max: Math.min(520, innerHeight - edge - 8), left: derecha >= 300 ? junto.right + 8 : junto.left - width - 8, edge, width }
+    }
+  }
+  const above = r.top - 16
+  const below = innerHeight - r.bottom - 16
+  const down = abajo ? below >= 220 || below > above : above < 360 && below > above
+  const width = Math.min(ancho ?? (abajo ? Math.max(220, r.width) : 280), innerWidth - 24)
+  return { down, max: Math.max(0, Math.min(360, down ? below : above)), left: Math.max(12, Math.min(r.left, innerWidth - width - 12)), edge: down ? r.bottom + 8 : innerHeight - r.top + 8, width }
+}
+
 /**
  * Un desplegable con la cara de la app, en vez del nativo: el del sistema no se deja pintar. Se abre hacia arriba
  * (el compositor suele vivir abajo), salvo que arriba no quepa: en «Nuevo chat» el compositor está cerca del borde.
@@ -462,6 +484,10 @@ export function Picker(props: {
   menuWidth?: number
   /** Dentro de otro menú: sube la lista a la capa superior para que no la recorte su contenedor. */
   flotante?: boolean
+  /** Con `flotante`: el selector CSS del panel que lo contiene, para abrir la lista a su lado y no taparlo. */
+  alLado?: string
+  /** Con `flotante`: sigue al botón si su panel se desplaza, en vez de cerrarse. */
+  seguirAncla?: boolean
   value: string
   disabled?: boolean
   /** En una página, no en el compositor: se abre hacia abajo si cabe, y su lista es al menos tan ancha como el botón. */
@@ -469,17 +495,21 @@ export function Picker(props: {
   /** Qué se elige, para quien no ve; y la ayuda al pasar el ratón. */
   nombre?: string
   titulo?: string
-  /** Con más de `BUSCAR_DESDE` opciones, un buscador arriba de la lista. */
-  buscar?: boolean
-  /** `detalle` va a la derecha de la opción, apagado (lo que cuesta y tarda cada modelo). Con `proveedor`, su logo; con `logo`, el de esa opción. */
-  groups: { label: string; proveedor?: string; options: { value: string; label: ReactNode; detalle?: string; logo?: string }[] }[]
+  /** Con más de `BUSCAR_DESDE` opciones, un buscador arriba de la lista; si es texto, ese es su ejemplo. */
+  buscar?: boolean | string
+  /**
+   * `detalle` va a la derecha de la opción, apagado (lo que cuesta y tarda cada modelo). Con `proveedor`, su logo; con
+   * `logo`, el de esa opción (en el grupo, el de su encabezado). Las marcas del plan traen su color (`marca`) y una línea
+   * bajo el nombre (`nota`).
+   */
+  groups: { label: string; proveedor?: string; logo?: string; marca?: string; nota?: string; options: { value: string; label: ReactNode; detalle?: string; logo?: string; busca?: string }[] }[]
   /** Lo mismo que `nombre`, para quien no ve. */
   etiqueta?: string
   /**
    * Una ayuda por opción (las operaciones del editor 3D): un botón de información a su lado que, al pasar el ratón o al
-   * enfocarlo, enseña `vista` junto a la lista (`Ayuda.tsx`).
+   * enfocarlo, enseña `vista` junto a la lista (`Ayuda.tsx`). Con `alPasar`, también al pasar por la fila entera.
    */
-  ayuda?: { etiqueta(value: string): string | undefined; vista(value: string): ReactNode }
+  ayuda?: { etiqueta(value: string): string | undefined; vista(value: string): ReactNode; alPasar?: boolean }
   onChange(value: string): void
 }) {
   const [open, setOpen] = useState(false)
@@ -505,20 +535,25 @@ export function Picker(props: {
   const menu = useRef<HTMLDivElement>(null)
   const [busca, setBusca] = useState('')
   const largo = !!props.buscar && props.groups.reduce((n, g) => n + g.options.length, 0) > BUSCAR_DESDE
-  const palabras = largo ? busca.toLowerCase().split(/\s+/).filter(Boolean) : []
-  const groups = palabras.length
-    ? props.groups.map((g) => ({ ...g, options: g.options.filter((o) => palabras.every((p) => `${g.label} ${typeof o.label === 'string' ? o.label : ''}`.toLowerCase().includes(p))) })).filter((g) => g.options.length)
-    : props.groups
+  const buscado = largo ? busca.trim() : ''
+  // Con buscador y modelos del plan entre los demás: dos pestañas, para no enterrarlos bajo cientos. Buscando salen todos.
+  const dePlan = (g: { proveedor?: string }) => g.proveedor === 'sloth'
+  const mixto = largo && props.groups.some(dePlan) && props.groups.some((g) => g.proveedor && !dePlan(g))
+  const [enPlan, setEnPlan] = useState(false)
+  const groups = buscado
+    ? props.groups.map((g) => ({ ...g, options: g.options.filter((o) => {
+      const nombre = typeof o.label === 'string' ? o.label : ''
+      return coincideModelo(buscado, o.busca ?? `${g.label} ${nombre} ${o.detalle ?? ''}`, nombre)
+    }) })).filter((g) => g.options.length)
+    // Lo que no es de ningún proveedor («Directo») sale en las dos.
+    : mixto ? props.groups.filter((g) => !g.proveedor || dePlan(g) === enPlan) : props.groups
+  const lugar = (r: DOMRect) => lugarMenu(r, props.abajo, props.menuWidth, props.alLado ? root.current?.closest(props.alLado)?.getBoundingClientRect() : undefined)
 
   const toggle = () => {
     if (!open) setBusca('')
     if (!open && root.current) {
-      const r = root.current.getBoundingClientRect()
-      const above = r.top - 16
-      const below = innerHeight - r.bottom - 16
-      const down = props.abajo ? below >= 220 || below > above : above < 360 && below > above
-      const width = Math.min(props.menuWidth ?? (props.abajo ? Math.max(220, r.width) : 280), innerWidth - 24)
-      setPlace({ down, max: Math.max(0, Math.min(360, down ? below : above)), left: Math.max(12, Math.min(r.left, innerWidth - width - 12)), edge: down ? r.bottom + 8 : innerHeight - r.top + 8, width })
+      setEnPlan(props.groups.some((g) => dePlan(g) && g.options.some((o) => o.value === props.value)))
+      setPlace(lugar(root.current.getBoundingClientRect()))
     }
     setOpen(!open)
   }
@@ -545,7 +580,10 @@ export function Picker(props: {
     else if (props.flotante) (elegido ?? menu.current?.querySelector<HTMLButtonElement>('.picker-option'))?.focus({ preventScroll: true })
     const mover = (e: Event) => {
       if (menu.current?.contains(e.target as Node)) return setVista(undefined)
-      if (props.flotante) setOpen(false)
+      if (!props.flotante || root.current?.contains(e.target as Node)) return
+      const r = props.seguirAncla && root.current?.getBoundingClientRect()
+      if (r && r.bottom > 0 && r.top < innerHeight) setPlace(lugar(r))
+      else setOpen(false)
     }
     addEventListener('resize', mover)
     addEventListener('scroll', mover, true)
@@ -555,7 +593,7 @@ export function Picker(props: {
       removeEventListener('resize', mover)
       removeEventListener('scroll', mover, true)
     }
-  }, [open, props.flotante])
+  }, [open, props.flotante, props.seguirAncla, props.menuWidth, props.alLado])
 
   return (
     <div ref={root} className={`picker ${props.className ?? ''} ${open ? 'open' : ''}`}>
@@ -588,17 +626,37 @@ export function Picker(props: {
           {largo && (
             <input
               className="picker-buscar"
-              placeholder="Buscar"
+              placeholder={typeof props.buscar === 'string' ? props.buscar : 'Buscar'}
               aria-label="Buscar en la lista"
               value={busca}
-              onChange={(e) => setBusca(e.target.value)}
+              onChange={(e) => {
+                setBusca(e.target.value)
+                // La lista guarda el alto con que se abrió: si encogiera, la caja donde escribes se iría moviendo.
+                if (menu.current) menu.current.style.minHeight ||= `${menu.current.offsetHeight}px`
+              }}
               onKeyDown={(e) => e.key === 'Enter' && menu.current?.querySelector<HTMLButtonElement>('.picker-option')?.click()}
+            />
+          )}
+          {mixto && !buscado && (
+            <Segmento<string>
+              label="Qué modelos"
+              valor={enPlan ? 'plan' : 'propios'}
+              opciones={[{ id: 'propios', texto: 'Modelos' }, { id: 'plan', texto: 'Premium', title: 'Los modelos del plan' }]}
+              onCambio={(id) => {
+                setEnPlan(id === 'plan')
+                if (!menu.current) return
+                menu.current.style.minHeight ||= `${menu.current.offsetHeight}px`
+                menu.current.scrollTop = 0
+              }}
             />
           )}
           {largo && !groups.length && <span className="picker-label">Nada con ese nombre</span>}
           {groups.map((g) => (
-            <div key={g.label} className="picker-group" data-proveedor={g.proveedor}>
-              <span className="picker-label">{g.proveedor && <Logo de={g.proveedor} chico />}{g.label}</span>
+            <div key={g.label} className="picker-group" data-proveedor={g.proveedor} data-marca={g.marca}>
+              <span className="picker-label">
+                {(g.logo ?? g.proveedor) && <Logo de={(g.logo ?? g.proveedor)!} chico />}
+                {g.nota ? <span className="picker-marca">{g.label}<small>{g.nota}</small></span> : g.label}
+              </span>
               {g.options.map((o) => {
                 const opcion = (
                   <button
@@ -624,7 +682,15 @@ export function Picker(props: {
                 const ayuda = props.ayuda?.etiqueta(o.value)
                 if (!ayuda) return opcion
                 return (
-                  <div className="picker-fila-info" key={o.value}>
+                  <div
+                    className="picker-fila-info"
+                    key={o.value}
+                    onPointerEnter={props.ayuda?.alPasar ? (e) => {
+                      const info = e.currentTarget.querySelector<HTMLButtonElement>('.picker-info')
+                      if (info && e.pointerType !== 'touch') mostrarVista(o.value, info)
+                    } : undefined}
+                    onPointerLeave={props.ayuda?.alPasar ? ocultarVista : undefined}
+                  >
                     {opcion}
                     <button
                       type="button"
@@ -1109,6 +1175,7 @@ export function Composer(props: {
       className={`composer ${dragging ? 'dragging' : ''}`}
       // De qué agente es el modelo elegido: los temas le dan su color (`temas/`).
       data-proveedor={choice?.model ? proveedorDe(choice.model) : undefined}
+      data-marca={marcaDelPlan(choice?.model)}
       onDragOver={(e) => (e.preventDefault(), setDragging(true))}
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => {
@@ -1241,9 +1308,9 @@ export function Composer(props: {
         {props.modelos ?? (
           <>
         <Picker
+          buscar="Buscar modelo…"
           label={model?.label ?? choice?.model ?? 'Modelo'}
           disabled={props.running || props.lockModel}
-          buscar
           groups={gruposModelos(props.models)}
           value={model?.id ?? choice?.model ?? ''}
           onChange={(id) => {

@@ -163,6 +163,8 @@ export type ServerPush =
   | { type: 'redes'; aviso: AvisoRedes; acabo?: TandaRedes }
   /** Comunidad: se publicó algo desde esta computadora fuera de la sección (desde un hilo, o el agente). */
   | { type: 'comunidad' }
+  /** La máquina va muy cargada (`server/carga.ts`): el aviso para quien la usa, o `null` cuando vuelve a lo normal. */
+  | { type: 'carga'; aviso: string | null }
 
 /**
  * La clave de la app que se vende (`server/licencia.ts`), en `GET /api/licencia`: una cuenta gratis o un apoyo. Sin
@@ -394,4 +396,28 @@ export interface Equipo {
   midiendo: boolean
   /** Por qué no se pudo medir la última vez. */
   error?: string
+}
+
+/** Una llave guardada de un proveedor de video UGC (`shared/ugc.ts`, `server/ugc.ts`). Se pueden tener varias, como las cuentas de Claude. */
+export interface LlaveUgc {
+  /** Su hueco, de 1 a `LLAVES_UGC`. La 1 es la de siempre, la que leen las skills. */
+  n: number
+  /** Sus últimos cuatro, lo único de la llave que sale de la computadora. */
+  final: string
+  /** Lo que contó su API la última vez, en una línea. */
+  estado?: string
+  /** Lo mismo en números, para el bloque de cuenta y su barra de uso. */
+  datos?: import('../ugc.ts').DatosUgc
+}
+
+/** Lo que Opciones ve de un proveedor UGC: sus llaves, cuál usa Sloth y si sabe probarlas contra su API. */
+export interface CuentaUgc {
+  llaves: LlaveUgc[]
+  /** Con cuál trabaja Sloth ahora mismo. */
+  activa?: number
+  prueba: boolean
+  /** Si este proveedor deja entrar con su cuenta además de con llave (`server/ugc-oauth.ts`). */
+  oauth?: boolean
+  /** Si ya hay una sesión suya abierta en esta computadora. */
+  entrado?: boolean
 }

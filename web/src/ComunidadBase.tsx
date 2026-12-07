@@ -1,7 +1,8 @@
-import { useId } from 'react'
-import type { Autor, CategoriaComunidad, FeedComunidad, PublicacionComunidad } from '../../shared/types'
+import { type ReactNode, useId } from 'react'
+import type { Autor, CategoriaComunidad, FeedComunidad, Presencia, PublicacionComunidad } from '../../shared/types'
 import { Desplegable } from './Desplegable'
 import { TarjetasEnlaces } from './Enlaces'
+import { conEstilo } from './estiloNombre'
 import { LINK } from './etiquetas'
 import { Icono as IconoBase, type NombreIcono, trazosDe } from './Iconos'
 
@@ -36,8 +37,46 @@ export function hace(iso: string) {
 
 export const fechaLarga = (iso: string) => new Date(iso).toLocaleString('es', { dateStyle: 'full', timeStyle: 'short' })
 
+/** Al perfil de otro miembro (`PerfilDe` en `Perfil.tsx`). */
+export const irAPerfilDe = (id: string) => void (location.hash = `/comunidad/miembro/${id}`)
+
+/** Pide la vista previa de alguien (`VistaPerfil` en `Perfil.tsx`, que está montada con la comunidad), junto a `ancla`. */
+export const VER_PERFIL = 'sloth-comunidad-perfil'
+export type VerPerfil = { autor: Autor; ancla: HTMLElement }
+
+/** Cómo se llama cada presencia. */
+export const NOMBRE_PRESENCIA: Record<Presencia, string> = { 'en-linea': 'En línea', ausente: 'Ausente', 'no-molestar': 'No molestar', desconectado: 'Sin conexión' }
+
+/**
+ * El punto de presencia de alguien: verde en línea, una luna si está ausente, rojo con su raya en «no molestar» y un aro
+ * gris sin conexión. Son formas de CSS (`.com-presencia`), no iconos. `suelto`: en una fila de texto, no sobre una cara.
+ */
+export function PuntoPresencia({ de, suelto }: { de: Presencia; suelto?: boolean }) {
+  return <span className={`com-presencia${suelto ? ' suelto' : ''}`} data-estado={de} role="img" aria-label={NOMBRE_PRESENCIA[de]} title={suelto ? undefined : NOMBRE_PRESENCIA[de]} />
+}
+
+/**
+ * Alguien, hecho botón: su cara o su nombre. Al pulsarlo sale su vista previa, como en Facebook, y no abre la
+ * publicación donde está. `punto`: sobre su cara, cómo está ahora; sin conexión no lleva nada, que en el feed serían
+ * casi todas.
+ */
+export function Persona({ autor, punto, children }: { autor: Autor; punto?: boolean; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className="com-persona"
+      aria-haspopup="dialog"
+      title={`Ver a ${autor.nombre || 'este miembro'}`}
+      onClick={(e) => (e.stopPropagation(), dispatchEvent(new CustomEvent<VerPerfil>(VER_PERFIL, { detail: { autor, ancla: e.currentTarget } })))}
+    >
+      {children}
+      {punto && autor.presencia && autor.presencia !== 'desconectado' && <PuntoPresencia de={autor.presencia} />}
+    </button>
+  )
+}
+
 /** Si hay un diálogo abierto en Sloth (confirmar, la rifa ganada, los avisos): los atajos de la comunidad no van. */
-export const hayDialogo = () => !!document.querySelector('[aria-modal="true"], .modal, .com-avisos-panel')
+export const hayDialogo = () => !!document.querySelector('[aria-modal="true"], .modal, .com-avisos-panel, .com-vista-perfil')
 
 /** Si la tecla va a algo donde se escribe (entonces no es un atajo). */
 export const escribeEn = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
@@ -67,9 +106,13 @@ export const INSIGNIAS = {
 
 export function Nombre({ autor }: { autor: Autor }) {
   const insignia = autor.insignia && INSIGNIAS[autor.insignia]
+  // Su nombre, con la fuente, el efecto y los colores que eligió (`estiloNombre.ts`).
+  const estilo = conEstilo(autor.estilo)
   return (
     <span className="com-nombre">
-      {autor.nombre || 'Sin nombre'}
+      <span className={`com-nombre-texto${estilo.className}`} style={estilo.style}>
+        {autor.nombre || 'Sin nombre'}
+      </span>
       {autor.creador && <span className="com-creador">Creador</span>}
       {insignia && (
         <span className={`com-insignia ${autor.insignia}`}>
@@ -82,7 +125,7 @@ export function Nombre({ autor }: { autor: Autor }) {
 }
 
 /** El icono de una insignia: su trazo en degradado con sus `colores`, relleno de un tinte y con sus joyas. */
-function IconoInsignia({ de, colores }: { de: 'corona' | 'estrella'; colores: readonly string[] }) {
+export function IconoInsignia({ de, colores }: { de: 'corona' | 'estrella'; colores: readonly string[] }) {
   const id = 'insignia' + useId().replace(/[^A-Za-z0-9]/g, '')
   const [cuerpo, ...resto] = trazosDe(de)
   return (

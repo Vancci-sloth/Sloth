@@ -1,0 +1,380 @@
+/* El perfil de alguien de la comunidad (Perfil.tsx): su tarjeta, que es la misma en la vista previa, en su página y en
+   «Mi perfil» (MiPerfil.tsx, que además trae su editor). Las tarjetas de alrededor son las de MiPerfil.css. */
+
+/* ===== La tarjeta: banner arriba, la cara montada sobre su borde, y debajo lo demás ===== */
+.perfil-tarjeta {
+  position: relative; display: flex; flex-direction: column; width: 100%; border-radius: 20px;
+  border: 1px solid var(--cristal-borde); background: var(--cristal-fondo-flotante);
+  backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: var(--cristal-sombra-flotante);
+  animation: perfil-entra 0.42s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes perfil-entra { from { opacity: 0; transform: translateY(12px) scale(0.985); } }
+
+/* Sin banner propio, uno de la casa: el acento de Sloth arriba, que baja hasta el fondo de la tarjeta. El degradado
+   va siempre de arriba abajo, nunca desde los lados. */
+.perfil-banner {
+  position: relative; height: 128px; overflow: hidden; border-radius: 19px 19px 0 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--acento-imagen) 62%, var(--panel-2)), var(--panel-2));
+}
+.perfil-banner img { display: block; width: 100%; height: 100%; object-fit: cover; animation: perfil-cambia 0.5s ease-out both; }
+@keyframes perfil-cambia { from { opacity: 0; transform: scale(1.06); } }
+/* Abajo se funde con la tarjeta: la cara y el nombre se leen sobre cualquier imagen. */
+.perfil-banner::after { content: ''; position: absolute; inset: auto 0 0; height: 46%; pointer-events: none; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--bg) 55%, transparent)); }
+
+.perfil-cuerpo { display: flex; flex-direction: column; gap: 12px; padding: 0 18px 18px; }
+.perfil-avatar {
+  position: relative; align-self: flex-start; margin: -48px 0 -2px -4px; padding: 5px; border-radius: 50%; background: var(--panel);
+  animation: perfil-avatar 0.45s cubic-bezier(.3,1.45,.5,1) both;
+}
+@keyframes perfil-avatar { from { opacity: 0; transform: scale(0.8); } }
+.perfil-avatar .com-cara { display: grid; width: 88px; height: 88px; font-size: 34px; }
+.perfil-avatar > button { position: relative; display: block; border-radius: 50%; }
+.perfil-nombre { margin: 0; color: var(--text); font-size: 21px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; }
+.perfil-bio { margin: 0; color: color-mix(in srgb, var(--muted) 35%, var(--text)); font-size: 14.5px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.perfil-bio.vacia { color: var(--muted); font-style: italic; }
+
+.perfil-dato { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
+.perfil-dato h3 { margin: 0; color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
+.perfil-dato p { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--text); font-size: 14px; }
+.perfil-dato .ico { flex: none; width: 14px; height: 14px; color: var(--muted); }
+.perfil-dato .perfil-numeros { flex-wrap: wrap; gap: 4px 16px; color: color-mix(in srgb, var(--muted) 55%, var(--text)); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.perfil-numeros span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ===== Las insignias: las manda el Worker; aquí, su icono en su color y lo que es al pasar por encima ===== */
+.perfil-insignias { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.perfil-insignia {
+  --tono: var(--suave);
+  position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; outline: none; color: var(--tono); cursor: default;
+  border: 1px solid color-mix(in srgb, var(--tono) 36%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tono) 32%, transparent), color-mix(in srgb, var(--tono) 8%, transparent));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 18%, transparent);
+  animation: perfil-insignia 0.42s cubic-bezier(.3,1.5,.5,1) both; animation-delay: calc(160ms + var(--turno, 0) * 70ms);
+  transition: transform 0.15s, border-color 0.15s;
+}
+@keyframes perfil-insignia { from { opacity: 0; transform: scale(0.5) rotate(-12deg); } }
+.perfil-insignia:is(:hover, :focus-visible) { transform: translateY(-2px); border-color: color-mix(in srgb, var(--tono) 70%, transparent); }
+.perfil-insignia svg { width: 17px; height: 17px; }
+.perfil-insignia[data-color='verde'] { --tono: var(--ok); }
+.perfil-insignia[data-color='ambar'] { --tono: var(--amber); }
+.perfil-insignia[data-color='oro'], .perfil-insignia[data-color='fundador'] { --tono: var(--amber-2); }
+.perfil-insignia[data-color='coral'] { --tono: var(--bad); }
+.perfil-insignia[data-color='violeta'] { --tono: var(--acento-imagen); }
+.perfil-insignia[data-color='azul'] { --tono: var(--acento-codex); }
+.perfil-insignia[data-color='turquesa'] { --tono: var(--acento-voz); }
+/* La de Fundador, con los tres colores de Sloth. */
+.perfil-insignia[data-color='fundador'] {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bad) 34%, transparent), color-mix(in srgb, var(--amber-2) 22%, transparent) 50%, color-mix(in srgb, var(--ok) 34%, transparent));
+}
+/* El globo no hereda los colores de la tarjeta: siempre oscuro con letra clara, por encima del nombre y la foto. */
+.perfil-insignia-nota {
+  position: absolute; left: -2px; bottom: calc(100% + 8px); z-index: 2; display: flex; flex-direction: column; gap: 2px; width: max-content; max-width: 220px; padding: 7px 11px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--tono) 60%, transparent); background: var(--gris-950); color: var(--gris-200); font-size: 12.5px; line-height: 1.4; text-align: left;
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--negro) 60%, transparent);
+  opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity 0.14s, transform 0.14s;
+}
+.perfil-insignia-nota strong { color: var(--gris-50); font-weight: 700; text-shadow: none; }
+.perfil-insignias { position: relative; z-index: 5; }
+.perfil-insignia:is(:hover, :focus-visible) .perfil-insignia-nota { opacity: 1; transform: none; }
+
+/* ===== Las conexiones: el logo de cada red (lo único fuera de la paleta) en su píldora de cristal ===== */
+.perfil-redes { display: flex; flex-wrap: wrap; gap: 8px; }
+.perfil-red {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 12px 4px 4px; border-radius: 12px;
+  border: 1px solid var(--cristal-borde); background: var(--cristal-fondo); box-shadow: var(--cristal-reflejo);
+  color: var(--text); font-size: 13.5px; font-weight: 600; text-decoration: none;
+  transition: border-color 0.15s, transform 0.14s;
+}
+.perfil-red > span:not(.logo) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perfil-red .logo.chico { width: 24px; height: 24px; border-radius: 50%; box-shadow: none; }
+.perfil-red:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--red-tono, var(--text)) 60%, transparent); }
+.perfil-red:focus-visible { outline: 2px solid var(--red-tono, var(--text)); outline-offset: 2px; }
+.perfil-red[data-red='youtube'] { --red-tono: var(--acento-youtube); }
+.perfil-red[data-red='tiktok'] { --red-tono: var(--acento-tiktok); }
+.perfil-red[data-red='instagram'] { --red-tono: var(--acento-instagram); }
+.perfil-red[data-red='x'] { --red-tono: var(--acento-x); }
+/* En la vista previa van solo los logos, en fila. */
+.perfil-redes.compacta .perfil-red { padding: 4px; }
+.perfil-redes.compacta .logo.chico { width: 28px; height: 28px; }
+.perfil-redes.compacta .logo.chico svg { width: 15px; height: 15px; }
+
+/* «Ver perfil»: el botón de cristal, a lo ancho. */
+.perfil-ver {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 2px; padding: 9px 16px; border-radius: 12px;
+  border: 1px solid var(--cristal-borde); background: var(--cristal-fondo); box-shadow: var(--cristal-reflejo);
+  color: var(--text); font-size: 14px; font-weight: 700;
+  transition: border-color 0.15s, transform 0.14s;
+}
+.perfil-ver:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--gris-300) 55%, transparent); }
+.perfil-ver:active { transform: none; }
+.perfil-ver .ico { width: 15px; height: 15px; }
+
+/* ===== En «Mi perfil»: la foto y el banner de la tarjeta son botones que los cambian ===== */
+.perfil-editar-banner {
+  position: absolute; right: 10px; top: 10px; z-index: 1; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 12px;
+  border: 1px solid var(--cristal-borde); background: color-mix(in srgb, var(--bg) 62%, transparent); box-shadow: var(--cristal-reflejo);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  color: var(--text); font-size: 12.5px; font-weight: 700;
+  opacity: 0; transform: translateY(-3px); transition: opacity 0.15s, transform 0.15s, border-color 0.15s;
+}
+.perfil-editar-banner .ico { width: 14px; height: 14px; }
+.perfil-banner:hover .perfil-editar-banner, .perfil-editar-banner:focus-visible, .perfil-banner.vacio .perfil-editar-banner { opacity: 1; transform: none; }
+.perfil-editar-banner:hover { border-color: color-mix(in srgb, var(--gris-300) 60%, transparent); }
+.perfil-editar-foto {
+  position: absolute; left: -2px; bottom: -2px; opacity: 0; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  border: 1px solid var(--cristal-borde); background: var(--panel-2); color: var(--text); box-shadow: var(--cristal-reflejo);
+  transition: transform 0.15s, border-color 0.15s;
+}
+.perfil-editar-foto .ico { width: 13px; height: 13px; }
+.perfil-avatar > button:is(:hover, :focus-visible) .perfil-editar-foto { transform: scale(1.12); border-color: color-mix(in srgb, var(--gris-300) 60%, transparent); }
+.perfil-avatar > button:focus-visible { outline: 2px solid color-mix(in srgb, var(--gris-300) 70%, transparent); outline-offset: 3px; }
+
+/* ===== La vista previa: la tarjeta, más chica, flotando junto a quien se pulsó, por encima de una publicación abierta ===== */
+.com-vista-perfil { position: fixed; z-index: 85; width: 324px; outline: none; }
+.perfil-tarjeta.compacta { animation-duration: 0.2s; }
+.perfil-tarjeta.compacta .perfil-banner { height: 84px; }
+.perfil-tarjeta.compacta .perfil-cuerpo { gap: 10px; padding: 0 16px 16px; }
+.perfil-tarjeta.compacta .perfil-avatar { margin-top: -38px; padding: 4px; }
+.perfil-tarjeta.compacta .perfil-avatar .com-cara { width: 68px; height: 68px; font-size: 26px; }
+.perfil-tarjeta.compacta .perfil-nombre { font-size: 18px; }
+.perfil-tarjeta.compacta .perfil-bio { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; }
+.perfil-tarjeta.compacta .perfil-dato { padding-top: 10px; }
+
+/* ===== Su página: la tarjeta a un lado, fija, y lo que ha publicado al otro ===== */
+.miperfil-centro.ancho { max-width: 1060px; }
+.perfil-pagina { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 22px; align-items: start; }
+.perfil-pagina-tarjeta { position: sticky; top: 20px; }
+.miperfil-tarjeta[data-de='publicaciones'] { --tinte: var(--acento-codex); }
+.perfil-publicaciones { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.perfil-publicaciones button {
+  display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 12px 14px; border-radius: 14px; text-align: left;
+  border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); background: color-mix(in srgb, var(--bg) 50%, transparent);
+  transition: border-color 0.15s, background 0.15s;
+}
+.perfil-publicaciones button:hover { border-color: color-mix(in srgb, var(--text) 24%, transparent); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.perfil-pub-texto { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.45; }
+.perfil-pub-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.perfil-pub-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.perfil-pub-meta .ico { width: 13px; height: 13px; }
+
+/* ===== «Mi perfil»: el editor a un lado y tu tarjeta al otro, que se queda a la vista mientras bajas ===== */
+.miperfil-editor { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 20px; }
+.miperfil-vista { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 10px; }
+.miperfil-nota { margin: 0; color: var(--muted); font-size: 12.5px; text-align: center; }
+.miperfil-tarjeta[data-de='bio'] { --tinte: var(--acento-voz); }
+.miperfil-tarjeta[data-de='redes'] { --tinte: var(--acento-tiktok); }
+
+.miperfil-imagenes { display: flex; flex-direction: column; gap: 10px; }
+.miperfil-imagen { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.miperfil-imagen-nombre { width: 58px; color: var(--text); font-size: 14px; font-weight: 650; }
+
+.miperfil-bio { position: relative; }
+.miperfil-bio textarea { min-height: 104px; padding-bottom: 30px; font: inherit; font-size: 15px; line-height: 1.5; resize: none; }
+.miperfil-cuenta { position: absolute; right: 14px; bottom: 12px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.miperfil-cuenta.tope { color: var(--bad); font-weight: 700; }
+
+.miperfil-redes { display: flex; flex-direction: column; gap: 10px; }
+.miperfil-red { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 12px; }
+.miperfil-red .logo { border-radius: 50%; }
+.miperfil-red .miperfil-nombre { padding: 10px 14px; font-size: 15px; }
+.miperfil-red.mala .miperfil-nombre { border-color: color-mix(in srgb, var(--bad) 60%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 16%, transparent); }
+.miperfil-red-aviso { grid-column: 2; margin: 0; color: var(--bad); font-size: 13px; }
+
+/* Guardar o descartar, juntos en la barra de abajo. */
+.miperfil-pie-botones { display: flex; align-items: center; gap: 8px; }
+.miperfil-descartar {
+  padding: 10px 18px; border-radius: 12px; border: 1px solid var(--cristal-borde); background: var(--cristal-fondo); box-shadow: var(--cristal-reflejo);
+  color: var(--text); font-size: 14px; font-weight: 700; transition: border-color 0.15s, transform 0.14s;
+}
+.miperfil-descartar:hover:not(:disabled) { transform: translateY(-2px); border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
+
+/* El encuadre del banner (RecortarBanner.tsx): la franja con la que sale, tres veces más ancha que alta. */
+.recortar-banner {
+  position: relative; overflow: hidden; width: 100%; aspect-ratio: 3 / 1; border-radius: 14px; cursor: grab; touch-action: none; user-select: none;
+  background: color-mix(in srgb, var(--bg) 80%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent);
+}
+.recortar-banner:active { cursor: grabbing; }
+.recortar-banner img { position: absolute; max-width: none; pointer-events: none; }
+
+@media (max-width: 980px) {
+  .perfil-pagina { grid-template-columns: minmax(0, 1fr); }
+  .perfil-pagina-tarjeta { position: static; width: 100%; max-width: 380px; margin: 0 auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .perfil-tarjeta, .perfil-banner img, .perfil-avatar, .perfil-insignia { animation: none; }
+  .perfil-red, .perfil-ver, .perfil-publicaciones button, .perfil-insignia, .perfil-insignia-nota, .perfil-editar-banner, .perfil-editar-foto, .miperfil-descartar { transition: none; }
+  .perfil-red:hover, .perfil-ver:hover, .perfil-insignia:is(:hover, :focus-visible), .miperfil-descartar:hover:not(:disabled), .perfil-avatar > button:is(:hover, :focus-visible) .perfil-editar-foto { transform: none; }
+}
+
+/* ===== El tema de cada quien: dos colores que tiñen su tarjeta en degradado, de arriba abajo =====
+   Los colores los elige él (`TemaPerfil`), así que no salen de la paleta. Van al 70 % sobre el negro de Sloth
+   (`TINTE_TARJETA` en `shared/redes-perfil.ts`, que con esa misma cuenta decide el color del texto). Sin tema, los de
+   la casa, que usan el marco de la foto y el banner por defecto. */
+.perfil-tarjeta { --tema-a: var(--acento-imagen); --tema-b: var(--acento-voz); }
+.perfil-tarjeta.con-tema {
+  --arriba: color-mix(in srgb, var(--tema-a) 70%, var(--bg)); --abajo: color-mix(in srgb, var(--tema-b) 70%, var(--bg));
+  border-color: color-mix(in srgb, var(--tema-a) 60%, var(--text));
+  background: linear-gradient(180deg, var(--arriba) 0%, var(--abajo) 100%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gris-50) 22%, transparent), 0 18px 48px color-mix(in srgb, var(--tema-a) 22%, color-mix(in srgb, var(--bg) 65%, transparent));
+}
+/* Sin banner, el hueco de arriba sigue el mismo degradado, siempre de arriba abajo: el primer color entero arriba, que
+   baja hasta empalmar con la tarjeta. Nunca de lado a lado. */
+.perfil-tarjeta.con-tema .perfil-banner.vacio { background: linear-gradient(180deg, var(--tema-a), transparent); }
+.perfil-tarjeta.con-tema .perfil-banner.vacio::after { display: none; }
+.perfil-tarjeta.con-tema .perfil-banner::after { background: linear-gradient(180deg, transparent, var(--arriba)); }
+/* Con imagen, el banner acaba en un borde limpio: el degradado empieza debajo, sin lavarla. */
+.perfil-tarjeta .perfil-banner:not(.vacio)::after { display: none; }
+.perfil-tarjeta.con-tema .perfil-avatar { background: var(--arriba); }
+.perfil-tarjeta.con-tema .perfil-avatar .com-presencia { --aro: var(--arriba); }
+.perfil-tarjeta.con-tema .perfil-dato { border-top-color: color-mix(in srgb, var(--text) 18%, transparent); }
+.perfil-tarjeta.con-tema .perfil-dato h3 { color: color-mix(in srgb, var(--text) 72%, transparent); }
+.perfil-tarjeta.con-tema :is(.perfil-ver, .perfil-red, .perfil-estado) { border-color: color-mix(in srgb, var(--text) 26%, transparent); background: color-mix(in srgb, var(--text) 10%, transparent); box-shadow: none; }
+/* Si sus colores la dejan clara, el texto va oscuro: todo lo de dentro que usa el color del texto cambia con él. */
+.perfil-tarjeta.texto-oscuro { --text: var(--gris-950); --suave: var(--gris-900); --muted: color-mix(in srgb, var(--gris-950) 70%, transparent); color: var(--text); }
+.perfil-tarjeta.texto-oscuro .perfil-bio { color: color-mix(in srgb, var(--gris-950) 88%, transparent); }
+/* En tarjeta clara, la insignia va en cristal blanco (nunca en negro) y su icono con una sombra fina que lo recorta. */
+.perfil-tarjeta.texto-oscuro .perfil-insignia {
+  border-color: color-mix(in srgb, var(--gris-50) 80%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tono) 40%, transparent), transparent 80%), color-mix(in srgb, var(--gris-50) 28%, transparent);
+}
+/* La corona y la estrella, llenas de color para que no se pierdan. */
+.perfil-tarjeta .perfil-insignia svg.com-insignia-ico { width: 21px; height: 21px; }
+.perfil-tarjeta .perfil-insignia .com-insignia-cuerpo { fill: var(--acento-did); }
+.perfil-tarjeta.texto-oscuro .perfil-insignia > svg { filter: drop-shadow(0 0 1px var(--gris-950)) drop-shadow(0 1px 1px color-mix(in srgb, var(--gris-950) 60%, transparent)); }
+
+/* El marco de la foto: tres, hechos con los colores del tema. */
+.perfil-avatar[data-marco='aro'] { background: linear-gradient(135deg, var(--tema-a), var(--tema-b)); }
+.perfil-avatar[data-marco='doble'] { box-shadow: 0 0 0 2px var(--tema-b), 0 0 0 5px var(--arriba, var(--panel)), 0 0 0 7px var(--tema-a); }
+.perfil-avatar[data-marco='brillo'] { box-shadow: 0 0 0 2px var(--tema-a), 0 0 16px 3px color-mix(in srgb, var(--tema-a) 75%, transparent), 0 0 32px 8px color-mix(in srgb, var(--tema-b) 50%, transparent); }
+
+/* ===== La presencia en la tarjeta, y donde eliges tu estado (`MenuEstado`) ===== */
+.perfil-avatar .com-presencia { --t: 20px; --aro: var(--panel); right: 4px; bottom: 4px; }
+.perfil-tarjeta.con-tema .perfil-avatar .com-presencia { --aro: color-mix(in srgb, var(--tema-a) 30%, var(--bg)); }
+.perfil-tarjeta.compacta .perfil-avatar .com-presencia { --t: 16px; right: 3px; bottom: 3px; }
+/* Sin marco, la foto cruza el borde del banner con su silueta circular limpia. */
+.perfil-tarjeta .perfil-avatar:not([data-marco]),
+.miperfil-marco .perfil-avatar:not([data-marco]) { padding: 0; background: transparent; }
+:is(.perfil-avatar,.avatar-probador):not([data-marco]) .com-cara { border: 0; box-shadow: none; background-color: var(--bg); }
+.perfil-tarjeta .perfil-avatar:not([data-marco]) .com-presencia { --aro: var(--bg); }
+.perfil-avatar > button:is(:hover,:focus-visible) .perfil-editar-foto { opacity: 1; }
+
+.perfil-estados { display: flex; flex-direction: column; gap: 6px; }
+.perfil-estado {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border-radius: 14px; text-align: left;
+  border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); background: color-mix(in srgb, var(--bg) 50%, transparent);
+  color: var(--suave); transition: border-color 0.15s, background 0.15s, transform 0.14s;
+}
+.perfil-estado .com-presencia { --aro: color-mix(in srgb, var(--bg) 70%, var(--panel)); }
+.perfil-estado:hover { border-color: color-mix(in srgb, var(--text) 24%, transparent); color: var(--text); }
+.perfil-estado[aria-checked='true'] { color: var(--text); border-color: var(--cristal-borde); background: var(--cristal-fondo); box-shadow: var(--cristal-reflejo), var(--com-elegido-aro); }
+.perfil-estado-texto { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.perfil-estado-texto strong { font-size: 14.5px; font-weight: 650; }
+.perfil-estado-texto small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.perfil-estados.compacto { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
+.perfil-estados.compacto .perfil-estado { gap: 8px; padding: 7px 10px; border-radius: 10px; }
+.perfil-estados.compacto strong { font-size: 13px; white-space: nowrap; }
+.miperfil-tarjeta[data-de='estado'] { --tinte: var(--ok); }
+
+/* ===== Sus estilos de la tienda, en su página ===== */
+.perfil-pagina-lado { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.miperfil-tarjeta[data-de='estilos'] { --tinte: var(--acento-instagram-final); }
+.perfil-estilos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.perfil-estilo {
+  display: flex; flex-direction: column; gap: 8px; width: 100%; height: 100%; padding: 8px 8px 10px; border-radius: 14px; text-align: left;
+  border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); background: color-mix(in srgb, var(--bg) 50%, transparent);
+  transition: border-color 0.15s, transform 0.14s;
+}
+.perfil-estilo:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--acento-instagram-final) 55%, transparent); }
+.perfil-estilo-portada { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 9px; background: var(--panel-2); color: var(--muted); }
+.perfil-estilo-portada img { width: 100%; height: 100%; object-fit: cover; }
+.perfil-estilo-portada > .ico { width: 28px; height: 28px; }
+.perfil-estilo-revision { position: absolute; left: 6px; top: 6px; padding: 2px 8px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--text); font-size: 11.5px; font-weight: 700; }
+.perfil-estilo-nombre { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding: 0 2px; color: var(--text); font-size: 14.5px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.perfil-estilo .perfil-pub-meta { margin-top: auto; padding: 0 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .perfil-estado, .perfil-estilo { transition: none; }
+  .perfil-estilo:hover { transform: none; }
+}
+
+/* ===== «Mi perfil» por secciones: a la izquierda qué se edita, en medio tu tarjeta y a la derecha su editor ===== */
+.miperfil-centro.ancho { max-width: 1240px; }
+.miperfil-tres { display: grid; grid-template-columns: 236px 340px minmax(0, 1fr); gap: 22px; align-items: start; }
+.miperfil-secciones { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 8px; }
+.miperfil-seccion {
+  display: flex; flex-direction: column; gap: 9px; width: 100%; padding: 11px 13px; border-radius: 16px; text-align: left;
+  border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); background: color-mix(in srgb, var(--bg) 60%, transparent);
+  color: var(--suave); transition: border-color 0.15s, background 0.15s, transform 0.14s, color 0.15s;
+  animation: miperfil-entra 0.38s cubic-bezier(.2,.8,.2,1) both;
+}
+.miperfil-seccion:hover { transform: translateX(2px); color: var(--text); border-color: color-mix(in srgb, var(--text) 24%, transparent); }
+.miperfil-seccion[aria-current='true'] { color: var(--text); border-color: var(--cristal-borde); background: var(--cristal-fondo); box-shadow: var(--cristal-reflejo), var(--com-elegido-aro); }
+.miperfil-seccion-nombre { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+.miperfil-seccion-nombre .ico { width: 15px; height: 15px; }
+/* Las miniaturas: lo que hay puesto en cada sección, en pequeño. */
+.miperfil-mini { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 7px 9px; border-radius: 11px; background: color-mix(in srgb, var(--bg) 62%, transparent); overflow: hidden; }
+.miperfil-mini .com-cara.chica { width: 30px; height: 30px; border: 0; }
+.miperfil-mini-marco { flex: none; width: 26px; height: 26px; margin: 0 4px; padding: 0; border-radius: 50%; background: var(--panel-2); animation: none; }
+.miperfil-mini-color { flex: none; width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(180deg, var(--a), var(--b)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gris-50) 24%, transparent); }
+.miperfil-mini-color.sin { background: var(--cristal-fondo); }
+.miperfil-mini-banner { flex: 1; height: 30px; border-radius: 9px; overflow: hidden; background: linear-gradient(115deg, color-mix(in srgb, var(--acento-imagen) 55%, var(--panel-2)), color-mix(in srgb, var(--acento-codex) 45%, var(--panel-2))); }
+.miperfil-mini-banner img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.miperfil-mini.nombre .perfil-nombre { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+.miperfil-subtitulo { margin: 4px 0 -4px; color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
+.miperfil-ayuda { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+
+/* Los marcos de la foto, cada uno puesto sobre tu cara. */
+.miperfil-marcos { display: flex; flex-wrap: wrap; gap: 10px; }
+.miperfil-marco {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; width: 92px; padding: 14px 6px 9px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--text) 11%, transparent); background: color-mix(in srgb, var(--bg) 55%, transparent);
+  color: var(--suave); font-size: 13px; font-weight: 650; transition: border-color 0.15s, transform 0.14s;
+}
+.miperfil-marco:hover { transform: translateY(-2px); color: var(--text); }
+.miperfil-marco[aria-checked='true'] { color: var(--text); border-color: color-mix(in srgb, var(--gris-300) 70%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gris-300) 16%, transparent); }
+.miperfil-marco .perfil-avatar { align-self: center; margin: 0; padding: 4px; animation: none; --tema-a: var(--acento-imagen); --tema-b: var(--acento-voz); }
+.miperfil-marco .perfil-avatar .com-cara { width: 40px; height: 40px; font-size: 16px; }
+
+/* Tema y cartel: el cuadro alto con su degradado y sus dos cuadritos, y al lado los ya hechos. */
+.miperfil-tarjeta[data-de='tema'] { --tinte: var(--acento-instagram); }
+.miperfil-tema-dos { display: flex; gap: 16px; align-items: flex-start; }
+.miperfil-tema-lado { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.miperfil-temas { display: flex; flex-wrap: wrap; gap: 8px; }
+.miperfil-tema {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px 6px 7px; border-radius: 12px;
+  border: 1px solid var(--cristal-borde); background: var(--cristal-fondo); box-shadow: var(--cristal-reflejo);
+  color: var(--suave); font-size: 13.5px; font-weight: 650; transition: border-color 0.15s, transform 0.14s, color 0.15s;
+}
+.miperfil-tema:hover { transform: translateY(-1px); color: var(--text); }
+.miperfil-tema[aria-pressed='true'] { color: var(--text); border-color: var(--com-elegido-borde); background: var(--com-elegido-fondo); box-shadow: var(--cristal-reflejo), var(--com-elegido-aro); }
+.miperfil-tema-muestra { flex: none; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(180deg, var(--a), var(--b)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gris-50) 22%, transparent); }
+.miperfil-tema-muestra.sin { background: var(--cristal-fondo); }
+
+@media (max-width: 1180px) {
+  .miperfil-tres { grid-template-columns: 220px minmax(0, 1fr); }
+  .miperfil-tres > .miperfil-vista { grid-column: 2; grid-row: 1; position: static; max-width: 380px; }
+  .miperfil-tres > .miperfil-editor { grid-column: 2; }
+  .miperfil-secciones { grid-row: 1 / span 2; }
+}
+@media (max-width: 760px) {
+  .miperfil-tres { grid-template-columns: minmax(0, 1fr); }
+  .miperfil-tres > :is(.miperfil-vista, .miperfil-editor) { grid-column: 1; grid-row: auto; }
+  .miperfil-secciones { position: static; grid-row: auto; flex-direction: row; flex-wrap: wrap; }
+  .miperfil-seccion { width: auto; flex: 1 1 150px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .miperfil-seccion { animation: none; }
+  .miperfil-seccion, .miperfil-marco, .miperfil-tema { transition: none; }
+  .miperfil-seccion:hover, .miperfil-marco:hover, .miperfil-tema:hover { transform: none; }
+}
+
+/* El lápiz y «Poner un banner» van sobre cualquier color: sus tonos son fijos, no los del texto de la tarjeta (que en un
+   tema claro es oscuro). El lápiz, además, por encima de la decoración. */
+.perfil-tarjeta .perfil-editar-foto { z-index: 3; background: var(--gris-50); color: var(--gris-950); border: 2px solid var(--gris-950); box-shadow: 0 3px 10px color-mix(in srgb, var(--gris-950) 55%, transparent); }
+.perfil-tarjeta .perfil-editar-foto .ico { width: 14px; height: 14px; stroke-width: 2.4; }
+.perfil-tarjeta .perfil-editar-banner { color: var(--gris-50); background: color-mix(in srgb, var(--gris-950) 78%, transparent); }
+
+/* «Invisible» sobre la foto: un aro claro y fijo. El de siempre usa el apagado del texto, que en un tema claro es casi negro. */
+.perfil-tarjeta .perfil-avatar .com-presencia[data-estado='desconectado'] { background: var(--gris-950); box-shadow: inset 0 0 0 calc(var(--t) * 0.26) var(--gris-200), 0 0 0 calc(var(--t) * 0.2) var(--gris-950); }

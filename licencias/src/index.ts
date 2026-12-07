@@ -137,6 +137,7 @@ import {
 import { guardado } from './guardado.ts'
 import { gracias, renovacion } from './paginas.ts'
 import { SIN_COBRAR, cancelarStripe, cancelarYaStripe, leerStripe, modoStripe, pagoDeSesion, sesion, sesionStripe, suscripcionStripe, type PagoStripe } from './stripe.ts'
+import { extras } from './extras.ts'
 import { olvidarRegistroVoz, vigilarVoz, voz } from './voz.ts'
 import { dictado, olvidarDictado } from './dictado.ts'
 import { entregarRifas } from './rifa.ts'
@@ -314,6 +315,8 @@ async function atender(req: Request, env: Env, ctx: ExecutionContext, url: URL):
     if (url.pathname === '/respaldo' || url.pathname.startsWith('/respaldo/')) return await respaldo(req, env, url)
     if (url.pathname === '/youtube' || url.pathname.startsWith('/youtube/')) return await youtube(req, env, url)
     if (url.pathname === '/web' || url.pathname.startsWith('/web/')) return await web(req, env, url)
+    const suya = await (await extras()).rutas?.(req, env, ctx, url)
+    if (suya) return suya
     return json({ error: 'No existe' }, 404)
   } catch (error) {
     if (error instanceof Rechazo) return json({ error: error.message }, error.status)

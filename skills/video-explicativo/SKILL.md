@@ -190,6 +190,8 @@ objeto), y nada de etiquetas de cambio sueltas («−94 %»): el número ya lo d
 
 ## Los pasos
 
+`Imagen adjunta:` es la referencia del usuario y manda sobre lo guardado: ábrela con Read antes de planear y haz el trabajo desde ella (regla de `video-base/LEEME.md`, «Lo que adjunta el usuario»). Los modelos 3D y demás guardado solo se reutilizan si coinciden con lo que muestra la imagen.
+
 1. **En un solo mensaje**: `python -B -X utf8 <skill>/scripts/nuevo.py <carpeta>` (con `--formato horizontal` si
    toca, `--marca <nombre>` si el mensaje trae la línea `Marca:` y `--musica` si trae `Música: de fondo`: `final.py`
    le pone entonces música sintetizada bajo la voz, que baja sola al hablar; `--imagenes chatgpt` o `--imagenes "<modelo>"`

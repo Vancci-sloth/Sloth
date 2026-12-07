@@ -10,7 +10,7 @@ import { LimiteClaude } from './LimiteClaude'
 import { LINK, LINK_ICON, linkParts, pedirMejora, QUOTE, QUOTE_EVENT, QUOTE_ICON, quoteText, THREAD, THREAD_ICON, threadIconOf } from './etiquetas'
 import { MarcaAgente } from './Logos'
 import { imageUrl, Thumbs } from './Images'
-import { buildTimeline, compact, delHilo, duration, errorLlano, finDeRuta, REINTENTAR, toolSummary, type Item, type Subagente } from './items'
+import { buildTimeline, compact, delHilo, duration, errorLlano, finDeRuta, REINTENTAR, REINTENTAR_POR_PARTES, toolSummary, type Item, type Subagente } from './items'
 import { bloquesDeMarkdown } from './markdown'
 import { BarraSubagente, FilaSubagente, GrupoSubagentes } from './Subagentes'
 import { abrirRuta } from './web'
@@ -657,6 +657,16 @@ function Fallo({ item, datos, proveedor, sessionId, onResponder, relevos = [] }:
               onClick={() => intentar(() => (item.pedido ? onResponder(item.pedido.text, item.pedido.images) : onResponder(REINTENTAR)))}
             >
               Reintentar
+            </button>
+          )}
+          {e.cortado && !item.pedido && (
+            <button
+              className="seguir-con"
+              disabled={enviando}
+              title="Sigue donde se quedó, pero en pedazos chicos (una escena, un modelo, un tramo) para que cada respuesta alcance a terminar el suyo"
+              onClick={() => intentar(() => onResponder(REINTENTAR_POR_PARTES))}
+            >
+              Seguir por partes
             </button>
           )}
         </div>

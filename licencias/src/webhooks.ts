@@ -1,5 +1,6 @@
 /** Webhooks y verificación de firmas de Mercado Pago, NOWPayments y Stripe. */
 import { iguales, mp, nowpayments, type Env, type Fila, type PagoCripto, type PagoMp } from './base.ts'
+import { extras } from './extras.ts'
 import { firmaDeStripe, sesion, type SesionStripe } from './stripe.ts'
 
 /** Lo que trajo un aviso, por si la búsqueda aún no lo ve: el pago de Mercado Pago, los pagos de cripto o las sesiones de Stripe. */
@@ -83,6 +84,7 @@ interface AvisoStripe {
 async function avisoStripe(env: Env, e: AvisoStripe, refrescar: Refrescar) {
   const tipo = e.type ?? ''
   const o = e.data?.object ?? {}
+  if (await (await extras()).avisoStripe?.(env, tipo, o)) return
   const porId = (id: string | null | undefined) => (id ? env.DB.prepare('SELECT * FROM licencias WHERE id = ?').bind(id).first<Fila>() : null)
   if (tipo.startsWith('checkout.session.') && o.id) {
     const fila = await porId(o.client_reference_id)

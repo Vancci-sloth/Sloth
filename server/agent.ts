@@ -110,11 +110,17 @@ export function nombreAdjunto(nombre: string): string {
 }
 
 /**
+ * Lo que va tras las rutas: la imagen es lo que el usuario pidió, y manda sobre lo guardado (biblioteca, poses, estilos,
+ * fichas). Un modelo sin visión (algunos de los de otra API) la decía ilegible y decidía por una ficha de texto.
+ */
+export const REGLA_IMAGEN = '(Es la referencia del usuario: ábrela con Read antes de decidir y trabaja desde ella, no desde lo guardado. Si no puedes verla, dilo una sola vez y sigue con lo que sí puedes medir; no cambies de sujeto.)'
+
+/**
  * El texto que le llega al agente, con la ruta de cada imagen al final. La imagen va aparte y el modelo la ve, pero sin
  * su ruta no puede copiarla al proyecto: se ponía a buscarla y a corregir rutas.
  */
 export function conRutas(text: string, images: string[]): string {
-  return images.length ? `${text}\n\n${images.map((p) => `Imagen adjunta: ${p}`).join('\n')}` : text
+  return images.length ? `${text}\n\n${images.map((p) => `Imagen adjunta: ${p}`).join('\n')}\n${REGLA_IMAGEN}` : text
 }
 
 /** Una cola que se lee con `for await`: los mensajes del usuario entran aquí y el agente los va tomando. */

@@ -40,11 +40,13 @@ export type Tarea = { nombre: string; para: string; model: string; effort: strin
  * medir (o si el catálogo no lo trae), en `ultimo`, lo último que elegiste a mano; y si nunca elegiste, en `POR_DEFECTO`.
  */
 export function elegirModelos(conf: ModelosConf | undefined, models: Model[], avanzado: Avanzado | undefined, ultimo?: Choice) {
+  // Los del plan gastan de su cupo: «Optimizado» nunca los toma solo, solo si los eliges («Premium»).
+  const propios = models.filter((m) => proveedorDe(m.id) !== 'sloth')
   const optimo =
-    (conf?.principal && valido(models, conf.principal)) ||
-    (ultimo && valido(models, ultimo)) ||
-    valido(models, POR_DEFECTO) ||
-    (models[0] && valido(models, { model: models[0].id }))
+    (conf?.principal && valido(propios, conf.principal)) ||
+    (ultimo && valido(propios, ultimo)) ||
+    valido(propios, POR_DEFECTO) ||
+    (propios[0] && valido(propios, { model: propios[0].id }))
   const choice = (avanzado?.principal && valido(models, avanzado.principal)) || optimo
   return { choice, tareas: subagentes(choice) }
 }
@@ -80,9 +82,45 @@ export function valido(models: Model[], c: { model: string; effort?: string }): 
   return { model: m.id, effort: m.efforts.includes(c.effort ?? '') ? c.effort : m.defaultEffort }
 }
 
-/** Los modelos del catálogo por agente, en el orden del menú: los gratis antes que los de pago. */
-export function gruposModelos(models: Model[]) {
-  return [
+/** Un grupo del menú de modelos. Los del plan traen su marca (`marca`, su color en Cristal), su logo y una nota. */
+export interface GrupoModelos {
+  proveedor: Proveedor
+  label: string
+  marca?: string
+  nota?: string
+  logo?: string
+  /** `busca`: por qué se encuentra en el buscador, si no es por su grupo, su nombre y su detalle. */
+  options: { value: string; label: string; detalle?: string; busca?: string }[]
+}
+
+/** La marca de un modelo del plan (`sloth:z-ai/glm-5.4` → `z-ai`), para darle su color (`data-marca`); los demás no tienen. */
+export const marcaDelPlan = (id: string | undefined) => (id?.startsWith('sloth:') ? id.slice(6).split('/')[0] : undefined)
+
+/**
+ * Los modelos del catálogo por agente, en el orden del menú: los gratis antes que los de pago. Los del plan
+ * (`server/extras.ts`) son muchos: van al final y por marca, para no enterrar los de siempre.
+ */
+export function gruposModelos(models: Model[]): GrupoModelos[] {
+  const delPlan = models.filter((m) => proveedorDe(m.id) === 'sloth')
+  const marcas = [...new Set(delPlan.map((m) => m.marca?.id ?? marcaDelPlan(m.id)))].map((marca): GrupoModelos => {
+    const suyos = delPlan.filter((m) => (m.marca?.id ?? marcaDelPlan(m.id)) === marca)
+    const de = suyos[0].marca
+    return {
+      proveedor: 'sloth',
+      label: `Premium · ${de?.nombre ?? marca}`,
+      marca,
+      nota: de?.nota,
+      logo: de?.logo,
+      // Se encuentran por marca, nombre, id y «gratis»; sin «Premium» ni «sloth», que los traen todos, ni precios.
+      options: suyos.map((m) => ({
+        value: m.id,
+        label: m.label,
+        detalle: m.ficha,
+        busca: `${de?.nombre ?? ''} ${m.label} ${m.id.slice(6)}${m.ficha?.endsWith('gratis') ? ' gratis' : ''}`
+      }))
+    }
+  })
+  const propios: GrupoModelos[] = [
     { id: 'claude', label: 'Anthropic' },
     { id: 'codex', label: 'OpenAI' },
     { id: 'opencode', label: 'OpenCode · gratis' },
@@ -109,4 +147,16 @@ export function gruposModelos(models: Model[]) {
       .filter((m) => proveedorDe(m.id) === p.id && !!m.precio === !!p.pago)
       .map((m) => ({ value: m.id, label: m.precio ? `${m.label} · ${m.precio}` : m.label })),
   })).filter((g) => g.options.length > 0)
+  return [...propios, ...marcas]
+}
+
+const sinTildes = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+const pegado = (s: string) => sinTildes(s).replace(/[^a-z0-9]/g, '')
+
+/** El buscador de los desplegables: todas las palabras en `texto`, o lo escrito, sin espacios ni guiones, en `nombre` («gpt5»). */
+export function coincideModelo(busqueda: string, texto: string, nombre: string) {
+  const todo = sinTildes(texto)
+  if (sinTildes(busqueda).split(/\s+/).every((t) => todo.includes(t))) return true
+  const junto = pegado(busqueda)
+  return junto.length > 1 && pegado(nombre).includes(junto)
 }

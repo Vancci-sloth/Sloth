@@ -110,7 +110,7 @@
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--amber-2) 40%, transparent));
   transition: background-position 0.9s ease;
 }
-/* En el feed, el botón del título cubre la tarjeta entera (`.com-post-abrir::after`): ahí corre al pasar por la tarjeta. */
+/* En el feed corre al pasar por la tarjeta, que se abre entera. */
 :is(.com-insignia.fundador, .com-insignia.grande):hover .com-insignia-texto,
 .com-post:hover :is(.com-insignia.fundador, .com-insignia.grande) .com-insignia-texto { background-position: 100% 0; }
 .com-insignia-corona, .com-insignia-estrella { width: 18px; height: 18px; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--amber-2) 70%, transparent)); }
@@ -445,3 +445,95 @@
 .com-votar-fila b { color: var(--com-suave); font-variant-numeric: tabular-nums; }
 .com-votar li button.on .com-votar-fila b { color: var(--amber); }
 .com-votar-barra { height: 4px; border-radius: 99px; background: linear-gradient(90deg, var(--amber) var(--parte, 0%), var(--panel-2) 0); }
+
+/* La tarjeta del feed se abre al pulsar donde sea (`alPulsar` en `Tarjeta`); el título, un botón, la abre con el teclado. */
+.com-post { cursor: pointer; }
+.com-post-abrir { text-align: left; }
+.com-post-abrir:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: 6px; }
+
+/* Alguien, hecho botón (`Persona`): su cara o su nombre abren su vista previa (Perfil.tsx). Por dentro miden lo mismo
+   que sin el botón: los tamaños de `.com-cara` que dependían de ser hija directa se repiten aquí. */
+.com-persona { flex: none; display: inline-flex; align-items: center; max-width: 100%; min-width: 0; border-radius: 12px; text-align: left; }
+.com-post-quien > .com-persona { align-self: flex-start; }
+.com-comentario-cabeza > .com-persona { flex: 0 1 auto; }
+.com-persona:hover .com-nombre-texto { text-decoration: underline; text-underline-offset: 3px; }
+.com-persona:hover > .com-cara { border-color: color-mix(in srgb, var(--text) 45%, transparent); }
+.com-persona:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.com-comentario > .com-persona { align-self: flex-start; }
+.com-comentario > .com-persona > .com-cara { width: 32px; height: 32px; font-size: 14px; }
+.com-comentario.respuesta > .com-persona > .com-cara { width: 26px; height: 26px; font-size: 14px; }
+
+/* El punto de presencia (`PuntoPresencia`): cómo está alguien ahora, sobre su cara. Formas hechas con CSS: verde en
+   línea, una luna si está ausente, rojo con su raya en «no molestar» y un aro gris sin conexión. `--aro` es el color de
+   lo que tiene detrás, para que se despegue de la cara. */
+.com-persona { position: relative; }
+.com-post .com-persona { z-index: 1; }
+.com-presencia {
+  --t: 11px; --aro: var(--panel); --punto: var(--ok);
+  position: absolute; right: -1px; bottom: -1px; width: var(--t); height: var(--t); border-radius: 50%;
+  background: var(--punto); box-shadow: 0 0 0 calc(var(--t) * 0.2) var(--aro);
+}
+.com-presencia::after { content: none; position: absolute; background: var(--aro); }
+.com-presencia[data-estado='ausente'] { --punto: var(--acento-instagram-final); }
+.com-presencia[data-estado='ausente']::after { content: ''; left: -12%; top: -12%; width: 68%; height: 68%; border-radius: 50%; }
+.com-presencia[data-estado='no-molestar'] { --punto: var(--bad); }
+.com-presencia[data-estado='no-molestar']::after { content: ''; left: 20%; right: 20%; top: 40%; height: 20%; border-radius: 99px; }
+.com-presencia[data-estado='desconectado'] { background: var(--aro); box-shadow: inset 0 0 0 calc(var(--t) * 0.24) var(--muted), 0 0 0 calc(var(--t) * 0.2) var(--aro); }
+/* En una fila de texto (el menú de estado), sin cara debajo. */
+.com-presencia.suelto { position: relative; right: auto; bottom: auto; flex: none; --t: 12px; box-shadow: none; }
+.com-presencia.suelto[data-estado='desconectado'] { box-shadow: inset 0 0 0 calc(var(--t) * 0.24) var(--muted); }
+
+/* ===========================================================================
+   El cristal de la comunidad: el color solo donde dice algo (en línea, hecho, una
+   insignia, el acento de cada sección). Lo elegido se marca en claro (`--com-elegido-*`), el foco también
+   (`--com-foco`), y los botones son de cristal líquido: se levantan al pasar, les cruza un brillo y se hunden al
+   apretar. Todo el movimiento es finito.
+   =========================================================================== */
+:root {
+  --com-elegido-borde: color-mix(in srgb, var(--gris-50) 50%, transparent);
+  --com-elegido-fondo: linear-gradient(160deg, color-mix(in srgb, var(--gris-50) 17%, transparent), color-mix(in srgb, var(--gris-50) 6%, transparent));
+  --com-elegido-aro: 0 0 0 3px color-mix(in srgb, var(--gris-50) 8%, transparent);
+  --com-foco: color-mix(in srgb, var(--gris-50) 72%, transparent);
+}
+
+/* El botón de cristal de la comunidad. `fuerte`: el principal, de vidrio claro con texto oscuro. */
+.com-vidrio {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 15px; border-radius: 12px; white-space: nowrap;
+  border: 1px solid var(--cristal-borde); background: var(--cristal-fondo); box-shadow: var(--cristal-reflejo);
+  color: var(--text); font-size: 13.5px; font-weight: 650;
+}
+.com-vidrio.chico { height: 28px; padding: 0 11px; font-size: 12px; letter-spacing: 0; text-transform: none; }
+.com-vidrio .ico { flex: none; width: 14px; height: 14px; }
+.com-vidrio[aria-pressed='true'] { border-color: var(--com-elegido-borde); background: var(--com-elegido-fondo); }
+.com-vidrio:disabled { opacity: 0.45; }
+.com-vidrio.fuerte {
+  border-color: color-mix(in srgb, var(--gris-50) 70%, transparent); color: var(--gris-950);
+  background: linear-gradient(180deg, var(--gris-100) 0%, var(--gris-300) 55%, var(--gris-400) 100%);
+  box-shadow: inset 0 1px 0 var(--gris-50), inset 0 -3px 6px color-mix(in srgb, var(--gris-500) 45%, transparent), 0 8px 22px color-mix(in srgb, var(--gris-950) 55%, transparent);
+}
+
+/* Lo líquido, para los botones de cristal de la comunidad: el vidrio desenfoca lo de atrás y le cruza un brillo. */
+:is(.com-vidrio, .miperfil-boton, .miperfil-volver, .miperfil-descartar, .perfil-ver, .miperfil-tema, .miperfil-pie .esc-listo) {
+  position: relative; overflow: hidden; isolation: isolate;
+  backdrop-filter: blur(14px) saturate(160%); -webkit-backdrop-filter: blur(14px) saturate(160%);
+  transition: transform 180ms cubic-bezier(.3,1.5,.5,1), border-color 180ms, box-shadow 180ms, color 180ms;
+}
+:is(.com-vidrio, .miperfil-boton, .miperfil-volver, .miperfil-descartar, .perfil-ver, .miperfil-tema, .miperfil-pie .esc-listo)::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, color-mix(in srgb, var(--gris-50) 28%, transparent) 48%, transparent 66%);
+  transform: translateX(-130%); transition: transform 650ms ease;
+}
+:is(.com-vidrio, .miperfil-boton, .miperfil-volver, .miperfil-descartar, .perfil-ver, .miperfil-tema, .miperfil-pie .esc-listo):hover:not(:disabled)::before { transform: translateX(130%); }
+:is(.com-vidrio, .miperfil-boton, .miperfil-volver, .miperfil-descartar, .perfil-ver, .miperfil-tema, .miperfil-pie .esc-listo):hover:not(:disabled) {
+  transform: translateY(-1px); border-color: color-mix(in srgb, var(--gris-50) 44%, transparent);
+  box-shadow: var(--cristal-reflejo), 0 10px 22px -12px color-mix(in srgb, var(--gris-50) 40%, transparent);
+}
+:is(.com-vidrio, .miperfil-boton, .miperfil-volver, .miperfil-descartar, .perfil-ver, .miperfil-tema, .miperfil-pie .esc-listo):active:not(:disabled) { transform: scale(0.96); }
+:is(.com-vidrio, .miperfil-boton, .miperfil-volver, .miperfil-descartar, .perfil-ver, .miperfil-tema, .miperfil-pie .esc-listo):focus-visible { outline: 2px solid var(--com-foco); outline-offset: 2px; }
+.com-vidrio.fuerte:hover:not(:disabled) { box-shadow: inset 0 1px 0 var(--gris-50), inset 0 -3px 6px color-mix(in srgb, var(--gris-500) 45%, transparent), 0 12px 26px -8px color-mix(in srgb, var(--gris-50) 34%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.com-vidrio, .miperfil-boton, .miperfil-volver, .miperfil-descartar, .perfil-ver, .miperfil-tema, .miperfil-pie .esc-listo) { transition: none; }
+  :is(.com-vidrio, .miperfil-boton, .miperfil-volver, .miperfil-descartar, .perfil-ver, .miperfil-tema, .miperfil-pie .esc-listo)::before { display: none; }
+  :is(.com-vidrio, .miperfil-boton, .miperfil-volver, .miperfil-descartar, .perfil-ver, .miperfil-tema, .miperfil-pie .esc-listo):is(:hover, :active):not(:disabled) { transform: none; }
+}

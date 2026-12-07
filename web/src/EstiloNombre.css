@@ -1,0 +1,22 @@
+/* Cómo se escribe el nombre de alguien (estiloNombre.ts): una fuente y un efecto de listas cerradas, y sus dos colores
+   (`--n-a`, `--n-b`), que elige él y por eso no salen de la paleta. Sin colores, los de la casa. Nada se mueve. */
+.nombre-estilo { --n-a: var(--acento-imagen); --n-b: var(--acento-voz); }
+
+/* Las fuentes: las del sistema, de la más probable a la genérica. */
+.nombre-estilo.fuente-redonda { font-family: ui-rounded, 'Arial Rounded MT Bold', 'Varela Round', 'Nunito', 'Segoe UI', system-ui, sans-serif; }
+.nombre-estilo.fuente-condensada { font-family: Bahnschrift, 'Arial Narrow', 'Roboto Condensed', 'DIN Condensed', 'Liberation Sans Narrow', sans-serif; font-stretch: 75%; letter-spacing: 0.01em; }
+.nombre-estilo.fuente-gruesa { font-family: Impact, 'Arial Black', Haettenschweiler, 'Franklin Gothic Heavy', 'DejaVu Sans Condensed', sans-serif; font-weight: 400; letter-spacing: 0.025em; }
+.nombre-estilo.fuente-serif { font-family: Georgia, 'Times New Roman', 'DejaVu Serif', serif; letter-spacing: 0; }
+.nombre-estilo.fuente-clasica { font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', 'URW Palladio L', serif; font-style: italic; letter-spacing: 0; }
+.nombre-estilo.fuente-mono { font-family: var(--mono); letter-spacing: -0.01em; }
+.nombre-estilo.fuente-maquina { font-family: 'Courier New', Courier, 'Liberation Mono', monospace; letter-spacing: 0; }
+.nombre-estilo.fuente-manuscrita { font-family: 'Segoe Script', 'Bradley Hand', 'Lucida Handwriting', 'Comic Sans MS', cursive; letter-spacing: 0; }
+
+/* Los efectos. Liso solo cambia el color, si eligió uno. */
+.nombre-estilo.efecto-liso.con-color { color: var(--n-a); }
+.nombre-estilo:is(.efecto-degradado, .efecto-multicolor) { width: fit-content; max-width: 100%; color: transparent; -webkit-background-clip: text; background-clip: text; }
+.nombre-estilo.efecto-degradado { background-image: linear-gradient(90deg, var(--n-a), var(--n-b)); }
+.nombre-estilo.efecto-multicolor { background-image: linear-gradient(90deg, var(--n-a), var(--acento-instagram-final) 28%, var(--ok) 52%, var(--acento-codex) 76%, var(--n-b)); }
+.nombre-estilo.efecto-brillo { color: color-mix(in srgb, var(--n-a) 42%, var(--gris-50)); text-shadow: 0 0 0.28em var(--n-a), 0 0 0.8em color-mix(in srgb, var(--n-b) 80%, transparent); }
+.nombre-estilo.efecto-contorno { color: var(--n-a); -webkit-text-stroke: 0.15em var(--n-b); paint-order: stroke fill; }
+.nombre-estilo.efecto-sombra { color: var(--n-a); text-shadow: 0.07em 0.07em 0 var(--n-b); }

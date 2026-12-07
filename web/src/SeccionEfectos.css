@@ -1,0 +1,30 @@
+.tmueve-vistas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.tmueve-vistas button { display: flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--gris-50) 13%, transparent); background: color-mix(in srgb, var(--negro) 55%, transparent); color: var(--suave); font-size: 12.5px; font-weight: 700; }
+.tmueve-vistas [aria-pressed='true'] { background: var(--gris-50); color: var(--gris-950); }
+.tmueve-vistas .tmueve-tienda { margin-left: auto; border: 0; color: var(--gris-950); background: linear-gradient(120deg, var(--acento-gemini), var(--acento-fal)); }
+.tmueve-vistas .ico { width: 14px; height: 14px; }
+
+.tmueve-malla { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; }
+.tmueve-opcion { display: flex; min-width: 0; }
+.tmueve-opcion button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 6px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--gris-50) 12%, transparent); background: color-mix(in srgb, var(--negro) 55%, transparent); transition: translate 0.2s cubic-bezier(.3,1.6,.5,1), border-color 0.15s, box-shadow 0.2s; }
+.tmueve-opcion button:is(:hover, :focus-visible) { translate: 0 -3px; border-color: var(--acento-gemini); box-shadow: 0 10px 22px color-mix(in srgb, var(--acento-gemini) 25%, transparent); }
+.tmueve-opcion button[aria-checked='true'] { border-color: var(--gris-50); background: color-mix(in srgb, var(--acento-gemini) 18%, var(--negro)); }
+.tmueve-opcion b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; }
+.tmueve-opcion small { position: absolute; top: 9px; right: 9px; z-index: 3; display: flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 99px; background: color-mix(in srgb, var(--negro) 80%, transparent); color: var(--gris-50); font-size: 10px; font-weight: 800; }
+.tmueve-opcion small .ico { width: 10px; height: 10px; }
+
+.tmueve-maqueta { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; background: var(--gris-950); }
+.tmueve-maqueta > i { position: absolute; left: 0; right: 0; top: 0; height: 36%; background: var(--panel-2); }
+.tmueve-maqueta > em { position: absolute; left: 9%; top: 24%; width: 28%; aspect-ratio: 1; border-radius: 50%; background: var(--muted); border: 3px solid var(--gris-950); }
+.tmueve-maqueta > .sin-adorno { position: relative; top: 14%; }
+.avatar-probador.tmueve-cara { width: 52px; margin: 10px 0 6px; font-size: 8px; }
+.tmueve-cara .com-cara { width: 100%; height: 100%; }
+
+/* Quietos hasta que pasas el cursor o es lo que llevas: así no se satura. */
+.tmueve-opcion :is(.efecto-perfil [class^='efe-'], .adorno-avatar *) { animation-play-state: paused; }
+@media (prefers-reduced-motion: no-preference) {
+  .tmueve-opcion button:is(:hover, :focus-visible, [aria-checked='true']) :is(.efecto-perfil [class^='efe-'], .adorno-avatar *) { animation-play-state: running; }
+}
+.tmueve-aviso { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+/* La ficha sube al pasar el cursor: lo que deja debajo sigue siendo suyo, para que no entre y salga sin parar. */
+.tmueve-opcion button::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 5px; }

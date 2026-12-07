@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { AgentEvent, Model, Tokens } from '../shared/types.ts'
-import { conRutas, IMAGE_TYPES, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
+import { conRutas, IMAGE_TYPES, tipoImagen, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
 import { comandoAgente } from './agentes.ts'
 import { cuentaConVentana } from './cuenta-ventana.ts'
 import { guardar } from './disco.ts'
@@ -427,7 +427,10 @@ export function startPi(opts: AgentOptions): AgentRun {
         'prompt',
         {
           message: conRutas(text, images),
-          images: images.map((p) => ({ type: 'image', mimeType: IMAGE_TYPES[extname(p).toLowerCase()] ?? 'image/png', data: readFileSync(p).toString('base64') })),
+          images: images.map((p) => {
+            const datos = readFileSync(p)
+            return { type: 'image', mimeType: tipoImagen(datos) ?? IMAGE_TYPES[extname(p).toLowerCase()] ?? 'image/png', data: datos.toString('base64') }
+          }),
           streamingBehavior: 'steer'
         },
         0

@@ -350,6 +350,8 @@ export interface TrabajoFlow {
   /** En un video ya hecho: lo que les queda a las cuentas con su saldo al día (`EstadoFlow.quedan`). */
   quedan?: number
   error?: string
+  /** En uno fallido solo porque Google pausó las cuentas: cuándo acaba la pausa. No gastó; desde entonces se puede pedir otra vez. */
+  vuelve?: number
   /** En fila tras un fallo de la conexión: cuándo lo reintenta Sloth solo, sin gastar. */
   aviso?: string
 }

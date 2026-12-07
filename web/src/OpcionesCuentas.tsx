@@ -232,7 +232,8 @@ let cuentasSabidas: Cuentas | undefined = (() => {
 /** Qué cuenta hay de Claude, ChatGPT u OpenCode, por ese orden, y el primero de los demás agentes que tenga modelos. */
 function useCuentas(models: Model[], habilitado = true) {
   const [cuentas, setCuentas] = useState<Cuentas | undefined>(cuentasSabidas)
-  const otro = OTROS_AGENTES.find((p) => models.some((m) => proveedorDe(m.id) === p))
+  // El plan no tiene fila de cuenta, pero con él también se puede trabajar.
+  const otro = ([...OTROS_AGENTES, 'sloth'] as const).find((p) => models.some((m) => proveedorDe(m.id) === p))
   useEffect(() => {
     if (!habilitado) return
     let vivo = true

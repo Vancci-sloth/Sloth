@@ -1,0 +1,20 @@
+.tres { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 24px 0 auto; }
+.tres > small { color: var(--muted); font-size: 11.5px; font-weight: 650; }
+.tres-mesa { width: 160px; aspect-ratio: 100 / 192; perspective: 760px; cursor: grab; touch-action: none; user-select: none; outline: none; border-radius: 14px; }
+.tres-mesa:active { cursor: grabbing; }
+/* El detalle le da el foco al abrirse: en vez de un aro que estorba, se enciende la ayuda de abajo. */
+.tres-mesa:focus-visible + small { color: var(--acento-gemini); }
+.tres-cuerpo { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; }
+/* El grosor: varias láminas apiladas, que conservan las esquinas redondas. */
+.tres-canto { position: absolute; inset: 0; border-radius: 14px; background: var(--gris-600); }
+.tres-cara { position: absolute; inset: 0; overflow: hidden; border-radius: 14px; backface-visibility: hidden; }
+.tres-frente { transform: translateZ(6px); background: var(--gris-900); border: 1px solid color-mix(in srgb, var(--gris-50) 22%, transparent); }
+.tres-frente .banner { position: absolute; left: 0; right: 0; top: 0; height: 18%; background: var(--gris-800); }
+.tres-frente .foto { position: absolute; left: 7%; top: 10%; width: 30%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; border: 3px solid var(--gris-900); background: var(--gris-800); }
+.tres-frente .foto img { width: 64%; filter: grayscale(1); opacity: 0.6; }
+.tres-frente .raya { position: absolute; left: 7%; height: 2.6%; border-radius: 99px; background: var(--gris-700); }
+.tres-efecto { transform: translateZ(26px); pointer-events: none; }
+/* Por detrás, solo el logo en gris, como la foto del esqueleto. */
+.tres-dorso { transform: rotateY(180deg) translateZ(6px); display: grid; place-items: center; background: var(--gris-900); border: 1px solid color-mix(in srgb, var(--gris-50) 22%, transparent); }
+.tres-dorso .foto { display: grid; place-items: center; width: 56%; aspect-ratio: 1; border-radius: 50%; background: var(--gris-800); }
+.tres-dorso .foto img { width: 64%; filter: grayscale(1); opacity: 0.6; }

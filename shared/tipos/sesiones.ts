@@ -417,6 +417,10 @@ export interface Model {
   defaultEffort?: string
   /** Los de OpenCode y Pi que no son gratis: lo que cuestan, en dólares por millón de tokens. OpenCode lo cobra del saldo de la cuenta. */
   precio?: string
+  /** Los del plan (`server/extras.ts`): su marca, que es su grupo en el menú, con su logo y una nota que la resume. */
+  marca?: { id: string; nombre: string; logo: string; nota: string }
+  /** Los del plan: lo que le cabe y lo que cuesta, en una línea (`1M · $2 / $10`, o `… · gratis`). */
+  ficha?: string
 }
 
 /** Lo que pasa en una sesión, venga del proveedor que venga. La interfaz dibuja esta lista. */
@@ -425,6 +429,8 @@ export type AgentEvent =
   | { t: 'user'; text: string; at: number; images?: string[] }
   | { t: 'turn_start'; at: number }
   | { t: 'text'; id: string; delta: string; parent?: string }
+  /** Textos y pensamientos (sus `id`) de una respuesta que se cortó y se volvió a pedir: ya no cuentan. */
+  | { t: 'retira'; ids: string[] }
   /** `at`: cuándo lo guardó el servidor. */
   | { t: 'thinking'; id: string; delta: string; parent?: string; at?: number }
   | { t: 'tool'; id: string; name: string; input: unknown; parent?: string }

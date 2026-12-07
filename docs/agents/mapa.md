@@ -35,6 +35,10 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   (`cursor.ts`, `cursor-puente.mjs`); Muse Code, su MSP (`muse.ts`); Pi, su RPC con una extensión que le pasa los MCP de
   Sloth (`pi.ts`). Lo que comparten (las instrucciones, la skill por su ruta, los MCP del hilo) está en
   `server/instrucciones.ts`; el JSON-RPC por líneas, en `server/rpc-lineas.ts`.
+- Lo privado (`privado/`, fuera de este repo: lo tienen los socios, su `LEEME.md`): el plan de pago del proveedor
+  `sloth` (modelos `sloth:<marca>/<modelo>`, modo «Premium»). Aquí solo están los ganchos, que lo cargan si la carpeta
+  está: `server/extras.ts`, `web/src/extras.ts` (`EXTRAS`) y `licencias/src/extras.ts`. Sin ella todo va igual, sin ese
+  plan; con ella entra en las pruebas, la compilación y el Worker. El cobro se despliega desde una copia que la tenga.
 - «Sobre ti» (`server/sobre-ti.ts`, `web/src/SobreTi.tsx`): lo que cada quien cuenta de sí en la bienvenida o en
   Opciones, en `data/sobre-ti.json`. Va con las instrucciones de Sloth a todos los agentes (`conSobreTi`: el `append`
   de Claude, las `developerInstructions` de Codex e `instrucciones()` de los demás), leído al empezar cada hilo.
@@ -71,7 +75,14 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   del historial, como el traspaso de T3 Code (`vieneDe`); el aviso de un límite de uso lo ofrece con «Seguir con…»; el de Claude dice además cuánto queda y deja entrar con otra cuenta (`LimiteClaude.tsx`).
 - Lo que aguanta la máquina (ADR 0032): el aviso antes de pasar de dos videos a la vez (`shared/limites.ts`,
   `web/src/AvisoVideos.tsx`), el tope de subagentes de Claude (`server/tope-agentes.ts`), el de navegadores (`turnoNavegador` en `video-base/scripts/chrome.mjs`),
-  Whisper cargado mientras trabaja un video (`server/voz-viva.ts`) y la fila de la GPU, con la voz primero (`sloth.py`).
+  Whisper cargado mientras trabaja un video o se usa el Audio Studio (`server/voz-viva.ts`) y la fila de la GPU, con la voz primero (`sloth.py`).
+  El aviso de sobrecarga (`server/carga.ts`, `avisoDeCarga` en `shared/limites.ts`) suma lo que trabaja en todas las
+  secciones (hilos de video, de modelos 3D y chats, imágenes del estudio, modelos UGC, audios transcribiéndose,
+  importaciones 3D, subtítulos, Ideas) y mira la memoria libre y el procesador. Avisa, no frena: antes de lanzar algo
+  desde la interfaz (`pideConfirmar` y `LANZAN` en `index.ts`; la interfaz manda `x-sloth-avisa` y, al aceptar,
+  `x-sloth-seguir`; los scripts y MCP no, y nunca se frenan) y, si ya se pasó, con el aviso de abajo a la derecha
+  (`AvisoVideos.tsx`, por el push `carga`). Una sección nueva que cargue la máquina es una fila más en `vigiaDeCarga`
+  y, si se lanza desde la interfaz, su ruta en `LANZAN`. `GET /api/carga` dice cómo va.
 - `cards.json`: las cards. `skill` es la carpeta en `SKILLS` (`server/skills.ts`): en la app que se vende,
   `~/.claude/skills`, enlazada también en `~/.codex/skills` y `~/.agents/skills` (`enlazarSkillsCodex`), para que Claude y
   Codex lean los mismos archivos; en el repo, `skills/` (su Claude usa su propia configuración, `data/claude`, y no toca la
@@ -189,14 +200,16 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   Cloudflare con un token de solo lectura que se pega ahí y se guarda en `%APPDATA%\sloth\licencias\cloudflare.json`.
 - `server/flow/` y `web/src/Flow.tsx`: imágenes (Nano Banana) y videos (Veo) de Google Flow, con la cuenta de la voz (en
   su Edge y su turno, `voz().google`) y las que se agregan en Opciones (`cuentas.ts`, cada una en su Edge), hasta dos a la
-  vez y con ritmo. `elegirCuenta`, el ritmo y los descansos están en `shared/flow.ts`. `pagina.ts` maneja la página, por sus iconos: texto,
+  vez y con ritmo. El estudio de Imágenes atiende en dos carriles (`procesarCarril`): lo de Flow, y ChatGPT y quitar
+  fondo, que no esperan a Flow. `elegirCuenta`, el ritmo y los descansos están en `shared/flow.ts`. `pagina.ts` maneja la página, por sus iconos: texto,
   referencias («Ingredientes») o fotogramas. Los agentes piden con el MCP `flow` (`mcp.mjs`, `skills/video-base/FLOW.md`).
   Lee el costo antes de generar y no pasa del tope. «Ayudar a mejorar Flow» se apaga para todos y se cambia en Opciones →
   Google Flow. El menú «Imágenes» del compositor manda la línea `Imágenes:` (ChatGPT o un modelo de Flow). ADR 0014, 0015 y 0016.
   Google Vids es un modelo más de video (`vids.ts`, «Google Vids · Omni»): misma fila y cuentas, su propio cupo y descanso
   (`descansosVids`). ADR 0027. Cada pedido queda con su fase y su cargo en `data/flow/trabajos.json` (`registro.ts`): lo
   que pudo cobrarse sin MP4 (`incierto`) no se pide otra vez sin `repetir`; `/api/flow/diagnostico` revisa las cuentas
-  sin generar. ADR 0035.
+  sin generar. ADR 0035. Si ninguna cuenta puede porque Google las pausó («actividad inusual», motivo `frenada`), el
+  error lleva la hora en `TrabajoFlow.vuelve`: Modelos UGC la espera y lo manda solo (ADR 0036).
 - `server/meta/` y `web/src/Meta.tsx`: imágenes y videos de 10 s de Meta Muse (muse.ai), con las cuentas de Meta que se
   agregan en Opciones → Meta Muse, cada una en su Edge (`edgeDe` de `flow/cuentas.ts`). El reparto (a la de menos uso de
   la semana) está en `shared/meta.ts`. `pagina.ts` le pide en un chat nuevo y saca el archivo de la página; lee el uso
@@ -210,6 +223,10 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   (`AJUSTES_EDICION_IMAGEN`, cada uno con su ejemplo en `EjemploEdicionImagen.tsx`); «Subir imagen» mete una tuya a la
   galería para editarla (`/api/flow/estudio/subir`). Con «Prompt» y un modelo, `redactar` escribe el pedido
   y queda un chat de solo lectura de la imagen (`server/flow/hilo-imagen.ts`, `SessionMeta.imagenEstudio`). En `data/imagenes`.
+  Cada edición parte de la versión anterior y el modelo redibuja toda la imagen, así que el fondo se iba gastando: toda
+  edición lleva `REGLAS_EDICION_IMAGEN` (no tocar color, nitidez ni encuadre de lo demás) y, con zonas marcadas,
+  `planDeFusion` (`shared/estilos-imagen.ts`) decide qué se toma de la editada; `server/flow/fundir.ts` la funde sobre
+  el original con `video-base/scripts/fundir.py` (Pillow). Si no puede (sin Python, otra proporción), queda la editada.
 - El navegador de cada hilo (`electron/navegador.ts`, el globo de `web/src/Navegador.tsx`): el Playwright MCP del agente
   (`server/navegador-agente.ts`, lanzado a demanda por `server/navegador-mcp.mjs`) entra en él por CDP. Sin ventana, un Chrome con `data/navegador`; en lotes, uno limpio.
   Sus capturas y los logs de consola quedan en `data/navegador-capturas/`. Copia lo mejor del de T3 Code (`C:\dev\t3code`):
@@ -226,13 +243,34 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   del canal conectado (`rendimiento.ts`, YouTube Analytics).
 - `server/radar/`: buscador propio de noticias tech, cada 5 minutos en su propio proceso (`rastrear.ts`), con las
   fuentes de Opciones → Radar (`fuentes.ts`, `web/src/RadarOpciones.tsx`); `POST /api/radar/buscar`.
+- Guardar y ver perfiles, la tienda de decoraciones y sus permisos: `docs/agents/perfil-api.md`.
 - La comunidad (`web/src/Comunidad.tsx`, con `ComunidadAbierta.tsx`, `ComunidadPaneles.tsx`, `ComunidadInstalar.tsx` y
   `ComunidadBase.tsx`; `server/comunidad.ts`): un feed como el de Skool que vive en el Worker del cobro
   (`licencias/src/comunidad.ts`); cada quien entra con su cuenta gratis (o la clave de su apoyo) y tú, como creador, con la llave de `admin.txt`.
   El feed se ordena por actividad, por lo más reciente o, solo el creador, por «Sin contestar» (`consultaFeed`). Lo ya
   pedido y lo que se adelanta (secciones, comentarios, la página siguiente) vive en `web/src/comunidadDatos.ts`; el
-  buscador, en `/comunidad/buscar` (`consultaBuscar`). «Mi perfil» (`#/comunidad/perfil`, `MiPerfil.tsx`) es su propia
-  página: tu foto, que encuadras con `RecortarFoto.tsx`, tu nombre, tus números y los créditos de Fundador.
+  buscador, en `/comunidad/buscar` (`consultaBuscar`). Una tarjeta del feed se abre al pulsarla donde sea (`alPulsar` en
+  `Tarjeta`). El perfil de cada quien es una sola tarjeta (`TarjetaPerfil` en `web/src/Perfil.tsx`): banner, cara,
+  nombre, insignias, lo que cuenta de sí, desde cuándo está y sus conexiones. Sale al pulsar la cara o el nombre de
+  alguien (`Persona` en `ComunidadBase.tsx` → `VistaPerfil`, montada en `App.tsx`), en su página
+  `#/comunidad/miembro/<id>` (`PerfilDe`; el Worker la da en `/comunidad/miembro/<id>`, `consultaPerfil`) y, en vivo,
+  junto al editor de «Mi perfil» (`MiPerfil.tsx`, `#/comunidad/perfil`; la foto se encuadra en `RecortarFoto.tsx` y el
+  banner en `RecortarBanner.tsx`). Las conexiones (YouTube, TikTok, Instagram, X) las valida `shared/redes-perfil.ts`, y
+  ahí está también el tema (`TemaPerfil`): los dos colores del degradado de la tarjeta (si la dejan clara, el texto va
+  oscuro: `textoSobre`), el marco de la foto y el estilo del nombre (`EstiloNombre`: fuente, efecto y colores, de listas
+  cerradas). El nombre con su estilo lo dibuja `web/src/estiloNombre.ts` (CSS en `EstiloNombre.css`, fuentes del
+  sistema) en la tarjeta, el feed y los comentarios, y se elige en «Estilo del nombre» (`EditorNombre.tsx`). «Mi perfil»
+  va por secciones: cuáles a la izquierda, la tarjeta en medio y el editor de la abierta a la derecha. «Avatar y
+  decoración» abre la colección y la tienda con un probador; los adornos de `AdornoAvatar.tsx` se ven también en la
+  tarjeta pública. El Worker calcula el saldo con las 100 fichas iniciales y las compras de la cuenta
+  (`compras_decoracion`, migración 0041); comprar añade el conjunto a la colección y equiparlo se guarda con el tema.
+  El banner es siempre una imagen subida a la comunidad (R2), nunca una dirección de fuera. Un GIF de foto o de banner
+  se sube con su primer cuadro quieto, que es lo que sale en el feed; el movimiento solo se ve en la tarjeta. Cada quien
+  elige su estado (`MenuEstado`: en línea, ausente, no molestar, invisible; `POST /comunidad/estado`), y cómo lo ven los
+  demás (`presencia` en cada `Autor`, el punto `PuntoPresencia`) lo calcula `presenciaDe` con eso y `miembros.visto`.
+  «No molestar» calla `avisarAnuncio` (`web/src/avisos.ts`). La página de un miembro enseña sus estilos de la tienda
+  (`GET /comunidad/estilos?autor=`). Las insignias las decide solo el Worker (`insigniasDe` en
+  `licencias/src/comunidad.ts`): las reglas nuevas van ahí, y la app las dibuja (`Insignias`, color por `data-color`).
   Publicar una mejora (la ven todos): `POST /api/mejoras {texto}`. Un anuncio a nombre del creador, en su tono:
   `docs/agents/anuncios.md`. La rifa (`licencias/src/rifa.ts`): arriba de la comunidad «Participa en la rifa» (`Rifa.tsx`,
   solo quien usa Sloth gratis), en Administrador se arma y se sortea con la ruleta (`RifaAdmin.tsx`); el ganador recibe
@@ -257,7 +295,10 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   va en `modelos-3d/plantilla`, sin enseñarse. Sus botones (`server/modelos3d-acciones.ts`, `web/src/Modelos3DAcciones.tsx`):
   «Importar .glb» corre `modelos.py importar` sin agente, en una carpeta temporal que se borra (Draco y Meshopt se
   abren; el decodificador de Draco va con el modelo); «Nuevo modelo» abre un hilo de `MODELO3D_CARD` (`shared/modelos3d.ts`,
-  no sale en el inicio) en su propia carpeta, `<trabajo>/modelos-3d/<nombre>` (skill `modelos-3d`, §6). Cada modelo tiene
+  no sale en el inicio) en su propia carpeta, `<trabajo>/modelos-3d/<nombre>` (skill `modelos-3d`, §6; el nombre sale de `baseDe`, sin las
+  palabras de pedir). Con imagen el agente sigue `IMAGEN.md` de la skill: lo orgánico se hace con `formas.ts` (piel
+  continua; ejemplo en `plantilla/cuadrupedo`) y `modelos.py revisar --referencia` mide el parecido con la foto
+  (`scripts/comparar.py`). De dónde salió, en `docs/agents/modelos-3d-referencias.md`. Cada modelo tiene
   su editor (`#/modelos-3d/editar/<id>`): el visor con su chat (el de sus variantes, junto), las operaciones para pedirle al
   agente (`OPERACIONES_3D`, con su ayuda), el formulario de `BorradorModelo3D.tsx` y mover, girar o escalar sus piezas a
   mano, que se guarda aparte (`server/modelos3d-ediciones.ts`, `data/modelos3d-ediciones/<id>.json`) y solo lo aplica el
@@ -272,6 +313,107 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   `shared/paquetes.ts`), y la sección se arma una vez para todos cada 10 minutos (`guardado`). `modelos.py` los pide por
   `SLOTH_URL`; la copia que `usar` deja en un proyecto se queda, y `guardar` no lo mete a la biblioteca. Sin editor; su
   código no puede usar red ni lo guardado del navegador (`RIESGO`).
+- Modelos UGC (`server/ugc-estudio.ts`, `server/ugc-adaptadores.ts`, `shared/ugc-estudio.ts`, `web/src/ModelosUgc.tsx`),
+  en `#/modelos-ugc` y en la barra, aparte de Modelos 3D y sin compartir nada con él. Solo en desarrollo: la app que
+  se vende no lo enseña (`VENTA` en sus rutas, `server/rutas-ugc.ts`, en `DESTINOS` y en `readHash`) ni sus
+  proveedores en Opciones. Con ella la foto de una persona se vuelve
+  un video suyo. Cada trabajo es una carpeta en `data/modelos-ugc/<id>` con su ficha (`trabajo.json`), lo que subiste y
+  `resultado.mp4`. Quién genera está solo en `ugc-adaptadores.ts`, y el estudio no sabe de ninguna marca. Son tres
+  clases (`ClaseUgc`): `habla` (Hedra: foto y voz; la voz se saca del video con FFmpeg aquí), `movimiento` (Runway
+  Act-Two y Replicate con `kwaivgi/kling-v3-motion-control`: foto y video guía, que sí se sube; suelen devolverlo mudo
+  y `devolverVoz` le pega el audio del guía) y `referencia` (Google Flow: solo foto y texto, por el servidor local de
+  Flow, con tu cuenta de Google y los derechos confirmados en Opciones → Google Flow; clips de Veo de 8 s en 720p).
+  Lo que va a Veo pasa por `promptFlow`: quita el formato escrito («9:16» lo dibuja como la hora de un móvil) y pide
+  imagen sin texto. La voz de un modelo se sube o se graba en la página (`GrabarVoz.tsx`, sin Deepgram; su
+  `useGrabadora` lo usa también la grabadora en vivo del Audio Studio).
+  Audio Studio (`shared/ugc-audio.ts`, `server/ugc-audios.ts`, `web/src/AudioStudio.tsx`) es la otra vista de la
+  página: un audio subido o grabado se transcribe con el transcriptor local (`video-base/scripts/subtitulos.py --sin-colas`, que recorta a cada palabra el silencio que el alineador le pega), se ve
+  sonar en su onda con las pausas marcadas, y se corrige como texto con cada pausa entre corchetes («[0,8 s]»), su paso
+  y su tono. Lo que tarda no es transcribir (3–8 s con Whisper cargado) sino cargarlo (de 1 a 3 min, más con la memoria
+  llena): por eso al ir a subir o grabar, y al entrar si sobran 3 GB de memoria, la página pide
+  `/api/ugc/audios/calentar` (`mantenerVoz`). Lo que `sloth.py` va diciendo llega a la fila como `aviso` y `avance`
+  (`avisoDeTranscripcion`), que viven en memoria y no se guardan. Borrar uno que se transcribe lo corta.
+  Se guarda con nombre en `data/modelos-ugc-audios/<id>` (`audio.json` y `voz.*`). El audio no va a ningún
+  proveedor: «Usar en un modelo» (o la píldora «Audio Studio» del compositor, solo con clase `referencia`) lo
+  **adjunta**: `TrabajoUgc.audio` guarda una copia de `promptAudioUgc` (lo dicho tramo a tramo con sus pausas), que no
+  cambia si el audio se corrige después (adjuntar el mismo id la actualiza). El guion no se toca: `guionEnteroUgc` une
+  estilo, guion y audio al generar. «Prompt: Directo | modelo» es el orquestador (`TrabajoUgc.orquestador`): ese modelo
+  escribe el prompt antes de mandar nada (`preparadorUgc`, con `redactar`, como en Imágenes) y queda en
+  `promptPreparado`; esta pantalla ya no usa `AfinarPrompt`. La entonación no se mide: la escribe el usuario.
+  «Idioma: Español» (`TrabajoUgc.idioma`, `IDIOMAS_UGC`; sin él, español) es del pedido solo con clase `referencia`:
+  `fijasUgc` pone en cada prompt y cada clip, siempre desde el código, en qué idioma habla y que no salga la interfaz de un teléfono.
+  El pedido de un clip guarda en `enviado` el texto exacto que mandó: lo ya mandado se repide con ese (la huella de Flow lo
+  recoge sin gastar aunque cambien las frases fijas). `idiomaVideo` es el idioma con que salió el video que hay, no el ajuste.
+  Clips encadenados: Flow solo hace clips de 8 s, así que lo dicho en un audio largo se reparte al adjuntarlo
+  (`tramosAudioUgc`, en `audio.tramos`) y, con más de un tramo y clase `referencia` (`clipsUgc`), `hacer` desvía a
+  `hacerEncadenado`: un clip por tramo, en serie, cada uno con su prompt (`guionClipUgc`) en `clip-N.mp4`; del segundo
+  en adelante recibe la foto original como primera referencia y `cuadro-N.png`, el fotograma de salida tras recortar la espera,
+  como guía de postura. Los pedidos antiguos conservan su modo de fotograma al reintentarse. El montaje recorta
+  silencios de entrada, salida y unión dejando margen para la voz y las pausas del guion. El prompt incluye el tiempo
+  de habla de cada tramo y el montaje usa la duración del audio adjunto como objetivo. Si aún sobra tiempo, ajusta
+  juntos imagen y voz, hasta 1,35× para conservar la dicción. Si la siguiente toma empieza con silencio, compara
+  cinco cuadros alrededor del corte y ajusta la entrada hasta dos cuadros para acercar el encuadre, moviendo también el audio.
+  Cada clip hecho se apunta en `TrabajoUgc.clips` (reintentar sigue desde el que falta
+  sin pagar los hechos) y al final se unen en `resultado.mp4`. El montaje a 24 fps guarda los inicios en
+  `cortesVideo`. Debajo del resultado, `MontajeUgc` usa el mismo reproductor para ver u oír las uniones;
+  en resultados antiguos sin marcas, reparte la duración entre los clips conocidos y señala la aproximación.
+  En el mismo visor se prueban los fundidos de entrada y salida y se elige una portada de la foto, un fotograma o
+  una imagen del PC. «Exportar copia MP4» aplica esos ajustes con FFmpeg local. La portada ocupa el primer cuadro
+  y la descarga se sirve desde una carpeta temporal independiente del resultado.
+  El fotograma y la unión son FFmpeg detrás de
+  `herramientasVideoUgc`, que las pruebas cambian por las suyas. Mientras genera, el detalle es `.ugc-espera`: la foto
+  borrosa con el avance (`avanceUgc`, que cuenta clips hechos) y, encadenado, la pista `PistaClips` (`.ugc-pista`):
+  un bloque por clip, de ancho según sus segundos, con regla de tiempo, desplazamiento de lado y un solo detalle abajo.
+  Los estilos (`ESTILOS_UGC`) anteponen su `indicacion` al guion; el estilo no dice con qué se genera: eso es el modo (`MODOS_UGC`, `modoUgc`: Premium son los de pago, Flow es Google Flow), que sale del proveedor y se elige en las tarjetas de arriba y en la píldora «Modo»; todos los estilos van en los dos, el de id «flow» se llama Natural, y `enFlow` de cada estilo le dice al modelo que escribe el prompt (`encargoPrompt`) cómo armarlo con la foto. Los
+  demás son el UGC de siempre. Cada adaptador declara lo que admite (`CapacidadesUgc`: formatos, detalle, piezas,
+  estilos, si lee el guion; Runway no lo lee), llega en `GET /api/ugc/estudio`, y `combinacionUgc`/`impideUgc` lo
+  comprueban igual en la página y en el servidor; `ugc.mjs` lo repite con lo que sirve esa ruta, y decide el servidor. Uno a la vez (`cola`), cancelable (`pararUgc`); qué
+  corre lo dice la cola, no el estado de la ficha. Lo pagado no se pierde: el número del trabajo en el proveedor queda
+  en la ficha (`remoto`) y reintentar pregunta por él sin mandarlo otra vez (`nuevo: true` lo manda de cero); el video
+  se baja a un archivo aparte, y lo que falle después deja una `nota`, no un error. Al arrancar, `recuperarUgc` retoma
+  las fichas que quedaron a medias con `remoto` y marca las demás. Flow no deja cancelar y deja su `flow.mp4` con
+  `.huella` para no repetir lo hecho; sus pedidos viven en memoria, así que tras un cierre solo se recoge lo que ya
+  está en la carpeta (lo demás queda en error: pedirlo otra vez gasta), y mientras tenga uno en su fila el trabajo no
+  se edita ni se borra (`sigueEnFila`). Si Google pausó la cuenta (`AvanceUgc.vuelveA`), no falla: `esperarPausa` lo
+  deja en `cola` con la hora y lo manda solo al acabar, hasta `PAUSAS` veces y `PAUSA_MAXIMA` cada una (ADR 0036).
+  «Revisar cuenta» abre Google Flow en Opciones y «Volver al video» regresa a `#/modelos-ugc/<id>`. «Continuar»
+  comprueba si hay una cuenta disponible y retoma el primer clip pendiente. Una sesión caducada se puede comprobar
+  tras entrar de nuevo. La pausa por actividad inusual conserva su hora. La pantalla: una portada de tres tarjetas con video (testimonio grande, mascota
+  y flow), una barra de cristal negro con el texto, los botones de subir que admite el proveedor, el dictado
+  (`Dictado.tsx`) y las píldoras, y el detalle de
+  cada trabajo. Cada uno puede abrir su hilo (solo con Claude o Codex) con la card `MODELOUGC_CARD` y la skill
+  `modelos-ugc`: trabaja en la carpeta del trabajo, y su script `skills/modelos-ugc/ugc.mjs` (ver, guion, ajustes,
+  estimar, generar, esperar, cancelar, quitar, voz) habla con la API local; su ruta va en el primer mensaje.
+  El `Timeline` solo recibe los eventos del hilo abierto, así que la página le dice a `App` cuál mirar (`onHilo`), como
+  hace Modelos 3D con `grupo3D`. Para probar sin red ni gasto: `SLOTH_UGC_CASA`, `SLOTH_UGC_LATIDO`, `SLOTH_UGC_LLAVE` y
+  `registrarAdaptadorUgc`. fal.ai se quedó fuera: no publica forma de subir un archivo por HTTP (solo sus SDK) y retira
+  su Wan Animate el 4-ene-2027. La llave sale de `credencialUgc`, así que vale igual tu sesión que tu llave.
+- Los proveedores UGC (`shared/ugc.ts`, `server/ugc.ts`, `web/src/OpcionesUgc.tsx`): las APIs de video de pago de los
+  modelos UGC (copiar el movimiento de un video guía sobre una foto, sincronía labial, avatares que hablan); Google Flow
+  no está aquí, va con su cuenta en Opciones → Google Flow. Salen en
+  Opciones → Agentes de IA, en su propia tarjeta debajo de Proveedores; no son agentes: no tienen hilos ni actividad.
+  Solo entran los que se conectan pegando una llave, sin contrato: lo que pide una cuenta de empresa (Synthesia), aprobación
+  (Kling directo) o credenciales de nube (Veo, Seedance) se queda fuera, y Veo ya va por Google Flow. Cada llave se prueba
+  contra la API del proveedor antes de guardarse (`PRUEBAS` en `server/ugc.ts`: a qué URL, con qué cabecera y qué se saca
+  de la respuesta) y, donde el proveedor lo publica, se enseña su saldo. La llave va a las variables del usuario con
+  `escribir` de `opciones.ts`, como las de YouTube, para que los scripts de las skills la lean. Se pueden tener varias
+  por proveedor (hasta `LLAVES_UGC`), como las cuentas de Antigravity: cada una en su propia variable, numeradas, y la
+  primera sin número para no romper lo que ya la lee. En disco (`data/ugc-llaves.json`) solo van los huecos ocupados y
+  cuál está en uso; ninguna llave sale de las variables. Añadir uno es una entrada
+  en `PROVEEDORES_UGC` y su `probar()`; `ugc.test.ts` no deja que se separen. Los logos: los de `ICONOS` en `Logos.tsx`
+  son imagen en `web/public`, los demás un trazo, y cada uno tiene su `--acento-` y su `.logo-`, que la prueba exige.
+  Lo que la prueba saca va en números (`DatosUgc`), no en una frase, porque el panel lo dibuja: «Tu cuenta» enseña hasta
+  tres cifras y, cuando el proveedor dice también de cuánto era, la barra de lo gastado. Lo que un proveedor no publica
+  no se rellena: se dice que no lo publica (Hailuo, Sync y Captions no dan ninguna cifra). No se guarda historial: cada
+  vista es lo que su API conteste en ese momento, con la hora de cuándo se preguntó.
+- Entrar con la cuenta de un proveedor UGC (`server/ugc-oauth.ts`), en vez de pegar su llave. Se revisaron los 17 el
+  26-nov-2026 y solo Hedra sirve: los que tienen OAuth (Akool, Creatify, HeyGen, Runway, Replicate) protegen con él su
+  servidor MCP, no la API con que se genera, así que su token no valdría. Por eso `descubrir` no se fía del campo
+  `oauth` de la lista: lee el `/.well-known/oauth-protected-resource` del proveedor (RFC 9728) y exige que el `resource`
+  sea esa misma API; si no, se niega. El resto es estándar y sin nada a medida: extremos por RFC 8414, `client_id` por
+  registro dinámico (RFC 7591) la primera vez, PKCE S256, cliente público, vuelta a `/api/ugc/oauth` (que `origen.ts`
+  deja pasar como navegación, igual que la de YouTube). Ninguno documenta este flujo para terceros: sale de los
+  metadatos que publican, y puede dejar de funcionar sin aviso, así que la llave sigue siendo el camino principal.
 - Los subtítulos (`server/subtitulos.ts`, `web/src/Subtitulos.tsx`): en la Entrega de un hilo (`Final.tsx`), gratis y sin
   agente. `video-base/scripts/subtitulos.py` transcribe el video terminado con el transcriptor local; el servidor arma los
   renglones, el .srt y un .ass, y FFmpeg graba una copia en `<carpeta del video>/subtitulos/<video>/`, fuera de `out/`
@@ -334,6 +476,12 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   bajo su atributo; los colores de los demás .css van en variables. Un tema puede encender los fondos de signos
   (`CampoAscii.tsx`) y el movimiento (`Movimiento.tsx`), quietos con «reducir movimiento». Se guarda en el navegador, y
   la ventana de Electron pinta su barra de título con el fondo del tema (`pintar`, `electron/main.ts`).
+- Los destinos de la barra lateral (`web/src/barra-destinos.ts`): cada quien elige en Opciones → Barra lateral
+  (`OpcionesBarra`) cuáles salen sueltos, cuáles van en un grupo que se abre (`.barra-grupo`) y cuáles se ocultan (se
+  abren desde ahí). Vive en localStorage (`barraDestinos`). Un destino nuevo es una entrada en `TODOS`. Al plegar o
+  desplegar, `App` pone `data-boom` y cada opción entra con rebote (`barra-boom` en `Barra.css`).
+- Pegar una imagen copiada (Ctrl+V) en Modelos UGC, Modelos 3D e Imágenes: `usePegarImagenes` (`pegar.ts`), que
+  escucha en todo el documento y cede ante quien ya atendió el pegado o ante el texto en una caja.
 - Los proyectos de la barra lateral (`web/src/Proyectos.tsx`): carpetas que se arman a mano con `proyecto` de cada hilo
   (`POST /api/sessions/<id>/proyecto`). Van arriba de las fechas; lo de dentro se agrupa igual (los lotes juntos).
 - `web/src`: React. `api.ts` habla con el servidor; `eventos.ts` guarda los eventos fuera de `App`, `items.ts` los junta

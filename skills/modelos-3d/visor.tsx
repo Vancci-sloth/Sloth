@@ -13,8 +13,11 @@
 // `precalentar` (los ids que se ven en la rejilla: se montan y se preparan de fondo) y `pausa` (mientras se desplaza la
 // rejilla, nada de fondo). A Sloth
 // (con `visor3d: true`): `hola` cuando ya oye, `listo` (con el id) cuando el modelo ya se ve, `falta`, `toca` al primer arrastre, `tecla` con
-// Esc, las flechas y Tab (la ficha las usa) y `rueda` en angosto, donde la rueda desplaza la ficha y no acerca (salvo con
-// Ctrl). En `window.__visor`, para medirlo desde fuera: los ángulos de la cámara, su distancia y cuándo respondió.
+// Esc, las flechas y Tab (la ficha las usa; `Ctrl+S` guarda en el editor) y `rueda` en angosto, donde la rueda desplaza la
+// ficha y no acerca (salvo con Ctrl). `camara` (que Sloth pide con `camara`) dice desde dónde se mira y el tamaño del
+// visor: va con las marcas que se dibujan sobre la vista fijada. `edicion` con `activa` dice si aquí se editan piezas (en
+// el editor sí; en la ficha de la biblioteca, no). En `window.__visor`, para medirlo desde fuera: los ángulos de la
+// cámara, su distancia y cuándo respondió.
 //
 // Con `?exportar=1` es otro: Sloth lo abre escondido al compartir modelos en la comunidad (`web/src/exportarGlb.ts`) y,
 // cada vez que uno queda listo (el de `id`, y luego los que pida con `mostrar`), le manda `glb` con el modelo como .glb
@@ -58,14 +61,15 @@ const pedidos: {
   girar: [number, number] | null;
   reencuadrar: boolean;
   vistaCambio: boolean;
-  orden: { herramienta?: string; accion?: string } | null;
+  /** Las órdenes de la barra de edición, en el orden en que llegaron: dos antes del siguiente cuadro no se pisan. */
+  ordenes: { herramienta?: string; accion?: string }[];
   despertar: () => void;
 } = {
   azimut: null,
   girar: null,
   reencuadrar: false,
   vistaCambio: false,
-  orden: null,
+  ordenes: [],
   despertar: () => {},
 };
 /** La vista que pide la ficha: la malla (alambre) del modelo que se ve y la cuadrícula del suelo. */
@@ -75,10 +79,11 @@ const vista = { malla: false, cuadricula: false };
  * La edición a mano (`server/modelos3d-ediciones.ts`): lo que cada pieza cambió respecto a su original, por modelo (la
  * ruta de la pieza en el árbol, `0/2`), la original de cada malla, la herramienta de la barra y lo hecho para deshacerlo.
  */
-type Pieza = { p?: number[]; r?: number[]; s?: number[] };
+type Pieza = { p?: number[]; r?: number[]; s?: number[]; n?: string };
 const ediciones = new Map<string, Record<string, Pieza>>();
 const originales = new WeakMap<THREE.Object3D, { pos: THREE.Vector3; quat: THREE.Quaternion; escala: THREE.Vector3 }>();
-const edicion = { herramienta: "ver" as "ver" | "mover" | "girar" | "escalar", historia: [] as string[], futuro: [] as string[] };
+/** `activa`: si aquí se editan piezas (lo dice Sloth: en el editor sí; en la ficha de la biblioteca, que no guarda, no). */
+const edicion = { activa: false, herramienta: "ver" as "ver" | "mover" | "girar" | "escalar", historia: [] as string[], futuro: [] as string[] };
 const MODO = { mover: "translate", girar: "rotate", escalar: "scale" } as const;
 /** Quita la selección del modelo que se ve (al cambiar de modelo, o con «Ver»). */
 let soltarPieza: (() => void) | null = null;
@@ -99,6 +104,11 @@ const mallas = (g: THREE.Object3D) => {
   return lista;
 };
 const redondea = (n: number) => Math.round(n * 1e4) / 1e4;
+/**
+ * La huella de una pieza (su nombre y cuántos vértices tiene): va con su edición. Las ediciones se guardan por la ruta
+ * de la pieza en el árbol, y si un agente cambia el modelo esa ruta puede caer en otra pieza: con otra huella, no se aplica.
+ */
+const huellaDe = (malla: THREE.Mesh) => `${malla.name}#${malla.geometry?.attributes?.position?.count ?? 0}`;
 /** Pone a cada pieza lo que el modelo dice de ella, sobre su original: aplicarlo otra vez no acumula nada. */
 function aplicarEdiciones(g: THREE.Group, id: string) {
   const mapa = ediciones.get(id) ?? {};
@@ -109,7 +119,7 @@ function aplicarEdiciones(g: THREE.Group, id: string) {
     malla.quaternion.copy(o.quat);
     malla.scale.copy(o.escala);
     const c = mapa[rutaDe(malla, g)];
-    if (!c) continue;
+    if (!c || (c.n !== undefined && c.n !== huellaDe(malla))) continue;
     if (c.p) malla.position.add(new THREE.Vector3(...c.p));
     if (c.r) malla.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...c.r)));
     if (c.s) malla.scale.multiply(new THREE.Vector3(...c.s));
@@ -149,17 +159,25 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
   const relleno = useRef<THREE.DirectionalLight>(null);
   const contra = useRef<THREE.DirectionalLight>(null);
   const blanco = useMemo(() => new THREE.Object3D(), []);
-  /** Cuadrícula del suelo: una unidad, que se escala al tamaño del modelo al encuadrarlo. */
+  /**
+   * Cuadrícula del suelo: una unidad, que se escala al tamaño del modelo al encuadrarlo. Ni ella ni el plano de la
+   * sombra (`Sombra`) escriben profundidad: los dos son transparentes y están a milímetros, y según desde dónde se mirara
+   * three dibujaba antes el plano, que la tapaba (se encendía y no se veía, o aparecía y desaparecía al girar). Sus
+   * líneas van claras para que se lean sobre el fondo oscuro de Sloth.
+   */
   const rejilla = useMemo(() => {
     const r = new THREE.GridHelper(1, 24, MIEL, "#4a4236");
     r.visible = false;
-    (r.material as THREE.Material).transparent = true;
-    (r.material as THREE.Material).opacity = 0.45;
+    const m = r.material as THREE.Material;
+    m.transparent = true;
+    m.opacity = 0.5;
+    m.depthWrite = false;
     return r;
   }, []);
   /** Aplica la vista pedida: el alambre va al modelo que se ve (`g`); la cuadrícula, al suelo. */
   const aplicarVista = (g?: THREE.Group) => {
-    rejilla.visible = vista.cuadricula;
+    // La cuadrícula se pone y se mide al encuadrar: mientras el modelo se arma no se enseña (saldría suelta, sin su tamaño).
+    rejilla.visible = vista.cuadricula && estado.current === "listo";
     g?.traverse((x) => {
       const m = (x as THREE.Mesh).material;
       for (const mat of Array.isArray(m) ? m : m ? [m] : []) if ("wireframe" in mat) (mat as THREE.MeshStandardMaterial).wireframe = vista.malla;
@@ -263,14 +281,16 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
       if (!malla || !g || !o || inicio === null) return;
       const dp = malla.position.clone().sub(o.pos);
       const dq = new THREE.Euler().setFromQuaternion(o.quat.clone().invert().multiply(malla.quaternion));
-      const ds = malla.scale.clone().divide(o.escala);
+      // Una pieza cuya original mide 0 en un eje no tiene factor en él: se deja en 1.
+      const factor = (v: number, e: number) => (e === 0 ? 1 : v / e);
+      const ds = new THREE.Vector3(factor(malla.scale.x, o.escala.x), factor(malla.scale.y, o.escala.y), factor(malla.scale.z, o.escala.z));
       const pieza: Pieza = {};
       if (dp.length() > 1e-6) pieza.p = [dp.x, dp.y, dp.z].map(redondea);
       if (Math.abs(dq.x) + Math.abs(dq.y) + Math.abs(dq.z) > 1e-6) pieza.r = [dq.x, dq.y, dq.z].map(redondea);
       if (Math.abs(ds.x - 1) + Math.abs(ds.y - 1) + Math.abs(ds.z - 1) > 1e-6) pieza.s = [ds.x, ds.y, ds.z].map(redondea);
       const nuevo = { ...(ediciones.get(idRef.current) ?? {}) };
       const ruta = rutaDe(malla, g);
-      if (Object.keys(pieza).length) nuevo[ruta] = pieza;
+      if (Object.keys(pieza).length) nuevo[ruta] = { ...pieza, n: huellaDe(malla) };
       else delete nuevo[ruta];
       if (JSON.stringify(nuevo) === inicio) return;
       edicion.historia.push(inicio);
@@ -287,17 +307,15 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
       }
     });
     tc.addEventListener("change", () => invalidate());
-    // Mientras se arrastra, la escala no baja del 5 % ni pasa de 20 veces la original, y nunca se invierte: la pieza no
-    // desaparece ni se guarda volteada.
+    // Mientras se escala, el factor no baja del 5 % ni pasa de 20 veces la original, y nunca se invierte: la pieza no
+    // desaparece ni se guarda volteada. Se acota el factor (no la escala), para que valga igual con una pieza espejada
+    // (escala original negativa), y solo al escalar: al mover o girar la escala no se toca.
     tc.addEventListener("objectChange", () => {
       const malla = tc.object as THREE.Mesh | undefined;
       const o = malla && originales.get(malla);
-      if (!malla || !o) return;
-      malla.scale.set(
-        THREE.MathUtils.clamp(malla.scale.x, o.escala.x * 0.05, o.escala.x * 20),
-        THREE.MathUtils.clamp(malla.scale.y, o.escala.y * 0.05, o.escala.y * 20),
-        THREE.MathUtils.clamp(malla.scale.z, o.escala.z * 0.05, o.escala.z * 20),
-      );
+      if (!malla || !o || tc.mode !== "scale") return;
+      const tope = (v: number, e: number) => (e === 0 ? v : e * THREE.MathUtils.clamp(v / e, 0.05, 20));
+      malla.scale.set(tope(malla.scale.x, o.escala.x), tope(malla.scale.y, o.escala.y), tope(malla.scale.z, o.escala.z));
     });
     // Lo que se hace con la barra. Deshacer y rehacer cambian el mapa entero y lo vuelven a aplicar al modelo.
     const hacer = (o: { herramienta?: string; accion?: string }) => {
@@ -318,7 +336,8 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
           reportar();
         }
       }
-      if (o.accion === "restablecer") {
+      // Sin nada movido no hay qué restablecer: no deja un paso vacío de deshacer ni marca cambios sin guardar.
+      if (o.accion === "restablecer" && Object.keys(ediciones.get(idRef.current) ?? {}).length) {
         edicion.historia.push(JSON.stringify(ediciones.get(idRef.current) ?? {}));
         edicion.futuro.length = 0;
         ediciones.set(idRef.current, {});
@@ -331,12 +350,17 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
     orden.current = hacer;
     // Clic sobre una pieza: si el gizmo no está bajo el puntero, elige la pieza que se ve bajo él (o suelta la selección).
     const bajaPieza = (e: PointerEvent) => (presion = { x: e.clientX, y: e.clientY, libre: tc.axis === null });
+    /** Cómo estaba la selección antes del primer clic de un doble clic (que reencuadra y no elige nada). */
+    let previa: { herramienta: typeof edicion.herramienta; objeto: THREE.Object3D | undefined; hora: number } | null = null;
     const subePieza = (e: PointerEvent) => {
       const p = presion;
       presion = null;
+      // En la ficha de la biblioteca no se edita: un clic no saca el gizmo.
+      if (!edicion.activa) return;
       if (!p || !p.libre || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) return;
       const g = grupos.get(idRef.current);
       if (!g) return;
+      if (!previa || performance.now() - previa.hora > 600) previa = { herramienta: edicion.herramienta, objeto: tc.object, hora: performance.now() };
       const r = gl.domElement.getBoundingClientRect();
       const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       const rayo = new THREE.Raycaster();
@@ -358,6 +382,17 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
       soltarPieza = null;
     };
     const deNuevo = () => {
+      // Los dos clics del doble clic ya eligieron la pieza de debajo: se deja la selección y la herramienta como estaban.
+      if (previa && performance.now() - previa.hora < 600) {
+        const antes = previa;
+        previa = null;
+        soltar();
+        if (edicion.herramienta !== antes.herramienta) {
+          edicion.herramienta = antes.herramienta;
+          avisar({ que: "herramienta", herramienta: antes.herramienta });
+        }
+        if (antes.objeto && antes.herramienta !== "ver") elegir(antes.objeto as THREE.Mesh);
+      }
       estado.current = "esperando";
       invalidate();
     };
@@ -384,6 +419,8 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
   // Otro modelo: el de antes se esconde y este se encuadra (y se prepara, si aún no lo estaba).
   useEffect(() => {
     for (const [otro, g] of grupos) if (otro !== id) g.visible = false;
+    // El suelo era del modelo de antes: vuelve con este, ya a su tamaño, al encuadrarlo.
+    rejilla.visible = false;
     // Otro modelo: lo que se hizo con el de antes ya no deshace nada aquí, y la pieza elegida se suelta.
     edicion.historia.length = 0;
     edicion.futuro.length = 0;
@@ -412,11 +449,7 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
       pedidos.vistaCambio = false;
       aplicarVista(g);
     }
-    if (pedidos.orden) {
-      const o = pedidos.orden;
-      pedidos.orden = null;
-      orden.current?.(o);
-    }
+    if (orden.current) for (const o of pedidos.ordenes.splice(0)) orden.current(o);
     if (!g || !c) return;
     // El mismo modelo, pedido otra vez desde otro ángulo: se vuelve a encuadrar (ya está compilado).
     if (pedidos.reencuadrar && estado.current === "listo") {
@@ -432,6 +465,9 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
       const caja = new THREE.Box3().setFromObject(g, true);
       // Aún no llega (su código o sus texturas): se vuelve a mirar en el cuadro siguiente.
       if (caja.isEmpty()) return invalidate();
+      // Este encuadre ya cumple el que se pidió mientras el modelo se armaba: sin esto se encuadraba dos veces (y la
+      // segunda, ya sin el ángulo pedido) y salía un «listo» de más.
+      pedidos.reencuadrar = false;
       fase("armado");
       const centro = caja.getCenter(new THREE.Vector3());
       const radio = caja.getSize(new THREE.Vector3()).length() / 2;
@@ -464,8 +500,9 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
       const k = Math.max(1, radio);
       blanco.position.copy(centro);
       blanco.updateMatrixWorld();
+      // El suelo, del tamaño del modelo (cuatro radios a cada lado, con celdas de un cuarto de radio), también si es chico.
       rejilla.position.set(centro.x, caja.min.y - 0.001, centro.z);
-      rejilla.scale.setScalar(k * 6);
+      rejilla.scale.setScalar(Math.max(radio, 0.01) * 8);
       if (luz.current) {
         luz.current.position.set(centro.x - 2.5 * k, centro.y + 10 * k, centro.z + 3 * k);
         const s = luz.current.shadow.camera;
@@ -479,8 +516,8 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
         // Ya está listo (montado de fondo, doble clic, u otra vez el mismo desde otro ángulo): se encuadra y se enseña, y
         // se avisa cuando ya está pintado así.
         g.visible = true;
-        aplicarVista(g);
         estado.current = "listo";
+        aplicarVista(g);
         despues.current = 30;
         invalidate();
         // Las cifras del modelo, para la barra de la ficha: triángulos (con índice o sin él) y piezas.
@@ -617,7 +654,8 @@ async function exportar(id: string, g: THREE.Group) {
 const Sombra: React.FC = () => (
   <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow>
     <planeGeometry args={[200, 200]} />
-    <shadowMaterial opacity={0.42} />
+    {/* Sin escribir profundidad: es transparente y tapaba la cuadrícula, que va a milímetros de él. */}
+    <shadowMaterial opacity={0.42} depthWrite={false} />
   </mesh>
 );
 
@@ -789,12 +827,21 @@ const Visor: React.FC = () => {
         vista?: { malla?: boolean; cuadricula?: boolean };
         encuadrar?: boolean;
         ediciones?: Record<string, Pieza>;
-        edicion?: { herramienta?: string; accion?: string };
+        edicion?: { herramienta?: string; accion?: string; activa?: boolean };
+        camara?: boolean;
       };
       if (typeof d?.angosto === "boolean") angosto = d.angosto;
       // Las piezas que se movieron a mano en este modelo (su mapa completo, al mostrarlo o al cambiarlo desde la barra).
       if (d?.mostrar && d.ediciones) {
         ediciones.set(d.mostrar, d.ediciones);
+        // Es una ficha que se abre (Sloth lo manda al abrirla): empieza en «Ver», sin pieza elegida ni nada que
+        // deshacer, que es como nace su barra; si no, heredaba la herramienta y el historial de la ficha anterior.
+        edicion.historia.length = 0;
+        edicion.futuro.length = 0;
+        edicion.herramienta = "ver";
+        pedidos.ordenes.length = 0;
+        soltarPieza?.();
+        avisar({ que: "historial", deshacer: false, rehacer: false });
         if (d.mostrar === pedido.id) {
           pedidos.reencuadrar = true;
           pedidos.despertar();
@@ -802,8 +849,21 @@ const Visor: React.FC = () => {
       }
       // La barra de edición: herramienta (mover, girar, escalar o ver) y deshacer, rehacer o restablecer.
       if (d?.edicion) {
-        pedidos.orden = d.edicion;
+        // Si aquí se editan piezas: sin edición, vuelve a «Ver» y suelta la pieza elegida.
+        if (typeof d.edicion.activa === "boolean") {
+          edicion.activa = d.edicion.activa;
+          if (!d.edicion.activa) {
+            edicion.herramienta = "ver";
+            soltarPieza?.();
+          }
+        }
+        if (d.edicion.herramienta || d.edicion.accion) pedidos.ordenes.push(d.edicion);
         pedidos.despertar();
+      }
+      // Desde dónde se mira ahora (grados) y el tamaño del visor: lo que hace falta para situar las marcas de la vista fijada.
+      if (d?.camara) {
+        const grados = (r: number) => Math.round(THREE.MathUtils.radToDeg(r) * 10) / 10;
+        avisar({ que: "camara", id: pedido.id, azimut: grados(medidas.azimut), elevacion: grados(Math.PI / 2 - medidas.polar), ancho: innerWidth, alto: innerHeight });
       }
       // La barra de la ficha: malla y cuadrícula se aplican al modelo que se ve; «Encuadrar» vuelve a la foto de inicio.
       if (d?.vista) {
@@ -885,6 +945,12 @@ const Visor: React.FC = () => {
 
 // Esc, las flechas y Tab son de la ficha de Sloth, también con el foco aquí dentro; con Mayús, las flechas giran el modelo.
 addEventListener("keydown", (e) => {
+  // Ctrl+S guarda: lo hace el editor de Sloth, que no recibe las teclas de este marco.
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    avisar({ que: "tecla", key: "Ctrl+S" });
+    return;
+  }
   // Ctrl+Z deshace, Ctrl+Mayús+Z o Ctrl+Y rehacen (lo mismo que los botones de la barra).
   if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {
     e.preventDefault();

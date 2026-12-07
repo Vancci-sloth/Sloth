@@ -10,7 +10,7 @@ import { servir, ultimoVideo } from './etapas.ts'
 /**
  * La previa de cada card de estilo: un clip mudo de 6 s, sacado a trozos de su video terminado más nuevo, y su primer
  * cuadro. FFmpeg la hace una sola vez por video (menos de un segundo) y queda en `data/previas`. La card enseña el cuadro
- * quieto y reproduce el clip solo al pasar el ratón, así que mientras nadie la mira no gasta nada. Quitarlo es borrar este
+ * quieto y solo la elegida reproduce el clip, así que las demás no gastan nada. Quitarlo es borrar este
  * archivo, sus líneas en `server/index.ts` y las marcadas «previas» en `web/src`.
  */
 

@@ -208,7 +208,7 @@ export function startClaude(opts: AgentOptions, consultar: typeof query = query)
   const inbox = new Inbox<SDKUserMessage>()
   // DeepSeek, OpenRouter, FreeLLMAPI y Ollama son el mismo Claude Code contra otra API (`server/otra-api.ts`), que piensa a su manera.
   const otra = otraApi(opts.model)
-  if (otra && !llaveGuardada(proveedorDe(opts.model))) return sinArrancar(opts, otra.sinLlave)
+  if (otra && !otra.conCuenta && !llaveGuardada(proveedorDe(opts.model))) return sinArrancar(opts, otra.sinLlave)
   const agentes = sitiosDeAgente()
   const entorno = entornoClaude(otra ? otra.entorno(opts.model, opts.effort) : opts.configClaude ? entornoPerfilClaude(opts.configClaude) : undefined, !!opts.resume)
   // Lo último que dijo por stderr: si el proceso muere al arrancar, ahí está por qué (`SIN_CONVERSACION`).
@@ -659,6 +659,23 @@ export function reader(opts: AgentOptions, state: { idle: boolean; max: number; 
   /** Lo que le entró a una llamada: lo nuevo y lo de la caché. Con otra API el uso puede faltar entero, o venir a medias. */
   const entrada = (u?: { input_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null } | null) =>
     (u?.input_tokens ?? 0) + (u?.cache_read_input_tokens ?? 0) + (u?.cache_creation_input_tokens ?? 0)
+  // De la respuesta que va llegando (la del hilo y la de cada subagente), los textos y pensamientos que Claude Code aún
+  // no ha dado por firmes. Si se corta, cierra sus bloques como si nada, pero no los guarda: vuelve a pedirla o sigue
+  // desde lo entero. Un pensamiento, aunque entero, solo queda firme si tras él queda entero un texto o una herramienta.
+  const llegando = new Map<string, { id: string; sueltos: Set<string>; pensados: Set<string>; bloque?: string }>()
+  // Lo suelto de respuestas cortadas. Se retira cuando otra trae con qué sustituirlo (texto o herramienta), no antes:
+  // si el reintento no llega a eso (falla, o lo detienes), lo que llegó es lo que hay.
+  const porRetirar = new Map<string, string[]>()
+  const cortada = (de: string) => {
+    const antes = llegando.get(de)
+    llegando.delete(de)
+    if (antes?.sueltos.size) porRetirar.set(de, [...(porRetirar.get(de) ?? []), ...antes.sueltos])
+  }
+  const sustituir = (de: string) => {
+    const ids = porRetirar.get(de)
+    porRetirar.delete(de)
+    if (ids) opts.onEvent({ t: 'retira', ids })
+  }
   // Los subagentes vivos: el id de su tarea y el de la herramienta `Agent` que los lanzó.
   const subagentes = new Map<string, string>()
   // El SDK da lo gastado acumulado (dólares y tokens de todas las llamadas, también las de los subagentes): lo de un turno
@@ -691,6 +708,12 @@ export function reader(opts: AgentOptions, state: { idle: boolean; max: number; 
       const cuanto = post_tokens === undefined ? '' : `: de ${cifra(pre_tokens)} a ${cifra(post_tokens)} tokens`
       opts.onEvent({ t: 'info', text: `Claude resumió lo antiguo del chat${trigger === 'auto' ? ' para seguir' : ''}${cuanto}.` })
       state.measure()
+      return
+    }
+
+    // Claude Code insiste solo cuando el modelo no contesta. Al tercer intento se dice, una vez, para que no parezca colgado.
+    if (m.type === 'system' && m.subtype === 'api_retry') {
+      if (m.attempt === 3) opts.onEvent({ t: 'info', text: 'El modelo tarda en contestar: se está reintentando. Tu mensaje no se perdió.' })
       return
     }
 
@@ -731,6 +754,8 @@ export function reader(opts: AgentOptions, state: { idle: boolean; max: number; 
       const e = m.event
       if (e.type === 'message_start') {
         messageId = e.message.id
+        cortada(parent ?? '')
+        llegando.set(parent ?? '', { id: messageId, sueltos: new Set(), pensados: new Set() })
         // Durante el turno, cada llamada al modelo dice cuánto le entró: así el círculo se llena sin esperar al final.
         // Si aún no se sabe la ventana (primer turno, o tras reiniciar), se mide entera: trae las dos cosas.
         // OpenRouter no lo dice al empezar (manda ceros) sino al acabar la llamada: ahí se lee, para no vaciar el círculo.
@@ -746,6 +771,7 @@ export function reader(opts: AgentOptions, state: { idle: boolean; max: number; 
         const entro = entrada(e.usage)
         if (entro) opts.onEvent({ t: 'context', used: entro, max: state.max })
       }
+      if (e.type === 'content_block_start' && e.content_block.type === 'tool_use') sustituir(parent ?? '')
       if (e.type === 'content_block_start' && e.content_block.type === 'tool_use' && (e.content_block.name === 'Write' || e.content_block.name === 'Bash')) {
         writing.set(`${messageId}:${e.index}`, { id: e.content_block.id, bash: e.content_block.name === 'Bash', json: '', sent: 0 })
       }
@@ -754,8 +780,16 @@ export function reader(opts: AgentOptions, state: { idle: boolean; max: number; 
         if (w) draft(w)
         writing.delete(`${messageId}:${e.index}`)
       }
+      // Con su motivo de fin, la respuesta llegó entera (a una cortada no se lo ponen).
+      if (e.type === 'message_delta' && e.delta?.stop_reason) llegando.delete(parent ?? '')
       if (e.type === 'content_block_delta') {
         const id = `${messageId}:${e.index}`
+        const suya = llegando.get(parent ?? '')
+        if (suya && (e.delta.type === 'text_delta' || (e.delta.type === 'thinking_delta' && e.delta.thinking))) {
+          suya.sueltos.add((suya.bloque = id))
+          if (e.delta.type === 'thinking_delta') suya.pensados.add(id)
+        }
+        if (e.delta.type === 'text_delta') sustituir(parent ?? '')
         const w = writing.get(id)
         if (w && e.delta.type === 'input_json_delta') {
           w.json += e.delta.partial_json
@@ -774,6 +808,22 @@ export function reader(opts: AgentOptions, state: { idle: boolean; max: number; 
     }
 
     if (m.type === 'assistant') {
+      // Los avisos de error que escribe el propio Claude Code no sustituyen a nada: lo que llegó se queda a la vista.
+      if (!m.error && m.message.model !== '<synthetic>') {
+        let suya = llegando.get(parent ?? '')
+        // Otra respuesta, sin flujo (así la vuelve a pedir tras un corte): la de antes quedó cortada.
+        if (suya && suya.id !== m.message.id) cortada(parent ?? ''), (suya = undefined)
+        const texto = m.message.content.some((b) => b.type === 'text')
+        const herramienta = m.message.content.some((b) => b.type === 'tool_use')
+        if (texto || herramienta) {
+          if (!suya) sustituir(parent ?? '')
+          // La misma: quedó entero ese bloque, y con él lo pensado antes.
+          else {
+            if (texto && suya.bloque) suya.sueltos.delete(suya.bloque)
+            for (const id of suya.pensados) suya.sueltos.delete(id)
+          }
+        }
+      }
       m.message.content.forEach((block, index) => {
         const id = `${m.message.id}:${index}`
         if (block.type === 'tool_use' || block.type === 'server_tool_use' || block.type === 'mcp_tool_use') {
@@ -797,6 +847,9 @@ export function reader(opts: AgentOptions, state: { idle: boolean; max: number; 
     }
 
     if (m.type === 'result') {
+      // El turno acabó sin otra respuesta (o lo detuviste): lo que llegó a medias es lo que hay.
+      llegando.delete('')
+      porRetirar.delete('')
       state.idle = true
       const detenido = state.detenido
       const corte = state.corte

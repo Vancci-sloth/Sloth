@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { rutaEditorImagen } from '../../shared/estilos-imagen'
 import { CANAL_CARD, IDEAS_CARD } from '../../shared/ideas' // ideas
 import { chatsPorModelo3D, MODELO3D_CARD, rutaEditor3D } from '../../shared/modelos3d' // modelos 3D
 import { PUBLICACIONES_CARD } from '../../shared/publicaciones' // «Organizar en chat» de YouTube
 import { REVISION_CARD } from '../../shared/revision' // revisión de estilos
+import { ID_UGC, MODELOUGC_CARD } from '../../shared/ugc-estudio' // modelos UGC
 import type { AvanceCorto, AvisoComunidad, Card, Model, RifaGanada, ServerPush, SessionMeta } from '../../shared/types'
 import { NUEVO_ESTILO } from '../../shared/crear-estilo'
 import { VENTA } from '../../shared/venta'
@@ -13,6 +14,7 @@ import { AvisoMacViejo } from './AvisoMacViejo'
 import { AvisoVideos } from './AvisoVideos'
 import { avisarAnuncio, useAvisos } from './avisos'
 import { useBarraPlegada, vistaDeLote, type Plegado } from './Barra'
+import { BARRA_INICIAL, destinoDe, filasBarra, limpiarBarra, type AjusteBarra, type DestinoId } from './barra-destinos'
 import { Bienvenida } from './Bienvenida'
 import { CampoAscii } from './CampoAscii'
 import { Icon, type Draft } from './Composer'
@@ -36,6 +38,7 @@ import { useTransicionApartado } from './Movimiento'
 import { Novedades } from './Novedades'
 import { Notificaciones, Opciones } from './Opciones'
 import { PedirMejora } from './PedirMejora' // comunidad
+import { PerfilDe, VistaPerfil } from './Perfil' // comunidad: el perfil de otro miembro y su vista previa
 import { aProyecto, nombresDeProyectos, ProyectoFila, proyectosDe } from './Proyectos'
 import { avisarTanda, ConNavegadorRedes } from './Redes' // redes
 import { apartadoRedes, rutaRedes, type ApartadoRedes } from './redes-ruta'
@@ -49,20 +52,22 @@ const Admin = lazy(() => import('./Admin').then((m) => ({ default: m.Admin })))
 const Ideas = lazy(() => import('./Ideas').then((m) => ({ default: m.Ideas })))
 const Modelos3D = lazy(() => import('./Modelos3D').then((m) => ({ default: m.Modelos3D })))
 const CentroRedes = lazy(() => import('./CentroRedes').then((m) => ({ default: m.CentroRedes })))
+const ModelosUgc = lazy(() => import('./ModelosUgc').then((m) => ({ default: m.ModelosUgc }))) // modelos UGC
 
 /** El inicio es siempre un hilo nuevo; sin card en el hash, toma la última que se usó. Un borrador es un inicio a medias. */
 type View =
   | { kind: 'new'; cardId?: string }
   | { kind: 'draft'; id: string }
   | { kind: 'session'; id: string }
-  | { kind: 'opciones'; seccion?: string; apartado?: string }
+  | { kind: 'opciones'; seccion?: string; apartado?: string; volverUgc?: string }
   | { kind: 'videos'; estilo?: string }
   | { kind: 'estilos' } // el catálogo de estilos
   | { kind: 'modelos3d'; modeloId?: string } // modelos 3D; con `modeloId`, su editor
+  | { kind: 'modelosugc'; id?: string } // modelos UGC (solo en desarrollo); con `id`, ese trabajo
   | { kind: 'imagenes'; imagenId?: string } // estudio de Imágenes, o el editor de una
   /** Redes: la producción, Ideas, las publicaciones, el calendario y las cuentas (`CentroRedes.tsx`). */
   | { kind: 'redes'; apartado?: ApartadoRedes; canalId?: string }
-  | { kind: 'comunidad'; perfil?: boolean } // comunidad; `perfil`, «Mi perfil» (su propia página)
+  | { kind: 'comunidad'; perfil?: boolean; miembro?: string } // comunidad; `perfil`, «Mi perfil» (su propia página); `miembro`, el perfil de otro
   | { kind: 'admin'; pestana?: PestanaAdmin } // Administrador, solo en la computadora del creador
   /** La revisión de YouTube (`youtube-ruta.ts`): `volver` es la vista de donde se abrió. */
   | { kind: 'youtube'; cardId?: string; ruta?: string; volver: string }
@@ -82,10 +87,10 @@ function readHash(): View {
     const origen = p.get('volver') ?? ''
     return {kind: 'youtube', cardId: p.get('cardId') || undefined, ruta: p.get('ruta') || undefined, volver: origen.startsWith('#/') && !origen.startsWith('#/youtube') ? origen : '#/redes'}
   }
-  const [, kind, id, apartado] = location.hash.split('/')
+  const [, kind, id, apartado, origen] = location.hash.split('/')
   if (kind === 's' && id) return { kind: 'session', id }
   if (kind === 'd' && id) return { kind: 'draft', id }
-  if (kind === 'opciones') return { kind: 'opciones', seccion: id, apartado }
+  if (kind === 'opciones') return { kind: 'opciones', seccion: id, apartado, volverUgc: id === 'creacion' && apartado === 'flow' && ID_UGC.test(origen ?? '') ? origen : undefined }
   if (kind === 'ideas') return VENTA ? { kind: 'redes' } : { kind: 'redes', apartado: 'ideas', canalId: id || undefined }
   if (kind === 'mis-videos') return { kind: 'videos', estilo: id || undefined }
   if (kind === 'estilos') return { kind: 'estilos' }
@@ -94,9 +99,10 @@ function readHash(): View {
     return VENTA && seccion === 'ideas' ? { kind: 'redes' }
       : { kind: 'redes', apartado: seccion, canalId: seccion === 'ideas' ? apartado || undefined : undefined }
   }
+  if (kind === 'modelos-ugc' && !VENTA) return { kind: 'modelosugc', id: ID_UGC.test(id ?? '') ? id : undefined } // modelos UGC
   if (kind === 'modelos-3d') return { kind: 'modelos3d', modeloId: id === 'editar' && apartado && /^[\w-]+$/.test(apartado) ? apartado : undefined } // modelos 3D
   if (kind === 'imagenes') return { kind: 'imagenes', imagenId: id === 'editar' ? apartado : undefined }
-  if (kind === 'comunidad' || kind === 'mejoras') return { kind: 'comunidad', ...(id === 'perfil' ? { perfil: true } : {}) } // comunidad (antes, Mejoras)
+  if (kind === 'comunidad' || kind === 'mejoras') return { kind: 'comunidad', ...(id === 'perfil' ? { perfil: true } : id === 'miembro' && /^[a-z0-9]+$/.test(apartado ?? '') ? { miembro: apartado } : {}) } // comunidad (antes, Mejoras)
   if (kind === 'admin') return { kind: 'admin', pestana: esPestanaAdmin(id) ? id : undefined }
   return { kind: 'new', cardId: kind === 'new' ? id : undefined }
 }
@@ -130,10 +136,12 @@ function go(view: View) {
           ? `/opciones${view.seccion ? `/${view.seccion}${view.apartado ? `/${view.apartado}` : ''}` : ''}`
           : view.kind === 'videos'
             ? `/mis-videos${view.estilo ? `/${view.estilo}` : ''}`
+            : view.kind === 'modelosugc' // modelos UGC
+              ? `/modelos-ugc${view.id ? `/${view.id}` : ''}`
             : view.kind === 'modelos3d' // modelos 3D
               ? view.modeloId ? rutaEditor3D(view.modeloId) : '/modelos-3d'
               : view.kind === 'comunidad' // comunidad
-              ? `/comunidad${view.perfil ? '/perfil' : ''}`
+              ? `/comunidad${view.perfil ? '/perfil' : view.miembro ? `/miembro/${view.miembro}` : ''}`
               : view.kind === 'admin'
               ? `/admin${view.pestana ? `/${view.pestana}` : ''}`
               : view.cardId
@@ -163,6 +171,24 @@ export function App() {
   const [plegado, setPlegado] = useStored<Plegado>('barraPlegada', {})
   const [avisosEstilos, setAvisosEstilos] = useStored('avisosCambiosEstilos', true)
   const [plegada, plegar] = useBarraPlegada(plegado, setPlegado)
+  // Al plegar o desplegar, cada opción de la barra entra con un rebote, una tras otra (`barra-boom` en Barra.css).
+  const appRef = useRef<HTMLDivElement>(null)
+  const plegadaAntes = useRef(plegada)
+  useLayoutEffect(() => {
+    const el = appRef.current
+    if (!el || plegadaAntes.current === plegada) return
+    plegadaAntes.current = plegada
+    delete el.dataset.boom
+    void el.offsetWidth
+    el.dataset.boom = ''
+    const fin = setTimeout(() => delete el.dataset.boom, 1000)
+    return () => clearTimeout(fin)
+  }, [plegada])
+  // Qué destinos salen en la barra, y los grupos que cada quien armó (Opciones → Barra lateral).
+  const [barraGuardada, setBarra] = useStored<AjusteBarra>('barraDestinos', BARRA_INICIAL)
+  const barra = useMemo(() => limpiarBarra(barraGuardada), [barraGuardada])
+  const filasDestinos = useMemo(() => filasBarra(barra), [barra])
+  const [gruposAbiertos, setGruposAbiertos] = useStored<string[]>('barraGruposAbiertos', [])
   const [showArchived, setShowArchived] = useState(false)
   // Con hilos seleccionados (aunque sea ninguno), un clic en un hilo lo marca en vez de abrirlo.
   const [selected, setSelected] = useState<Set<string> | null>(null)
@@ -243,6 +269,7 @@ export function App() {
         // La sección Ideas escucha sus avisos (cada paso de la investigación, lo que escribe Claude) donde esté.
         if (push.type === 'ideas') dispatchEvent(new CustomEvent('sloth-ideas', { detail: push })) // ideas
         if (push.type === 'comunidad') dispatchEvent(new CustomEvent('sloth-comunidad')) // comunidad
+        if (push.type === 'carga') dispatchEvent(new CustomEvent('sloth-carga', { detail: push.aviso })) // aviso de sobrecarga
         if (push.type === 'redes') {
           dispatchEvent(new CustomEvent('sloth-redes', { detail: push.aviso }))
           if (push.acabo) avisarTanda(push.acabo)
@@ -279,7 +306,9 @@ export function App() {
     if (destino3D) location.replace(rutaEditor3D(destino3D.editando ?? destino3D.resultado))
   }, [destino3D])
   const grupo3D = view.kind === 'modelos3d' && view.modeloId ? chats3D.get(view.modeloId) : undefined
-  const openId = view.kind === 'session' ? view.id : grupo3D?.[0]?.id ?? null
+  // El chat de un modelo UGC: su página dice cuál está abierto, porque el servidor solo manda los eventos de ese.
+  const [hiloUgc, setHiloUgc] = useState<string | null>(null)
+  const openId = view.kind === 'session' ? view.id : view.kind === 'modelosugc' ? hiloUgc : grupo3D?.[0]?.id ?? null
   abierto.current = openId
   // El servidor manda los eventos del hilo abierto. El que se deja se guarda para volver, si no trabaja (`eventos.ts`).
   const deSesiones = useRef(sessions)
@@ -372,7 +401,7 @@ export function App() {
   }
 
   // Los hilos de Ideas, los de «Nuevo modelo» y los que revisan un estilo son de una card que no sale en el inicio: les da su icono.
-  const cardOf = (id: string) => cards.find((c) => c.id === id) ?? [IDEAS_CARD, CANAL_CARD, MODELO3D_CARD, REVISION_CARD, PUBLICACIONES_CARD].find((c) => c.id === id)
+  const cardOf = (id: string) => cards.find((c) => c.id === id) ?? [IDEAS_CARD, CANAL_CARD, MODELO3D_CARD, MODELOUGC_CARD, REVISION_CARD, PUBLICACIONES_CARD].find((c) => c.id === id)
   // Antes de dibujar: las etiquetas de hilo del compositor y de las burbujas lo leen al pintarse.
   threadIcons.clear()
   for (const s of sessions) {
@@ -577,12 +606,32 @@ export function App() {
   const newCard = draftId && !nuevoEstiloSinCard ? (cardOf(cardSolicitada ?? '') ?? lastCard()) : undefined
   const cardNotificaciones = newCard ?? (view.kind === 'session' ? cardOf(sessions.find((s) => s.id === view.id)?.cardId ?? '') : undefined) ?? lastCard()
   const skillNotificaciones = cardNotificaciones?.etapas ? cardNotificaciones.skill : undefined
+  const destinoActivo = (id: DestinoId) => (id === 'redes' ? view.kind === 'redes' || view.kind === 'youtube' : view.kind === id)
+  /** Un destino de la barra; `i` es su turno en la animación de plegar y desplegar. */
+  const botonDestino = (id: DestinoId, i: number) => {
+    const d = destinoDe(id)
+    const activo = destinoActivo(id)
+    // A un estilo tuyo le falta algo para estar en la tienda: la Comunidad lo dice.
+    const falta = id === 'comunidad' && incompletos > 0
+    return (
+      <button key={id} data-destino={id} style={{ '--i': i } as CSSProperties} className={`new-chat${activo ? ' active' : ''}${falta ? ' falta' : ''}`}
+        aria-current={activo ? 'page' : undefined} onClick={() => (location.hash = d.ruta.slice(1))}
+        title={falta ? 'A un estilo tuyo le falta algo para estar en la tienda: entra a Estilos y complétalo' : plegada ? d.nombre : undefined}>
+        <span className="new-chat-icon"><Icono de={d.icono} /></span> {d.nombre}
+        {id === 'comunidad' && (avisosComunidad > 0 || falta) && (
+          <span className="nav-cuenta" title={avisosComunidad ? `${avisosComunidad} ${avisosComunidad === 1 ? 'aviso' : 'avisos'} sin leer` : undefined}>
+            {avisosComunidad > 99 ? '99+' : avisosComunidad || '!'}
+          </span>
+        )}
+      </button>
+    )
+  }
   const shownDrafts = Object.entries(drafts)
     .filter(([id, d]) => filled(d) && !(id === freshId && view.kind === 'new'))
     .sort(([, a], [, b]) => b.at - a.at)
 
   return (
-    <div className={`app${plegada ? ' plegada' : ''}`}>
+    <div ref={appRef} className={`app${plegada ? ' plegada' : ''}`}>
       <aside className="sidebar" aria-label="Barra lateral">
         {/* Plegada, cada botón es su icono y dice qué es al pasar el ratón; los textos se esconden en Barra.css. */}
         <div className="brand-fila">
@@ -618,54 +667,32 @@ export function App() {
           </span>{' '}
           Nuevo chat
         </button>
+        {/* Qué destinos salen, sueltos o dentro de un grupo que se abre, lo elige cada quien en Opciones → Barra lateral. */}
         <nav className="barra-destinos" aria-label="Navegación principal">
-        <button data-destino="redes" className={`new-chat${view.kind === 'redes' || view.kind === 'youtube' ? ' active' : ''}`} aria-current={view.kind === 'redes' || view.kind === 'youtube' ? 'page' : undefined} onClick={() => go({ kind: 'redes' })} title={plegada ? 'Redes' : undefined}>
-          <span className="new-chat-icon"><Icono de="compartir" /></span> Redes
-        </button>
-        <button data-destino="videos" className={`new-chat${view.kind === 'videos' ? ' active' : ''}`} aria-current={view.kind === 'videos' ? 'page' : undefined} onClick={() => go({ kind: 'videos' })} title={plegada ? 'Mis videos' : undefined}>
-          <span className="new-chat-icon">
-            <Icono de="video" />
-          </span>{' '}
-          Mis videos
-        </button>
-        <button data-destino="estilos" className={`new-chat${view.kind === 'estilos' ? ' active' : ''}`} aria-current={view.kind === 'estilos' ? 'page' : undefined} onClick={() => go({ kind: 'estilos' })} title={plegada ? 'Estilos' : undefined}>
-          <span className="new-chat-icon"><Icono de="claqueta" /></span> Estilos
-        </button>
-        <button data-destino="imagenes" className={`new-chat${view.kind === 'imagenes' ? ' active' : ''}`} aria-current={view.kind === 'imagenes' ? 'page' : undefined} onClick={() => go({ kind: 'imagenes' })} title={plegada ? 'Imágenes' : undefined}>
-          <span className="new-chat-icon"><Icono de="imagen" /></span>{' '}
-          Imágenes
-        </button>
-        {/* modelos 3D */}
-        <button data-destino="modelos3d" className={`new-chat${view.kind === 'modelos3d' ? ' active' : ''}`} aria-current={view.kind === 'modelos3d' ? 'page' : undefined} onClick={() => go({ kind: 'modelos3d' })} title={plegada ? 'Modelos 3D' : undefined}>
-          <span className="new-chat-icon">
-            <Icono de="cubo" />
-          </span>{' '}
-          Modelos 3D
-        </button>
-        {/* comunidad */}
-        <button
-          data-destino="comunidad"
-          className={`new-chat${view.kind === 'comunidad' ? ' active' : ''}${incompletos ? ' falta' : ''}`}
-          aria-current={view.kind === 'comunidad' ? 'page' : undefined}
-          onClick={() => go({ kind: 'comunidad' })}
-          title={incompletos ? 'A un estilo tuyo le falta algo para estar en la tienda: entra a Estilos y complétalo' : plegada ? 'Comunidad' : undefined}
-        >
-          <span className="new-chat-icon">
-            <Icono de="personas" />
-          </span>{' '}
-          Comunidad
-          {(avisosComunidad > 0 || incompletos > 0) && (
-            <span className="nav-cuenta" title={avisosComunidad ? `${avisosComunidad} ${avisosComunidad === 1 ? 'aviso' : 'avisos'} sin leer` : undefined}>
-              {avisosComunidad > 99 ? '99+' : avisosComunidad || '!'}
-            </span>
-          )}
-        </button>
+        {filasDestinos.sueltos.map((id, i) => botonDestino(id, i + 1))}
+        {filasDestinos.grupos.map((g, n) => {
+          const abierto = gruposAbiertos.includes(g.id)
+          return (
+            <div key={g.id} className={`barra-grupo${abierto ? ' abierto' : ''}`} style={{ '--i': filasDestinos.sueltos.length + n + 1 } as CSSProperties}>
+              <button
+                className={`new-chat barra-grupo-boton${!abierto && g.destinos.some(destinoActivo) ? ' active' : ''}`}
+                aria-expanded={abierto}
+                title={plegada ? g.nombre || 'Grupo' : undefined}
+                onClick={() => setGruposAbiertos(abierto ? gruposAbiertos.filter((x) => x !== g.id) : [...gruposAbiertos, g.id])}
+              >
+                <span className="new-chat-icon"><Icono de="carpeta" /></span> {g.nombre || 'Grupo'}
+              </button>
+              <div className="barra-grupo-items"><div>{g.destinos.map((id) => botonDestino(id, 0))}</div></div>
+            </div>
+          )
+        })}
         <RevisadosEnMenu /> {/* un estilo tuyo que se revisó y no se aprobó */}
         {/* Administrador: solo en la computadora del creador (la que tiene su llave de publicar.txt). */}
         {esCreador && (
           // Con el ratón entra al apretar (ya está armado y oculto), como un menú del sistema; con el dedo o el teclado,
           // al soltar o pulsar (así desplazar la barra con el dedo no entra).
           <button
+            style={{ '--i': filasDestinos.sueltos.length + filasDestinos.grupos.length + 1 } as CSSProperties}
             className={`new-chat${view.kind === 'admin' ? ' active' : ''}`}
             aria-current={view.kind === 'admin' ? 'page' : undefined}
             onPointerDown={(e) => e.pointerType === 'mouse' && e.button === 0 && go({ kind: 'admin' })}
@@ -803,7 +830,7 @@ export function App() {
         <AvisoMacViejo />
         <AvisoVideos />
         {view.kind === 'opciones' && (
-          <Opciones seccion={view.seccion} apartado={view.apartado} avisosEstilos={avisosEstilos} onAvisosEstilos={setAvisosEstilos} onDone={() => go({ kind: 'new' })} />
+          <Opciones seccion={view.seccion} apartado={view.apartado} volverUgc={view.volverUgc} avisosEstilos={avisosEstilos} onAvisosEstilos={setAvisosEstilos} barra={barra} onBarra={setBarra} onDone={() => go(view.volverUgc ? { kind: 'modelosugc', id: view.volverUgc } : { kind: 'new' })} />
         )}
         <Suspense fallback={<p className="vista-cargando" role="status">Abriendo apartado…</p>}>
         {view.kind === 'redes' && (
@@ -832,9 +859,11 @@ export function App() {
         {view.kind === 'imagenes' && <EstudioImagenes models={models} imagenId={view.imagenId} abrir={(imagenId) => go({ kind: 'imagenes', imagenId })} />}
         {view.kind === 'estilos' && <CatalogoEstilos cards={cards} puedeCrear={!!creador} abrir={abrirChatDeEstilo} />}
         {view.kind === 'modelos3d' && <Modelos3D modelosIA={models} modeloId={view.modeloId} chats={chats3D} />} {/* modelos 3D */}
+        {view.kind === 'modelosugc' && <ModelosUgc abierto={view.id} onAbrir={(id) => go({ kind: 'modelosugc', id })} modelosIA={models} sessions={sessions} onHilo={setHiloUgc} />} {/* modelos UGC */}
         </Suspense>
         {view.kind === 'youtube' && <RevisionYoutube key={`${view.cardId ?? ''}:${view.ruta ?? ''}`} cardId={view.cardId} ruta={view.ruta} cerrar={() => { location.hash = view.volver }} />}
-        {view.kind === 'comunidad' && (view.perfil ? <MiPerfil /> : <Comunidad />)}
+        {view.kind === 'comunidad' && (view.perfil ? <MiPerfil /> : view.miembro ? <PerfilDe key={view.miembro} id={view.miembro} /> : <Comunidad />)}
+        {view.kind === 'comunidad' && <VistaPerfil />}
         {esCreador && view.kind === 'admin' && (
           <Suspense fallback={<p className="vista-cargando" role="status">Abriendo apartado…</p>}>
             <Admin activa pestana={view.pestana} onPestana={irAPestanaAdmin} />

@@ -45,7 +45,7 @@ export function useFlow() {
 
 export type UsoFlow = ReturnType<typeof useFlow>
 
-const POR_QUE: Record<NonNullable<CuentaEnFlow['descansa']>['motivo'], string> = { creditos: 'Sin créditos de video', frenada: 'Flow la frenó', sesion: 'Sin sesión' }
+const POR_QUE: Record<NonNullable<CuentaEnFlow['descansa']>['motivo'], string> = { creditos: 'Sin créditos de video', frenada: 'Google la pausó un rato', sesion: 'Sin sesión' }
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
 const dia = (ms: number) => new Date(ms).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })
 
@@ -170,6 +170,8 @@ export function FlowOpciones({ voz, privacidad }: { voz: UsoVoz; privacidad: boo
   const { estado: e, error, recibir, poner } = useFlow()
   const [pidiendo, setPidiendo] = useState(false)
   const [quitando, setQuitando] = useState<string>()
+  const [abriendo, setAbriendo] = useState<string>()
+  const [revisando, setRevisando] = useState<string>()
   const n = e?.cuentas.length ?? 0
   // La de la voz se conecta y se quita en Voz o aquí: al cambiar, la lista de Flow se vuelve a leer.
   const deLaVoz = voz.estado?.cuenta
@@ -178,6 +180,15 @@ export function FlowOpciones({ voz, privacidad }: { voz: UsoVoz; privacidad: boo
   }, [deLaVoz])
   const quitandoVoz = !!quitando && quitando === e?.cuentas.find((c) => c.deLaVoz)?.correo
   const agregar = () => void recibir(api('/api/flow/cuentas/agregar', {}))
+  const revisar = async (correo: string) => {
+    setAbriendo(correo)
+    setRevisando(undefined)
+    await recibir(api<EstadoFlow>('/api/flow/abrir', { correo }).then((estado) => {
+      setRevisando(correo)
+      return estado
+    }))
+    setAbriendo(undefined)
+  }
   const leer = (faltan: boolean) => void recibir(api('/api/flow/saldos', { faltan }))
   // Al abrirse, en cuanto se sabe cuáles faltan: las que se agreguen después se leen solas en el servidor.
   const cargado = !!e
@@ -249,9 +260,13 @@ export function FlowOpciones({ voz, privacidad }: { voz: UsoVoz; privacidad: boo
                 <span className="muted small una-linea" title={c.saldo ? `${texto}. Leído a las ${hora(c.saldo.leido)}.` : texto}>
                   {texto}
                 </span>
+                <button type="button" className="boton" disabled={!!abriendo || c.generando} aria-label={`Revisar sesión de ${c.correo}`} onClick={() => void revisar(c.correo)}>
+                  {abriendo === c.correo ? 'Abriendo…' : 'Revisar sesión'}
+                </button>
               </div>
             )
           })}
+          {revisando && <p className="muted small" role="status">Revisa la sesión de {revisando} en {e.navegador}. Cuando veas tu cuenta en Flow, cierra esa ventana y vuelve a Sloth.</p>}
         </div>
       )}
       </>}

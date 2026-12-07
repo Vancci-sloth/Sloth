@@ -8,6 +8,8 @@
   --line-hover: #4a4236;
   --text: #ede6d6;
   --muted: #9a907f;
+  /* El fondo de lo que va sobre negro (el cristal de Modelos UGC y sus sombras). */
+  --negro: var(--bg);
   /* Lo secundario del inicio, que se tiene que leer bien: entre --muted y --text, más de 9,5:1 sobre el compositor (el menú
      «Voz» tiene el suyo). */
   --suave: color-mix(in srgb, var(--muted) 35%, var(--text));
@@ -53,6 +55,25 @@
   --acento-pi: var(--amber);
   --acento-openrouter: var(--amber);
   --acento-freellmapi: var(--amber);
+  /* Los proveedores UGC (`shared/ugc.ts`) y X: en Sloth, el ámbar; Cristal les pone el de su marca. */
+  --acento-fal: var(--amber);
+  --acento-pika: var(--amber);
+  --acento-kling: var(--amber);
+  --acento-magichour: var(--amber);
+  --acento-replicate: var(--amber);
+  --acento-segmind: var(--amber);
+  --acento-runway: var(--amber);
+  --acento-minimax: var(--amber);
+  --acento-hedra: var(--amber);
+  --acento-heygen: var(--amber);
+  --acento-did: var(--amber);
+  --acento-tavus: var(--amber);
+  --acento-sync: var(--amber);
+  --acento-akool: var(--amber);
+  --acento-creatify: var(--amber);
+  --acento-arcads: var(--amber);
+  --acento-captions: var(--amber);
+  --acento-x: var(--amber);
   --acento-voz: var(--amber);
   --acento-imagen: var(--amber);
   --acento-youtube: var(--amber);
@@ -113,7 +134,7 @@ input, textarea, select { font: inherit; color: inherit; }
 /* Donde se cruzan las dos barras: sin esto, Chromium pinta un cuadro blanco. */
 ::-webkit-scrollbar-corner { background: transparent; }
 
-.app { display: grid; grid-template-columns: 248px 1fr; height: 100%; }
+.app { display: grid; grid-template-columns: 248px minmax(0, 1fr); height: 100%; }
 
 /* Barra lateral: en Barra.css. Aquí, la selección de varios hilos y el menú de cada uno. */
 /* La selección: un globo fuera de la barra lateral, a media altura, con su pico señalando a los hilos. */
@@ -437,7 +458,7 @@ a.estilo-importar { text-decoration: none; }
 .tool-mirada { display: block; margin: 2px 0 8px 26px; max-width: min(100% - 26px, 420px); border: 1px solid var(--line); border-radius: var(--radio); overflow: hidden; background: var(--panel); cursor: zoom-in; }
 .tool-mirada:hover { border-color: var(--amber); }
 .tool-mirada img { display: block; width: 100%; max-height: 220px; object-fit: contain; }
-.lightbox { position: fixed; inset: 0; z-index: 50; background: color-mix(in srgb, var(--bg) 88%, transparent); display: grid; place-items: center; padding: 40px; cursor: zoom-out; }
+.lightbox { position: fixed; inset: 0; z-index: 90; background: color-mix(in srgb, var(--bg) 88%, transparent); display: grid; place-items: center; padding: 40px; cursor: zoom-out; }
 .lightbox img, .lightbox video { max-width: 100%; max-height: 100%; border-radius: var(--radio); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
 /* «Uso»: un botón con cara de botón (no un % que parezca avance); abre con clic la tarjeta del chat y del plan. */
 .uso { position: relative; flex: none; }
@@ -571,6 +592,10 @@ a.link-chip:hover { border-color: var(--amber); }
 .boton-ayuda:is(:hover, :focus-visible) { color: var(--text); background: var(--panel-2); }
 .boton-ayuda:focus-visible { outline: 1px solid var(--text); outline-offset: -2px; }
 .picker-menu.down { bottom: auto; top: calc(100% + 8px); animation-name: drop; }
+/* Las marcas del plan (`gruposModelos`): su nombre y, debajo, una línea de lo que son. */
+.picker-marca { display: flex; flex-direction: column; }
+.picker-marca small { color: var(--suave); font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.picker-group[data-marca] .picker-detalle { flex: none; font-size: 11px; white-space: nowrap; }
 /*
  * El desplegable de toda la app (Desplegable.tsx): donde iría un <select>, que el sistema pinta a su manera. Toma la
  * letra y el color de donde está; con `campo`, la cara de un campo de formulario.
@@ -586,6 +611,11 @@ a.link-chip:hover { border-color: var(--amber); }
 .picker-menu.picker-flotante { position: fixed; margin: 0; min-width: 0; color: var(--text); }
 .picker-buscable { scroll-padding-top: 48px; }
 .picker-buscar { position: sticky; z-index: 1; top: -6px; display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--panel); }
+.picker-buscar:has(.segmento) { flex-wrap: wrap; }
+.picker-buscar:has(.segmento) input { width: auto; flex: 1; }
+.picker-buscar .segmento { width: 100%; }
+.picker-buscar .segmento button { flex: 1; }
+.picker-buscable:has(.picker-buscar .segmento) { scroll-padding-top: 90px; }
 .picker-buscar .ico { width: 15px; height: 15px; flex: none; color: var(--muted); }
 .picker-buscar input { min-width: 0; width: 100%; min-height: 32px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
 .picker-sin-resultados { margin: 0; padding: 10px; color: var(--muted); font-size: 12px; }
@@ -599,16 +629,21 @@ a.link-chip:hover { border-color: var(--amber); }
 .modelos-lista .picker-option.on:focus-visible { background: var(--amber-tinte); }
 .modelos-selector > .picker-trigger:focus-visible { outline: 1px solid var(--amber); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .modelos-lista { animation: none; } }
-/* El modelo de un hilo nuevo: «Optimizado» o «Avanzado», con lo que hace cada tarea. */
-.modelos-menu { min-width: 400px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+/* El modelo de un hilo nuevo: «Optimizado», «Avanzado» o «Premium». Miden 500px como mínimo, para que el menú no salte,
+   y crecen lo que pida su contenido (Premium lleva el plan y pasaba de 500: salía una barra); la barra solo aparece en
+   una ventana muy baja. */
+.picker-menu.modelos-menu { width: 440px; height: auto; min-height: min(500px, calc(100vh - 120px)); max-height: calc(100vh - 120px); padding: 12px; display: flex; flex-direction: column; gap: 12px; }
 .modelos-menu .segmento { align-self: flex-start; }
-.modelos-filas { display: flex; flex-direction: column; gap: 2px; }
-.modelos-fila { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 6px 4px; font-size: 13px; }
+.modelos-filas { display: flex; flex-direction: column; gap: 8px; }
+.modelos-fila { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; font-size: 13px; white-space: normal; }
 .modelos-tarea { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.modelos-valor { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.modelos-valor { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.modelos-valor > .modelos-selector:first-child { flex: 1; min-width: 0; }
+.modelos-valor > .modelos-selector:first-child > .picker-trigger { justify-content: space-between; width: 100%; }
 .modelos-valor select { padding: 3px 6px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); font-size: 12.5px; }
 .modelos-medido { padding: 0 6px; border-radius: 999px; background: var(--amber-tinte); color: var(--amber); font-size: 10.5px; cursor: help; }
-.modelos-nota { margin: 0; max-width: 400px; white-space: normal; }
+.modelos-nota { margin: 0; white-space: normal; line-height: 1.5; }
+.modelos-filas + .modelos-nota { margin-top: auto; }
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
 @keyframes drop { from { opacity: 0; transform: translateY(-4px); } }
 .attach { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); border: 1px solid var(--line); }
@@ -776,6 +811,14 @@ span.sub-avatar > .logo.chico svg { width: 13px; height: 13px; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); }
 .modal { width: min(420px, calc(100vw - 32px)); padding: 22px 24px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5); }
 .modal-body a { color: var(--amber); }
+/* El aviso de que la máquina ya va pasada (AvisoVideos.tsx): abajo, sin tapar nada; entra una vez y se queda quieto. */
+.aviso-carga { position: fixed; right: 18px; bottom: 18px; z-index: 70; display: flex; align-items: flex-start; gap: 12px; width: min(440px, calc(100vw - 36px)); padding: 14px 16px; background: var(--panel); border: 1px solid var(--bad); border-radius: 14px; box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5); animation: aviso-carga-entra .22s ease-out; }
+.aviso-carga > svg { flex: none; width: 22px; height: 22px; margin-top: 1px; color: var(--bad); }
+.aviso-carga b { font-size: 15px; }
+.aviso-carga p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.aviso-carga button { flex: none; }
+@keyframes aviso-carga-entra { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .aviso-carga { animation: none; } }
 .modal h2 { margin: 0 0 8px; font-size: 17px; font-weight: 650; }
 .modal-body { color: var(--muted); font-size: 13.5px; }
 .modal-body code { font-family: var(--mono); font-size: 12.5px; color: var(--amber); }

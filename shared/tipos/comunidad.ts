@@ -27,10 +27,21 @@ export type CategoriaComunidad = 'general' | 'hice' | 'ayuda' | 'mejoras' | 'est
 /** Cómo se ordena el feed: por actividad, lo último publicado o, solo el creador, lo que no ha contestado. */
 export type OrdenComunidad = 'actividad' | 'recientes' | 'sin-contestar'
 
+/** El estado que cada quien elige en la comunidad. `invisible`: los demás lo ven sin conexión. */
+export type EstadoComunidad = 'en-linea' | 'ausente' | 'no-molestar' | 'invisible'
+/**
+ * Cómo ven los demás a alguien ahora (`presenciaDe` en `licencias/src/comunidad.ts`): su estado si abrió Sloth hace
+ * poco y no está invisible; si no, `desconectado`.
+ */
+export type Presencia = 'en-linea' | 'ausente' | 'no-molestar' | 'desconectado'
+
 /** Lo que los demás ven de un miembro de la comunidad. */
 export interface Autor {
   id: string
   nombre: string
+  presencia?: Presencia
+  /** Cómo va su nombre (su fuente, su efecto y sus colores), si lo cambió: `shared/redes-perfil.ts`. */
+  estilo?: import('../redes-perfil.ts').EstiloNombre
   /** La URL de su foto. */
   foto?: string
   /** El creador de Sloth. */
@@ -39,6 +50,44 @@ export interface Autor {
   insignia?: 'fundador' | 'grande' | 'apoya'
   /** Solo en tu perfil: si sales en los créditos de sloth.vancci.org (los Fundadores que lo piden). */
   creditos?: boolean
+  /** Solo en un perfil (el tuyo o el de `PerfilComunidad`): sus redes, cada una la URL de su perfil ahí (`shared/redes-perfil.ts`). */
+  redes?: import('../redes-perfil.ts').RedesPerfil
+  /** Solo en un perfil: la URL de su banner, lo que cuenta de sí y sus insignias. */
+  banner?: string
+  /**
+   * Solo en un perfil: su foto y su banner con movimiento (un GIF), que se ven en su tarjeta. `foto` y `banner` son
+   * entonces su primer cuadro, quieto: lo que sale en el feed y con «reducir movimiento».
+   */
+  fotoAnimada?: string
+  bannerAnimado?: string
+  /** Solo en un perfil: los colores de su tarjeta, el marco de su foto y cómo va su nombre (`shared/redes-perfil.ts`). */
+  tema?: import('../redes-perfil.ts').TemaPerfil
+  bio?: string
+  insignias?: InsigniaPerfil[]
+}
+
+/**
+ * Una insignia de un perfil, como la manda el Worker (`insigniasDe` en `licencias/src/comunidad.ts`), que es quien
+ * decide quién lleva cuál: la app solo las dibuja (`Insignias` en `web/src/Perfil.tsx`).
+ */
+export interface InsigniaPerfil {
+  id: string
+  nombre: string
+  /** Lo que se lee al pasar por encima. */
+  descripcion: string
+  /** Un icono de `web/src/Iconos.tsx`; si la app no lo tiene, una estrella. */
+  icono?: string
+  /** Un color de la paleta, por su nombre (`data-color` en `web/src/Perfil.css`); otro, el neutro. */
+  color?: string
+}
+
+/** El perfil público de un miembro (`GET /api/comunidad/miembro/<id>`): quién es, lo que lleva y lo último que publicó. */
+export interface PerfilComunidad {
+  miembro: Autor & { /** Cuándo entró a la comunidad. */ desde: string; publicaciones: number; comentarios: number; /** Sus estilos publicados y aprobados, que se ven en la tienda. */ estilos: number }
+  /** Sus publicaciones que tú puedes ver, de la más nueva a la más vieja. */
+  publicaciones: PublicacionComunidad[]
+  /** Hay más (`?antes=<creada de la última>`). */
+  mas: boolean
 }
 
 /** Una imagen o un video de una publicación. `llave` es su nombre en la comunidad y `url`, de donde se carga. */
@@ -183,7 +232,7 @@ export interface RoadmapComunidad {
 /** `GET /api/comunidad`: quién eres, los números de la comunidad y una página del feed. */
 export interface FeedComunidad {
   /** Con lo que llevas hecho, para «Comienza aquí». */
-  yo: Autor & { publicaciones: number; comentarios: number; /** Apoya a Sloth ahora: entra a los estilos de la comunidad. */ apoya?: boolean }
+  yo: Autor & { /** Cuándo entraste a la comunidad. */ desde?: string; /** El estado que elegiste (`presencia` es cómo te ven). */ estado?: EstadoComunidad; publicaciones: number; comentarios: number; /** Apoya a Sloth ahora: entra a los estilos de la comunidad. */ apoya?: boolean }
   /** Las licencias activas. */
   miembros: number
   /** Las que abrieron Sloth en las últimas 24 horas. */

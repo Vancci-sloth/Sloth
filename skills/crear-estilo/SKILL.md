@@ -17,7 +17,7 @@ Sloth la enseña en el inicio en cuanto ese archivo cambia, y enlaza la skill do
 1. **Entender el video.** Lo que hace falta saber, y nada más: de qué van los videos, cuánto duran, de dónde sale la voz
    (la graba el usuario, una voz de AI Studio o una de `edge-tts`), si sale una persona o un personaje y cómo se ve. El formato no se
    pregunta: todo estilo hace los dos, vertical (TikTok, Reels, Shorts) y horizontal (YouTube), y el usuario elige uno
-   en Sloth cada vez. Si sus ejemplos son de uno solo, el otro lo acomodas tú ([FORMATO.md](../video-base/FORMATO.md)). Si mandó ejemplos, bájalos fuera de las skills, a
+   en Sloth cada vez. Si sus ejemplos son de uno solo, el otro lo acomodas tú ([FORMATO.md](../video-base/FORMATO.md)). Las `Imagen adjunta:` son ejemplos suyos del estilo: ábrelas con Read y descríbelas antes de elegir el estilo más parecido (regla de `video-base/LEEME.md`). Si mandó ejemplos en video, bájalos fuera de las skills, a
    `<skills>/../trabajo/<id>/referencias`, con `python <skills>/video-base/scripts/fuente.py <url> <carpeta>`, y míralos
    en una hoja (`node <skills>/video-base/scripts/hoja.mjs <video> <png> --cada 0.5`). Lo que no esté claro, pregúntalo en
    un solo mensaje. Listo cuando puedes describir el estilo en tres líneas y el usuario está de acuerdo.

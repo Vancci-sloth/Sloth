@@ -1,0 +1,211 @@
+.adorno-avatar { position: absolute; width: 127%; height: 127%; left: -13.5%; top: -13.5%; pointer-events: none; overflow: visible; --luz: var(--acento-voz); --sombra: var(--acento-codex); }
+.adorno-avatar[data-arte='orbita'] { --luz: var(--acento-tiktok); --sombra: var(--acento-sync); }
+.adorno-avatar:is([data-arte='prisma'],[data-arte='auriculares']) { --luz: var(--acento-gemini); --sombra: var(--acento-creatify); }
+.adorno-avatar:is([data-arte='burbujas'],[data-arte='eclipse']) { --luz: var(--acento-instagram); --sombra: var(--acento-magichour); }
+.adorno-avatar[data-arte='fenix'] { --luz: var(--acento-instagram-final); --sombra: var(--acento-youtube); }
+.adorno-avatar[data-arte='laurel'] { --luz: var(--acento-pi); --sombra: var(--acento-instagram-final); }
+.adorno-avatar[data-arte='felino'] { --luz: var(--acento-instagram); --sombra: var(--gris-600); }
+.avatar-probador { width: 116px; aspect-ratio: 1; display: inline-grid; place-items: center; position: relative; flex-shrink: 0; }
+.avatar-probador .com-cara { width: 100%; height: 100%; font-size: 2em; }
+.avatar-probador.mini { width: 34px; font-size: 8px; }
+.avatar-probador .com-presencia { --t: 22px; --aro: var(--bg); right: 2%; bottom: 2%; }
+.avatar-probador.mini .com-presencia,.avatar-accesos .com-presencia { --t: 8px; }
+.avatar-accesos { display: flex; gap: 8px; }
+.avatar-accesos button { padding: 13px 10px 7px; display: grid; justify-items: center; align-content: space-between; gap: 7px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; font-size: 12px; }
+.avatar-accesos .avatar-probador,.avatar-accesos .com-cara { width: 42px; height: 42px; }
+/* La tienda es una página de «Mi perfil»: catálogo a la izquierda y probador pegado a la derecha. */
+.tavatar { display: flex; flex-direction: column; gap: 16px; animation: tavatar-entra 0.35s cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes tavatar-entra { from { opacity: 0; transform: translateY(14px); } }
+.tavatar-contenido { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; }
+.tavatar-cuadricula { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.tavatar-cuadricula small { color: var(--muted); }
+.tavatar-muestra { display: grid; place-items: center; width: 100%; height: 112px; }
+.tavatar-muestra .avatar-probador { width: 76px; font-size: 12px; }
+.tavatar-muestra .ico { width: 28px; height: 28px; }
+.tavatar-probador { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 12px; }
+.tavatar-probador h3 { margin: 0; }
+.tavatar-escena { display: grid; place-items: center; height: 250px; border-radius: 18px; border: 1px solid var(--line); background: radial-gradient(ellipse, var(--panel-2), var(--negro) 75%); }
+.tavatar-escena .avatar-probador { width: 144px; }
+.tavatar-miniaturas { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 12px; background: var(--panel); overflow-wrap: anywhere; }
+.tavatar-accion { padding: 12px; border-radius: 12px; background: var(--text); color: var(--bg); font-weight: 800; transition: translate 0.15s; }
+.tavatar-accion:hover:not(:disabled) { translate: 0 -2px; }
+.tavatar-accion:disabled { opacity: 0.4; }
+.sin-adorno { width: 25px; height: 25px; border-radius: 50%; border: 2px solid currentColor; background: linear-gradient(135deg,transparent 47%,currentColor 48% 52%,transparent 53%); }
+
+/* Lo que se mueve en cada decoración. Sin fin, así que va a pasos (steps): gasta poco. */
+.adorno-avatar :is(.gira, .contra) { transform-origin: 50px 50px; animation: adorno-gira 9s steps(108) infinite; }
+.adorno-avatar .contra { animation-duration: 14s; animation-direction: reverse; }
+.adorno-avatar .late { animation: adorno-late 2.4s steps(14) infinite; animation-delay: calc(var(--n, 0) * -0.3s); }
+.adorno-avatar .flota { animation: adorno-flota 3s steps(18) infinite; animation-delay: calc(var(--n, 0) * -0.4s); }
+@keyframes adorno-gira { to { rotate: 360deg; } }
+@keyframes adorno-late { 50% { opacity: 0.3; } }
+@keyframes adorno-flota { 50% { translate: 0 -2.5px; } }
+
+@media (max-width: 900px) {
+  .tavatar-contenido { grid-template-columns: minmax(0, 1fr); }
+  .tavatar-probador { order: -1; position: static; }
+  .tavatar-escena { height: 200px; }
+}
+@media (prefers-reduced-motion: reduce) {
+}
+
+.adorno-avatar[data-arte='mariposas'] { --luz: var(--acento-captions); --sombra: var(--acento-sync); }
+.adorno-avatar[data-arte='angel'] { --luz: var(--gris-50); --sombra: var(--acento-instagram-final); }
+.adorno-avatar[data-arte='sakura'] { --luz: var(--acento-fal); --sombra: var(--acento-minimax); }
+.adorno-avatar[data-arte='conejo'] { --luz: var(--acento-fal); --sombra: var(--acento-gemini); }
+.adorno-avatar[data-arte='corazones'] { --luz: var(--acento-segmind); --sombra: var(--acento-minimax); }
+.adorno-avatar[data-arte='luna'] { --luz: var(--acento-youtube); --sombra: var(--acento-segmind); }
+.adorno-avatar .aleteo { transform-box: fill-box; transform-origin: center; animation: adorno-aleteo 1.4s steps(10) infinite; animation-delay: calc(var(--n, 0) * -0.23s); }
+@keyframes adorno-aleteo { 50% { scale: 0.7 1; } }
+
+/* El banner: la foto del servidor, un velo para que se lea y encima el lema y los artículos. */
+.tavatar-portada { position: relative; isolation: isolate; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; flex: none; overflow: hidden; min-height: clamp(360px, 52vh, 480px); padding: 36px; border-radius: 24px; border: 1px solid color-mix(in srgb, var(--gris-50) 18%, transparent); box-shadow: 0 24px 60px color-mix(in srgb, var(--negro) 65%, transparent); }
+.tavatar-fondo { position: absolute; inset: -26px; z-index: -3; }
+.tavatar-foto { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 70% 50%; }
+.tavatar-velo { position: absolute; inset: 0; z-index: -2; background: linear-gradient(90deg, color-mix(in srgb, var(--negro) 88%, transparent), color-mix(in srgb, var(--negro) 45%, transparent) 50%, transparent 80%), linear-gradient(0deg, color-mix(in srgb, var(--negro) 70%, transparent), transparent 60%); }
+.tavatar-lema { position: relative; max-width: 430px; color: var(--gris-50); }
+.tavatar-lema small { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 12px; background: color-mix(in srgb, var(--gris-50) 10%, color-mix(in srgb, var(--negro) 55%, transparent)); border: 1px solid color-mix(in srgb, var(--gris-50) 18%, transparent); color: var(--gris-100); font-size: 10.5px; font-weight: 750; letter-spacing: 0.14em; text-transform: uppercase; }
+.tavatar-lema small::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--acento-codex); box-shadow: 0 0 8px var(--acento-codex); }
+.tavatar-lema h2 { display: flex; flex-wrap: wrap; column-gap: 0.26em; margin: 12px 0 8px; font-size: clamp(34px, 5vw, 54px); line-height: 1.04; font-weight: 900; letter-spacing: -0.035em; }
+.tavatar-hueco { display: inline-block; overflow: hidden; padding: 0 0.04em 0.1em; }
+.tavatar-palabra { display: inline-block; }
+/* La última palabra, en plata: del blanco a un gris azulado, sin arcoíris. */
+.tavatar-hueco:last-child .tavatar-palabra { background: linear-gradient(180deg, var(--gris-100) 25%, color-mix(in srgb, var(--acento-codex) 45%, var(--gris-400))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tavatar-lema p { margin: 0 0 20px; color: var(--gris-200); font-size: 15px; line-height: 1.5; text-shadow: 0 1px 8px var(--negro); }
+.tavatar-lema button { display: inline-flex; align-items: center; gap: 10px; padding: 11px 14px 11px 22px; border-radius: 99px; background: var(--gris-50); color: var(--gris-950); font-size: 14.5px; font-weight: 800; box-shadow: 0 8px 24px color-mix(in srgb, var(--negro) 45%, transparent); transition: scale 0.18s, box-shadow 0.18s; }
+.tavatar-lema button .ico { box-sizing: content-box; width: 14px; height: 14px; padding: 5px; border-radius: 50%; background: var(--gris-950); color: var(--gris-50); transition: translate 0.22s cubic-bezier(.3,1.8,.5,1); }
+.tavatar-lema button:hover { scale: 1.04; box-shadow: 0 12px 30px color-mix(in srgb, var(--negro) 55%, transparent), 0 0 0 4px color-mix(in srgb, var(--gris-50) 22%, transparent); }
+.tavatar-lema button:hover .ico { translate: 3px 0; }
+.tavatar-lema button:active { scale: 0.97; }
+.tavatar-destacadas { position: relative; display: flex; gap: 20px; margin-left: auto; padding: 12px 8px 20px; }
+.tavatar-salta { display: block; }
+.tavatar-salta:nth-child(2) { margin-top: -64px; }
+.tavatar-destacadas button { display: block; padding: 10px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--negro) 70%, transparent) 55%, transparent 72%); transition: scale 0.25s cubic-bezier(.3,1.8,.5,1); }
+.tavatar-destacadas button:hover { scale: 1.2; }
+.tavatar-destacadas .avatar-probador { width: 112px; font-size: 17px; }
+@media (max-width: 720px) { .tavatar-portada { padding: 22px; } .tavatar-destacadas { gap: 4px; margin-right: auto; } .tavatar-destacadas .avatar-probador { width: 76px; font-size: 12px; } }
+
+
+/* Las fichas, de cristal negro: se ve el fondo y cada una se enciende con el color de su decoración. */
+.tavatar-cuadricula .tavatar-muestra { transition: scale 0.25s cubic-bezier(.3,1.8,.5,1); }
+.tavatar-tarjeta { animation: tavatar-entra 0.35s cubic-bezier(.3,1.6,.5,1) backwards; }
+.tavatar-tarjeta .perfil-tarjeta { width: 100%; }
+.tavatar-miniaturas { border: 1px solid color-mix(in srgb, var(--gris-50) 12%, transparent); background: color-mix(in srgb, var(--negro) 50%, transparent); }
+@media (prefers-reduced-motion: reduce) { .tavatar-tarjeta { animation: none; } }
+
+/* Las fichas: al pasar el cursor salen el corazón y los botones de comprar y vista previa. */
+.tavatar-cuadricula { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.tavatar-ficha { position: relative; isolation: isolate; overflow: hidden; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--gris-50) 12%, transparent); background: color-mix(in srgb, var(--negro) 55%, transparent); transition: border-color 0.15s, box-shadow 0.2s; }
+/* Un foco de color que va bajo el cursor. */
+.tavatar-ficha::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle 170px at var(--x, 50%) var(--y, 30%), color-mix(in srgb, var(--acento-gemini) 40%, transparent), transparent 100%); opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+.tavatar-ficha:is(:hover, :focus-within)::before { opacity: 1; }
+.tavatar-ficha:is(:hover, :focus-within) { border-color: color-mix(in srgb, var(--acento-gemini) 70%, transparent); background: color-mix(in srgb, var(--negro) 78%, transparent); box-shadow: 0 18px 40px color-mix(in srgb, var(--negro) 70%, transparent), 0 0 24px color-mix(in srgb, var(--acento-gemini) 25%, transparent); }
+.tavatar-ficha[data-puesta] { border-color: var(--acento-imagen); }
+.tavatar-abrir { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 14px 14px 16px; text-align: left; }
+.tavatar-abrir small { color: var(--muted); font-weight: 700; }
+.tavatar-abrir .tavatar-muestra { height: 150px; transition: scale 0.25s cubic-bezier(.3,1.8,.5,1), translate 0.25s; }
+.tavatar-ficha:hover .tavatar-muestra { scale: 1.14; translate: 0 -4px; }
+.tavatar-muestra .avatar-probador { width: 92px; }
+.tavatar-ficha > .tavatar-corazon { position: absolute; top: 9px; right: 9px; opacity: 0; translate: 0 -6px; }
+.tavatar-corazon, .tavatar-detalle-botones button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--gris-50) 14%, transparent); background: color-mix(in srgb, var(--negro) 70%, transparent); color: var(--gris-50); transition: opacity 0.15s, translate 0.2s, scale 0.15s; }
+.tavatar-corazon:hover, .tavatar-detalle-botones button:hover { scale: 1.1; }
+.tavatar-corazon[aria-pressed='true'] { color: var(--acento-segmind); }
+.tavatar-corazon[aria-pressed='true'] .ico { fill: currentColor; }
+.tavatar-ficha:is(:hover, :focus-within) > .tavatar-corazon, .tavatar-ficha > .tavatar-corazon[aria-pressed='true'] { opacity: 1; translate: none; }
+.tavatar-encima { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; gap: 7px; opacity: 0; translate: 0 12px; pointer-events: none; transition: opacity 0.18s, translate 0.22s cubic-bezier(.3,1.6,.5,1); }
+.tavatar-ficha:is(:hover, :focus-within) .tavatar-encima { opacity: 1; translate: none; pointer-events: auto; }
+.tavatar-ficha:is(:hover, :focus-within) .tavatar-abrir small { visibility: hidden; }
+/* Los botones salen sin cambiar el alto de la ficha (empujaría toda la cuadrícula): el nombre les hace sitio. */
+.tavatar-abrir strong { transition: translate 0.18s ease-out; }
+.tavatar-ficha:is(:hover, :focus-within) .tavatar-abrir strong { translate: 0 -20px; }
+.tavatar-comprar { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 9px; background: var(--acento-sync); color: var(--gris-50); font-size: 13px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: filter 0.15s; }
+.tavatar-comprar:hover:not(:disabled) { filter: brightness(1.15); }
+.tavatar-comprar:disabled { opacity: 0.5; }
+.tavatar-ver { flex: none; display: grid; place-items: center; width: 40px; border-radius: 9px; background: var(--acento-sync); color: var(--gris-50); }
+
+/* El detalle: a la izquierda, la decoración y su compra; a la derecha, cómo te ven. */
+.tavatar-detalle { width: min(920px, 94vw); max-height: 92vh; padding: 0; overflow: auto; border: 1px solid color-mix(in srgb, var(--gris-50) 14%, transparent); border-radius: 18px; background: var(--negro); color: var(--text); }
+.tavatar-detalle::backdrop { background: color-mix(in srgb, var(--negro) 72%, transparent); backdrop-filter: blur(5px); }
+.tavatar-detalle-caja { display: grid; grid-template-columns: 330px minmax(0, 1fr); min-height: 560px; animation: tavatar-crece 0.3s cubic-bezier(.3,1.5,.5,1) backwards; }
+@keyframes tavatar-crece { from { opacity: 0; scale: 0.95; } }
+.tavatar-detalle-lado { display: flex; flex-direction: column; gap: 12px; padding: 24px; background: color-mix(in srgb, var(--gris-950) 90%, transparent); }
+.tavatar-detalle-lado .avatar-probador.grande { align-self: center; width: 160px; margin: auto 0; font-size: 26px; }
+.tavatar-detalle-texto h2 { margin: 0; font-size: 22px; }
+.tavatar-detalle-texto p { margin: 6px 0 14px; color: var(--suave); font-size: 13.5px; }
+.tavatar-detalle-lado > .tavatar-comprar { flex: none; padding: 12px; }
+.tavatar-detalle-error { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.tavatar-detalle-escena { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 64px 28px 28px; background: radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--acento-gemini) 45%, transparent), transparent 70%), var(--gris-950); }
+.tavatar-detalle-botones { position: absolute; top: 14px; right: 14px; display: flex; gap: 7px; }
+.tavatar-detalle-tarjeta { width: min(300px, 100%); }
+.tavatar-detalle-tarjeta .perfil-tarjeta { width: 100%; }
+/* La tarjeta y el mensaje quedan ladeados en 3D; al pasar el cursor se enderezan un poco. La inclinación va en un
+   `transform` propio porque GSAP mueve la caja de fuera. */
+.tavatar-detalle-tarjeta > .perfil-tarjeta, .tavatar-chat { transform: perspective(900px) rotateY(-20deg) rotateX(6deg); transition: transform 0.35s ease-out, box-shadow 0.35s ease-out; }
+.tavatar-detalle-tarjeta > .perfil-tarjeta { box-shadow: -20px 26px 44px color-mix(in srgb, var(--negro) 70%, transparent); }
+.tavatar-detalle-tarjeta > .perfil-tarjeta:hover, .tavatar-chat:hover { transform: perspective(900px) rotateY(-8deg) rotateX(2deg); }
+.tavatar-chat { position: relative; width: min(320px, 100%); margin: 14px 0 0 70px; padding: 14px; border-radius: 12px; background: var(--negro); box-shadow: -18px 22px 40px color-mix(in srgb, var(--negro) 70%, transparent); animation: tavatar-entra 0.45s 0.15s cubic-bezier(.3,1.5,.5,1) backwards; }
+.tavatar-chat > div:first-child { display: flex; gap: 14px; align-items: flex-start; }
+.tavatar-chat .avatar-probador.mini { width: 38px; margin: 3px; }
+.tavatar-chat p { margin: 0; font-size: 13.5px; }
+.tavatar-chat p small { color: var(--muted); font-size: 11px; }
+.tavatar-chat p span { display: block; margin-top: 3px; }
+.tavatar-chat-caja { margin-top: 12px; padding: 9px 11px; border-radius: 10px; background: var(--panel-2); }
+.tavatar-chat-caja i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--muted); color: var(--negro); }
+.tavatar-chat-caja .ico { width: 14px; height: 14px; }
+@media (max-width: 720px) { .tavatar-detalle-caja { grid-template-columns: minmax(0, 1fr); } .tavatar-chat { margin-left: 0; } }
+@media (hover: none) { .tavatar-ficha > .tavatar-corazon { opacity: 1; translate: none; } }
+@media (prefers-reduced-motion: reduce) { .tavatar-detalle-caja, .tavatar-chat { animation: none; } }
+.tavatar :is(.tavatar-corazon, .tavatar-ver, .tavatar-detalle-botones button) .ico { width: 17px; height: 17px; }
+.tavatar-encima .tavatar-comprar { padding-inline: 8px; font-size: 12.5px; }
+
+/* En reposo, el logo de Sloth y la decoración quieta: así no se satura. Al pasar el cursor, tu foto y su movimiento. */
+.tavatar-doble .tavatar-logo { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; padding: 15%; border-radius: 50%; background: var(--panel-2); filter: grayscale(1); opacity: 0.55; transition: opacity 0.2s; }
+.tavatar-doble .com-cara { opacity: 0; transition: opacity 0.2s; }
+.tavatar-doble .adorno-avatar { z-index: 1; }
+:is(.tavatar-ficha:hover, .tavatar-ficha:focus-within, .tavatar-destacadas button:hover, .tavatar-destacadas button:focus-visible) .tavatar-doble .com-cara { opacity: 1; }
+:is(.tavatar-ficha:hover, .tavatar-ficha:focus-within, .tavatar-destacadas button:hover, .tavatar-destacadas button:focus-visible) .tavatar-doble .tavatar-logo { opacity: 0; }
+.tavatar-doble .adorno-avatar * { animation-play-state: paused; }
+:is(.tavatar-ficha:hover, .tavatar-ficha:focus-within, .tavatar-destacadas button:hover, .tavatar-destacadas button:focus-visible) .tavatar-doble .adorno-avatar * { animation-play-state: running; }
+
+/* Los efectos de perfil: cada ficha es una tarjeta en pequeño, con su efecto encima. */
+.tavatar-efecto { aspect-ratio: 4 / 5; }
+.tavatar-efecto > button { position: absolute; inset: 0; width: 100%; text-align: left; border-radius: inherit; }
+.tefecto-maqueta { position: absolute; inset: 0; background: var(--gris-950); }
+.tefecto-banner { position: absolute; left: 0; right: 0; top: 0; height: 36%; background: var(--panel-2); }
+.tefecto-cara { position: absolute; left: 7%; top: 22%; width: 29%; aspect-ratio: 1; border-radius: 50%; border: 4px solid var(--gris-950); background: var(--gris-950); font-size: 15px; }
+.tefecto-cara .com-cara { width: 100%; height: 100%; font-size: 1.4em; }
+.tefecto-linea { position: absolute; left: 7%; top: 61%; width: 42%; height: 4.5%; border-radius: 99px; background: var(--panel-2); }
+.tefecto-linea.corta { top: 69%; width: 64%; }
+.tefecto-pie { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; gap: 3px; padding: 36px 13px 13px; background: linear-gradient(transparent, color-mix(in srgb, var(--negro) 92%, transparent) 65%); color: var(--gris-50); }
+.tefecto-pie strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tefecto-pie small { color: var(--gris-200); font-weight: 750; }
+.tefecto-texto { margin-top: auto; }
+/* En reposo quieto y con el logo; al pasar el cursor, tu foto y el movimiento. */
+.tavatar-efecto .efecto-perfil [class^='efe-'] { animation-play-state: paused; }
+.tavatar-efecto:is(:hover, :focus-within) .tavatar-doble .com-cara { opacity: 1; }
+.tavatar-efecto:is(:hover, :focus-within) .tavatar-doble .tavatar-logo { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .tavatar-efecto:is(:hover, :focus-within) .efecto-perfil [class^='efe-'] { animation-play-state: running; } }
+
+/* El detalle de un efecto: a la izquierda, solo sobre un esqueleto; a la derecha, puesto en tu tarjeta. */
+.tefecto-detalle .tefecto-texto { margin-top: 0; }
+.tefecto-detalle .tavatar-detalle-escena { overflow: hidden; isolation: isolate; }
+.tefecto-ambiente { position: absolute; inset: 0; z-index: -1; opacity: 0.3; filter: blur(4px); }
+.tefecto-sello { position: absolute; top: 16px; left: 16px; display: flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--gris-50) 14%, transparent); background: color-mix(in srgb, var(--negro) 70%, transparent); color: var(--gris-50); font-size: 12.5px; font-weight: 750; }
+.tefecto-sello .ico { width: 14px; height: 14px; }
+.tefecto-detalle .perfil-tarjeta .perfil-banner { height: 106px; }
+.tefecto-mensaje { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: color-mix(in srgb, var(--negro) 38%, transparent); color: color-mix(in srgb, var(--text) 62%, transparent); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Al cruzar rápido no se enciende nada: hace falta que el cursor se quede un instante. Al salir, se apaga ya. */
+.tavatar-ficha:hover :is(.tavatar-doble .com-cara, .tavatar-doble .tavatar-logo, .tavatar-encima, .tavatar-muestra, .tavatar-corazon, .tavatar-abrir strong) { transition-delay: 0.11s; }
+.tavatar-ficha:hover .tavatar-doble .adorno-avatar * { transition: animation-play-state 0s 0.11s; }
+/* Lo que salió de la vista (`fichasVivas.ts`) no se anima: ahorra CPU. */
+.tavatar-ficha[data-fuera] * { animation-play-state: paused !important; }
+
+/* En el banner de efectos flotan tres tarjetas pequeñas con su efecto. */
+.tavatar-destacadas button.portada-efecto { padding: 0; border-radius: 16px; background: none; }
+.portada-mini { position: relative; display: block; width: 118px; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--gris-50) 25%, transparent); background: var(--gris-950); box-shadow: 0 16px 34px color-mix(in srgb, var(--negro) 70%, transparent); }
+.portada-mini img { position: absolute; left: 10%; top: 12%; width: 36%; aspect-ratio: 1; padding: 6px; box-sizing: border-box; border-radius: 50%; background: var(--panel-2); filter: grayscale(1); opacity: 0.7; }
+@media (max-width: 720px) { .portada-mini { width: 82px; } }
+/* En tu colección, la ficha para quitarte el efecto. */
+.tefecto-ninguno > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+.tefecto-ninguno small { color: var(--muted); font-weight: 700; }

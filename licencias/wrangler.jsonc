@@ -15,7 +15,8 @@
 // FIRMA (la llave privada Ed25519 en PKCS8 y base64; la pública va en server/licencia.ts), PUBLICAR (la llave de
 // `npm run publicar`, solo en los secretos de GitHub: sube versiones) y ADMIN (la del creador, en
 // %APPDATA%\sloth\licencias\admin.txt: administra la comunidad, las voces y los apoyos a mano, no publica). La base de datos se crea con
-// `npm run licencias -- d1 migrations apply sloth-licencias --remote`. El instalador vive en el bucket DESCARGAS.
+// `npm run licencias -- d1 migrations apply sloth-licencias --remote`. El instalador vive en el bucket DESCARGAS. Lo de
+// `privado/` (src/extras.ts) trae sus secretos y su migración: se despliega desde una copia que tenga esa carpeta.
 {
   "name": "sloth-licencias",
   "main": "src/index.ts",

@@ -1,6 +1,13 @@
-"""Contrato público: modelos sin iconos no requieren Phosphor; pedir un icono sí. Los de la comunidad llegan de Sloth."""
+"""
+Contrato público: modelos sin iconos no requieren Phosphor; pedir un icono sí. Los de la comunidad llegan de Sloth. Y lo
+que viaja con los modelos (comun.tsx y formas.ts) llega al proyecto con `usar` y `nuevo`, y `guardar` lo deja importar si
+es el de la biblioteca. `plan` valida el plan de un modelo desde imagen, y `revisar` avisa de las piezas y lleva la cuenta
+de las rondas contra la foto: solo las que se comparan desde la cámara de la foto, hasta el tope, y de nuevo desde cero
+cuando se rehace el plan.
+"""
 import base64
 import http.server
+import importlib.util
 import json
 import os
 import subprocess
@@ -24,8 +31,10 @@ class ModelosCLI(unittest.TestCase):
         scripts.mkdir(parents=True)
         self.script = scripts / "modelos.py"
         self.script.write_bytes(SCRIPT.read_bytes())
+        (scripts / "comparar.py").write_bytes(SCRIPT.with_name("comparar.py").read_bytes())
         (self.biblioteca / "categorias.json").write_text('[{"nombre":"Objetos"}]', encoding="utf-8")
         (self.biblioteca / "comun.tsx").write_text("// común de prueba\n", encoding="utf-8")
+        (self.biblioteca / "formas.ts").write_text("// formas de prueba\n", encoding="utf-8")
         self.modelo = self.biblioteca / "modelos" / "pieza"
         self.modelo.mkdir(parents=True)
         self.ficha([])
@@ -119,7 +128,7 @@ class ModelosCLI(unittest.TestCase):
         (archivos / "geometria.bin").write_bytes(b"geometria de prueba")
         r = self.ejecutar("usar", "pieza")
         self.assertEqual((r.returncode, r.stdout, r.stderr), (0, SALIDA, ""))
-        for nombre in ("pieza.tsx", "comun.tsx"):
+        for nombre in ("pieza.tsx", "comun.tsx", "formas.ts"):
             origen = self.modelo if nombre == "pieza.tsx" else self.biblioteca
             self.assertEqual((self.proyecto / "src/modelos" / nombre).read_bytes(), (origen / nombre).read_bytes())
         self.assertEqual((self.proyecto / "public/modelos/pieza/geometria.bin").read_bytes(), (archivos / "geometria.bin").read_bytes())
@@ -140,6 +149,321 @@ class ModelosCLI(unittest.TestCase):
         r = self.ejecutar("usar", "pieza")
         self.assertEqual((r.returncode, r.stdout, r.stderr), (0, SALIDA, ""))
         self.assertEqual((self.proyecto / "public/iconos/heart.svg").read_text(encoding="utf-8"), '<svg><path/></svg>')
+
+    def guardar(self, importa, id_="bicho"):
+        """Escribe un modelo con esa línea de import y lo guarda sin sacar su vista."""
+        src = self.proyecto / "src/modelos"
+        src.mkdir(parents=True, exist_ok=True)
+        (src / f"{id_}.tsx").write_text(f"{importa}\nexport const Bicho = () => null;\nexport const Muestra = () => null;\n", encoding="utf-8")
+        return self.ejecutar("guardar", id_, "--nombre", "Bicho", "--resumen", "Un bicho", "--categoria", "Objetos",
+                             "--descripcion", "Un bicho de prueba.", "--hace", "está", "--etiquetas", "bicho", "--sin-vista")
+
+    def test_usar_y_revisar_ponen_al_dia_comun_y_formas_y_guardan_lo_que_habia(self):
+        # Un video de antes: su formas.ts no conoce lo nuevo y un modelo de ahora no se dibujaría con él. El modelo que el
+        # video retocó, en cambio, no se pisa sin --pisa.
+        src = self.proyecto / "src/modelos"
+        src.mkdir(parents=True)
+        (src / "formas.ts").write_text("// las de un video viejo\n", encoding="utf-8")
+        (src / "pieza.tsx").write_text("// retocada en este video\n", encoding="utf-8")
+        r = self.ejecutar("usar", "pieza")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("aviso: src/modelos/formas.ts no era el de la biblioteca; lo puse al día y el que había queda en formas.ts.anterior.", r.stdout)
+        self.assertIn("pieza.tsx ya existe y es distinto", r.stdout)
+        self.assertEqual((src / "formas.ts").read_bytes(), (self.biblioteca / "formas.ts").read_bytes())
+        self.assertEqual((src / "formas.ts.anterior").read_text(encoding="utf-8"), "// las de un video viejo\n")
+        self.assertEqual((src / "pieza.tsx").read_text(encoding="utf-8"), "// retocada en este video\n")
+        self.assertFalse((src / "comun.tsx.anterior").exists())
+        # Al día, no avisa ni deja otra copia.
+        (src / "formas.ts.anterior").unlink()
+        r = self.ejecutar("usar", "pieza", "--pisa")
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, SALIDA, ""))
+        self.assertFalse((src / "formas.ts.anterior").exists())
+        # `revisar` hace lo mismo antes de sacar las tomas (que aquí no salen: no hay node_modules).
+        (src / "comun.tsx").write_text("// con una línea de más\n", encoding="utf-8")
+        r = self.ejecutar("revisar", "pieza")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("le falta node_modules", r.stderr)
+        self.assertIn("src/modelos/comun.tsx no era el de la biblioteca", r.stdout)
+        self.assertEqual((src / "comun.tsx").read_bytes(), (self.biblioteca / "comun.tsx").read_bytes())
+        self.assertEqual((src / "comun.tsx.anterior").read_text(encoding="utf-8"), "// con una línea de más\n")
+
+    def test_guardar_acepta_formas_con_cualquier_comilla(self):
+        for comilla in ('"', "'"):
+            self.ejecutar("usar", "pieza")
+            r = self.guardar(f"import {{ piel }} from {comilla}./formas{comilla};\nimport {{ v3 }} from {comilla}./comun{comilla};\nimport {{ Pieza }} from {comilla}./pieza{comilla};")
+            self.assertEqual((r.returncode, r.stderr), (0, ""))
+            ficha = json.loads((self.biblioteca / "modelos/bicho/modelo.json").read_text(encoding="utf-8"))
+            # Ni comun ni formas son modelos: no entran en lo que usa.
+            self.assertEqual(ficha["usa"], ["pieza"])
+
+    def test_guardar_rechaza_unas_formas_que_no_son_las_de_la_biblioteca(self):
+        self.ejecutar("usar", "pieza")
+        (self.proyecto / "src/modelos/formas.ts").write_text("// cambiadas en el proyecto\n", encoding="utf-8")
+        r = self.guardar('import { piel } from "./formas";')
+        self.assertEqual((r.returncode, r.stdout), (1, ""))
+        self.assertIn("src/modelos/formas.ts no es el de la biblioteca", r.stderr)
+        self.assertFalse((self.biblioteca / "modelos/bicho").exists())
+
+    def test_guardar_rechaza_un_import_no_permitido_con_comillas_simples(self):
+        for comilla in ('"', "'"):
+            r = self.guardar(f"import _ from {comilla}lodash{comilla};")
+            self.assertEqual((r.returncode, r.stdout), (1, ""))
+            self.assertIn("Importa «lodash»", r.stderr)
+        self.assertFalse((self.biblioteca / "modelos/bicho").exists())
+
+    def test_nuevo_trae_comun_y_formas(self):
+        # El proyecto de prueba ya tiene package.json: `nuevo` no copia la plantilla, pero sí lo común y el andamio.
+        base = self.biblioteca.parent / "video-base" / "scripts"
+        base.mkdir(parents=True)
+        (base / "espacio.py").write_text("def enlazar_modulos(*_):\n    pass\n", encoding="utf-8")
+        r = self.ejecutar("nuevo", "bicho")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for nombre in ("comun.tsx", "formas.ts"):
+            self.assertEqual((self.proyecto / "src/modelos" / nombre).read_bytes(), (self.biblioteca / nombre).read_bytes())
+        self.assertIn("RoundedBoxGeometry", (self.proyecto / "src/modelos/bicho.tsx").read_text(encoding="utf-8"))
+        # Antes mandaba a `vista`, que falla con un modelo sin guardar.
+        self.assertIn("`revisar bicho`", r.stdout)
+        self.assertNotIn("`vista bicho`", r.stdout)
+        r = self.ejecutar("nuevo", "lagarto-verde", "--organico")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        andamio = (self.proyecto / "src/modelos/lagarto-verde.tsx").read_text(encoding="utf-8")
+        self.assertIn('from "./formas"', andamio)
+        self.assertIn("export const LagartoVerde", andamio)
+        self.assertIn('<mesh name="cuerpo"', andamio)
+        self.assertNotIn("{{", andamio)
+        # Quien ya dejó el cubo (SKILL.md, 6) y luego lee IMAGEN.md: --organico lo cambia si nadie lo tocó, con su cabecera.
+        self.assertEqual(self.ejecutar("nuevo", "tortuga", "--nombre", "Tortuga", "--descripcion", "de tierra").returncode, 0)
+        r = self.ejecutar("nuevo", "tortuga", "--organico")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        andamio = (self.proyecto / "src/modelos/tortuga.tsx").read_text(encoding="utf-8")
+        self.assertTrue(andamio.startswith("// Tortuga: de tierra\n"), andamio[:60])
+        self.assertIn('from "./formas"', andamio)
+        # Con el cubo ya cambiado por algo, o sin --organico, no se pisa.
+        for args in (["nuevo", "tortuga", "--organico"], ["nuevo", "bicho"]):
+            r = self.ejecutar(*args)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("ya existe: sigue con él", r.stderr)
+        (self.proyecto / "src/modelos/bicho.tsx").write_text("// ya es otra cosa\n", encoding="utf-8")
+        self.assertEqual(self.ejecutar("nuevo", "bicho", "--organico").returncode, 1)
+        self.assertEqual((self.proyecto / "src/modelos/bicho.tsx").read_text(encoding="utf-8"), "// ya es otra cosa\n")
+
+    def plan(self, **cambios):
+        datos = {
+            "sujeto": "Saurópodo adulto de cuello alzado, de perfil",
+            "organico": True,
+            "camara": {"azimut": 90, "elevacion": 5},
+            "piezas": [
+                {"nombre": "cuerpo", "forma": "piel", "padre": None},
+                {"nombre": "cuello", "forma": "piel", "padre": "cuerpo", "solape": 0.04},
+                {"nombre": "cola", "forma": "tubo", "padre": "cuerpo", "solape": 0.03},
+            ],
+            "rasgos": ["cuello más largo que el torso", "cola en punta", "patas como columnas con codo"],
+            "inventado": ["el lado que no se ve"],
+            **cambios,
+        }
+        (self.proyecto / "plan-bicho.json").write_text(json.dumps(datos), encoding="utf-8")
+        return self.ejecutar("plan", "bicho")
+
+    def test_plan_valido(self):
+        r = self.plan()
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        self.assertIn("3 piezas, 3 rasgos, cámara de la foto a 90°", r.stdout)
+        # Una piel nace de la de su padre (`sobre`) y va sin solape; un ojo es una esfera.
+        r = self.plan(piezas=[{"nombre": "cuerpo", "forma": "piel", "padre": None}, {"nombre": "cuello", "forma": "piel", "padre": "cuerpo"},
+                              {"nombre": "ojo", "forma": "esfera", "padre": "cuello", "solape": 0.01}])
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_plan_rechaza_lo_que_no_es_un_plan(self):
+        r = self.ejecutar("plan", "bicho")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("No está plan-bicho.json", r.stderr)
+        casos = {
+            "una sola pieza no es un plan": {"piezas": [{"nombre": "cuerpo", "forma": "piel", "padre": None}]},
+            "una sola pieza va sin padre": {"piezas": [{"nombre": "cuerpo", "forma": "piel"}, {"nombre": "cola", "forma": "tubo"}]},
+            "su padre «torso» no es otra pieza": {"piezas": [{"nombre": "cuerpo", "forma": "piel"}, {"nombre": "cola", "forma": "tubo", "padre": "torso", "solape": 0.03}]},
+            "le falta `solape`": {"piezas": [{"nombre": "cuerpo", "forma": "piel"}, {"nombre": "cola", "forma": "tubo", "padre": "cuerpo"}]},
+            "no «cilindro»": {"piezas": [{"nombre": "cuerpo", "forma": "piel"}, {"nombre": "pata", "forma": "cilindro", "padre": "cuerpo", "solape": 0.03}]},
+            "no es una caja": {"piezas": [{"nombre": "cuerpo", "forma": "caja"}, {"nombre": "cola", "forma": "tubo", "padre": "cuerpo", "solape": 0.03}]},
+            "no es una caja ni una esfera": {"piezas": [{"nombre": "cuerpo", "forma": "esfera"}, {"nombre": "cola", "forma": "tubo", "padre": "cuerpo", "solape": 0.03}]},
+            "`rasgos`: de 3 a 5": {"rasgos": []},
+            "`inventado`": {"inventado": None},
+            "`camara`": {"camara": {"azimut": "de lado"}},
+            "`sujeto`": {"sujeto": ""},
+        }
+        for mensaje, cambios in casos.items():
+            r = self.plan(**cambios)
+            self.assertEqual((r.returncode, r.stdout), (1, ""), mensaje)
+            self.assertIn(mensaje, r.stderr)
+        # Un objeto duro sí puede ser una caja, y «extrusión» vale con acento.
+        r = self.plan(organico=False, piezas=[{"nombre": "cuerpo", "forma": "caja"}, {"nombre": "asa", "forma": "extrusión", "padre": "cuerpo", "solape": 0.02}])
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def revision(self, piezas, caja):
+        carpeta = self.proyecto / "out/revision-3d/bicho"
+        carpeta.mkdir(parents=True, exist_ok=True)
+        (carpeta / "piezas.json").write_text(json.dumps({"caja": caja, "piezas": piezas}), encoding="utf-8")
+        return carpeta
+
+    def test_revisar_avisa_de_las_piezas_sin_mirar_imagenes(self):
+        r = self.ejecutar("revisar", "bicho", "--sin-tomas")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("No hay tomas", r.stderr)
+        # Como el dinosaurio que salió mal: a lo largo de x, grande, sin nombres, con una uña suelta y una cresta plana.
+        self.revision([
+            {"nombre": "", "ruta": "0/0", "triangulos": 1500, "caja": [-1.2, 0.1, -0.3, 1.2, 0.9, 0.3], "distintos": [65, 65, 65]},
+            {"nombre": "uña", "ruta": "0/1", "triangulos": 300, "caja": [1.5, 0.1, 0, 1.6, 0.2, 0.1], "distintos": [40, 40, 40]},
+            {"nombre": "cresta", "ruta": "0/2", "triangulos": 400, "caja": [-0.5, 0.8, -0.01, 0.5, 1.2, 0.01], "distintos": [65, 65, 2]},
+        ], [-1.2, 0.1, -0.3, 1.6, 1.2, 0.3])
+        r = self.ejecutar("revisar", "bicho", "--sin-tomas")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for aviso in ("1 de 3 mallas sin nombre (rutas 0/0)", "flotan, sin tocar ninguna otra pieza: «uña»", "planas como una losa: «cresta» en z",
+                      "lo más largo mide 2.80 m", "no apoya en el piso", "quizá está construido de lado"):
+            self.assertIn(aviso, r.stdout)
+        # Uno bien hecho no recibe avisos de geometría; una caja con pocos triángulos no es una losa.
+        self.revision([
+            {"nombre": "cuerpo", "ruta": "0/0", "triangulos": 8000, "caja": [-0.3, 0, -0.5, 0.3, 1, 0.8], "distintos": [65, 65, 65]},
+            {"nombre": "base", "ruta": "0/1", "triangulos": 12, "caja": [-0.3, 0, -0.5, 0.3, 0.05, 0.8], "distintos": [2, 2, 2]},
+        ], [-0.3, 0, -0.5, 0.3, 1, 0.8])
+        r = self.ejecutar("revisar", "bicho", "--sin-tomas")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("aviso:", r.stdout)
+        # Sin informe (no llegó de la vitrina) se dice y se sigue.
+        (self.proyecto / "out/revision-3d/bicho/piezas.json").unlink()
+        r = self.ejecutar("revisar", "bicho", "--sin-tomas")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("sin informe de piezas", r.stdout)
+        self.assertEqual(self.ejecutar("revisar", "bicho", "--sin-tomas", "--referencia", "no-esta.png").returncode, 1)
+
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "sin Pillow no se comparan imágenes")
+    def test_revisar_con_la_foto_elige_la_toma_y_cuenta_las_rondas(self):
+        from PIL import Image, ImageDraw
+
+        cuna = [(20, 180), (180, 180), (180, 40)]  # una cuña que sube hacia la derecha
+        caja = [(60, 20), (140, 20), (140, 180), (60, 180)]
+
+        def figura(ruta, puntos, lado=200, hueco=0):
+            """La figura y, con `hueco`, un cuadrado de ese lado que le falta por dentro: resta parecido sin mover su caja."""
+            im = Image.new("RGBA", (lado, lado), (0, 0, 0, 0))
+            lapiz = ImageDraw.Draw(im)
+            lapiz.polygon(puntos, fill=(120, 140, 90, 255))
+            if hueco:
+                lapiz.rectangle((120, 140, 120 + hueco, 140 + hueco), fill=(0, 0, 0, 0))
+            im.save(ruta)
+
+        carpeta = self.revision([{"nombre": "cuerpo", "ruta": "0/0", "triangulos": 8000, "caja": [-0.3, 0, -0.5, 0.3, 1, 0.8], "distintos": [65, 65, 65]}],
+                                [-0.3, 0, -0.5, 0.3, 1, 0.8])
+        registro = carpeta / "rondas.json"
+        rondas = lambda: json.loads(registro.read_text(encoding="utf-8"))  # noqa: E731
+        foto = self.raiz / "foto.png"
+        figura(foto, cuna, 300)
+        figura(carpeta / "frente.png", caja)
+        figura(carpeta / "perfil.png", [(200 - x, y) for x, y in cuna])  # la cuña, mirando al otro lado
+
+        def revisar(*mas):
+            r = self.ejecutar("revisar", "bicho", "--sin-tomas", "--referencia", str(foto), *mas)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout
+
+        # Sin la cámara de la foto no hay toma desde-referencia: dice cuál se parece más, pero no gasta una ronda.
+        salida = revisar()
+        self.assertIn("es «perfil» en espejo", salida)
+        self.assertIn("Falta la cámara de la foto", salida)
+        self.assertIn("no cuenta como ronda", salida)
+        self.assertNotIn("ronda 1 de 6", salida)
+        self.assertFalse(registro.exists())
+        for nombre in ("hoja.png", "hoja-referencia.png", "calco.png"):
+            self.assertTrue((carpeta / nombre).exists(), nombre)
+        self.assertEqual((self.proyecto / "referencias/foto.png").read_bytes(), foto.read_bytes())
+        # --sin-tomas no renderiza: con un ángulo nuevo daría el número de la toma vieja.
+        r = self.ejecutar("revisar", "bicho", "--sin-tomas", "--referencia", str(foto), "--azimut", "200", "--tanteo")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("--sin-tomas no vuelve a renderizar", r.stderr)
+
+        # Con ella, cada comparación es una ronda, y la mejora se mide contra la anterior de la misma toma.
+        (carpeta / "perfil.png").unlink()
+        figura(carpeta / "desde-referencia.png", cuna)
+        for ronda in (1, 2, 3):
+            salida = revisar()
+            self.assertIn("Desde el ángulo de la foto («desde-referencia»)", salida)
+            self.assertIn(f"ronda {ronda} de 6: parecido ", salida)
+            self.assertEqual("desde la anterior" in salida, ronda > 1)
+            self.assertIn("Criterio de 0.85 en desde-referencia: cumplido en el contorno (", salida)
+            self.assertEqual("Dos rondas seguidas sin mejorar" in salida, ronda == 3)
+        figura(carpeta / "desde-referencia.png", cuna, hueco=30)
+        salida = revisar()
+        self.assertIn("ronda 4 de 6: parecido 0.9", salida)
+        self.assertIn("(-0.0", salida)
+        self.assertIn("Esta ronda empeoró", salida)
+        # Otra toma que se parece un poco más (menos de 0,05) no le quita el sitio a la de la cámara declarada…
+        figura(carpeta / "perfil.png", [(200 - x, y) for x, y in cuna])
+        figura(carpeta / "desde-referencia.png", cuna, hueco=14)
+        salida = revisar()
+        self.assertIn("Desde el ángulo de la foto («desde-referencia»)", salida)
+        self.assertIn("ronda 5 de 6", salida)
+        self.assertIn("(+0.0", salida)
+        self.assertNotIn("empeoró", salida)
+        self.assertNotIn("Tope de 6 rondas", salida)
+        # … pero una que se parece mucho más, sí: el modelo está girado, y el criterio no se cumple aunque esa dé 1.
+        figura(carpeta / "desde-referencia.png", caja)
+        salida = revisar()
+        self.assertIn("es «perfil» en espejo", salida)
+        self.assertIn("ronda 6 de 6", salida)
+        self.assertIn("el modelo está girado respecto a la foto", salida)
+        self.assertIn("Criterio de 0.85 en desde-referencia: no cumplido (0.", salida)
+        # Es la primera ronda con esa toma: no se compara con las de otra.
+        self.assertNotIn("desde la anterior", salida)
+        self.assertNotIn("empeoró", salida)
+        self.assertIn("Tope de 6 rondas: no sigas retocando", salida)
+        self.assertEqual([(x["ronda"], x["toma"], x["espejo"], x["mascara"]) for x in rondas()],
+                         [*[(n, "desde-referencia", False, "alfa") for n in (1, 2, 3, 4, 5)], (6, "perfil", True, "alfa")])
+        self.assertGreater(rondas()[0]["iou"], 0.95)
+
+        # Rehacer el plan y validarlo empieza otra tanda: el tope no es de por vida. Y la cámara sale del plan.
+        r = self.plan()
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        self.assertIn("Rondas a cero", r.stdout)
+        self.assertEqual(len(json.loads((carpeta / "rondas-anteriores.json").read_text(encoding="utf-8"))), 6)
+        self.assertNotIn("Rondas a cero", self.plan().stdout)
+        # Un tanteo compara y no apunta la ronda.
+        salida = revisar("--tanteo")
+        self.assertIn("tanteo, no cuenta como ronda: con la cámara a 90° y elevación 5°", salida)
+        self.assertFalse(registro.exists())
+        salida = revisar()
+        self.assertIn("ronda 1 de 6", salida)
+        self.assertNotIn("Tope de", salida)
+        r = self.ejecutar("medir", str(foto))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("ancho/alto 1.14", r.stdout)
+        self.assertIn("#788c5a", r.stdout)
+
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "sin Pillow no se comparan imágenes")
+    def test_comparar_afina_el_encaje_y_recorta_un_fondo_gris_con_sombra(self):
+        from PIL import Image, ImageDraw
+
+        spec = importlib.util.spec_from_file_location("comparar", Path(__file__).with_name("comparar.py"))
+        comparar = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(comparar)
+        # La misma figura con una cola de más: caja contra caja se descoloca todo; afinada, casi coincide.
+        a = Image.new("L", (256, 256), 0)
+        ImageDraw.Draw(a).ellipse((60, 90, 200, 170), fill=255)
+        b = a.copy()
+        ImageDraw.Draw(b).rectangle((200, 126, 240, 132), fill=255)
+        # El parecido se corta, no se redondea: 0,849 no llega al criterio de 0,85 y no puede leerse «0.85».
+        self.assertEqual([comparar.corta(v) for v in (0.849, 0.85, 0.57, 0.999, 1.0)], ["0.84", "0.85", "0.57", "0.99", "1.00"])
+        encajadas = [comparar.encajada(m, 256) for m in (a, b)]
+        self.assertLess(comparar.iou(*encajadas), 0.8)
+        self.assertGreater(comparar.ajuste(*encajadas)[0], 0.93)
+        # Una ilustración de estudio: fondo gris con degradado, sombra gris en el piso y un sujeto pardo.
+        foto = Image.linear_gradient("L").resize((400, 300)).point(lambda v: 200 + v // 6).convert("RGB")
+        lapiz = ImageDraw.Draw(foto)
+        lapiz.ellipse((60, 230, 340, 270), fill=(120, 120, 120))
+        lapiz.ellipse((100, 80, 300, 240), fill=(110, 90, 60))
+        mascara = comparar.por_color(foto)
+        self.assertTrue(comparar.creible(mascara))
+        caja = mascara.point(lambda v: 255 if v > 127 else 0).getbbox()
+        for hay, esperado in zip(caja, (100, 80, 300, 240)):
+            self.assertLess(abs(hay - esperado), 8, caja)
+        self.assertFalse(comparar.creible(Image.new("L", (400, 300), 255)))
 
 
 if __name__ == "__main__":

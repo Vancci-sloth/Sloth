@@ -135,6 +135,9 @@ export const anuncioPorAvisar = (avisos: AvisoComunidad[], ultimo: string) => av
 
 /** Notificación y tono del anuncio nuevo, si lo hay. Esta computadora recuerda hasta cuál avisó; pulsarla abre el anuncio. */
 export function avisarAnuncio(avisos: AvisoComunidad[], abrir: (publicacion: string) => void) {
+  // Con «no molestar» en la comunidad (`ESTADO` en `comunidadDatos.ts`), ni notificación ni tono. No se da por avisado:
+  // sigue contando en la campana, y al quitarlo avisa del más nuevo.
+  if (localStorage.getItem('comunidad:estado') === 'no-molestar') return
   const a = anuncioPorAvisar(avisos, localStorage.getItem('avisos:anuncio') ?? '')
   if (!a) return
   localStorage.setItem('avisos:anuncio', a.creado)

@@ -4,20 +4,27 @@ La biblioteca de modelos 3D: buscar uno antes de hacerlo, traerlo al proyecto y 
     python -B -X utf8 modelos.py buscar [palabra…]        qué hay que sirva (sin palabras, todo)
     python -B -X utf8 modelos.py lista                     una línea por modelo: id, qué es y sus props
     python -B -X utf8 modelos.py usar <id> [<id>…]         lo copia al proyecto, con lo que necesita [--pisa]
+                                          (comun.tsx y formas.ts, siempre los de la biblioteca)
     python -B -X utf8 modelos.py iconos <nombre> […]       íconos de Phosphor a public/iconos (para Icono3D)
     python -B -X utf8 modelos.py guardar <id> --nombre "…" --resumen "…" --categoria "…" --descripcion "…"
                                           --hace "a; b" --etiquetas "a, b" [--cuadro N]
     python -B -X utf8 modelos.py vista <id> [<id>…]        vuelve a sacar su miniatura (y arma el visor)
-    python -B -X utf8 modelos.py revisar <id>              renderiza frente, tres cuartos y perfil del proyecto antes de guardar
+    python -B -X utf8 modelos.py revisar <id> [--referencia <imagen>] [--azimut N] [--elevacion N] [--arcilla] [--sin-tomas] [--tanteo]
+                                          antes de guardar: seis tomas del proyecto, avisos de sus piezas, hoja.png
+                                          y, con la foto, cuál se le parece más y hoja-referencia.png
+    python -B -X utf8 modelos.py medir <imagen>            proporción, perfil y colores de una foto de referencia
+    python -B -X utf8 modelos.py plan <id>                 valida plan-<id>.json antes de modelar desde una imagen
+                                          (y pone a cero las rondas de `revisar --referencia`)
     python -B -X utf8 modelos.py reparar-vistas [<id>…]   repara miniaturas que faltan, sin tocar un proyecto de video
     python -B -X utf8 modelos.py visor                     arma el visor 3D de toda la biblioteca (lo que Sloth gira)
-    python -B -X utf8 modelos.py nuevo <id> [--nombre "…"] [--descripcion "…"]
+    python -B -X utf8 modelos.py nuevo <id> [--nombre "…"] [--descripcion "…"] [--organico]
                                           un modelo sin video: arma aquí un proyecto de prueba y el andamio
+                                          (un cubo; con --organico, una piel continua hecha con ./formas)
     python -B -X utf8 modelos.py importar <archivo.glb> --nombre "…" --proyecto <carpeta nueva> [--categoria "…"]
                                           [--licencia "…"]   mete un .glb hecho fuera (lo usa Sloth, sin agente)
 
 Todo menos `buscar` e `importar` se corre en la carpeta del proyecto (la que tiene package.json). Un modelo vive en el proyecto en
-src/modelos/<id>.tsx (con src/modelos/comun.tsx) y sus archivos en public/modelos/<id>/; en la biblioteca, en
+src/modelos/<id>.tsx (con src/modelos/comun.tsx y formas.ts) y sus archivos en public/modelos/<id>/; en la biblioteca, en
 modelos/<id>/ con su modelo.json y su vista (vista.webp, la foto; vista.webm, la cámara que se mece; y vuelta.webm, la vuelta entera). Cada proyecto lleva su copia: guardar una versión nueva no rompe
 los videos ya hechos. La biblioteca de cada quien empieza vacía: los que trae la plantilla del explicativo (la moneda, con
 lo que usa) están en plantilla/<id>/, que `usar` encuentra y `buscar` y Sloth no enseñan.
@@ -25,6 +32,13 @@ lo que usa) están en plantilla/<id>/, que `usar` encuentra y `buscar` y Sloth n
 Los que el usuario instaló de la comunidad no están en esta carpeta: viven en la memoria de Sloth mientras apoya, y se
 le piden por su API (SLOTH_URL). `buscar`, `lista` y `usar` los encuentran como a los tuyos; `guardar` no los mete en la
 biblioteca. Sin Sloth abierta, o sin apoyo, no hay.
+
+`revisar` deja todo en out/revision-3d/<id>/: frente, tres-cuartos, perfil, espalda, otro-perfil y arriba (.png de 1024 px,
+sin sombra), piezas.json, hoja.png y, según las opciones, desde-referencia.png, arcilla.png, hoja-referencia.png,
+calco.png (la foto con el contorno del modelo encima) y rondas.json. Una ronda es una comparación con la toma
+desde-referencia (la cámara de la foto, del plan o de --azimut y --elevacion): sin ella, o con --tanteo, compara sin
+apuntarla. Medir y comparar los hace scripts/comparar.py, que necesita Pillow (y rembg para fotos con fondo): si faltan,
+`revisar` lo avisa y sigue con las tomas.
 """
 
 import argparse
@@ -48,7 +62,9 @@ from pathlib import Path
 BIBLIOTECA = Path(__file__).resolve().parent.parent
 MODELOS = BIBLIOTECA / "modelos"
 PLANTILLA = BIBLIOTECA / "plantilla"
-# Lo único que un modelo puede importar, además de comun y otros modelos: lo demás le llega por props.
+# Lo que viaja con los modelos a src/modelos/ de cada proyecto: lo común y las formas orgánicas. No son modelos.
+COMUNES = ("comun.tsx", "formas.ts")
+# Lo único que un modelo puede importar, además de eso y otros modelos: lo demás le llega por props.
 PERMITIDOS = re.compile(r"^(react|react-dom|three|three/.+|@react-three/fiber|remotion|@remotion/.+)$")
 ORDEN = ["nombre", "resumen", "categoria", "descripcion", "hace", "etiquetas", "exporta", "usa", "iconos", "cuadro", "caja", "frente", "actua", "origen", "creado", "actualizado"]
 # Los tipos de modelo, en el orden en que Sloth los enseña. Uno nuevo se suma ahí, con su «para».
@@ -209,6 +225,7 @@ def buscar(palabras: list[str]) -> None:
             print(f"  hace: {'; '.join(m['hace'])}")
         print(f"  etiquetas: {', '.join(m.get('etiquetas', []))}")
         print(f"  vista: {vista_de(id_)}  · de {origen_de(id_, m)}")
+    print("\n(Si no puedes abrir una vista como imagen, decide por esta ficha y no insistas. Con una imagen del usuario no se busca aquí: IMAGEN.md.)")
     print(f"\n{len(filas)} de {len(ids)}. Para traerlo: python -B -X utf8 {Path(__file__).name} usar <id>")
 
 
@@ -265,7 +282,9 @@ def proyecto_prueba(destino: Path, sin_modulos: bool = False) -> None:
         print(f"proyecto de prueba: {destino}", flush=True)
     for d in ("src/modelos", "public/modelos"):
         (destino / d).mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(BIBLIOTECA / "comun.tsx", destino / "src" / "modelos" / "comun.tsx")
+    for comun in COMUNES:
+        if (BIBLIOTECA / comun).exists():
+            shutil.copyfile(BIBLIOTECA / comun, destino / "src" / "modelos" / comun)
     if not sin_modulos:
         sys.path.insert(0, str(BIBLIOTECA.parent / "video-base" / "scripts"))
         from espacio import enlazar_modulos  # noqa: PLC0415
@@ -308,7 +327,46 @@ export const Muestra: React.FC = () => <{componente} />;
 """
 
 
-def nuevo(id_: str, nombre: str | None, descripcion: str | None) -> None:
+# El de `nuevo --organico`: lo que no es un objeto duro (un animal, un personaje, una planta) empieza por una piel, no por un cubo.
+ANDAMIO_ORGANICO = """// {nombre}: {descripcion}
+// Un cuerpo de piel continua de 1,3 m de largo, parado en el piso, con la cara hacia +z. Cambia esta cabecera por lo que de
+// verdad es: qué es, cuánto mide y dónde está su origen. Lo que es de cada video (colores, tiempos) le llega por props.
+import React from "react";
+import {{ envolver, escamas, mezcla, piel, pintar, relieve, ruido }} from "./formas";
+
+export const {componente}: React.FC<{{ lomo?: string; vientre?: string; pos?: [number, number, number] }}> = ({{ lomo = "#4a5a3a", vientre = "#d9c9a3", pos = [0, 0, 0] }}) => {{
+  // Sustituye estas tres partes por el cuerpo. Una piel por grupo que se mueve (cuerpo, cabeza y cuello, cada pata), y la
+  // de cada hijo con las partes de su padre en `sobre`, para que nazca de su piel sin costura. Lo largo que se dobla (un
+  // cuello, una cola, una pata) es una parte con `curva`; lo fino o en punta (garras, cuernos), tubo(). Siempre en este
+  // orden: forma, relieve, pintar y envolver. El ejemplo entero: `usar cuadrupedo`.
+  const cuerpo = React.useMemo(() => {{
+    const g = piel(
+      [
+        {{ c: [0, 0.45, 0], r: [0.3, 0.3, 0.5] }},
+        {{ curva: [[0, 0.55, 0.3], [0, 0.8, 0.55], [0, 0.95, 0.72]], r: [0.17, 0.13, 0.1] }},
+        {{ a: [0.18, 0.4, 0.2], b: [0.2, 0.06, 0.24], r: 0.1, r2: 0.07, suave: 0.05 }},
+      ],
+      {{ resolucion: 48, simetrica: true }},
+    );
+    relieve(g, {{ fuerza: 0.006, escala: 9 }});
+    pintar(g, (p, n) => mezcla(vientre, lomo, n.y * 0.5 + 0.5 + 0.15 * ruido(p, 5)));
+    return envolver(g, 3);
+  }}, [lomo, vientre]);
+  const bulto = React.useMemo(() => escamas({{ celdas: 24 }}), []);
+  return (
+    <group position={{pos}}>
+      <mesh name="cuerpo" geometry={{cuerpo}} castShadow>
+        <meshStandardMaterial vertexColors color="#ffffff" roughness={{0.85}} bumpMap={{bulto}} bumpScale={{1.2}} />
+      </mesh>
+    </group>
+  );
+}};
+
+export const Muestra: React.FC = () => <{componente} />;
+"""
+
+
+def nuevo(id_: str, nombre: str | None, descripcion: str | None, organico: bool = False) -> None:
     if not ID_VALIDO.fullmatch(id_):
         sys.exit("El id va en minúsculas con guiones: «caja-fuerte».")
     if (MODELOS / id_ / "modelo.json").exists() or (PLANTILLA / id_ / "modelo.json").exists():
@@ -316,11 +374,19 @@ def nuevo(id_: str, nombre: str | None, descripcion: str | None) -> None:
     raiz_ = Path.cwd()
     proyecto_prueba(raiz_)
     destino = raiz_ / "src" / "modelos" / f"{id_}.tsx"
+    andamio = ANDAMIO_ORGANICO if organico else ANDAMIO
+    texto = andamio.format(nombre=nombre or id_, descripcion=descripcion or "", componente=pascal(id_))
     if destino.exists():
-        sys.exit(f"src/modelos/{id_}.tsx ya existe: sigue con él.")
-    destino.write_text(ANDAMIO.format(nombre=nombre or id_, descripcion=descripcion or "", componente=pascal(id_)), "utf-8", newline="\n")
+        # El cubo de un `nuevo` anterior, sin tocar, se cambia por la piel: conserva su primera línea (nombre y descripción).
+        suyo = destino.read_text("utf-8")
+        cubo = ANDAMIO.format(nombre="", descripcion="", componente=pascal(id_)).split("\n", 1)[1]
+        if not organico or suyo.split("\n", 1)[-1] != cubo:
+            sys.exit(f"src/modelos/{id_}.tsx ya existe: sigue con él.")
+        if not nombre and not descripcion:
+            texto = suyo.split("\n", 1)[0] + "\n" + texto.split("\n", 1)[1]
+    destino.write_text(texto, "utf-8", newline="\n")
     print(f"andamio: src/modelos/{id_}.tsx")
-    print(f"Siguiente: escribe el modelo ahí (SKILL.md, 4), `vista {id_}`, mírala, y `guardar {id_} --nombre … --resumen … --categoria … --descripcion … --hace … --etiquetas …`.")
+    print(f"Siguiente: escribe el modelo ahí (SKILL.md, 4; con una imagen de referencia, antes IMAGEN.md), `revisar {id_}`, mira out/revision-3d/{id_}/hoja.png, y `guardar {id_} --nombre … --resumen … --categoria … --descripcion … --hace … --etiquetas …`.")
 
 
 # Lo que GLTFLoader de three abre (con Draco y Meshopt, que el componente le pone). Un .glb que exige otra cosa no se importa.
@@ -489,6 +555,22 @@ def copia_bytes(datos: bytes, destino: Path, pisa: bool) -> None:
     destino.write_bytes(datos)
 
 
+def al_dia(src: Path) -> None:
+    """
+    Deja en `src` (src/modelos del proyecto) el comun.tsx y el formas.ts de la biblioteca. No se cambian desde un proyecto,
+    y un modelo nuevo no se dibuja con los de antes; si los que había eran otros, quedan al lado como <nombre>.anterior.
+    """
+    for comun in COMUNES:
+        origen, suyo = BIBLIOTECA / comun, src / comun
+        if not origen.exists():
+            continue
+        if suyo.exists() and suyo.read_bytes() != origen.read_bytes():
+            shutil.copyfile(suyo, suyo.with_name(comun + ".anterior"))
+            print(f"aviso: src/modelos/{comun} no era el de la biblioteca; lo puse al día y el que había queda en {comun}.anterior.")
+        suyo.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(origen, suyo)
+
+
 def iconos(nombres: list[str]) -> None:
     """Los íconos de Phosphor (peso fill) que extruye Icono3D, de node_modules a public/iconos/<nombre>.svg."""
     fuente = Path("node_modules/@phosphor-icons/core/assets/fill")
@@ -520,7 +602,7 @@ def usar(ids: list[str], pisa: bool = False, callado: bool = False) -> None:
     for id_ in ids:
         junta(id_)
     src = raiz_ / "src" / "modelos"
-    copia(BIBLIOTECA / "comun.tsx", src / "comun.tsx", pisa)
+    al_dia(src)
     for id_ in orden:
         m = ficha(id_)
         if de_comunidad(id_):
@@ -561,7 +643,7 @@ def de_fondo() -> dict:
     return {"preexec_fn": lambda: os.nice(10)}
 
 
-def vista(ids: list[str], armar_visor: bool = True, revision: bool = False) -> None:
+def vista(ids: list[str], armar_visor: bool = True, revision: bool = False, camara: tuple[float, float] | None = None, arcilla: bool = False) -> None:
     raiz_ = proyecto()
     if not (raiz_ / "node_modules" / "@remotion" / "renderer").exists():
         sys.exit("Al proyecto le falta node_modules (con @remotion/renderer y @remotion/three).")
@@ -591,6 +673,10 @@ def vista(ids: list[str], armar_visor: bool = True, revision: bool = False) -> N
         destino = raiz_ / "out" / "revision-3d" if revision else MODELOS
         pares = [f"{id_}:{0 if revision else ficha(id_).get('cuadro', 0)}" for id_ in ids]
         opciones = ["--revision"] if revision else []
+        if revision and camara:
+            opciones += ["--camara", f"{camara[0]:g},{camara[1]:g}"]
+        if revision and arcilla:
+            opciones.append("--arcilla")
         r = subprocess.run(["node", str(corre), str(destino), *opciones, *pares], cwd=raiz_, **de_fondo())
         if r.returncode:
             sys.exit("No salió la vista: mira el error de arriba (la Muestra tiene que verse sola, sin el resto del video).")
@@ -599,6 +685,215 @@ def vista(ids: list[str], armar_visor: bool = True, revision: bool = False) -> N
             temporal.unlink(missing_ok=True)
     if armar_visor:
         visor()
+
+
+# ── La revisión antes de guardar: las tomas, lo que se sabe de las piezas sin mirarlas y la comparación con la foto ──────────
+
+TOPE_RONDAS = 6
+# El parecido que pide IMAGEN.md en la toma desde la cámara de la foto.
+CRITERIO = 0.85
+FORMAS = ("piel", "tubo", "torno", "extrusion", "caja", "esfera")
+
+
+def corta(v: float) -> str:
+    """Un parecido con dos decimales, cortado y no redondeado: 0,849 se leía «0.85», que es el criterio."""
+    return f"{int(round(v * 1000)) // 10 / 100:.2f}"
+
+
+def comparador(*args: str) -> dict | None:
+    """
+    Corre scripts/comparar.py (Pillow, y rembg si está) y devuelve lo que dice su última línea, que es JSON. Si no puede
+    (faltan paquetes, la foto no se lee), lo avisa en una línea y devuelve None: la revisión sigue con las tomas.
+    """
+    entorno = {**os.environ, "SLOTH_SKILLS": os.environ.get("SLOTH_SKILLS") or str(BIBLIOTECA.parent)}
+    r = subprocess.run([sys.executable, "-B", "-X", "utf8", str(BIBLIOTECA / "scripts" / "comparar.py"), *args],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", env=entorno)
+    lineas = r.stdout.strip().splitlines()
+    avisos = [x for x in r.stderr.strip().splitlines() if x.strip()]
+    if r.returncode or not lineas:
+        print(f"comparar.py {args[0]}: no se pudo ({avisos[-1] if avisos else 'sin salida'})" + ("." if args[0] == "medir" else "; sigue con las tomas."))
+        return None
+    for x in [*[a for a in avisos if a.startswith("aviso:")], *lineas[:-1]]:
+        print(x)
+    try:
+        return json.loads(lineas[-1])
+    except ValueError:
+        return None
+
+
+def avisos_piezas(carpeta_: Path) -> list[str]:
+    """Lo que se ve en piezas.json sin abrir una imagen: mallas sin nombre, sueltas o planas, y un modelo mal medido o de lado."""
+    try:
+        datos = json.loads((carpeta_ / "piezas.json").read_text("utf-8"))
+        x0, y0, z0, x1, y1, z1 = datos["caja"]
+        piezas = datos["piezas"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return ["sin informe de piezas (no llegó de la vitrina): mira en las tomas si hay piezas sueltas o planas."]
+    avisos = []
+    que = lambda q: f"«{q['nombre']}»" if q.get("nombre") else f"la malla {q['ruta'] or '0'}"  # noqa: E731
+    sin_nombre = [q["ruta"] or "0" for q in piezas if not q.get("nombre")]
+    if sin_nombre:
+        avisos.append(f"{len(sin_nombre)} de {len(piezas)} mallas sin nombre (rutas {', '.join(sin_nombre[:6])}{'…' if len(sin_nombre) > 6 else ''}): "
+                      'ponles <mesh name="…">, que es como se eligen y se animan.')
+    toca = lambda a, b: all(a[i] <= b[i + 3] + 0.005 and b[i] <= a[i + 3] + 0.005 for i in range(3))  # noqa: E731
+    sueltas = [que(q) for q in piezas if len(piezas) > 1 and not any(toca(q["caja"], o["caja"]) for o in piezas if o is not q)]
+    if sueltas:
+        avisos.append(f"flotan, sin tocar ninguna otra pieza: {', '.join(sueltas[:6])}. Mételas 2 a 5 cm en su padre.")
+    # Con muchos triángulos y diez valores o menos en un eje es una silueta con grosor, no un volumen (una caja o un cilindro no cuentan).
+    planas = [f"{que(q)} en {'xyz'[min(range(3), key=lambda e: q['distintos'][e])]}" for q in piezas if q["triangulos"] >= 200 and min(q["distintos"]) <= 10]
+    if planas:
+        avisos.append(f"planas como una losa: {', '.join(planas[:6])}. Si es parte de un cuerpo, dale volumen con piel() o tubo().")
+    ancho, alto, fondo = x1 - x0, y1 - y0, z1 - z0
+    mayor = max(ancho, alto, fondo)
+    if not 0.9 <= mayor <= 2.2:
+        avisos.append(f"lo más largo mide {mayor:.2f} m: un modelo va entre 1 y 2 m.")
+    if abs(y0) > 0.02:
+        avisos.append(f"no apoya en el piso: su punto más bajo está en y = {y0:.2f} (va en 0).")
+    if ancho > 1.5 * fondo:
+        avisos.append(f"es más largo en x ({ancho:.2f} m) que en z ({fondo:.2f} m): si tiene cara o cabeza, quizá está construido de lado. "
+                      "Mira «frente»: ahí tiene que verse la cara, que mira a +z.")
+    return avisos
+
+
+def revisar(id_: str, referencia: str | None, azimut: float | None, elevacion: float | None, arcilla: bool, sin_tomas: bool, tanteo: bool = False) -> None:
+    raiz_ = proyecto()
+    carpeta_ = raiz_ / "out" / "revision-3d" / id_
+    foto = Path(referencia).resolve() if referencia else None
+    if foto and not foto.is_file():
+        sys.exit(f"No encuentro la referencia {referencia}.")
+    camara = (azimut or 0.0, elevacion or 0.0) if azimut is not None or elevacion is not None else None
+    if sin_tomas and (camara or arcilla):
+        sys.exit("--sin-tomas no vuelve a renderizar: quítalo para probar otro ángulo (--azimut, --elevacion) o sacar la arcilla.")
+    if camara is None and foto:
+        # La cámara de la foto, si ya está escrita en el plan.
+        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+            c = json.loads((raiz_ / f"plan-{id_}.json").read_text("utf-8"))["camara"]
+            camara = (float(c["azimut"]), float(c["elevacion"]))
+    if not sin_tomas:
+        # comun.tsx y formas.ts, los de la biblioteca: si la skill cambió después de `nuevo`, la copia vieja no conoce lo
+        # nuevo (falla al dibujarse) y `guardar` la rechazaría.
+        al_dia(raiz_ / "src" / "modelos")
+        vista([id_], armar_visor=False, revision=True, camara=camara, arcilla=arcilla)
+    elif not carpeta_.is_dir():
+        sys.exit(f"No hay tomas en {carpeta_}: corre `revisar {id_}` sin --sin-tomas.")
+    for aviso in avisos_piezas(carpeta_):
+        print(f"aviso: {aviso}")
+    comparador("hoja", str(carpeta_))
+    if not foto:
+        return
+    # La foto se queda en el proyecto: una edición posterior puede volver a compararse con ella.
+    copia_ = raiz_ / "referencias" / foto.name
+    if not copia_.exists() or copia_.read_bytes() != foto.read_bytes():
+        copia_.parent.mkdir(exist_ok=True)
+        shutil.copyfile(foto, copia_)
+    r = comparador("comparar", str(copia_), str(carpeta_))
+    if not r:
+        return
+    desde = f"«{r['toma']}»{' en espejo' if r['espejo'] else ''}"
+    if tanteo:
+        # Para buscar desde dónde está tomada la foto: se prueba un ángulo y otro sin gastar rondas.
+        print(f"tanteo, no cuenta como ronda: con la cámara a {camara[0]:g}° y elevación {camara[1]:g}° el parecido es {corta(r['todas'].get('desde-referencia', r['iou']))}. "
+              f"Quédate con el ángulo que más dé y escríbelo en `camara` de plan-{id_}.json." if camara else "tanteo, no cuenta como ronda.")
+        return
+    if "desde-referencia" not in r["todas"]:
+        # Sin la toma desde la cámara de la foto no hay con qué medir el criterio: no gasta una ronda.
+        print(f"Falta la cámara de la foto: ponla en `camara` de plan-{id_}.json o con --azimut y --elevacion. Esta comparación no cuenta "
+              f"como ronda: el criterio solo vale en la toma desde-referencia. La que más se parece ahora es {desde}: si la foto no está "
+              "tomada desde ahí, el modelo está girado (la cara mira a +z).")
+        return
+    registro = carpeta_ / "rondas.json"
+    try:
+        rondas = json.loads(registro.read_text("utf-8"))
+    except (OSError, ValueError):
+        rondas = []
+    rondas.append({"ronda": len(rondas) + 1, "referencia": foto.name, "toma": r["toma"], "espejo": r["espejo"], "iou": r["iou"], "mascara": r["mascara"]})
+    registro.write_text(json.dumps(rondas, ensure_ascii=False, indent=2) + "\n", "utf-8", newline="\n")
+    # La mejora se mide contra las rondas de la misma foto y la misma toma (otra toma es otro número); el tope cuenta todas.
+    notas = [x["iou"] for x in rondas if (x.get("referencia"), x.get("toma"), x.get("espejo")) == (foto.name, r["toma"], r["espejo"])]
+    cambio = f" ({notas[-1] - notas[-2]:+.3f} desde la anterior)" if len(notas) > 1 else ""
+    print(f"ronda {len(rondas)} de {TOPE_RONDAS}: parecido {corta(notas[-1])}{cambio}. El número solo mira el contorno: abre hoja-referencia.png y calco.png y revisa cada rasgo.")
+    suya = r["todas"]["desde-referencia"] if r["toma"] != "desde-referencia" else r["iou"]
+    aproximada = "; con máscara aproximada solo vale si la hoja recorta bien al sujeto" if r["mascara"] == "aproximada" else ""
+    print(f"Criterio de {CRITERIO:.2f} en desde-referencia: " + (f"cumplido en el contorno ({suya:.3f}{aproximada}); falta que cada rasgo del plan se reconozca."
+                                                                 if suya >= CRITERIO else f"no cumplido ({suya:.3f})."))
+    if r["toma"] != "desde-referencia":
+        print(f"Desde el ángulo que diste para la foto el parecido es {corta(suya)}, y desde {desde}, {corta(r['iou'])}: "
+              "el modelo está girado respecto a la foto (la cara mira a +z) o ese no es su ángulo.")
+    if len(notas) > 1 and notas[-1] < notas[-2] - 0.01:
+        print("Esta ronda empeoró: lo último que cambiaste iba al revés. Mira calco.png antes de tocar nada más.")
+    if len(rondas) >= TOPE_RONDAS:
+        print(f"Tope de {TOPE_RONDAS} rondas: no sigas retocando. Rehaz el plan (validarlo con `plan {id_}` pone las rondas a cero) o pide otra foto, y di qué quedó flojo.")
+    elif len(notas) >= 3 and notas[-1] >= notas[-2] - 0.01 and notas[-1] - notas[-2] < 0.02 and notas[-2] - notas[-3] < 0.02:
+        print("Dos rondas seguidas sin mejorar (menos de 0,02): toca rehacer el plan o pedir otra foto, no otro retoque.")
+
+
+def plan(id_: str) -> None:
+    """
+    Valida plan-<id>.json, lo que se escribe después de mirar la referencia y antes de modelar: qué es, desde dónde está
+    tomada la foto, las piezas con su forma y su padre, los rasgos que lo hacen reconocible y lo que la foto no enseña.
+    """
+    ruta = proyecto() / f"plan-{id_}.json"
+    ejemplo = ('{"sujeto": "…", "organico": true, "camara": {"azimut": 90, "elevacion": 5}, "piezas": [{"nombre": "cuerpo", "forma": "piel", "padre": null}, '
+               '{"nombre": "cola", "forma": "tubo", "padre": "cuerpo", "solape": 0.04}], "rasgos": ["…", "…", "…"], "inventado": ["…"]}')
+    try:
+        d = json.loads(ruta.read_text("utf-8"))
+    except OSError:
+        sys.exit(f"No está {ruta.name} en el proyecto. Escríbelo así:\n  {ejemplo}")
+    except ValueError as e:
+        sys.exit(f"{ruta.name} no es JSON válido: {e}")
+    if not isinstance(d, dict):
+        sys.exit(f"{ruta.name} tiene que ser un objeto:\n  {ejemplo}")
+    mal = []
+    numero = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
+    textos = lambda v: isinstance(v, list) and all(isinstance(x, str) and x.strip() for x in v)  # noqa: E731
+    sujeto = d.get("sujeto")
+    if not isinstance(sujeto, str) or not sujeto.strip() or len(sujeto) > 200 or "\n" in sujeto:
+        mal.append("`sujeto`: una frase que diga qué es («saurópodo adulto de cuello alzado, de perfil»).")
+    camara = d.get("camara")
+    if not isinstance(camara, dict) or not numero(camara.get("azimut")) or not numero(camara.get("elevacion")):
+        mal.append('`camara`: desde dónde está tomada la referencia, {"azimut": grados, "elevacion": grados} (0 de frente, 90 de perfil).')
+    piezas = d.get("piezas")
+    if not isinstance(piezas, list) or not all(isinstance(q, dict) and isinstance(q.get("nombre"), str) and q["nombre"].strip() for q in piezas):
+        mal.append("`piezas`: una lista de {nombre, forma, padre, solape}, cada una con su nombre (una piel va sin solape).")
+    else:
+        nombres = [q["nombre"] for q in piezas]
+        if len(piezas) < 2:
+            mal.append("`piezas`: una sola pieza no es un plan; separa al menos lo que se anima (cuerpo, cabeza y cuello, cola, patas).")
+        if len(set(nombres)) != len(nombres):
+            mal.append("`piezas`: hay nombres repetidos.")
+        raices = [q["nombre"] for q in piezas if q.get("padre") is None]
+        if len(raices) != 1:
+            mal.append(f"`piezas`: una sola pieza va sin padre, la raíz (hay {len(raices)}: {', '.join(raices) or 'ninguna'}).")
+        for q in piezas:
+            forma = plano(str(q.get("forma", "")))
+            if forma not in FORMAS:
+                mal.append(f"«{q['nombre']}»: su forma es una de {', '.join(FORMAS)}, no «{q.get('forma')}».")
+            padre = q.get("padre")
+            if padre is None:
+                if forma in ("caja", "esfera") and d.get("organico"):
+                    mal.append(f"«{q['nombre']}»: el cuerpo de algo orgánico no es una caja ni una esfera; va con piel.")
+                continue
+            if padre not in nombres or padre == q["nombre"]:
+                mal.append(f"«{q['nombre']}»: su padre «{padre}» no es otra pieza del plan.")
+            # Una piel nace de la de su padre con `sobre` y no tiene solape; lo demás (tubo, torno, caja) entra en él.
+            if forma == "piel" and q.get("solape") is None:
+                continue
+            if not numero(q.get("solape")) or not 0 <= q["solape"] <= 0.2:
+                mal.append(f"«{q['nombre']}»: le falta `solape`, los metros que entra en su padre (0.02 a 0.05; una piel no lo lleva).")
+    rasgos = d.get("rasgos")
+    if not textos(rasgos) or not 3 <= len(rasgos) <= 5:
+        mal.append("`rasgos`: de 3 a 5 frases con lo que lo hace reconocible (si falta uno, ya no es él).")
+    if not textos(d.get("inventado")):
+        mal.append("`inventado`: la lista de lo que la foto no enseña y vas a suponer (la espalda, el otro lado); vacía si no hay nada.")
+    if mal:
+        sys.exit("\n  ".join([f"{ruta.name} no vale todavía:", *mal]))
+    print(f"plan de {id_}: {len(piezas)} piezas, {len(rasgos)} rasgos, cámara de la foto a {camara['azimut']:g}° y elevación {camara['elevacion']:g}°.")
+    # El tope cuenta una tanda, no la vida de la carpeta: rehacer el plan (o un pedido nuevo sobre el mismo modelo) empieza otra.
+    registro = proyecto() / "out" / "revision-3d" / id_ / "rondas.json"
+    if registro.exists():
+        os.replace(registro, registro.with_name("rondas-anteriores.json"))
+        print("Rondas a cero: las de antes quedan en rondas-anteriores.json.")
+    print(f"Siguiente: modela, y `revisar {id_} --referencia <imagen>` (toma sola la cámara del plan).")
 
 
 def reparar_vistas(ids: list[str]) -> None:
@@ -678,17 +973,19 @@ def guardar(id_: str, dados: dict[str, str | None], cuadro: int | None, sin_vist
     texto = fuente.read_text("utf-8")
     if not re.search(r"^export const Muestra\b", texto, re.M):
         sys.exit("Le falta `export const Muestra: React.FC`: el modelo en un estado que se entienda, para su vista.")
-    comun = raiz_ / "src" / "modelos" / "comun.tsx"
-    if comun.exists() and comun.read_bytes() != (BIBLIOTECA / "comun.tsx").read_bytes():
-        sys.exit("src/modelos/comun.tsx no es el de la biblioteca: lo que necesite este modelo va en su propio archivo.")
+    for comun in COMUNES:
+        suyo = raiz_ / "src" / "modelos" / comun
+        if suyo.exists() and (BIBLIOTECA / comun).exists() and suyo.read_bytes() != (BIBLIOTECA / comun).read_bytes():
+            sys.exit(f"src/modelos/{comun} no es el de la biblioteca: lo que necesite este modelo va en su propio archivo.")
     usa = []
-    for de in re.findall(r'from "([^"]+)"', texto):
+    # Con comillas dobles o simples: antes un import con simples se saltaba PERMITIDOS.
+    for de in re.findall(r"""from ["']([^"']+)["']""", texto):
         if de.startswith("./"):
-            if de[2:] != "comun":
+            if de[2:] not in [Path(c).stem for c in COMUNES]:
                 ficha(de[2:])  # tiene que estar ya en la biblioteca
                 usa.append(de[2:])
         elif not PERMITIDOS.match(de):
-            sys.exit(f"Importa «{de}»: un modelo solo usa react, three, @react-three/fiber, remotion, ./comun y otros modelos. Lo del video (colores, imágenes) le llega por props.")
+            sys.exit(f"Importa «{de}»: un modelo solo usa react, three, @react-three/fiber, remotion, ./comun, ./formas y otros modelos. Lo del video (colores, imágenes) le llega por props.")
     exporta = [n for n in re.findall(r"^export (?:const|function|type) (\w+)", texto, re.M) if n != "Muestra"]
     # Los íconos de Phosphor que nombra entre comillas (y que el proyecto tiene en public/iconos).
     iconos_ = sorted(p.stem for p in (raiz_ / "public" / "iconos").glob("*.svg") if f'"{p.stem}"' in texto)
@@ -758,13 +1055,23 @@ def main() -> None:
     g.add_argument("--frente", action="store_true", help="tiene cara (un reloj, un celular, una persona): el video no lo enseña de lado")
     g.add_argument("--caja", help="ancho,alto,fondo: solo si es mucho más alto que ancho (un celular, una botella)")
     sub.add_parser("vista").add_argument("ids", nargs="+")
-    sub.add_parser("revisar").add_argument("id")
+    rv = sub.add_parser("revisar")
+    rv.add_argument("id")
+    rv.add_argument("--referencia", help="la foto con que se compara: dice qué toma se le parece más y arma hoja-referencia.png")
+    rv.add_argument("--azimut", type=float, help="el ángulo de la foto, en grados: 0 de frente, 90 de perfil (saca desde-referencia.png)")
+    rv.add_argument("--elevacion", type=float, help="cuánto sube la cámara de la foto, en grados")
+    rv.add_argument("--arcilla", action="store_true", help="suma arcilla.png: todo gris mate, para juzgar solo la forma")
+    rv.add_argument("--sin-tomas", action="store_true", help="no vuelve a renderizar: avisa y compara con las tomas que ya hay")
+    rv.add_argument("--tanteo", action="store_true", help="compara sin apuntar la ronda: para probar con --azimut y --elevacion desde dónde está tomada la foto")
+    sub.add_parser("medir").add_argument("imagen")
+    sub.add_parser("plan").add_argument("id")
     sub.add_parser("reparar-vistas").add_argument("ids", nargs="*")
     sub.add_parser("visor")
     n = sub.add_parser("nuevo")
     n.add_argument("id")
     n.add_argument("--nombre")
     n.add_argument("--descripcion")
+    n.add_argument("--organico", action="store_true", help="el andamio es una piel continua (./formas), no un cubo: animales, personajes, plantas")
     im = sub.add_parser("importar")
     im.add_argument("ruta")
     im.add_argument("--nombre", required=True)
@@ -786,7 +1093,7 @@ def main() -> None:
     elif a.orden == "guardar":
         guardar(a.id, {k: getattr(a, k) for k in PIDE}, a.cuadro, a.sin_vista, a.caja, a.frente, a.actua)
     elif a.orden == "nuevo":
-        nuevo(a.id, a.nombre, a.descripcion)
+        nuevo(a.id, a.nombre, a.descripcion, a.organico)
     elif a.orden == "importar":
         importar(a.ruta, a.nombre, a.categoria, a.licencia, a.proyecto, a.sin_modulos, a.sin_modulos)
     elif a.orden == "visor":
@@ -794,7 +1101,14 @@ def main() -> None:
     elif a.orden == "revisar":
         if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", a.id):
             p.error("El id debe llevar solo minúsculas, números y guiones.")
-        vista([a.id], armar_visor=False, revision=True)
+        revisar(a.id, a.referencia, a.azimut, a.elevacion, a.arcilla, a.sin_tomas, a.tanteo)
+    elif a.orden == "medir":
+        if comparador("medir", a.imagen) is None:
+            sys.exit(1)
+    elif a.orden == "plan":
+        if not ID_VALIDO.fullmatch(a.id):
+            p.error("El id debe llevar solo minúsculas, números y guiones.")
+        plan(a.id)
     elif a.orden == "reparar-vistas":
         reparar_vistas(a.ids or todos())
     else:

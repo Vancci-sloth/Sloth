@@ -90,20 +90,23 @@ for (const s of skills) {
   try {
     cpSync(plantilla, tmp, { recursive: true, filter: (r) => !/[\\/](node_modules|out|\.cache)$/.test(r) })
     symlinkSync(nm, enlace, 'junction')
-    // Lo que el video trae de la plantilla de modelos-3d (el ícono 3D, la moneda y su `comun`), de la skill y no del
-    // proyecto: con la copia vieja de un proyecto, un cambio de los dos lados (el `apaga` del ícono) no pasaba.
+    // Lo que el video trae de la plantilla de modelos-3d (el ícono 3D, la moneda, su `comun` y las `formas` orgánicas),
+    // de la skill y no del proyecto: con la copia vieja de un proyecto, un cambio de los dos lados (el `apaga` del
+    // ícono) no pasaba.
     if (existsSync(join(tmp, 'src', 'director'))) {
       const m3d = join(SKILLS, 'modelos-3d')
       mkdirSync(join(tmp, 'src', 'modelos'), { recursive: true })
-      cpSync(join(m3d, 'comun.tsx'), join(tmp, 'src', 'modelos', 'comun.tsx'))
+      for (const comun of ['comun.tsx', 'formas.ts']) cpSync(join(m3d, comun), join(tmp, 'src', 'modelos', comun))
       for (const id of readdirSync(join(m3d, 'plantilla'))) {
         const archivo = join(m3d, 'plantilla', id, `${id}.tsx`)
         if (existsSync(archivo)) cpSync(archivo, join(tmp, 'src', 'modelos', `${id}.tsx`))
       }
     }
     let r
-    // Lo que el script de crear un video le pone después (la moneda, personaje.json…) se toma del proyecto de esos
-    // node_modules: solo lo que falta, y hasta que no falte nada que ese proyecto tenga.
+    // Lo que el script de crear un video le pone después (la moneda…) se toma del proyecto de esos node_modules: solo lo
+    // que falta, y hasta que no falte nada que ese proyecto tenga. Si los node_modules son los compartidos
+    // (%LOCALAPPDATA%\sloth-modulos), al lado no hay proyecto y no se puede traer nada: por eso lo que la plantilla
+    // necesita para compilar va de muestra en su `src/datos/`, como `personaje.json` del explicativo.
     for (let vuelta = 0; vuelta < 6; vuelta++) {
       r = spawnSync(process.execPath, [tsc, '--noEmit', '--pretty', 'false', '-p', 'tsconfig.json'], { cwd: tmp, encoding: 'utf8' })
       const proyecto = dirname(nm)

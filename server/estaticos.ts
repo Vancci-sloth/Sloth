@@ -35,21 +35,28 @@ export function estaticos(raiz: string) {
     }
     let archivo = normalize(join(raiz, ruta))
     if (!archivo.startsWith(raiz + sep) || !existsSync(archivo) || !statSync(archivo).isFile()) archivo = join(raiz, 'index.html')
-    const cabeza = {
+    conTrozos(req, res, archivo, {
       'content-type': TIPOS[extname(archivo).toLowerCase()] ?? 'application/octet-stream',
-      'cache-control': archivo.includes(`${sep}assets${sep}`) ? 'max-age=31536000, immutable' : 'no-cache',
-      'accept-ranges': 'bytes'
-    }
-    const largo = statSync(archivo).size
-    const trozo = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '')
-    if (trozo && (trozo[1] || trozo[2])) {
-      const inicio = trozo[1] ? Number(trozo[1]) : Math.max(0, largo - Number(trozo[2]))
-      const fin = trozo[1] && trozo[2] ? Math.min(Number(trozo[2]), largo - 1) : largo - 1
-      if (inicio > fin || inicio >= largo) return res.writeHead(416, { 'content-range': `bytes */${largo}` }).end()
-      res.writeHead(206, { ...cabeza, 'content-range': `bytes ${inicio}-${fin}/${largo}`, 'content-length': fin - inicio + 1 })
-      return pipeline(createReadStream(archivo, { start: inicio, end: fin }), res, () => {})
-    }
-    res.writeHead(200, { ...cabeza, 'content-length': largo })
-    pipeline(createReadStream(archivo), res, () => {})
+      'cache-control': archivo.includes(`${sep}assets${sep}`) ? 'max-age=31536000, immutable' : 'no-cache'
+    })
   }
+}
+
+/**
+ * Manda un archivo que existe, entero o el trozo que pida `Range`. Sin esto un audio o un video suena, pero el
+ * navegador no puede saltar a otro punto: al mover `currentTime` vuelve al principio.
+ */
+export function conTrozos(req: IncomingMessage, res: ServerResponse, archivo: string, cabeceras: Record<string, string>) {
+  const cabeza = { ...cabeceras, 'accept-ranges': 'bytes' }
+  const largo = statSync(archivo).size
+  const trozo = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '')
+  if (trozo && (trozo[1] || trozo[2])) {
+    const inicio = trozo[1] ? Number(trozo[1]) : Math.max(0, largo - Number(trozo[2]))
+    const fin = trozo[1] && trozo[2] ? Math.min(Number(trozo[2]), largo - 1) : largo - 1
+    if (inicio > fin || inicio >= largo) return res.writeHead(416, { 'content-range': `bytes */${largo}` }).end()
+    res.writeHead(206, { ...cabeza, 'content-range': `bytes ${inicio}-${fin}/${largo}`, 'content-length': fin - inicio + 1 })
+    return pipeline(createReadStream(archivo, { start: inicio, end: fin }), res, () => {})
+  }
+  res.writeHead(200, { ...cabeza, 'content-length': largo })
+  pipeline(createReadStream(archivo), res, () => {})
 }

@@ -1,0 +1,67 @@
+/* El estilo del nombre en «Mi perfil» (EditorNombre.tsx) y los dos cuadritos de un degradado (`DosColores`), que usa
+   también «Tema y cartel». Grises y cristal de Sloth: lo elegido se marca en claro, no con color. Los colores que
+   elige cada quien van en `--a` y `--b`. */
+.en { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.en h3 { margin: 0 0 8px; color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
+
+/* Cada opción, un cuadro con su muestra. */
+.en-rejilla { display: grid; gap: 8px; }
+.en-rejilla.fuentes { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.en-rejilla.efectos { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+.en-opcion {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 62px; padding: 8px 6px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--text) 11%, transparent); background: color-mix(in srgb, var(--bg) 55%, transparent);
+  color: var(--text); transition: border-color 0.15s, transform 0.14s, box-shadow 0.15s, background 0.15s;
+}
+.en-opcion:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--text) 28%, transparent); }
+.en-opcion:active { transform: scale(0.97); }
+.en-opcion[aria-checked='true'] { border-color: var(--com-elegido-borde); background: var(--com-elegido-fondo); box-shadow: var(--cristal-reflejo), var(--com-elegido-aro); }
+.en-opcion small { color: var(--muted); font-size: 11.5px; }
+.en-muestra { font-size: 21px; font-weight: 700; line-height: 1.2; }
+.en-rejilla.efectos .en-muestra { font-size: 16px; }
+
+/* Los dos cuadritos sobre su pastilla: en horizontal, el primero a la izquierda; en vertical, arriba. */
+.dos-colores {
+  position: relative; display: flex; align-items: center; justify-content: space-between; width: 100%; height: 46px; padding: 0 7px; border-radius: 12px;
+  background: linear-gradient(90deg, var(--a), var(--b)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gris-50) 26%, transparent);
+}
+.dos-colores.vertical { flex-direction: column; flex: none; width: 104px; height: 168px; padding: 9px 0; border-radius: 18px; background: linear-gradient(180deg, var(--a), var(--b)); }
+.dos-colores-cuadro {
+  position: relative; width: 32px; height: 32px; border-radius: 10px; background: var(--c); cursor: pointer;
+  box-shadow: 0 0 0 2px var(--gris-50), 0 3px 10px color-mix(in srgb, var(--gris-950) 55%, transparent);
+  transition: transform 0.14s;
+}
+.dos-colores-cuadro:hover { transform: scale(1.1); }
+.dos-colores-cuadro:focus-within { outline: 2px solid var(--com-foco); outline-offset: 3px; }
+.dos-colores-cuadro input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+
+.en-colores { display: flex; flex-direction: column; gap: 10px; }
+.en-degradados { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.en-degradado { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(90deg, var(--a), var(--b)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gris-50) 24%, transparent); transition: transform 0.14s, box-shadow 0.15s; }
+.en-degradado:hover { transform: scale(1.1); }
+.en-degradado[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--gris-200); }
+.en-pie { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
+
+/* Cómo queda, en los tres sitios donde sale, junto a tu tarjeta. Sobre claro, el texto de alrededor va oscuro. */
+.en-vista {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px;
+  border: 1px solid var(--cristal-borde); background: var(--cristal-fondo); box-shadow: var(--cristal-reflejo);
+  animation: miperfil-entra 0.34s cubic-bezier(.2,.8,.2,1) both; transition: background 0.2s;
+}
+.en-vista.claro { --text: var(--gris-950); --muted: color-mix(in srgb, var(--gris-950) 62%, transparent); background: var(--gris-200); color: var(--text); }
+.en-vista-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
+.en-vista.claro .com-vidrio { color: var(--gris-950); border-color: color-mix(in srgb, var(--gris-950) 28%, transparent); background: color-mix(in srgb, var(--gris-950) 7%, transparent); box-shadow: none; }
+.en-caso { display: flex; flex-direction: column; gap: 5px; padding: 8px 10px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
+.en-caso small { color: var(--muted); font-size: 11.5px; }
+.en-caso > div { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.en-caso p { display: flex; flex-direction: column; gap: 1px; min-width: 0; margin: 0; font-size: 13px; color: var(--muted); }
+.en-nombre { min-width: 0; color: var(--text); font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.en-nombre.grande { font-size: 21px; font-weight: 750; letter-spacing: -0.02em; animation: en-cambia 0.3s ease-out; }
+.en-nombre.chico { font-size: 14px; }
+@keyframes en-cambia { from { opacity: 0.2; transform: translateY(3px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .en-vista, .en-nombre.grande { animation: none; }
+  .en-opcion, .en-degradado, .dos-colores-cuadro, .en-vista { transition: none; }
+  .en-opcion:hover, .en-opcion:active, .en-degradado:hover, .dos-colores-cuadro:hover { transform: none; }
+}

@@ -1,0 +1,13 @@
+.girable { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.girable > small { color: var(--muted); font-size: 11.5px; font-weight: 650; }
+.girable-mesa { width: 100%; perspective: 1100px; cursor: grab; touch-action: pan-y; user-select: none; }
+.girable-mesa:active { cursor: grabbing; }
+.girable-cuerpo { position: relative; transform-style: preserve-3d; }
+/* El grosor y la espalda solo existen mientras gira: en reposo, la tarjeta de cristal no lleva nada detrás. */
+.girable-canto, .girable-dorso { position: absolute; inset: 0; border-radius: 20px; visibility: hidden; }
+.girable-canto { background: var(--gris-600); }
+.girable-dorso { display: grid; place-items: center; transform: rotateY(180deg) translateZ(6px); background: var(--gris-900); border: 1px solid color-mix(in srgb, var(--gris-50) 22%, transparent); backface-visibility: hidden; }
+.girable-dorso span { display: grid; place-items: center; width: 48%; aspect-ratio: 1; border-radius: 50%; background: var(--gris-800); }
+.girable-dorso img { width: 64%; filter: grayscale(1); opacity: 0.6; }
+.girable-cuerpo[data-girada] :is(.girable-canto, .girable-dorso) { visibility: visible; }
+.girable-cuerpo[data-girada] .girable-frente { transform: translateZ(6px); backface-visibility: hidden; }

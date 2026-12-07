@@ -36,6 +36,13 @@ Nada de esto es de un hilo: cada uno se porta bien por su cuenta. Por eso los l�
 - **La fila de la GPU va en orden** (`_Fila` de `sloth.py`): primero la voz del usuario (`transcribir.py`), luego el material;
   entre iguales, quien llegó antes. Un archivo con candado por cada uno que espera: si muere, el siguiente lo quita.
 
+- **Un aviso de sobrecarga para todo lo demás** (30 de noviembre; `server/carga.ts`, `avisoDeCarga`): además de los
+  videos, hoy cargan la máquina las imágenes, los modelos 3D y UGC y el Audio Studio. Se cuenta lo que trabaja en todas
+  las secciones y sale, antes de lanzar algo y si ya se pasó, por el primero de tres motivos: menos de 1 GB de memoria
+  libre (en Mac no se mira: `freemem` no cuenta la caché), el procesador sobre el 92 % medio minuto, o más cosas a la vez
+  de las que aguanta el equipo (`cuantoAguanta`: una por cada 2 hilos y cada 3 GB, mínimo 2; 5 en 16 GB y 12 hilos).
+  Igual que el de los videos, avisa y deja seguir. Los tres números son estimaciones, sin medir.
+
 ## Consecuencias
 
 - Quien confirma un tercer video acepta el riesgo: Sloth no intenta adivinar cuánto cabe en cada máquina.

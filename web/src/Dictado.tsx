@@ -58,6 +58,8 @@ export function Dictado({ onTexto, onFin, onActivo }: { onTexto(texto: string, f
   textoActual.current = onTexto
   const finActual = useRef(onFin)
   finActual.current = onFin
+  const activoActual = useRef(onActivo)
+  activoActual.current = onActivo
   const conexion = useRef<WebSocket | null>(null)
   const recursos = useRef<{ grabador?: MediaRecorder; stream?: MediaStream; reloj?: ReturnType<typeof setTimeout>; vivo: boolean }>({ vivo: true })
   const pendiente = useRef(false)
@@ -100,6 +102,9 @@ export function Dictado({ onTexto, onFin, onActivo }: { onTexto(texto: string, f
     return () => {
       const r = recursos.current
       r.vivo = false
+      // Quien lo desmonta a medias (un envío, un cambio de vista) no debe quedarse con el parcial ni «dictando».
+      finActual.current()
+      activoActual.current?.(false)
       clearTimeout(r.reloj)
       conexion.current?.close()
       if (r.grabador?.state === 'recording') r.grabador.stop()

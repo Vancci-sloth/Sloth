@@ -61,6 +61,7 @@ test('el estudio lista solo imágenes terminadas y conserva su tipo al descargar
     const zona = { x: 10, y: 10, ancho: 20, alto: 15 }
     const contorno = [{ x: 10, y: 10 }, { x: 30, y: 13 }, { x: 16, y: 25 }]
     const protegida = { ...zona, herramienta: 'conservar', contorno }
+    const dibujados: string[] = []
     const motor = flow(app, {
       cuenta: () => null,
       enEdge: async () => { throw new Error('ChatGPT no debe abrir Google Flow') },
@@ -77,6 +78,13 @@ test('el estudio lista solo imágenes terminadas y conserva su tipo al descargar
         prompts.push(prompt)
         if (referencia) referenciaRecibida = await readFile(referencia)
         return png
+      },
+      premium: {
+        imagenes: [{ id: 'sloth:marca/dibuja', edita: true }, { id: 'sloth:marca/solo-crea', edita: false }],
+        async dibujar(modelo, _prompt, formato) {
+          dibujados.push(`${modelo} ${formato}`)
+          return png
+        }
       },
       async quitarFondo(referencia, marcas) {
         assert.deepEqual(await readFile(referencia), png)
@@ -113,6 +121,38 @@ test('el estudio lista solo imágenes terminadas y conserva su tipo al descargar
     assert.match(prompts[1], /Una montaña/)
     assert.equal(prompts.length, 2)
     assert.match(prompts[0], /Instrucción original del usuario: Un árbol/)
+
+    // Un modelo de imágenes del plan (`server/extras.ts`) crea imágenes nuevas, sin Google Flow; uno que no edita no edita,
+    // y uno que el plan no tiene no pasa.
+    const delPlan = { ...imagen, modelo: 'sloth:marca/dibuja', prompt: 'Un faro' }
+    assert.equal((await pedir(base, { ...delPlan, modelo: 'sloth:marca/solo-crea', origen: pedido.id }, motor)).status, 400)
+    assert.equal((await pedir(base, { ...delPlan, modelo: 'sloth:marca/otro' }, motor)).status, 400)
+    const faro = JSON.parse((await pedir(base, delPlan, motor)).cuerpo.toString())
+    let hecha: { modelo: string } | undefined
+    for (let i = 0; i < 40 && !hecha; i++) {
+      hecha = JSON.parse((await pedir(base, undefined, motor)).cuerpo.toString()).imagenes.find((x: { id: string }) => x.id === faro.id)
+      if (!hecha) await esperar(20)
+    }
+    assert.equal(hecha?.modelo, delPlan.modelo)
+    assert.deepEqual(dibujados, ['sloth:marca/dibuja 1:1'])
+    // GPT Image sí edita: recibe la imagen de partida. Con otro motor sin registro, para no tocar el hilo de abajo.
+    const partidas: boolean[] = []
+    const delRetoque = flow(app, { cuenta: () => null, enEdge: async () => { throw new Error('No debe abrir Google Flow') }, abrirEnEdge: async () => {} }, {
+      async preparar() { return { texto: '' } },
+      async chatgpt() { return png },
+      premium: {
+        imagenes: [{ id: 'sloth:marca/dibuja', edita: true }, { id: 'sloth:marca/solo-crea', edita: false }],
+        async dibujar(_modelo, _prompt, _formato, referencia) {
+          partidas.push(!!referencia)
+          return png
+        }
+      }
+    })
+    const retoque = JSON.parse((await pedir(base, { ...delPlan, origen: faro.id, prompt: 'Ponlo de noche' }, delRetoque)).cuerpo.toString())
+    assert.equal(retoque.origen, faro.id)
+    for (let i = 0; i < 40 && JSON.parse((await pedir(base, undefined, delRetoque)).cuerpo.toString()).pedidos.length; i++) await esperar(20)
+    assert.deepEqual(partidas, [true])
+    assert.equal((await pedir(`${base}/${retoque.id}/borrar`, {}, delRetoque)).status, 200)
 
     const cambio = { ...imagen, modelo: 'chatgpt', origen: pedido.id, prompt: 'Cambia la zona 1 a naranja.' }
     assert.equal((await pedir(base, { ...cambio, marcas: [{ x: 99, y: 10, ancho: 20, alto: 10 }] }, motor)).status, 400)
@@ -208,5 +248,52 @@ test('una imagen subida entra a la galería lista para editarla, con su formato 
     assert.equal((await pedir('/api/flow/estudio/subir', { ruta: join(carpeta, '..', '..', '..', 'secreto.png') })).status, 400)
   } finally {
     await rm(app, { recursive: true, force: true })
+  }
+})
+
+test('quitar fondo y ChatGPT no esperan detrás de lo que Google Flow tenga en curso', async () => {
+  const app = await mkdtemp(join(tmpdir(), 'sloth-carriles-'))
+  // Flow se queda generando hasta que la prueba lo suelta, como con un video de Veo delante.
+  let soltar!: () => void
+  const flowParado = new Promise<void>((ok) => { soltar = ok })
+  try {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2WQAAAAASUVORK5CYII=', 'base64')
+    const motor = flow(app, {
+      cuenta: () => 'prueba@example.com',
+      enEdge: async () => { await flowParado; throw new Error('Flow de mentira') },
+      abrirEnEdge: async () => {}
+    }, {
+      async preparar() { return { texto: '' } },
+      async chatgpt() { return png },
+      async quitarFondo() { return png }
+    })
+    const base = '/api/flow/estudio'
+    const pedir = async (ruta: string, cuerpo?: object) => {
+      const req = Object.assign(Readable.from(cuerpo ? [Buffer.from(JSON.stringify(cuerpo))] : []), { method: cuerpo ? 'POST' : 'GET', url: ruta })
+      const partes: Buffer[] = []
+      let status = 0
+      const res = Object.assign(new Writable({ write(trozo: Buffer, _e, done) { partes.push(trozo); done() } }), { writeHead(codigo: number) { status = codigo } })
+      await motor.api(req as unknown as IncomingMessage, res as unknown as ServerResponse, ruta.split('?')[0])
+      return { status, datos: JSON.parse(Buffer.concat(partes).toString() || 'null') }
+    }
+    const imagen = { prompt: 'Un árbol', estilo: 'anime', modelo: 'Nano Banana 2.1', formato: '1:1' }
+    const deFlow = await pedir(base, imagen)
+    assert.equal(deFlow.status, 200, JSON.stringify(deFlow.datos))
+    const deChatgpt = await pedir(base, { ...imagen, modelo: 'chatgpt', prompt: 'Una montaña' })
+    assert.equal(deChatgpt.status, 200)
+    let lista = false
+    for (let i = 0; i < 50 && !lista; i++) {
+      lista = (await pedir(base)).datos.imagenes.some((x: { id: string }) => x.id === deChatgpt.datos.id)
+      if (!lista) await esperar(20)
+    }
+    assert.ok(lista, 'La imagen de ChatGPT se quedó esperando a Google Flow.')
+    // La de Flow sigue en lo suyo, sin que la otra la haya tocado.
+    const pendiente = (await pedir(base)).datos.pedidos.find((p: { id: string }) => p.id === deFlow.datos.id)
+    assert.ok(pendiente && pendiente.estado !== 'error', JSON.stringify(pendiente))
+    assert.match(motor.ocupado() ?? '', /Imágenes/)
+  } finally {
+    soltar()
+    await esperar(700)
+    await rm(app, { recursive: true, force: true, maxRetries: 3 })
   }
 })

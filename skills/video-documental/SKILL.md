@@ -92,7 +92,8 @@ Lo que decide si parece un documental o una presentación es lo que eliges, no e
   - `pagina`: la URL, con `marca`: el texto, tal cual está en la página, que se resalta (la captura baja hasta él;
     de teléfono si el video es vertical). `selector`: solo ese bloque, como tarjeta.
   - `logo`: el dominio de la marca. `post`: la URL de un post de X. `archivo`: una ruta del disco (lo que adjuntó el
-    usuario, `Imagen adjunta:`).
+    usuario, `Imagen adjunta:`). Una imagen adjunta es de lo que se habla o su referencia: ábrela con Read antes del guion, úsala
+    con `archivo` y no la cambies por una búsqueda (regla de `video-base/LEEME.md`).
   - `clip` y `foto`, cuando llevan `desde` (el segundo del clip donde pasa lo que se dice; sin él, un quinto adentro;
     `buscar.py --mira <ref>` lo enseña segundo a segundo; en `yt:` va siempre), `look` (`natural`, `mono`, `teal`,
     `warm`; en clips también `cold`, `archive`: sin él los reparte el director como en las referencias), `foco: [x, y]`

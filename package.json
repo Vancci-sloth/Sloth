@@ -7,7 +7,7 @@
   "description": "Sloth 2.0: cada skill es una card; el agente trabaja a la vista, como en T3 Code",
   "scripts": {
     "start": "node scripts/start.mjs",
-    "test": "node --import tsx --test server/*.test.ts shared/*.test.ts web/src/*.test.ts electron/*.test.ts licencias/src/*.test.ts movil/src/*.test.ts movil/src/local/*.test.ts scripts/*.test.mjs",
+    "test": "node --import tsx --test server/*.test.ts shared/*.test.ts web/src/*.test.ts electron/*.test.ts licencias/src/*.test.ts movil/src/*.test.ts movil/src/local/*.test.ts scripts/*.test.mjs privado/*/*.test.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p nube && tsc --noEmit -p licencias",
     "comprobar-skills": "node scripts/comprobar-skills.mjs",
     "hilo": "node scripts/hilo.mjs",
@@ -26,6 +26,7 @@
     "@opencode/client": "2.5.1",
     "@playwright/mcp": "0.0.87",
     "@vitejs/plugin-react": "^6.3.1",
+    "gsap": "^3.15.1",
     "marked": "^18.4.1",
     "playwright-core": "^1.66.0",
     "react": "^19.3.0",

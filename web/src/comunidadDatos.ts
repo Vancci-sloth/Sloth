@@ -1,5 +1,6 @@
-import type { CategoriaComunidad, ComentarioComunidad, FeedComunidad, OrdenComunidad, PublicacionComunidad } from '../../shared/types'
+import type { CategoriaComunidad, ComentarioComunidad, EstadoComunidad, FeedComunidad, OrdenComunidad, PerfilComunidad, Presencia, PublicacionComunidad, TiendaEstilos } from '../../shared/types'
 import { api } from './api'
+import { VENTA } from '../../shared/venta'
 
 /**
  * Lo que la Comunidad ya pidió al Worker, para enseñarlo al instante y ponerlo al día después: la lista de cada sección y
@@ -48,7 +49,51 @@ export function guardar(v: Vista, g: Guardado) {
   if (clave(v) === TODO) escribirTodo(g)
 }
 /** Lo de este momento (con tu nombre, tus avisos o tu voto ya cambiados aquí) para la próxima vez. */
-export const recordar = (f: FeedComunidad) => void (ultimo = f)
+export function recordar(f: FeedComunidad): FeedComunidad {
+  const local = estadoLocal(f.yo.id)
+  ultimo = local ? { ...f, yo: { ...f.yo, ...local } } : f
+  anotarEstado(ultimo.yo.estado)
+  return ultimo
+}
+
+/**
+ * Tu estado en la comunidad (en línea, ausente, no molestar, invisible). Se queda también en esta computadora
+ * (`ESTADO`): con «no molestar», `avisarAnuncio` (`avisos.ts`) calla aunque no hayas abierto la comunidad en esta sesión.
+ */
+export const ESTADO = 'comunidad:estado'
+const claveEstadoLocal = (id: string) => `comunidad:estado-local:${id}`
+function presenciaLocal(estado: EstadoComunidad): { estado: EstadoComunidad; presencia: Presencia } {
+  return { estado, presencia: estado === 'invisible' ? 'desconectado' : estado }
+}
+function estadoLocal(id: string) {
+  if (VENTA) return
+  const estado = localStorage.getItem(claveEstadoLocal(id))
+  if (estado === 'en-linea' || estado === 'ausente' || estado === 'no-molestar' || estado === 'invisible') return presenciaLocal(estado)
+}
+/** Avisa de que cambiaste tu estado, con `{estado, presencia}`: tu tarjeta y tu menú se ponen al día. */
+export const CAMBIO_ESTADO = 'sloth-comunidad-estado'
+function anotarEstado(estado?: EstadoComunidad) {
+  try {
+    localStorage.setItem(ESTADO, estado ?? 'en-linea')
+  } catch {
+    // Sin espacio: solo se pierde que «no molestar» calle antes de abrir la comunidad.
+  }
+}
+export const estadoMio = (): EstadoComunidad => ultimo?.yo.estado ?? (localStorage.getItem(ESTADO) as EstadoComunidad | null) ?? 'en-linea'
+export async function cambiarEstado(estado: EstadoComunidad) {
+  const r = VENTA ? await api<{ estado: EstadoComunidad; presencia: Presencia }>('/api/comunidad/estado', { estado }) : presenciaLocal(estado)
+  if (!VENTA && ultimo) localStorage.setItem(claveEstadoLocal(ultimo.yo.id), estado)
+  anotarEstado(r.estado)
+  if (ultimo) {
+    ultimo = { ...ultimo, yo: { ...ultimo.yo, ...r } }
+    perfiles.delete(ultimo.yo.id)
+  }
+  dispatchEvent(new CustomEvent(CAMBIO_ESTADO, { detail: r }))
+  return r
+}
+
+/** Los estilos que alguien tiene en la tienda, con sus números, del más nuevo al más viejo: los de su perfil. */
+export const estilosDe = (id: string) => api<TiendaEstilos>(`/api/comunidad/estilos?${new URLSearchParams({ autor: id, orden: 'nuevos' })}`)
 
 function escribirTodo(g: Guardado) {
   try {
@@ -66,7 +111,8 @@ export function pedir(v: Vista, fresco = false): Promise<FeedComunidad> {
   if (ya && !fresco) return ya
   const q = consulta(v)
   const pedido = api<FeedComunidad>(`/api/comunidad${q ? `?${q}` : ''}`)
-    .then((f) => ((ultimo = f), { ...f, publicaciones: f.publicaciones.filter((p) => !borradas.has(p.id)) }))
+    .then(recordar)
+    .then((f) => ({ ...f, publicaciones: f.publicaciones.filter((p) => !borradas.has(p.id)) }))
     .finally(() => enCamino.delete(k))
   enCamino.set(k, pedido)
   return pedido
@@ -103,6 +149,38 @@ export const abiertaGuardada = (id: string) => abiertas.get(id)
 export const guardarAbierta = (id: string, a: Abierta) => abiertas.set(id, a)
 
 /**
+ * El perfil público de cada miembro que ya se pidió (su vista previa y su página, `Perfil.tsx`): sale al instante la
+ * segunda vez. Se pide al pulsar a alguien, nunca por adelantado, y se guardan los últimos `ABIERTAS`.
+ */
+const ABIERTAS = 40
+const perfiles = new Map<string, PerfilComunidad>()
+const pidiendoPerfil = new Map<string, Promise<PerfilComunidad>>()
+export const perfilGuardado = (id: string) => perfiles.get(id)
+export function pedirPerfil(id: string): Promise<PerfilComunidad> {
+  const ya = pidiendoPerfil.get(id)
+  if (ya) return ya
+  const pedido = api<PerfilComunidad>(`/api/comunidad/miembro/${id}`)
+    .then((p) => {
+      const local = id === ultimo?.yo.id && estadoLocal(id)
+      const limpio = { ...p, miembro: local ? { ...p.miembro, presencia: local.presencia } : p.miembro, publicaciones: p.publicaciones.filter((x) => !borradas.has(x.id)) }
+      perfiles.delete(id)
+      perfiles.set(id, limpio)
+      for (const k of perfiles.keys()) {
+        if (perfiles.size <= ABIERTAS) break
+        perfiles.delete(k)
+      }
+      return limpio
+    })
+    .finally(() => pidiendoPerfil.delete(id))
+  pidiendoPerfil.set(id, pedido)
+  return pedido
+}
+/** Las publicaciones de un perfil que siguen a las que ya tienes. */
+export const masDelPerfil = (id: string, antes: string) => api<PerfilComunidad>(`/api/comunidad/miembro/${id}?${new URLSearchParams({ antes })}`)
+/** Tras cambiar tu perfil: lo guardado de él ya no vale. */
+export const olvidarPerfil = (id: string) => void perfiles.delete(id)
+
+/**
  * Tras escribir: con `borrada`, esa publicación sale de todo lo guardado (también del buscador); sin ella (una nueva), lo
  * guardado de las otras vistas deja de valer, y se vuelve a pedir al entrar.
  */
@@ -111,6 +189,7 @@ export function olvidar(k: Vista, borrada?: string) {
     // Lo que venía en camino y llegue después tampoco la vuelve a meter.
     borradas.add(borrada)
     abiertas.delete(borrada)
+    for (const [id, p] of perfiles) if (p.publicaciones.some((x) => x.id === borrada)) perfiles.set(id, { ...p, publicaciones: p.publicaciones.filter((x) => x.id !== borrada) })
     if (indice) indice = indice.filter((x) => x.id !== borrada)
     dispatchEvent(new Event(BORRADA))
     for (const [c, g] of listas) {
@@ -128,6 +207,7 @@ export function olvidar(k: Vista, borrada?: string) {
 export function olvidarTodo() {
   listas.clear()
   abiertas.clear()
+  perfiles.clear()
   indice = null
   ultimo = null
   try {

@@ -97,7 +97,7 @@ la vez otros agentes, cada uno en su hilo:
    `vertical`). Copia las poses de la biblioteca a `public/personaje/` y las suma a `src/poses.ts` (las que no trae la
    plantilla, con alto 650: ajústalo en el proyecto). Pídele al usuario,
    en el mismo mensaje en que le cuentas el plan, su **imagen de fondo**: la foto del lugar donde pasa el sketch (si no
-   tiene, la buscas tú en el paso 5). Listo cuando la carpeta tiene `node_modules` y `public/personaje/`. Ese
+   tiene, la buscas tú en el paso 5). Si la manda como `Imagen adjunta:`, ábrela con Read y úsala: no busques otra (regla de `video-base/LEEME.md`). Listo cuando la carpeta tiene `node_modules` y `public/personaje/`. Ese
    `node_modules` es un enlace al que comparten todos los reels: no corras `npm install` en el reel, cambiaría el de
    todos.
 2. **Fuentes.** `python <base>/scripts/fuente.py <url> fuentes/tema` baja y transcribe el video del tema. Busca el

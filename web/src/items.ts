@@ -138,6 +138,15 @@ function leer(a: Armado, e: AgentEvent, i: number) {
       else donde.set(key, poner(e.t === 'thinking' ? { kind: e.t, key, text: e.delta, parent: e.parent, at: e.at } : { kind: e.t, key, text: e.delta, parent: e.parent }))
       break
     }
+    case 'retira':
+      for (const key of e.ids.flatMap((id) => [`text:${id}`, `thinking:${id}`])) {
+        const k = donde.get(key)
+        if (k === undefined) continue
+        // Los bloques no se mueven de sitio: queda en el suyo uno que no se dibuja.
+        bloques[k] = { kind: 'arranque', key, nombre: '', desde: 0, dura: 0, acabado: true }
+        donde.delete(key)
+      }
+      break
     case 'tool': {
       let { id, name, input } = e
       // Los hilos de Codex de antes guardaron cada aviso de un subagente (`subAgentActivity`) como un paso: el primero de
@@ -369,6 +378,13 @@ const respuestas = (lineas: string[]) => lineas.map((l) => l.replace(/^\s*(?:[-*
 export const REINTENTAR = 'Sigue donde te quedaste.'
 
 /**
+ * Lo que se manda con «Seguir por partes» tras un corte a mitad del trabajo (un video o un modelo 3D largo): que no
+ * rehaga lo guardado y que avance en pedazos chicos, para que cada respuesta alcance a terminar el suyo.
+ */
+export const REINTENTAR_POR_PARTES =
+  'Sigue donde te quedaste, por partes. Lo que ya está en la carpeta no lo rehagas. Haz solo la siguiente parte (una escena, un modelo, un tramo del video), guárdala y, al acabar, di en una línea qué falta. Si ves que no te alcanza para terminarla en esta respuesta, para antes y dilo.'
+
+/**
  * Un turno que acabó mal, en palabras de todos los días: qué pasó y qué hacer. `reintentar`: pedirle que siga puede
  * bastar. `tuyo`: lo detuviste tú, no es un fallo. El error tal cual se ve al pasar el ratón. `agente`: el del hilo, que
  * nombra el plan y la cuenta (con Codex, los de ChatGPT). Con OpenCode, sus modelos gratis se saturan o se acaba el uso gratis.
@@ -384,11 +400,11 @@ export const discoLleno = (error = '') => /ENOSPC|no space left|insufficient spa
 export const sinConexion = (error = '') =>
   /ENOTFOUND|EAI_AGAIN|getaddrinfo|ECONNREFUSED|ConnectionRefused|connection refused|conexi[oó]n rechazada|ECONNRESET|ConnectionReset|ENETUNREACH|EHOSTUNREACH|NetworkUnreachable|HostUnreachable|FailedToOpenSocket|Unable to connect|ERR_PROXY|\bproxy\b|certificate|network|fetch failed|connection error|socket hang up/i.test(error)
 
-export function errorLlano(error = '', caida = false, agente: Proveedor = 'claude'): { titulo: string; ayuda: string; reintentar: boolean; tuyo?: boolean; limite?: boolean } {
+export function errorLlano(error = '', caida = false, agente: Proveedor = 'claude'): { titulo: string; ayuda: string; reintentar: boolean; tuyo?: boolean; limite?: boolean; cortado?: true } {
   const nombre = NOMBRE_AGENTE[agente]
   // La caída la marca el servidor. Los hilos de antes de la marca traen la frase con que sessions.ts cierra el turno.
   if (caida || /^el servidor se cerró a mitad del turno/.test(error)) {
-    return { titulo: 'Se cortó a mitad del trabajo', ayuda: 'Lo que ya hizo sigue en su carpeta, y Sloth lo retoma sola desde ahí. Si no arranca, pulsa «Reintentar».', reintentar: true }
+    return { titulo: 'Se cortó a mitad del trabajo', ayuda: 'Lo que ya hizo sigue en su carpeta, y Sloth lo retoma sola desde ahí. Si no arranca, pulsa «Reintentar», o «Seguir por partes» si era un video o un modelo largo.', reintentar: true, cortado: true }
   }
   if (/^lo detuviste/i.test(error)) return { titulo: 'Lo detuviste', ayuda: 'Dile qué cambiar, o pulsa «Reintentar» para que siga.', reintentar: true, tuyo: true }
   if (agente === 'opencode' && /^Conecta tu cuenta de OpenCode/.test(error)) {
@@ -444,7 +460,7 @@ export function errorLlano(error = '', caida = false, agente: Proveedor = 'claud
   }
   if (discoLleno(error)) return { titulo: 'El disco está lleno', ayuda: 'Libera espacio y pulsa «Reintentar».', reintentar: true }
   // Casi siempre es que lo detuviste, en los hilos de antes de que el servidor lo dijera.
-  if (error === 'error_during_execution') return { titulo: 'Se detuvo antes de terminar', ayuda: 'Si lo detuviste tú, dile qué cambiar. Si no, pulsa «Reintentar».', reintentar: true }
+  if (error === 'error_during_execution') return { titulo: 'Se detuvo antes de terminar', ayuda: 'Si lo detuviste tú, dile qué cambiar. Si no, pulsa «Reintentar» o «Seguir por partes».', reintentar: true, cortado: true }
   return { titulo: 'Se detuvo por un error', ayuda: `${error ? `El error dice: «${error.slice(0, 160)}». ` : ''}Pulsa «Reintentar» o cuéntale qué pasó.`, reintentar: true }
 }
 

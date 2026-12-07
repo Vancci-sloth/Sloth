@@ -227,7 +227,8 @@ export const espacioEntrePedidos = (calma: boolean, azar: number) => (calma ? 4 
 
 /**
  * Por qué descansa una cuenta: Flow no empezó su pedido porque no le quedan créditos (las imágenes siguen, no gastan),
- * porque la frenó por pedir mucho (o no le aceptó la comprobación: «actividad inusual»), o porque perdió la sesión.
+ * porque Google la pausó un rato (dice «actividad inusual» o que pide mucho, sin dar la causa: también pasa en el primer
+ * pedido del día, ADR 0036), o porque perdió la sesión.
  */
 export type Motivo = 'creditos' | 'frenada' | 'sesion'
 

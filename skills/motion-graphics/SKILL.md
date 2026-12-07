@@ -107,6 +107,8 @@ siga cayendo en el ritmo, y la música se mete debajo sola. La línea dice de d�
 
 ## Los pasos
 
+`Imagen adjunta:` es la referencia del usuario y manda sobre lo guardado: ábrela con Read antes de planear y haz el trabajo desde ella (regla de `video-base/LEEME.md`, «Lo que adjunta el usuario»). Un plano `imagen` con una adjunta la usa (cópiala a `public/`) en vez de generar otra.
+
 1. Escribe `momentos.json` en la carpeta de la línea `Carpeta:` del mensaje (sin ella, `motion-<tema>`). Los textos
    en español, cortos y en el idioma del usuario; cada plano enseña lo que su texto dice.
 2. `python -B -X utf8 <skill>/scripts/hacer.py --revisa` (menos de un segundo) hasta que diga ✓: dice todo lo que

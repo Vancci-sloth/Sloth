@@ -25,7 +25,8 @@
  * `PUNTOS.video` por video (hasta `PUNTOS.tope` por persona al mes) y `PUNTOS.variante` por variante aprobada ese mes.
  * Cada estilo se lleva del fondo la parte de sus puntos.
  *
- * - `GET /comunidad/estilos?q=&orden=favoritos|usados|descargas|ganando|nuevos`: los estilos con sus números.
+ * - `GET /comunidad/estilos?q=&orden=favoritos|usados|descargas|ganando|nuevos&autor=`: los estilos con sus números;
+ *   con `autor`, solo los de ese miembro (los de su perfil, `web/src/Perfil.tsx`).
  * - `POST /comunidad/estilos/uso` `{usos: [{publicacion, tipo: 'descarga' | 'video', huella?, prueba?}]}`: lo que se hizo
  *   en esta computadora. Lo repetido, lo del autor, sin prueba o de un estilo que no está aprobado se ignora sin error.
  * - Solo el creador: `GET /comunidad/estilos/pruebas?publicacion=&periodo=` y `POST /comunidad/estilos/descartar`
@@ -247,6 +248,12 @@ export async function tienda(env: Env, yo: Miembro, url: URL): Promise<TiendaEst
   const donde = ["categoria = 'estilos'"]
   const valores: (string | number)[] = []
   if (!esCreador(yo)) donde.push(`((reportes < ? AND ${aLaVista()}) OR autor = ?)`), valores.push(OCULTAR, yo.id)
+  // Los de un solo miembro, para su perfil.
+  const autor = url.searchParams.get('autor') ?? ''
+  if (autor) {
+    if (!ID.test(autor)) throw new Rechazo(400, 'Ese miembro no existe.')
+    donde.push('autor = ?'), valores.push(autor)
+  }
   // Las palabras solo llevan letras y números (`palabrasDe`): ni `%` ni `_` llegan al LIKE.
   for (const p of palabrasDe(url.searchParams.get('q') ?? '')) {
     donde.push(`(${sinAcentos('titulo')} LIKE ? OR ${sinAcentos('texto')} LIKE ? OR ${sinAcentos('adjuntos')} LIKE ?)`)

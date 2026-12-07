@@ -140,6 +140,8 @@ modelos bajados ni `Math.random` (`K.rng(semilla)`). Mírala en la hoja: si no s
 
 ## Los pasos
 
+Si el mensaje trae `Imagen adjunta:`, es la referencia del usuario y manda sobre lo guardado: ábrela con Read antes de escribir el guion y haz los objetos para parecerse a ella, sin reutilizar por ficha (regla de `video-base/LEEME.md`, «Lo que adjunta el usuario»).
+
 1. Escribe `guion.md` (arriba) con los datos que hagan falta, buscados a la vez. Listo cuando lo leíste como alguien que
    no sabe nada del tema y se entiende a la primera.
 2. Haz la lista de lo que se tiene que ver en cada etapa (la tubería, el tanque, la taza) y, al lado, la cosa de la tabla

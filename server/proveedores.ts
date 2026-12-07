@@ -1,6 +1,6 @@
 import type { Proveedor } from '../shared/providers.ts'
 import type { CuentaClaude, LimitesClaude, Model } from '../shared/types.ts'
-import type { AgentOptions, AgentRun } from './agent.ts'
+import { sinArrancar, type AgentOptions, type AgentRun } from './agent.ts'
 import { cancelarAntigravity, conectandoAntigravity, conectarAntigravity, cuentaAntigravity, modelosAntigravity, quitarAntigravity, salirAntigravity, startAntigravity, usarAntigravity } from './antigravity.ts'
 import { startClaude } from './claude.ts'
 import { cancelarCursor, conectandoCursor, conectarCursor, cuentaCursor, modelosCursor, salirCursor, startCursor } from './cursor.ts'
@@ -12,6 +12,7 @@ import { cuentaMuse, modelosMuse, startMuse } from './muse.ts'
 import { cuentaOllama, modelosOllama } from './ollama.ts'
 import { cuentaOmp, modelosOmp, startOmp } from './omp.ts'
 import { cuentaOpenRouter, modelosOpenRouter } from './openrouter.ts'
+import { extras } from './extras.ts'
 import { cuentaPi, llavesPi, modelosPi, salirPi, startPi } from './pi.ts'
 
 /**
@@ -21,11 +22,12 @@ import { cuentaPi, llavesPi, modelosPi, salirPi, startPi } from './pi.ts'
  * `/api/<agente>/…` de server/index.ts y Opciones (`CuentaAgente`, web/src/Opciones.tsx).
  *
  * `como` dice cómo se conecta, para que Opciones lo explique: en una ventana del agente (`ventana`), en el navegador con
- * un enlace (`navegador`) o pegando una llave de API (`llave`: DeepSeek, OpenRouter, FreeLLMAPI y Gemini; se guarda con
- * `/api/<agente>/acceso`). Ollama va como los de llave, aunque no la tiene: lo que se guarda es dónde está.
+ * un enlace (`navegador`), comprando el plan (`plan`, el de `privado/`: `server/extras.ts`) o pegando una llave de API (`llave`: DeepSeek,
+ * OpenRouter, FreeLLMAPI y Gemini; se guarda con `/api/<agente>/acceso`). Ollama va como los de llave, aunque no la tiene:
+ * lo que se guarda es dónde está.
  */
 export interface Otro {
-  como: 'ventana' | 'navegador' | 'llave'
+  como: 'ventana' | 'navegador' | 'llave' | 'plan'
   start(opts: AgentOptions): AgentRun
   cuenta(fresco?: boolean): Promise<CuentaClaude> | CuentaClaude
   /** `remoto`: se pidió desde la web (ADR 0025). */
@@ -52,7 +54,14 @@ export const OTROS: Partial<Record<Proveedor, Otro>> = {
   cursor: { como: 'navegador', start: startCursor, cuenta: cuentaCursor, conectar: conectarCursor, cancelar: cancelarCursor, salir: salirCursor, conectando: conectandoCursor, modelos: modelosCursor },
   muse: { como: 'ventana', start: startMuse, ...cuentaMuse, modelos: modelosMuse },
   pi: { como: 'ventana', start: startPi, ...cuentaPi, salir: salirPi, llaves: llavesPi, modelos: modelosPi },
-  omp: { como: 'ventana', start: startOmp, ...cuentaOmp, modelos: modelosOmp }
+  omp: { como: 'ventana', start: startOmp, ...cuentaOmp, modelos: modelosOmp },
+  // Sin `privado/` no hay plan: sin modelos, ningún hilo suyo llega aquí.
+  sloth: {
+    como: 'plan',
+    start: (o) => extras.plan?.start(o) ?? sinArrancar(o, 'Este plan no está en esta copia de Sloth.'),
+    cuenta: (fresco) => extras.plan?.cuenta(fresco) ?? { conectada: false },
+    modelos: async () => (await extras.plan?.modelos()) ?? []
+  }
 }
 
 /** Ninguno de estos informa los límites de un plan a Sloth: se paga por uso o se ve en su página. */

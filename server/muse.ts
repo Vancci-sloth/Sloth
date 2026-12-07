@@ -4,7 +4,7 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { extname, join } from 'node:path'
 import type { AgentEvent, LimitesClaude, Model, Tokens } from '../shared/types.ts'
-import { conRutas, IMAGE_TYPES, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
+import { conRutas, IMAGE_TYPES, tipoImagen, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
 import { rutaAgente } from './agentes.ts'
 import { cuentaConVentana } from './cuenta-ventana.ts'
 import { conSkill, instrucciones, mcpSloth } from './instrucciones.ts'
@@ -264,7 +264,10 @@ export function startMuse(opts: AgentOptions): AgentRun {
   function partes(text: string, images: string[]) {
     const texto = conRutas(primero ? `<sloth>\n${instrucciones()}\n</sloth>\n\n${text}` : text, images)
     primero = false
-    return [{ type: 'text', text: texto }, ...images.map((p) => ({ type: 'image', mediaType: IMAGE_TYPES[extname(p).toLowerCase()] ?? 'image/png', base64Data: readFileSync(p).toString('base64') }))]
+    return [{ type: 'text', text: texto }, ...images.map((p) => {
+      const datos = readFileSync(p)
+      return { type: 'image', mediaType: tipoImagen(datos) ?? IMAGE_TYPES[extname(p).toLowerCase()] ?? 'image/png', base64Data: datos.toString('base64') }
+    })]
   }
 
   async function mandar(text: string, images: string[], steer = false) {

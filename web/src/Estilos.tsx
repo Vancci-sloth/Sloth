@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { faltaEnGuia, guiaDe } from '../../shared/guia'
 import type { AdjuntoComunidad, Card, FeedComunidad, GuiaEstilo, PruebaEstilo, PublicacionComunidad, VideoHecho } from '../../shared/types'
 import { api, ErrorApi } from './api'
+import { guardaPerfil } from './apiPerfil'
 import { abrirPublicacion } from './Comunidad'
 import { GuiaCampos, pruebaEnLinea } from './Guia'
 import { Icono } from './Iconos'
@@ -261,7 +262,7 @@ export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): vo
     setError('')
     try {
       if (nombreActual === '') {
-        await api('/api/comunidad/perfil', { nombre: nombre.trim() })
+        await guardaPerfil({ nombre: nombre.trim() })
         setNombreActual(nombre.trim())
       }
       const { avisos: _, ...estilo } = paquete.listo

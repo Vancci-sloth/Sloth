@@ -33,6 +33,46 @@ const ctx = { waitUntil: () => {}, passThroughOnException: () => {} } as never
 const pedir = (env: unknown, ruta: string, init?: RequestInit) => worker.fetch(new Request(`https://cobro.x${ruta}`, init), env as never, ctx)
 const base = { MP_MODO: 'prueba', MONEDA: 'USD', ORIGEN: 'https://cobro.x', CORREO_DE: 'Sloth <a@x.com>', CORREO_RESPUESTA: 'soporte@x.com', RESEND_API_KEY: 're_x' }
 
+test('la tienda valida la propiedad y cobra una sola vez el precio del catálogo', async () => {
+  const env = { ...base, DB: d1().DB, ADMIN: 'admin' }
+  const enviar = (ruta: string, datos: unknown) => pedir(env, '/comunidad/' + ruta, {
+    method: 'POST', headers: { authorization: 'Bearer admin', 'content-type': 'application/json' }, body: JSON.stringify(datos)
+  })
+  const perfil = { nombre: 'Ana', tema: { decoracion: 'orbita' } }
+  assert.equal((await enviar('perfil', perfil)).status, 403)
+  for (let intento = 0; intento < 2; intento++) {
+    const compra = await enviar('decoraciones', { articulo: 'orbita', precio: 0 })
+    assert.deepEqual(await compra.json(), { saldo: 75, propias: ['felino', 'laurel', 'ef-luces', 'ef-nevada', 'orbita'], favoritas: [] })
+  }
+  assert.equal((await enviar('perfil', perfil)).status, 200)
+})
+
+test('cada cuenta solo toca su perfil, aunque la petición diga el id de otra', async () => {
+  const { db, DB } = d1()
+  const env = { ...base, DB }
+  const cuentas = { ana: ['SLOTH-AAAA-AAAA-AAAA-AAAA', 'a'.repeat(32)], beto: ['SLOTH-BBBB-BBBB-BBBB-BBBB', 'b'.repeat(32)] }
+  for (const [quien, [clave, equipo]] of Object.entries(cuentas)) {
+    db.prepare("INSERT INTO licencias (id, clave, email, plan, monto, fundador, estado, creada, modo) VALUES (?, ?, ?, 'cuenta', 0, 0, 'gratis', '2026-11-01', 'prueba')").run(quien, clave, `${quien}@x.com`)
+    db.prepare("INSERT INTO equipos (clave, equipo, visto) VALUES (?, ?, '2026-11-01')").run(clave, equipo)
+  }
+  const como = (quien: keyof typeof cuentas, ruta: string, datos: unknown, equipo = cuentas[quien][1]) =>
+    pedir(env, '/comunidad/' + ruta, { method: 'POST', headers: { 'x-sloth-clave': cuentas[quien][0], 'x-sloth-equipo': equipo, 'content-type': 'application/json' }, body: JSON.stringify(datos) })
+  const beto = (await (await como('beto', 'perfil', { nombre: 'Beto' })).json()) as { id: string }
+  const ana = (await (await como('ana', 'perfil', { nombre: 'Ana', id: beto.id, miembro: beto.id, clave: cuentas.beto[0] })).json()) as { id: string }
+  assert.notEqual(ana.id, beto.id)
+  assert.deepEqual(db.prepare('SELECT nombre FROM miembros ORDER BY nombre').all().map((m) => (m as { nombre: string }).nombre), ['Ana', 'Beto'])
+  // Con la clave de otro pero sin su computadora, no se entra.
+  assert.equal((await como('beto', 'perfil', { nombre: 'Robado' }, cuentas.ana[1])).status, 401)
+  assert.equal((await pedir(env, '/comunidad/perfil', { method: 'POST', body: '{"nombre":"Nadie"}' })).status, 401)
+  // Las favoritas son de quien pide, y solo de lo que hay en la tienda.
+  const marcada = (await (await como('ana', 'decoraciones/favorita', { articulo: 'orbita', favorita: true, miembro: beto.id })).json()) as { favoritas: string[] }
+  assert.deepEqual(marcada.favoritas, ['orbita'])
+  assert.deepEqual(db.prepare('SELECT miembro FROM favoritas_decoracion').all().map((f) => (f as { miembro: string }).miembro), [ana.id])
+  assert.equal((await como('ana', 'decoraciones/favorita', { articulo: "x' OR 1=1", favorita: true })).status, 400)
+  // Ponerse una animación sin haberla comprado, no.
+  assert.equal((await como('ana', 'perfil', { tema: { efecto: 'ef-kitsune' } })).status, 403)
+})
+
 test('un apoyo no da su clave al abrir el pago: a la app de antes se le dice que apoye desde la página', async () => {
   const { DB } = d1()
   const r = await pedir({ ...base, DB }, '/suscribir', {

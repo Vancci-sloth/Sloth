@@ -7,7 +7,9 @@ import { guardar } from './disco.ts'
  * Las ediciones a mano de cada modelo 3D (las piezas movidas, giradas o escaladas en el visor de «Modelos 3D»). Se guardan
  * aparte, en `data/modelos3d-ediciones/<id>.json`, y no tocan el código del modelo: la skill sigue igual, y el visor las
  * aplica al abrirlo. Cada pieza va por su ruta en el árbol (`0/2`) con sus cambios respecto a la original: `p` (mover),
- * `r` (girar, en radianes) y `s` (escalar, en factores). Quitar el archivo es devolver el modelo a su forma de origen.
+ * `r` (girar, en radianes) y `s` (escalar, en factores), y con `n`, la huella de la pieza (su nombre y sus vértices): si un
+ * agente cambia el modelo y esa ruta ya es otra pieza, el visor no le aplica la edición. Quitar el archivo es devolver el
+ * modelo a su forma de origen.
  */
 
 const LIMITE = 64 * 1024
@@ -15,19 +17,21 @@ const ID = /^[\w-]+$/
 const numeros = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && Number.isFinite(n))
 
 /** Solo lo que el visor entiende: rutas de piezas con sus tres cambios bien formados. */
-export function limpiarEdiciones(entrada: unknown): Record<string, { p?: number[]; r?: number[]; s?: number[] }> {
-  const salida: Record<string, { p?: number[]; r?: number[]; s?: number[] }> = {}
+export function limpiarEdiciones(entrada: unknown): Record<string, { p?: number[]; r?: number[]; s?: number[]; n?: string }> {
+  const salida: Record<string, { p?: number[]; r?: number[]; s?: number[]; n?: string }> = {}
   if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) return salida
   for (const [ruta, pieza] of Object.entries(entrada as Record<string, unknown>)) {
     if (!/^\d+(\/\d+)*$/.test(ruta) || ruta.length > 200 || !pieza || typeof pieza !== 'object') continue
     const p = pieza as Record<string, unknown>
-    const limpia: { p?: number[]; r?: number[]; s?: number[] } = {}
+    const limpia: { p?: number[]; r?: number[]; s?: number[]; n?: string } = {}
     if (numeros(p.p)) limpia.p = p.p as number[]
     if (numeros(p.r)) limpia.r = p.r as number[]
     // La escala se acota como en el visor (del 5 % al 20 veces la original): una edición vieja con un valor negativo
     // vuelve a verse en vez de dejar la pieza invertida o desaparecida.
     if (numeros(p.s)) limpia.s = (p.s as number[]).map((v) => Math.min(20, Math.max(0.05, v)))
-    if (Object.keys(limpia).length) salida[ruta] = limpia
+    if (!Object.keys(limpia).length) continue
+    if (typeof p.n === 'string' && p.n.length <= 200) limpia.n = p.n
+    salida[ruta] = limpia
   }
   return salida
 }

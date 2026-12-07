@@ -1,3 +1,4 @@
+import { sinRetirados } from '../shared/retirados.ts'
 import type { AgentEvent } from '../shared/types.ts'
 
 /** Cuánto lleva el resumen, en letras: unos 7.000 tokens, que caben de sobra en el modelo más pequeño (131.072). */
@@ -58,7 +59,7 @@ export function resumenDelHilo(events: AgentEvent[], carpeta?: string, traspaso:
     if (ultimo.trim()) mensajes.push(`${agente}: ${citado(ultimo.trim())}`)
     dicho = previo = dichoId = ''
   }
-  for (const e of events) {
+  for (const e of sinRetirados(events)) {
     if (e.t === 'user') {
       cerrar(true)
       mensajes.push(`Usuario: ${citado(e.text)}${e.images?.length ? `\n(Adjuntó: ${e.images.join(', ')})` : ''}`)

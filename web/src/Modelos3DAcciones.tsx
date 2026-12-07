@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Desplegable } from './Desplegable'
+import { subirConAviso } from './api'
 import { Icono } from './Iconos'
 import './Modelos3DAcciones.css'
 
@@ -64,7 +65,9 @@ function Importar({ tipos, onCerrar, onHecho }: { tipos: string[]; onCerrar(): v
     try {
       const q = new URLSearchParams({ nombre: nombre.trim(), categoria: tipo })
       if (licencia.trim()) q.set('licencia', licencia.trim())
-      const res = await fetch(`/api/modelos3d/importar?${q}`, { method: 'POST', body: archivo })
+      // Si la máquina ya va cargada, antes pregunta (el aviso de sobrecarga); si dicen que no, no se importa nada.
+      const res = await subirConAviso(`/api/modelos3d/importar?${q}`, archivo)
+      if (!res) return setTrabajando(false)
       const datos = (await res.json().catch(() => ({}))) as { id?: string; error?: string }
       if (!res.ok || !datos.id) throw new Error(datos.error ?? `Sloth respondió ${res.status}.`)
       onHecho(datos.id)

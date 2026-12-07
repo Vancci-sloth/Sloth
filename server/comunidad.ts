@@ -1,6 +1,7 @@
+import { sinRetirados } from '../shared/retirados.ts'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { extname, join, resolve, sep } from 'node:path'
@@ -13,10 +14,14 @@ import { guardar } from './disco.ts'
 import { bytes, cuerpo, json as enviar } from './http.ts'
 import { EstiloMalo, type Instalado, type Manifiesto, PESO as PESO_ESTILO, TIPO as TIPO_ESTILO } from './estilos.ts'
 import { COBRO } from './licencia.ts'
+import { extras } from './extras.ts'
 import type { UsoEstilo } from './estilos-usos.ts'
 import type { Sessions } from './sessions.ts'
 import { evidenciaDelHilo, pruebaDelHilo } from './prueba-estilo.ts'
 import { redactar as redactarConAgente } from './redactar.ts'
+
+/** Lo más que pesa una imagen en la comunidad (`licencias/src/comunidad.ts`). */
+const PESO_IMAGEN = 10 * 1024 * 1024
 
 /**
  * La comunidad, vista desde esta computadora. Vive en el Worker del cobro (`licencias/src/comunidad.ts`): todo
@@ -147,11 +152,15 @@ export function comunidad(app: string, o: Opciones) {
 
   /** Una petición al Worker, con quién eres. */
   async function nube(ruta: string, init: { metodo?: string; cuerpo?: string | Buffer; tipo?: string } = {}): Promise<Response> {
-    const c = await o.credencial()
+    // Solo en desarrollo y si se pide (`SLOTH_COMUNIDAD_LOCAL=1`), con el cobro local de `privado/` encendido: la comunidad
+    // y el perfil viven en esta computadora (el mismo Worker, con su base y sus archivos en disco) y no piden cuenta de
+    // Sloth. Sin pedirlo, encender ese cobro no te cambia de comunidad sin avisar.
+    const local = process.env.SLOTH_COMUNIDAD_LOCAL === '1' && !process.env.SLOTH_COBRO ? extras.cobroLocal?.() : undefined
+    const c = local ? { llave: local.token } : await o.credencial()
     if (!c) throw new Rechazo(401, SIN_LICENCIA)
     const quien: Record<string, string> = 'llave' in c ? { authorization: `Bearer ${c.llave}` } : { 'x-sloth-clave': c.clave, 'x-sloth-equipo': c.equipo }
     try {
-      return await fetch(`${NUBE}${ruta}`, {
+      return await fetch(`${local?.url ?? NUBE}${ruta}`, {
         method: init.metodo ?? (init.cuerpo === undefined ? 'GET' : 'POST'),
         headers: { ...quien, ...(init.cuerpo !== undefined ? { 'content-type': init.tipo ?? 'application/json' } : {}) },
         body: typeof init.cuerpo === 'object' ? new Uint8Array(init.cuerpo) : init.cuerpo,
@@ -308,6 +317,35 @@ export function comunidad(app: string, o: Opciones) {
   }
 
   /**
+   * Un GIF de perfil que pesa más de lo que guarda la comunidad: se recorta desde el centro a como se ve y se baja de
+   * tamaño y de cuadros hasta que quepa, sin perder el movimiento.
+   */
+  async function achicar(gif: Buffer, que: 'foto' | 'banner'): Promise<Buffer> {
+    if (gif.length <= PESO_IMAGEN) return gif
+    const base = join(tmpdir(), `sloth-comunidad-${randomUUID()}`)
+    const [entra, sale] = [`${base}-entra.gif`, `${base}-sale.gif`]
+    try {
+      writeFileSync(entra, gif)
+      for (const [an, cuadros] of [[900, 15], [720, 12], [540, 10], [360, 8]]) {
+        const [w, h] = que === 'banner' ? [an, an / 3] : [Math.round(an * 0.4), Math.round(an * 0.4)]
+        await execFileP(
+          'ffmpeg',
+          ['-nostdin', '-v', 'error', '-y', '-i', entra, '-vf', `fps=${cuadros},scale=${w}:${h}:force_original_aspect_ratio=increase:flags=lanczos,crop=${w}:${h},split[a][b];[a]palettegen[p];[b][p]paletteuse`, '-loop', '0', sale],
+          { timeout: 120_000, windowsHide: true }
+        )
+        const chico = readFileSync(sale)
+        if (chico.length <= PESO_IMAGEN) return chico
+      }
+    } catch {
+      throw new Rechazo(500, 'No se pudo reducir ese GIF.')
+    } finally {
+      rmSync(entra, { force: true })
+      rmSync(sale, { force: true })
+    }
+    throw new Rechazo(413, 'Ese GIF sigue pesando demasiado aun reducido. Elige uno más corto.')
+  }
+
+  /**
    * Un video en un MP4 que cualquier navegador reproduce y empieza a ver antes de bajarlo: sus primeros `SEGUNDOS` o,
    * con `entero` (el de un estilo), todo, comprimido según lo que dura (`calidadEntero`).
    */
@@ -413,7 +451,7 @@ export function comunidad(app: string, o: Opciones) {
     if (!h) return '(el hilo ya no existe)'
     const textos = new Map<string, string>()
     const orden: { quien: string; texto?: string; id?: string }[] = []
-    for (const ev of h.events) {
+    for (const ev of sinRetirados(h.events)) {
       if (ev.t === 'user') orden.push({ quien: 'Usuario', texto: ev.text })
       else if (ev.t === 'turn_end' && !ev.ok) orden.push({ quien: 'Error', texto: ev.error ?? 'el turno se cortó' })
       else if (ev.t === 'text' && !ev.parent) {
@@ -459,7 +497,9 @@ export function comunidad(app: string, o: Opciones) {
       if (ruta === '/api/comunidad/archivo' && metodo === 'POST') {
         const tipo = url.searchParams.get('tipo') ?? ''
         if (!tipo.startsWith('image/') && tipo !== 'model/gltf-binary') throw new Rechazo(415, 'Aquí solo se suben imágenes; un video, elígelo de «Mis videos».')
-        return enviar(res, 200, await subir(await bytes(req), tipo))
+        const que = url.searchParams.get('que')
+        const imagen = await bytes(req)
+        return enviar(res, 200, await subir(tipo === 'image/gif' && (que === 'foto' || que === 'banner') ? await achicar(imagen, que) : imagen, tipo))
       }
       if (ruta === '/api/comunidad/estilo' && metodo === 'POST') {
         const cardId = String((await cuerpo<{ cardId?: string }>(req)).cardId ?? '')

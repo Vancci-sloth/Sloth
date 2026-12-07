@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { ESTILOS_IMAGEN, HERRAMIENTAS_IMAGEN, LIMITE_MARCAS, MODELO_RECORTE, PASOS_IMAGEN, PEDIDO_RECORTE, type AjusteEdicionImagen, type HerramientaImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen, type PuntoImagen } from '../../shared/estilos-imagen'
 import { IMAGEN_CHATGPT, modeloDeImagen, MODELOS_IMAGEN } from '../../shared/flow'
+import { EXTRAS, imagenDelPlan } from './extras'
 import { proveedorDe } from '../../shared/providers'
 import type { Model } from '../../shared/types'
 import { gruposModelos, Picker } from './Composer'
@@ -50,7 +51,8 @@ const ajustesComposicion = [
 
 const ajustesDisponibles = [...ajustesRetoque, ...ajustesComposicion]
 
-const nivelesVista = [1, 1.25, 1.5, 2, 3] as const
+/** Hasta cuánto acerca la lupa, respecto a la imagen ajustada al lienzo. */
+const ZOOM_MAXIMO = 8
 
 function menuAjustes(ajustes: readonly AjusteImagen[]) {
   return [{
@@ -63,9 +65,11 @@ function OpcionEdicion({ icono, nombre, zona }: { icono: NombreIcono; nombre: st
   return <span className="editor-imagen-etiqueta-herramienta" data-herramienta={zona}><Icono de={icono} /><span>{nombre}</span></span>
 }
 
-const gruposImagen = [
+const gruposImagen = () => [
   { label: 'ChatGPT', proveedor: 'codex', options: [{ value: IMAGEN_CHATGPT, label: 'ChatGPT', logo: 'codex' }] },
-  { label: 'Google Flow', proveedor: 'gemini', options: MODELOS_IMAGEN.map((m) => ({ value: m, label: m, logo: 'flow' })) }
+  { label: 'Google Flow', proveedor: 'gemini', options: MODELOS_IMAGEN.map((m) => ({ value: m, label: m, logo: 'flow' })) },
+  // Del plan (`privado/`) solo salen los que aceptan una imagen de partida.
+  { label: 'Premium · Sloth Agents', proveedor: 'sloth', options: (EXTRAS?.imagenes ?? []).filter((m) => m.edita).map((m) => ({ value: m.value, label: m.label, logo: m.logo, detalle: `$${m.usd} c/u` })) }
 ] satisfies Parameters<typeof Picker>[0]['groups']
 
 
@@ -92,16 +96,16 @@ function TurnoEdicion({ version, actual, reciente, url, abrir }: {
   abrir(): void
 }) {
   const local = version.modelo === MODELO_RECORTE
-  const proveedor = local ? undefined : version.modelo === IMAGEN_CHATGPT ? 'codex' : 'gemini'
+  const proveedor = local ? undefined : version.modelo === IMAGEN_CHATGPT ? 'codex' : imagenDelPlan(version.modelo) ? 'sloth' : 'gemini'
   const fallida = version.estado === 'error'
   const estado = fallida ? 'La edición se interrumpió' : version.estado === 'en-fila' ? 'En cola'
     : version.paso ? PASOS_IMAGEN[version.paso] : 'Preparando la edición…'
   return <article className="editor-imagen-turno" data-reciente={reciente || undefined}>
     <div className="user-msg"><div className="bubble">{version.prompt}</div></div>
-    <div className="assistant editor-imagen-respuesta" data-scroll-respuesta={version.estado ? estado : local ? 'Fondo eliminado' : 'Imagen editada con ' + (proveedor === 'codex' ? 'ChatGPT' : version.modelo)}>
+    <div className="assistant editor-imagen-respuesta" data-scroll-imagen={version.estado ? undefined : url} data-scroll-respuesta={version.estado ? estado : local ? 'Fondo eliminado' : 'Imagen editada con ' + (proveedor === 'codex' ? 'ChatGPT' : imagenDelPlan(version.modelo)?.label ?? version.modelo)}>
       <div className="editor-imagen-respuesta-modelo">
-        {local ? <Icono de="imagen" /> : <Logo de={proveedor === 'codex' ? 'codex' : 'flow'} chico />}
-        <span>{local ? 'Recorte local' : version.modelo === IMAGEN_CHATGPT ? 'ChatGPT' : version.modelo}</span>
+        {local ? <Icono de="imagen" /> : <Logo de={proveedor === 'codex' ? 'codex' : proveedor === 'sloth' ? (imagenDelPlan(version.modelo)?.logo ?? 'sloth') : 'flow'} chico />}
+        <span>{local ? 'Recorte local' : version.modelo === IMAGEN_CHATGPT ? 'ChatGPT' : imagenDelPlan(version.modelo)?.label ?? version.modelo}</span>
       </div>
       {version.promptPreparado && <VerPrompt texto={version.promptPreparado} />}
       {version.estado ? <div key={estado} className="editor-imagen-paso">
@@ -140,27 +144,44 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
   const [ajustes, setAjustes] = useState<AjusteEdicionImagen[]>([])
   const ayudaHerramienta = { etiqueta: nombreDeEjemplo, vista: (id: string) => <EjemploEdicionImagen id={id} /> }
   const [herramienta, setHerramienta] = useState<HerramientaImagen>('editar')
-  const [zoom, setZoom] = useState<(typeof nivelesVista)[number]>(1)
+  const [zoom, setZoom] = useState(1)
   const [medidas, setMedidas] = useState<{ ancho: number; alto: number }>()
   const [moverLienzo, setMoverLienzo] = useState(false)
   const [comparar, setComparar] = useState(false)
   const [division, setDivision] = useState(50)
+  // Con qué se compara: por defecto, la versión de la que salió esta (la anterior), no la primera de todas; y se puede
+  // elegir cualquier otra de la rama de edición. El editor se monta de nuevo con cada imagen, así que vuelve a la anterior.
+  const [contraId, setContraId] = useState<string>()
+  const candidatas = useMemo(() => [inicial, ...versiones.filter((v) => !v.estado)].filter((v, i, todas) => v.id !== imagen.id && todas.findIndex((x) => x.id === v.id) === i), [inicial, versiones, imagen.id])
+  const contra = candidatas.find((v) => v.id === contraId) ?? candidatas.find((v) => v.id === imagen.origen) ?? candidatas[0] ?? inicial
+  const nombreVersion = (v: ImagenEstudio) => (v.id === inicial.id ? 'Original' : 'Versión ' + (versiones.findIndex((x) => x.id === v.id) + 1))
   const dictado = useDictadoEnCampo(4000)
   const [orquestador, setOrquestador] = useState(imagen.orquestador ?? '')
-  const [modelo, setModelo] = useState(() => imagen.modelo === MODELO_RECORTE || (imagen.modelo === IMAGEN_CHATGPT ? !hayChatGPT : !hayFlow)
-    ? hayChatGPT ? IMAGEN_CHATGPT : MODELOS_IMAGEN[0] : modeloDeImagen(imagen.modelo))
+  // Con plan activo hay modelos suyos en el catálogo.
+  const hayPlan = models.some((m) => proveedorDe(m.id) === 'sloth')
+  const [modelo, setModelo] = useState(() => {
+    const suyo = imagenDelPlan(imagen.modelo)
+    const vale = suyo ? suyo.edita && hayPlan : imagen.modelo !== MODELO_RECORTE && (imagen.modelo === IMAGEN_CHATGPT ? hayChatGPT : hayFlow)
+    return vale ? (suyo ? imagen.modelo : modeloDeImagen(imagen.modelo)) : hayChatGPT ? IMAGEN_CHATGPT : MODELOS_IMAGEN[0]
+  })
   const [enviando, setEnviando] = useState('')
   const [error, setError] = useState('')
   const arrastre = useRef<{ x: number; y: number; izquierda: number; arriba: number }>(undefined)
+  const lienzo = useRef<HTMLDivElement>(null)
+  const marco = useRef<HTMLDivElement>(null)
+  /** El punto de la imagen que estaba bajo el cursor al girar la rueda: tras el zoom tiene que seguir ahí. */
+  const ancla = useRef<{ fx: number; fy: number; x: number; y: number }>(undefined)
   const titulo = useRef<HTMLHeadingElement>(null)
   const campo = useRef<HTMLTextAreaElement>(null)
   const historial = useRef<HTMLDivElement>(null)
   const seguirChat = useRef(true)
   const modeloPrompt = models.find((m) => m.id === orquestador)
   const gruposPrompt = useMemo(() => [{ label: 'Directo', options: [{ value: '', label: 'Mi descripción' }] }, ...gruposModelos(models)], [models])
-  const proveedorImagen = modelo === IMAGEN_CHATGPT ? 'codex' : 'gemini'
-  const nombreModeloEdicion = modelo === IMAGEN_CHATGPT ? 'ChatGPT' : modelo
-  const permitido = modelo === IMAGEN_CHATGPT ? hayChatGPT : hayFlow && derechos
+  const premium = imagenDelPlan(modelo)
+  const proveedorImagen = premium ? 'sloth' : modelo === IMAGEN_CHATGPT ? 'codex' : 'gemini'
+  const logoImagen = premium ? premium.logo : modelo === IMAGEN_CHATGPT ? 'codex' : 'flow'
+  const nombreModeloEdicion = premium?.label ?? (modelo === IMAGEN_CHATGPT ? 'ChatGPT' : modelo)
+  const permitido = premium ? hayPlan : modelo === IMAGEN_CHATGPT ? hayChatGPT : hayFlow && derechos
   const ocupado = !!enviando
   const bloqueado = ocupado || dictado.activo
   const ajustesElegidos = ajustesDisponibles.filter((ajuste) => ajustes.includes(ajuste.id))
@@ -203,13 +224,33 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
     }
   }
 
-  function elegirVista(id: string) {
-    if (id === 'mover') { setMoverLienzo((activo) => !activo); return }
-    const nivel = nivelesVista.find((opcion) => String(opcion) === id)
-    if (!nivel) return
-    setZoom(nivel)
-    if (nivel === 1) setMoverLienzo(false)
-  }
+  // La lupa (`moverLienzo`): con ella puesta, la rueda acerca y aleja donde está el cursor y arrastrar mueve la vista.
+  // Sin ella, la rueda desplaza el lienzo como siempre y se dibujan zonas, también con la imagen acercada.
+  useEffect(() => {
+    const el = lienzo.current
+    if (!el || !moverLienzo) return
+    const rueda = (e: WheelEvent) => {
+      e.preventDefault()
+      const m = marco.current?.getBoundingClientRect()
+      if (!m?.width || !m.height) return
+      ancla.current = { fx: (e.clientX - m.left) / m.width, fy: (e.clientY - m.top) / m.height, x: e.clientX, y: e.clientY }
+      setZoom((z) => {
+        const nuevo = Math.min(ZOOM_MAXIMO, Math.max(1, z * Math.exp(-e.deltaY * 0.0015)))
+        return nuevo < 1.02 ? 1 : Math.round(nuevo * 1000) / 1000
+      })
+    }
+    el.addEventListener('wheel', rueda, { passive: false })
+    return () => el.removeEventListener('wheel', rueda)
+  }, [moverLienzo])
+  useLayoutEffect(() => {
+    const a = ancla.current
+    const el = lienzo.current
+    const m = marco.current?.getBoundingClientRect()
+    ancla.current = undefined
+    if (!a || !el || !m) return
+    el.scrollLeft += m.left + a.fx * m.width - a.x
+    el.scrollTop += m.top + a.fy * m.height - a.y
+  }, [zoom])
 
   function iniciarArrastre(e: PointerEvent<HTMLDivElement>) {
     if (!moverLienzo || !e.isPrimary || e.button !== 0 || e.pointerType === 'touch') return
@@ -282,26 +323,24 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
               ]} />
           </div>
           <div className="editor-imagen-grupo editor-imagen-grupo-vista">
-            <Picker flotante ayuda={ayudaHerramienta} etiqueta={zoom === 1 ? 'Vista: ajustar al lienzo' : 'Vista: ' + zoom * 100 + '% del ajuste'}
-              className="editor-imagen-selector-herramientas editor-imagen-selector-vista" menuClassName="editor-imagen-menu-herramientas" menuWidth={200}
-              value={String(zoom)} label={<OpcionEdicion icono="acercar" nombre={zoom === 1 ? 'Vista' : zoom * 100 + '%'} />}
-              onChange={elegirVista} groups={[
-                { label: 'Zoom respecto al ajuste', options: nivelesVista.map((nivel) => ({
-                  value: String(nivel), label: nivel === 1 ? 'Ajustar al lienzo' : nivel * 100 + '%'
-                })) },
-                ...(zoom > 1 ? [{ label: 'Navegación', options: [{ value: 'mover', label: moverLienzo ? 'Salir del modo desplazar' : 'Desplazar con arrastre' }] }] : [])
-              ]} />
-            {imagen.id !== inicial.id && <button type="button" className="editor-imagen-control" aria-pressed={comparar}
-              aria-label="Comparar con el original" title="Comparar con el original" onClick={() => setComparar(!comparar)}>
+            {zoom > 1 && <button type="button" className="editor-imagen-control" aria-label="Ver la imagen completa" title="Ver la imagen completa"
+              onClick={() => setZoom(1)}><Icono de="encuadrar" /></button>}
+            <button type="button" className="editor-imagen-control editor-imagen-lupa" aria-pressed={moverLienzo}
+              title={moverLienzo ? 'Salir de la lupa' : 'Lupa: acerca con la rueda y muévete arrastrando'} onClick={() => setMoverLienzo(!moverLienzo)}>
+              <Icono de="acercar" /><span>{zoom === 1 ? 'Lupa' : Math.round(zoom * 100) + '%'}</span>
+            </button>
+            {candidatas.length > 0 && <button type="button" className="editor-imagen-control" aria-pressed={comparar}
+              aria-label="Comparar con otra versión" title={'Comparar con ' + nombreVersion(contra).toLowerCase()} onClick={() => setComparar(!comparar)}>
               <Icono de="pizarra" />
             </button>}
           </div>
         </div>
-        <div className="editor-imagen-lienzo" data-zoom={zoom > 1 || undefined} data-mover={moverLienzo || undefined}
+        <div ref={lienzo} className="editor-imagen-lienzo" data-zoom={zoom > 1 || undefined} data-mover={moverLienzo || undefined}
+          onDoubleClick={() => moverLienzo && setZoom(1)}
           onPointerDown={iniciarArrastre} onPointerMove={desplazarLienzo} onLostPointerCapture={(e) => {
             if (e.target === e.currentTarget) arrastre.current = undefined
           }}>
-          <div className="editor-imagen-marco" data-recorte={imagen.modelo === MODELO_RECORTE || undefined}
+          <div ref={marco} className="editor-imagen-marco" data-recorte={imagen.modelo === MODELO_RECORTE || undefined}
             style={medidas ? {
               width: 'calc(min(' + medidas.ancho + 'px, 100cqw, var(--editor-alto) * ' + medidas.ancho / medidas.alto + ') * ' + zoom + ')'
             } : undefined}>
@@ -310,7 +349,7 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
                 if (img.naturalWidth && img.naturalHeight) setMedidas({ ancho: img.naturalWidth, alto: img.naturalHeight })
               }} />
             {comparar && <div className="editor-imagen-comparacion" style={{ '--division': division + '%' } as CSSProperties}>
-              <div className="editor-imagen-antes"><img src={url(inicial)} alt="Imagen original" draggable={false} decoding="async" /></div>
+              <div className="editor-imagen-antes"><img src={url(contra)} alt={nombreVersion(contra)} draggable={false} decoding="async" /></div>
               <span className="editor-imagen-guia-comparacion" aria-hidden="true" />
             </div>}
             <div hidden={comparar}>
@@ -325,13 +364,36 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
         </div>
         <div className="editor-imagen-zonas">
           {comparar ? <div className="editor-imagen-control-comparacion">
-            <span>Original</span>
-            <input type="range" min={0} max={100} value={division} aria-label="División entre original y edición"
-              aria-valuetext={division + '% de imagen original'} onChange={(e) => setDivision(e.currentTarget.valueAsNumber)} />
-            <span>Edición</span>
+            {candidatas.length > 1
+              ? <Picker flotante className="editor-imagen-selector-herramientas editor-imagen-contra" menuClassName="editor-imagen-menu-herramientas" menuWidth={280}
+                  etiqueta="Con qué versión se compara" value={contra.id} label={nombreVersion(contra)} onChange={setContraId}
+                  // Al pasar por una versión sale su ficha: la imagen y lo que pediste, entero (solo tu texto, sin las reglas del programa).
+                  ayuda={{
+                    alPasar: true,
+                    etiqueta: (id) => { const v = candidatas.find((x) => x.id === id); return v && nombreVersion(v) },
+                    vista: (id) => {
+                      const v = candidatas.find((x) => x.id === id)
+                      return v ? <div className="ejemplo-edicion editor-imagen-contra-vista">
+                        <strong className="ejemplo-edicion-titulo">{nombreVersion(v)}{v.id === imagen.origen ? ' · la anterior' : ''}</strong>
+                        <img src={url(v)} alt="" decoding="async" />
+                        <p className="ejemplo-edicion-frase"><strong>{v.id === inicial.id ? 'Lo que pediste al crearla' : 'Lo que pediste'}</strong><span>{v.prompt}</span></p>
+                      </div> : null
+                    }
+                  }}
+                  groups={[{ label: 'Comparar con', options: candidatas.map((v) => ({
+                    value: v.id,
+                    label: <span className="editor-imagen-contra-opcion">
+                      <img src={url(v)} alt="" loading="lazy" decoding="async" />
+                      <span><strong>{nombreVersion(v)}{v.id === imagen.origen ? ' · la anterior' : ''}</strong><small>{v.prompt}</small></span>
+                    </span>
+                  })) }]} />
+              : <span>{nombreVersion(contra)}</span>}
+            <input type="range" min={0} max={100} value={division} aria-label={'División entre ' + nombreVersion(contra).toLowerCase() + ' y esta edición'}
+              aria-valuetext={division + '% de ' + nombreVersion(contra).toLowerCase()} onChange={(e) => setDivision(e.currentTarget.valueAsNumber)} />
+            <span>Esta edición</span>
           </div> : <>
             <div className="editor-imagen-estado-zonas">
-              <span>{moverLienzo ? 'Arrastra la imagen para moverte por el lienzo.' : herramientaActiva.ayuda}</span>
+              <span>{moverLienzo ? 'Lupa: gira la rueda para acercar o alejar, arrastra para moverte y haz doble clic para ver todo.' : herramientaActiva.ayuda}</span>
               <span aria-live="polite">{marcas.length ? `${marcas.length} de ${LIMITE_MARCAS} zonas marcadas` : ''}</span>
             </div>
             {marcas.length > 0 && <>
@@ -349,7 +411,7 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
           <span className="editor-imagen-chat-icono"><Icono de="hilo" /></span>
           <h2>Chat de edición</h2>
           <span className="editor-imagen-chat-modelo" title={nombreModeloEdicion}>
-            <Logo de={proveedorImagen === 'codex' ? 'codex' : 'flow'} chico />
+            <Logo de={logoImagen} chico />
             <span>{nombreModeloEdicion}</span>
           </span>
         </header>
@@ -401,7 +463,7 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
                     label={`Prompt: ${modeloPrompt?.label ?? 'Directo'}`} groups={gruposPrompt} />
                 </div>
                 <Picker flotante className="imagen-selector editor-imagen-modelo" value={modelo} label={nombreModeloEdicion}
-                  onChange={setModelo} disabled={!hayChatGPT && !hayFlow} groups={gruposImagen.filter((g) => g.proveedor === 'codex' ? hayChatGPT : hayFlow)} />
+                  onChange={setModelo} disabled={!hayChatGPT && !hayFlow && !hayPlan} groups={gruposImagen().filter((g) => g.proveedor === 'codex' ? hayChatGPT : g.proveedor === 'sloth' ? hayPlan : hayFlow)} />
               </div>
               <div className="imagen-enviar">
                 <Dictado {...dictado.eventos} />
@@ -409,7 +471,8 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
               </div>
             </div>
           </form>
-          {modelo !== IMAGEN_CHATGPT && hayFlow && !derechos && <a href="#/opciones/creacion/privacidad">Activa las imágenes de referencia en Opciones</a>}
+          {premium && <p className="muted small">{hayPlan ? 'Va con tu plan: la imagen se envía a un proveedor externo para editarla.' : 'Tu plan Sloth Agents no está activo.'}</p>}
+          {!premium && modelo !== IMAGEN_CHATGPT && hayFlow && !derechos && <a href="#/opciones/creacion/privacidad">Activa las imágenes de referencia en Opciones</a>}
           {error && <p className="bad" role="alert">{error}</p>}
         </div>
       </section>

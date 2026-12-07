@@ -3,12 +3,14 @@ import { dolaresDeepSeek, entornoDeepSeek, modeloDeepSeek, SIN_LLAVE, tarifaDeep
 import { entornoFreeLLMAPI, modeloFreeLLMAPI, SIN_LLAVE_FREELLMAPI } from './freellmapi.ts'
 import { antesDeOllama, entornoOllama, modeloOllama, SIN_OLLAMA } from './ollama.ts'
 import { dolaresOpenRouter, entornoOpenRouter, paraClaudeCode, SIN_LLAVE_OPENROUTER } from './openrouter.ts'
+import { extras } from './extras.ts'
 
 /**
  * Los agentes que no traen programa: son el Claude Code de Sloth contra otra API compatible con la de Anthropic, con la
  * llave de cada quien. Un hilo suyo tiene todo lo de uno de Claude (las skills con `/`, los subagentes, el navegador, la
  * voz) sin nada más que bajar. Lo usan `server/claude.ts` (los hilos) y `server/redactar.ts` (las respuestas sueltas).
- * Otro así es una entrada más aquí, en `EN_CLAUDE` (`shared/providers.ts`) y en `OTROS` (`server/proveedores.ts`).
+ * Otro así es una entrada más aquí, en `EN_CLAUDE` (`shared/providers.ts`) y en `OTROS` (`server/proveedores.ts`). El del
+ * plan de `privado/` (`sloth`) lo trae su carpeta (`server/extras.ts`).
  */
 type Uso = Record<string, { inputTokens: number; outputTokens: number; cacheReadInputTokens: number; cacheCreationInputTokens: number }>
 
@@ -27,6 +29,8 @@ export interface OtraApi {
   rapido?: string
   /** Lo que se comprueba antes de cada mensaje, cuando la API no avisaría: lanza qué hay que hacer, y el mensaje no se manda. */
   antes?(model: string): Promise<void>
+  /** No lleva llave guardada: se entra con la cuenta de Sloth, y `entorno` lanza si falta. */
+  conCuenta?: boolean
 }
 
 const APIS: Partial<Record<Proveedor, OtraApi>> = {
@@ -58,4 +62,4 @@ export function conConsejo(error: string, model = ''): string {
 }
 
 /** La API de un modelo, si no es Claude. */
-export const otraApi = (model: string) => APIS[proveedorDe(model)]
+export const otraApi = (model: string) => (proveedorDe(model) === 'sloth' ? extras.plan?.api : APIS[proveedorDe(model)])

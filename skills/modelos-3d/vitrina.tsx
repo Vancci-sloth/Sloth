@@ -6,6 +6,9 @@
 // las luces giran con ella, para que ningún lado quede a oscuras; Sloth la recorre al arrastrar sobre la ficha del modelo
 // (de lado gira, de arriba abajo cambia de altura). `modelos.py vista` la copia al proyecto como src/modelos/_vitrina_<pid>.tsx,
 // con _muestras_<pid>.ts (una composición por modelo), saca las tres y la borra.
+// Para `modelos.py revisar` (no cambian las vistas de la biblioteca): `camara` pone la cámara en un ángulo exacto, `limpio`
+// quita la sombra (el alfa queda en la pura silueta), `arcilla` pinta todo de gris mate para juzgar solo la forma, e
+// `informe` escribe en la consola una línea `REVISION3D` con las mallas del modelo, que `vitrina.mjs` guarda en piezas.json.
 import { useThree } from "@react-three/fiber";
 import { ThreeCanvas } from "@remotion/three";
 import React, { useLayoutEffect, useMemo, useRef } from "react";
@@ -29,6 +32,43 @@ const ELEVACION = THREE.MathUtils.degToRad(18);
 /** Cuánto del cuadro ocupa lo más ancho del modelo, en el peor punto del vaivén. */
 const OCUPA = 0.9;
 
+/** La cámara exacta de una revisión, en grados: azimut 0 la pone delante (en +z), 90 a su lado +x; la elevación sube. */
+export type Camara = { azimut: number; elevacion: number };
+type Revision = { camara?: Camara; limpio?: boolean; arcilla?: boolean; informe?: boolean };
+
+/** La ruta de una pieza en el árbol (los índices de sus padres): la misma de las ediciones a mano del visor. */
+const rutaDe = (obj: THREE.Object3D, raiz: THREE.Object3D) => {
+  const partes: number[] = [];
+  for (let o: THREE.Object3D | null = obj; o && o !== raiz && o.parent; o = o.parent) partes.unshift(o.parent.children.indexOf(o));
+  return partes.join("/");
+};
+const mm = (n: number) => Math.round(n * 1000) / 1000;
+const lados = (c: THREE.Box3) => [c.min.x, c.min.y, c.min.z, c.max.x, c.max.y, c.max.z].map(mm);
+
+/** Lo que `revisar` mira sin IA: la caja del modelo y, por malla, su nombre, su ruta, sus triángulos, su caja y cuántos
+ * valores distintos tiene en cada eje (una losa plana tiene dos o tres en el suyo). */
+const informar = (g: THREE.Object3D, caja: THREE.Box3) => {
+  const piezas: object[] = [];
+  g.traverse((o) => {
+    const malla = o as THREE.Mesh;
+    const pos = malla.isMesh ? malla.geometry?.getAttribute("position") : null;
+    if (!pos) return;
+    const distintos = [0, 1, 2].map((eje) => {
+      const vistos = new Set<number>();
+      for (let i = 0; i < pos.count && vistos.size <= 64; i++) vistos.add(Math.round(pos.getComponent(i, eje) * 1e4));
+      return vistos.size;
+    });
+    piezas.push({
+      nombre: malla.name,
+      ruta: rutaDe(malla, g),
+      triangulos: Math.round((malla.geometry.index ? malla.geometry.index.count : pos.count) / 3),
+      caja: lados(new THREE.Box3().setFromObject(malla, true)),
+      distintos,
+    });
+  });
+  console.log("REVISION3D " + JSON.stringify({ caja: lados(caja), piezas }));
+};
+
 const direccion = (azimut: number, elevacion = ELEVACION) =>
   new THREE.Vector3(Math.sin(azimut) * Math.cos(elevacion), Math.sin(elevacion), Math.cos(azimut) * Math.cos(elevacion));
 
@@ -46,7 +86,7 @@ const ancho = (cam: THREE.PerspectiveCamera, centro: THREE.Vector3, esquinas: TH
 };
 
 /** La cámara, la luz y la sombra, puestas sobre el modelo: a la distancia en que cabe entero en todo el vaivén. */
-const Estudio: React.FC<{ modelo: React.RefObject<THREE.Group | null>; vuelta?: boolean }> = ({ modelo, vuelta }) => {
+const Estudio: React.FC<{ modelo: React.RefObject<THREE.Group | null>; vuelta?: boolean } & Revision> = ({ modelo, vuelta, camara, arcilla, informe }) => {
   const f = useCurrentFrame();
   const { camera, scene, gl } = useThree();
   const entorno = useMemo(() => {
@@ -56,6 +96,8 @@ const Estudio: React.FC<{ modelo: React.RefObject<THREE.Group | null>; vuelta?: 
     return tex;
   }, [gl]);
   const blanco = useMemo(() => new THREE.Object3D(), []);
+  const barro = useMemo(() => new THREE.MeshStandardMaterial({ color: "#a3a3a3", roughness: 0.92, metalness: 0 }), []);
+  const informado = useRef(false);
   const luz = useRef<THREE.DirectionalLight>(null);
   const contra = useRef<THREE.DirectionalLight>(null);
   const relleno = useRef<THREE.DirectionalLight>(null);
@@ -63,11 +105,16 @@ const Estudio: React.FC<{ modelo: React.RefObject<THREE.Group | null>; vuelta?: 
     gl.localClippingEnabled = true;
     scene.environment = entorno;
     scene.environmentIntensity = 0.8;
+    scene.overrideMaterial = arcilla ? barro : null;
     const g = modelo.current;
     if (!g) return;
     g.updateMatrixWorld(true);
     const caja = new THREE.Box3().setFromObject(g, true);
     if (caja.isEmpty()) return;
+    if (informe && !informado.current) {
+      informado.current = true;
+      informar(g, caja);
+    }
     const centro = caja.getCenter(new THREE.Vector3());
     const radio = caja.getSize(new THREE.Vector3()).length() / 2;
     const esquinas = [0, 1, 2, 3, 4, 5, 6, 7].map(
@@ -84,8 +131,17 @@ const Estudio: React.FC<{ modelo: React.RefObject<THREE.Group | null>; vuelta?: 
       else for (let k = 0; k <= 8; k++) peor = Math.max(peor, ancho(cam, centro, esquinas, direccion(AZIMUT + VAIVEN * (k / 4 - 1)), d));
       d *= peor / OCUPA;
     }
-    const azimut = vuelta ? AZIMUT + ((f % PASOS) / PASOS) * Math.PI * 2 : AZIMUT + VAIVEN * Math.sin((f / CICLO) * Math.PI * 2);
-    const elevacion = vuelta ? ALTURAS[Math.min(ALTURAS.length - 1, Math.floor(f / PASOS))] : ELEVACION;
+    // Con `camara` (una revisión) el ángulo es exacto; la distancia sigue siendo la de la vuelta: todas las tomas encuadran igual.
+    const azimut = camara
+      ? THREE.MathUtils.degToRad(camara.azimut)
+      : vuelta
+        ? AZIMUT + ((f % PASOS) / PASOS) * Math.PI * 2
+        : AZIMUT + VAIVEN * Math.sin((f / CICLO) * Math.PI * 2);
+    const elevacion = camara
+      ? THREE.MathUtils.degToRad(Math.max(-89, Math.min(89, camara.elevacion)))
+      : vuelta
+        ? ALTURAS[Math.min(ALTURAS.length - 1, Math.floor(f / PASOS))]
+        : ELEVACION;
     // En la vuelta, las luces van con la cámara: giran lo mismo que ella alrededor del modelo.
     const giro = vuelta ? azimut - AZIMUT : 0;
     const alrededor = (x: number, y: number, z: number) =>
@@ -128,18 +184,18 @@ const Sombra: React.FC = () => (
   </mesh>
 );
 
-const Vitrina: React.FC<{ id: string; cuadro: number; vuelta?: boolean }> = ({ id, cuadro, vuelta }) => {
+const Vitrina: React.FC<{ id: string; cuadro: number; vuelta?: boolean } & Revision> = ({ id, cuadro, vuelta, camara, limpio, arcilla, informe }) => {
   const Muestra = MUESTRAS[id];
   const modelo = useRef<THREE.Group>(null);
   return (
     <ThreeCanvas width={LADO} height={LADO} camera={{ fov: 30, near: 0.05, far: 400 }} gl={{ alpha: true, antialias: true }} shadows="soft">
-      <Sombra />
+      {limpio || arcilla ? null : <Sombra />}
       <group ref={modelo}>
         <Freeze frame={cuadro}>
           <Muestra />
         </Freeze>
       </group>
-      <Estudio modelo={modelo} vuelta={vuelta} />
+      <Estudio modelo={modelo} vuelta={vuelta} camara={camara} arcilla={arcilla} informe={informe} />
     </ThreeCanvas>
   );
 };

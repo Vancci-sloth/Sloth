@@ -13,6 +13,14 @@
 .new-chat:hover { background: var(--panel-2); color: var(--text); }
 .barra-destinos { display: flex; flex: none; flex-direction: column; margin: 2px 0 8px; }
 .barra-destinos .new-chat.active, .pie button.on { background: var(--amber-tinte); color: var(--text); box-shadow: inset 2px 0 var(--amber); }
+/* Un grupo (Opciones → Barra lateral): una fila que se abre y desliza hacia abajo lo que lleva dentro. */
+.barra-grupo, .barra-grupo-items > div { display: flex; flex-direction: column; }
+.barra-grupo-boton::after { content: ''; flex: none; width: 5px; height: 5px; margin: 0 3px 0 auto; border-right: 1.5px solid; border-bottom: 1.5px solid; opacity: 0.6; transform: rotate(-45deg); transition: transform 0.15s; }
+.barra-grupo.abierto > .barra-grupo-boton::after { transform: rotate(45deg); }
+.barra-grupo-items { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 240ms cubic-bezier(.22,1,.36,1), visibility 0s 240ms; }
+.barra-grupo.abierto > .barra-grupo-items { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+.barra-grupo-items > div { min-height: 0; overflow: hidden; margin-left: 19px; border-left: 1px solid var(--line); }
+.barra-grupo-items .new-chat { margin-left: 6px; }
 .new-chat-icon { width: 18px; height: 18px; flex: none; display: grid; place-items: center; color: var(--muted); }
 .new-chat-icon .ico { width: 16px; height: 16px; }
 .new-chat.active .new-chat-icon, .new-chat:hover .new-chat-icon { color: var(--amber); }
@@ -187,6 +195,9 @@ button.barra-seccion:hover { color: var(--text); }
 .plegada .new-chat, .plegada .buscar { justify-content: center; gap: 0; padding: 0; font-size: 0; }
 .plegada .new-chat { position: relative; }
 .plegada .nav-cuenta { position: absolute; top: 4px; right: 10px; min-width: 8px; width: 8px; height: 8px; padding: 0; margin: 0; font-size: 0; }
+.plegada .barra-grupo-boton::after { display: none; }
+.plegada .barra-grupo-items > div { margin-left: 0; border-left: 0; }
+.plegada .barra-grupo-items .new-chat { margin-left: 10px; }
 .plegada .buscar { cursor: pointer; }
 .plegada .buscar input, .plegada .buscar kbd, .plegada .buscar-x { display: none; }
 .plegada .sessions { scrollbar-width: none; }
@@ -201,3 +212,21 @@ button.barra-seccion:hover { color: var(--text); }
 /* Un fallo del pie (el servidor no compila) queda en un punto rojo, que lo dice al pasar el ratón. */
 .plegada .pie .bad { align-self: center; width: 7px; height: 7px; margin: 6px 0; padding: 0; border-radius: 50%; background: var(--bad); font-size: 0; }
 .plegada .pie .pie-nota { display: none; }
+/*
+ * El «boom» al plegar o desplegar: cada opción entra desde pequeña, se pasa un poco y se asienta, una tras otra
+ * (`--i` es su turno). App pone `data-boom` un segundo; es finita, no gasta nada después.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .app[data-boom] .sidebar :is(.barra-nuevo, .barra-destinos > *, .buscar, .pie) {
+    transform-origin: 27px 50%;
+    animation: barra-boom 460ms ease-out calc(var(--i, 0) * 34ms) backwards;
+  }
+  .app[data-boom] .sidebar .buscar { --i: 9; }
+  .app[data-boom] .sidebar .pie { --i: 10; }
+}
+@keyframes barra-boom {
+  0% { opacity: 0; transform: scale(.5); }
+  55% { opacity: 1; transform: scale(1.14); }
+  78% { transform: scale(.96); }
+  100% { transform: scale(1); }
+}

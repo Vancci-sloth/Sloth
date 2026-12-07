@@ -52,6 +52,25 @@
   --acento-tiktok-rosa: #fe2c55;
   --acento-instagram: #e87ab9;
   --acento-instagram-final: #f5ab65;
+  /* Los proveedores UGC: el color de su propio icono; las marcas en blanco y negro van en gris. */
+  --acento-fal: #f57ec3;
+  --acento-pika: var(--gris-200);
+  --acento-kling: var(--gris-200);
+  --acento-magichour: #7a7ed6;
+  --acento-replicate: var(--gris-200);
+  --acento-segmind: #ff6577;
+  --acento-runway: var(--gris-100);
+  --acento-minimax: #f2718c;
+  --acento-hedra: var(--gris-200);
+  --acento-heygen: #00e4fe;
+  --acento-did: #ff7d21;
+  --acento-tavus: var(--gris-200);
+  --acento-sync: #5b7cff;
+  --acento-akool: #6266ff;
+  --acento-creatify: #6f63f7;
+  --acento-arcads: #9d98ff;
+  --acento-captions: #0adcfe;
+  --acento-x: #e7e9ea;
   --acento-modelo: var(--gris-300);
   --cristal-fondo: linear-gradient(155deg, color-mix(in srgb, var(--text) 12%, transparent), transparent 62%), color-mix(in srgb, var(--panel) 88%, transparent);
   --cristal-borde: color-mix(in srgb, var(--text) 22%, transparent);
@@ -118,6 +137,25 @@
   [data-proveedor="cursor"] { --acento-modelo: var(--acento-cursor); }
   [data-proveedor="muse"] { --acento-modelo: var(--acento-muse); }
   [data-proveedor="pi"] { --acento-modelo: var(--acento-pi); }
+  [data-proveedor="sloth"] { --acento-modelo: var(--amber-2); }
+  /* Los proveedores UGC: el mismo cristal de los agentes, con el color de cada marca (`shared/ugc.ts`). */
+  [data-ugc="fal"] { --acento-modelo: var(--acento-fal); }
+  [data-ugc="pika"] { --acento-modelo: var(--acento-pika); }
+  [data-ugc="kling"] { --acento-modelo: var(--acento-kling); }
+  [data-ugc="magichour"] { --acento-modelo: var(--acento-magichour); }
+  [data-ugc="replicate"] { --acento-modelo: var(--acento-replicate); }
+  [data-ugc="segmind"] { --acento-modelo: var(--acento-segmind); }
+  [data-ugc="runway"] { --acento-modelo: var(--acento-runway); }
+  [data-ugc="minimax"] { --acento-modelo: var(--acento-minimax); }
+  [data-ugc="hedra"] { --acento-modelo: var(--acento-hedra); }
+  [data-ugc="heygen"] { --acento-modelo: var(--acento-heygen); }
+  [data-ugc="did"] { --acento-modelo: var(--acento-did); }
+  [data-ugc="tavus"] { --acento-modelo: var(--acento-tavus); }
+  [data-ugc="sync"] { --acento-modelo: var(--acento-sync); }
+  [data-ugc="akool"] { --acento-modelo: var(--acento-akool); }
+  [data-ugc="creatify"] { --acento-modelo: var(--acento-creatify); }
+  [data-ugc="arcads"] { --acento-modelo: var(--acento-arcads); }
+  [data-ugc="captions"] { --acento-modelo: var(--acento-captions); }
 
   /* Identidad de cada familia, también en las listas flotantes del modo avanzado. */
   .picker-group[data-proveedor] .picker-label { display: flex; align-items: center; gap: 9px; white-space: normal; line-height: 1.4; }
@@ -244,6 +282,7 @@
   .opciones[data-seccion="agentes"], .opciones-secciones a[href="#/opciones/agentes"] { --acento-seccion: var(--acento-codex); }
   .opciones[data-seccion="creacion"], .opciones-secciones a[href="#/opciones/creacion"] { --acento-seccion: var(--acento-imagen); }
   .opciones[data-seccion="perfil"], .opciones-secciones a[href="#/opciones/perfil"] { --acento-seccion: var(--acento-claude); }
+  .opciones[data-seccion="barra"], .opciones-secciones a[href="#/opciones/barra"] { --acento-seccion: var(--acento-codex); }
   .opciones[data-seccion="equipo"], .opciones-secciones a[href="#/opciones/equipo"] { --acento-seccion: var(--acento-pi); }
   .opciones[data-seccion="integraciones"], .opciones-secciones a[href="#/opciones/integraciones"] { --acento-seccion: var(--acento-deepseek); }
   .opciones[data-seccion="apoyo"], .opciones-secciones a[href="#/opciones/apoyo"] { --acento-seccion: var(--acento-claude); }
@@ -389,5 +428,20 @@
   body :is([data-red] button.primary, [data-red] button.boton, button.youtube-boton[data-red], button.final-boton[data-red]):focus-visible { outline: 2px solid var(--red-acento); outline-offset: 3px; }
   @media (prefers-reduced-motion: reduce) {
     body :is([data-red] button.primary, [data-red] button.boton, button.youtube-boton[data-red], button.final-boton[data-red]) { transition: none; }
+  }
+
+  /* El menú de modelos del hilo y las listas del plan: negro transparente; el color va solo en los botones y las marcas. */
+  .picker-menu.modelos-menu,
+  .picker-menu:has(.picker-group[data-marca]) {
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+    border-color: var(--cristal-borde);
+    border-radius: 18px;
+    box-shadow: var(--cristal-sombra-flotante);
+    backdrop-filter: blur(22px) saturate(150%);
+  }
+  .picker-menu:has(.picker-group[data-marca]) .picker-buscar { background: color-mix(in srgb, var(--bg) 94%, transparent); border-radius: 12px; }
+  body .picker-group[data-marca] .picker-option { border-radius: 10px; }
+  @media (prefers-reduced-transparency: reduce) {
+    .picker-menu.modelos-menu, .picker-menu:has(.picker-group[data-marca]) { background: var(--panel); backdrop-filter: none; }
   }
 }

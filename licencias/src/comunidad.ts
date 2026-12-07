@@ -53,14 +53,26 @@
  * - `GET /comunidad/modelos`: la sección Modelos 3D entera (`seccionModelos`).
  * - `/comunidad/fondo/*`: participar en el fondo con tu Binance ID, y su reparto, que cierra y paga el creador (`reparto.ts`).
  * - `POST /comunidad/roadmap` `{meta}`: tu voto de qué sigue (uno por miembro; el de un Fundador vale dos). Da la votación.
- * - `POST /comunidad/perfil` `{nombre?, foto?, creditos?}`: `creditos`, solo un Fundador (sale en `GET /creditos`).
+ * - `POST /comunidad/perfil` `{nombre?, foto?, fotoAnimada?, banner?, bannerAnimado?, bio?, tema?, creditos?, redes?}`:
+ *   `creditos`, solo un Fundador (sale en `GET /creditos`); `foto` y `banner`, la llave de una imagen que subió él
+ *   (`null` la quita); `fotoAnimada` y `bannerAnimado`, la de su GIF, que va junto a su primer cuadro quieto en
+ *   `foto` o `banner` (cambiar la quieta sin mandar la animada, la quita); `bio`, hasta `BIO` letras; `tema`, los dos
+ *   colores de su tarjeta, el marco de su foto y cómo va su nombre: fuente, efecto y colores, de listas cerradas
+ *   (`temaValido`; el estilo del nombre va además en cada `Autor`, para el feed); `redes`, su YouTube, TikTok, Instagram y X, que se guardan ya como la URL de cada perfil
+ *   (`shared/redes-perfil.ts`). Todo en la migración 0040. Las insignias de un perfil las decide `insigniasDe`.
+ * - `POST /comunidad/estado` `{estado}`: tu estado (`EstadoComunidad`: en línea, ausente, no molestar o invisible). Cómo
+ *   te ven los demás (`presencia`, en cada `Autor`) sale de él y de la última vez que tu Sloth pasó por aquí
+ *   (`miembros.visto`, que ya se anotaba): con más de `EN_LINEA` sin pasar, o invisible, sales sin conexión.
+ * - `GET /comunidad/miembro/<id>?antes=`: el perfil público de alguien (`PerfilComunidad`): quién es, sus redes, lo que
+ *   lleva y sus publicaciones que tú puedes ver, de la más nueva a la más vieja.
  * - `PUT /comunidad/archivo`, con el archivo de cuerpo y su `content-type`: una imagen o un video (sus primeros
  *   segundos, que recorta `server/comunidad.ts`; el entero se enlaza en el texto. El de un estilo llega entero,
  *   comprimido para caber). Da su llave.
  * - `GET /comunidad/liberar`, solo el creador: la última versión de cada sistema y si aún es solo de quien apoya.
  *   `POST` la da a todos ya (`liberar` en `index.ts`), cuando el chat de un live cumple su meta.
  */
-import type { AdjuntoComunidad, Autor, AvisoComunidad, CategoriaComunidad, ComentarioComunidad, FeedComunidad, Ficha3DComunidad, GuiaEstilo, OrdenComunidad, PublicacionComunidad, RifaGanada, RoadmapComunidad } from '../../shared/types.ts'
+import type { AdjuntoComunidad, Autor, AvisoComunidad, CategoriaComunidad, ComentarioComunidad, EstadoComunidad, FeedComunidad, Ficha3DComunidad, GuiaEstilo, InsigniaPerfil, OrdenComunidad, PerfilComunidad, Presencia, PublicacionComunidad, RifaGanada, RoadmapComunidad } from '../../shared/types.ts'
+import { BIO_PERFIL, DECORACIONES, EFECTOS_PERFIL, FICHAS_BIENVENIDA, marcoDeSloth, NOMBRE_RED, normalizarRedes, redesValidas, temaValido, type ColeccionPerfil, type RedesPerfil, type TemaPerfil } from '../../shared/redes-perfil.ts'
 import { acentosBien } from '../../shared/acentos.ts'
 import { juntarPaquetes } from '../../shared/paquetes.ts'
 import { AVISO_BINANCE, COMO_PONER_BINANCE } from '../../shared/fondo.ts'
@@ -130,7 +142,7 @@ const ID = /^[a-z0-9]+$/
  * Lo más que publica, comenta, reporta o sube cada miembro en un día (`cupo`): que un error o un abuso no llene la
  * comunidad ni la cuenta de R2. Un video pesa hasta 50 MB: van aparte, menos.
  */
-const AL_DIA = { publicaciones: 10, comentarios: 100, reportes: 20, archivos: 60, videos: 10, usos: 30, binance: 3 }
+const AL_DIA = { publicaciones: 10, comentarios: 100, reportes: 20, archivos: 60, videos: 10, usos: 30, binance: 3, perfil: 100, compras: 100, favoritas: 300 }
 /** Lo subido con dueño que nada usa (una publicación que no se hizo, o un abuso) se borra pasado esto. */
 const SUELTO = 2 * 24 * 3600_000
 /** El identificador que manda la app (`server/licencia.ts`): el de la computadora resumido, o un UUID. Otro lo inventó alguien. */
@@ -157,8 +169,22 @@ export async function conCupo(env: Env, yo: Miembro, tipo: keyof typeof AL_DIA):
 export const OCULTAR = 3
 /** Desde cuándo cuenta para ocultar el reporte de un miembro nuevo. */
 const REPORTA_DESDE = 7 * 24 * 3600_000
-/** Cada cuánto se anota que alguien entró. */
-const VISTO = 10 * 60_000
+/**
+ * Cada cuánto se anota que alguien entró. La app pasa por aquí cada 2 minutos mientras se ve y cada 10 si no (sus
+ * avisos): con esto, quien la tiene abierta lleva a lo más unos 10 minutos sin anotarse.
+ */
+const VISTO = 5 * 60_000
+/** Con más de esto sin pasar por aquí, alguien sale sin conexión: lo de arriba, con margen. */
+export const EN_LINEA = 12 * 60_000
+const ESTADOS: EstadoComunidad[] = ['en-linea', 'ausente', 'no-molestar', 'invisible']
+
+/** Cómo ven los demás a `m` ahora: su estado, si pasó por aquí hace poco y no eligió ser invisible. */
+export function presenciaDe(m: { visto?: string | null; estado?: string | null }, ahora = Date.now()): Presencia {
+  if (m.estado === 'invisible' || !m.visto || ahora - Date.parse(m.visto) > EN_LINEA) return 'desconectado'
+  return m.estado === 'ausente' || m.estado === 'no-molestar' ? m.estado : 'en-linea'
+}
+/** El estado que eligió `m`; sin elegir, en línea. */
+const estadoDe = (m: { estado?: string | null }): EstadoComunidad => ((ESTADOS as string[]).includes(m.estado ?? '') ? (m.estado as EstadoComunidad) : 'en-linea')
 const DIA = 24 * 3600_000
 /** Cuánto se guardan los avisos. */
 const AVISOS = 60 * DIA
@@ -173,6 +199,18 @@ export interface Miembro {
   visto: string
   /** 1: un Fundador que quiere salir en los créditos de sloth.vancci.org. */
   creditos: number
+  /** Sus redes, en JSON (`RedesPerfil`); sin ninguna, `null`. */
+  redes?: string | null
+  /** La llave de la imagen de su banner. */
+  banner?: string | null
+  /** Las llaves de su foto y su banner con movimiento (un GIF); `foto` y `banner` son su primer cuadro. */
+  foto_animada?: string | null
+  banner_animado?: string | null
+  /** Su tema, en JSON (`TemaPerfil`); sin tema, `null`. */
+  tema?: string | null
+  /** El estado que eligió (`EstadoComunidad`); sin elegir (en línea), `null`. */
+  estado?: string | null
+  bio?: string | null
   /** No es columna: la calcula `insignia` al leerlo. */
   insignia?: Autor['insignia'] | null
 }
@@ -247,7 +285,22 @@ export async function comunidad(req: Request, env: Env, url: URL, ctx: Execution
     return json({ publicaciones: await armar(env, yo, filas) })
   }
   if (ruta === '/comunidad/publicar' && req.method === 'POST') return json(await publicar(env, yo, await cuerpo(req)))
-  if (ruta === '/comunidad/perfil' && req.method === 'POST') return json(await perfil(env, yo, await cuerpo(req)))
+  if (ruta === '/comunidad/perfil' && req.method === 'POST') {
+    await sinAbuso(env, yo, 'perfil')
+    return json(await perfil(env, yo, await cuerpo(req)))
+  }
+  if (ruta === '/comunidad/decoraciones/favorita' && req.method === 'POST') {
+    await sinAbuso(env, yo, 'favoritas')
+    return json(await favorita(env, yo.id, await cuerpo(req)))
+  }
+  if (ruta === '/comunidad/estado' && req.method === 'POST') {
+    const estado = String((await cuerpo(req)).estado ?? '') as EstadoComunidad
+    if (!ESTADOS.includes(estado)) throw new Rechazo(400, 'Ese estado no existe.')
+    await env.DB.prepare('UPDATE miembros SET estado = ? WHERE id = ?').bind(estado === 'en-linea' ? null : estado, yo.id).run()
+    return json({ estado, presencia: presenciaDe({ visto: new Date().toISOString(), estado }) })
+  }
+  const deMiembro = /^\/comunidad\/miembro\/([a-z0-9]+)$/.exec(ruta)
+  if (deMiembro && req.method === 'GET') return json(await perfilDe(env, yo, deMiembro[1], url.searchParams.get('antes') ?? ''))
   if (ruta === '/comunidad/roadmap' && req.method === 'POST') {
     const meta = String((await cuerpo(req)).meta ?? '')
     if (!METAS.some((m) => m.id === meta)) throw new Rechazo(400, 'Esa meta no está en el roadmap.')
@@ -277,6 +330,20 @@ export async function comunidad(req: Request, env: Env, url: URL, ctx: Execution
   if (ruta === '/comunidad/almacen' && req.method === 'GET') {
     if (!esCreador(yo)) throw new Rechazo(403, 'Eso solo lo ve el creador de Sloth.')
     return json(await almacen(env, url.searchParams.has('fresco')))
+  }
+  if (ruta === '/comunidad/tienda/temas' && req.method === 'GET') return json(await temasDeTienda(env, yo, undefined))
+  if (ruta === '/comunidad/tienda/tema' && req.method === 'POST') return json(await temasDeTienda(env, yo, await cuerpo(req)))
+  if (ruta === '/comunidad/decoraciones' && req.method === 'GET') return json(await coleccion(env, yo.id))
+  if (ruta === '/comunidad/decoraciones' && req.method === 'POST') {
+    await sinAbuso(env, yo, 'compras')
+    const d = deLaTienda((await cuerpo(req)).articulo)
+    if (d.precio === 0) return json(await coleccion(env, yo.id))
+    await env.DB.prepare(`INSERT INTO compras_decoracion (miembro, articulo, precio)
+      SELECT ?, ?, ? WHERE ? + (SELECT COALESCE(SUM(precio), 0) FROM compras_decoracion WHERE miembro = ?) <= ?
+      ON CONFLICT(miembro, articulo) DO NOTHING`).bind(yo.id, d.id, d.precio, d.precio, yo.id, FICHAS_BIENVENIDA).run()
+    const inventario = await coleccion(env, yo.id)
+    if (!inventario.propias.includes(d.id)) throw new Rechazo(409, 'Te faltan fichas para esa decoración.')
+    return json(inventario)
   }
   if (ruta === '/comunidad/estilos/uso' && req.method === 'POST') return json(await usos(req, env, yo))
   if (ruta === '/comunidad/estilos/pruebas' && req.method === 'GET') return json(await pruebas(env, yo, url))
@@ -346,7 +413,11 @@ async function quien(req: Request, env: Env): Promise<Miembro> {
       .bind(clave)
       .first<Miembro>()) ?? (await env.DB.prepare(`SELECT m.*, ${insignia(env)} FROM miembros m WHERE m.clave = ?`).bind(clave).first<Miembro>())
   if (m) {
-    if (ahora - Date.parse(m.visto) > VISTO) await env.DB.prepare('UPDATE miembros SET visto = ? WHERE id = ?').bind(new Date(ahora).toISOString(), m.id).run()
+    if (ahora - Date.parse(m.visto) > VISTO) {
+      // Quien pide está aquí ahora: lo que se arme con él en esta misma petición ya lo dice.
+      m.visto = new Date(ahora).toISOString()
+      await env.DB.prepare('UPDATE miembros SET visto = ? WHERE id = ?').bind(m.visto, m.id).run()
+    }
     return m
   }
   const hoy = new Date(ahora).toISOString()
@@ -379,13 +450,57 @@ const conUrls = (env: Env, adjuntos: string): AdjuntoComunidad[] =>
     ...(a.previa ? { previaUrl: urlDe(env, a.previa) } : {}),
     ...(a.glb ? { glbUrl: urlDe(env, a.glb) } : {})
   }))
-const autor = (env: Env, m: Pick<Miembro, 'id' | 'nombre' | 'foto' | 'clave' | 'insignia'>): Autor => ({
+const autor = (env: Env, m: Pick<Miembro, 'id' | 'nombre' | 'foto' | 'clave' | 'insignia' | 'visto' | 'estado' | 'tema'>): Autor => ({
   id: m.id,
   nombre: m.nombre,
+  presencia: presenciaDe(m),
+  ...(temaGuardado(m.tema)?.nombre ? { estilo: temaGuardado(m.tema)!.nombre } : {}),
   ...(m.foto ? { foto: urlDe(env, m.foto) } : {}),
   ...(m.clave === CREADOR ? { creador: true } : m.insignia ? { insignia: m.insignia } : {})
 })
 export const esCreador = (m: Miembro) => m.clave === CREADOR
+/** Lo más que mide lo que alguien cuenta de sí en su perfil. */
+export const BIO = BIO_PERFIL
+
+/**
+ * Las insignias del perfil de `m`, de más a menos. Es el único sitio que decide quién lleva cuál: hoy, las que ya
+ * existían (el creador, y `insignia`: Fundador, Donador PRO o Apoya). Las reglas nuevas van aquí.
+ */
+export function insigniasDe(m: Pick<Miembro, 'clave' | 'insignia'>): InsigniaPerfil[] {
+  if (m.clave === CREADOR) return [{ id: 'creador', nombre: 'Creador', descripcion: 'Hizo Sloth.', icono: 'escudo', color: 'ambar' }]
+  if (m.insignia === 'fundador') return [{ id: 'fundador', nombre: 'Fundador', descripcion: 'De las primeras personas que apoyaron a Sloth.', icono: 'corona', color: 'fundador' }]
+  if (m.insignia === 'grande') return [{ id: 'grande', nombre: 'Donador PRO', descripcion: 'Apoya a Sloth con un apoyo grande.', icono: 'estrella', color: 'oro' }]
+  if (m.insignia === 'apoya') return [{ id: 'apoya', nombre: 'Apoya', descripcion: 'Apoya a Sloth.', icono: 'regalo', color: 'verde' }]
+  return []
+}
+
+/** Lo que se ve de alguien en su perfil: además de quién es, su banner, lo que cuenta de sí, sus redes y sus insignias. */
+const enPerfil = (env: Env, m: Miembro): Autor => ({
+  ...autor(env, m),
+  ...(m.banner ? { banner: urlDe(env, m.banner) } : {}),
+  ...(m.foto && m.foto_animada ? { fotoAnimada: urlDe(env, m.foto_animada) } : {}),
+  ...(m.banner && m.banner_animado ? { bannerAnimado: urlDe(env, m.banner_animado) } : {}),
+  ...(temaGuardado(m.tema) ? { tema: temaGuardado(m.tema)! } : {}),
+  bio: m.bio ?? '',
+  redes: redesGuardadas(m.redes),
+  insignias: insigniasDe(m)
+})
+
+/** El tema de un miembro como se guardó, y solo lo que sigue valiendo (`temaValido`). */
+export function temaGuardado(guardado: string | null | undefined): TemaPerfil | null {
+  try {
+    return temaValido(JSON.parse(guardado || 'null'))
+  } catch {
+    return null
+  }
+}
+
+/** El GIF que acompaña a una foto o un banner: su llave si es un GIF de la comunidad; si no, ninguno. */
+const GIF = /\.gif$/
+export const animadaDe = (valor: unknown): string | null => (typeof valor === 'string' && LLAVE.test(valor) && GIF.test(valor) ? valor : null)
+
+/** Lo que alguien cuenta de sí, limpio: recortado y sin más de dos saltos de línea seguidos. */
+export const bioDe = (valor: unknown) => texto(valor, BIO * 2).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').slice(0, BIO).trim()
 /** Quien apoya a Sloth ahora (su insignia: un apoyo pagado y sin vencer, o su lugar de por vida), y el creador. */
 export const apoya = (m: Miembro) => esCreador(m) || !!m.insignia
 /** Lo que oye quien quiere instalar un estilo sin apoyar: la app lo cambia por la invitación a apoyar. */
@@ -425,7 +540,7 @@ function aviso(env: Env, para: string, de: Miembro, tipo: AvisoComunidad['tipo']
  * comentario o, sin comentarios, la publicación) no es suya, por actividad. `antes` es la `actividad` (o la `creada`,
  * en `recientes`) de la última que ya tienes.
  */
-export function consultaFeed(yo: Quien, p: { categoria: string; antes: string; orden: string }): { sql: string; valores: (string | number)[] } {
+export function consultaFeed(yo: Quien, p: { categoria: string; antes: string; orden: string; /** Solo lo de este miembro (su perfil). */ autor?: string }): { sql: string; valores: (string | number)[] } {
   const orden = (ORDENES as readonly string[]).includes(p.orden) ? (p.orden as OrdenComunidad) : p.orden ? null : 'actividad'
   if (!orden) throw new Rechazo(400, 'Ese orden no existe.')
   if (orden === 'sin-contestar' && !yo.creador) throw new Rechazo(403, 'Eso solo lo ve el creador de Sloth.')
@@ -438,6 +553,7 @@ export function consultaFeed(yo: Quien, p: { categoria: string; antes: string; o
     // En «Todo», los modelos 3D no: son un catálogo, y una biblioteca compartida de golpe taparía lo demás. Lo que falta
     // contestar sí sale, de donde sea.
   } else if (orden !== 'sin-contestar') donde.push("categoria != 'modelos'")
+  if (p.autor) donde.push('autor = ?'), valores.push(p.autor)
   if (!yo.creador) donde.push(`((reportes < ? AND ${aLaVista()}) OR autor = ?)`), valores.push(OCULTAR, yo.id)
   if (orden === 'sin-contestar')
     donde.push('COALESCE((SELECT c.autor FROM comentarios c WHERE c.publicacion = publicaciones.id ORDER BY c.creada DESC LIMIT 1), autor) != ?'), valores.push(yo.id)
@@ -554,7 +670,7 @@ async function feed(env: Env, yo: Miembro, url: URL): Promise<FeedComunidad> {
   const filas = pubs.results as unknown as Guardada[]
   const n = cuentas.results[0] as { publicaciones: number; comentarios: number; avisos: number }
   return {
-    yo: { ...autor(env, yo), creditos: !!yo.creditos, apoya: apoya(yo), publicaciones: n.publicaciones, comentarios: n.comentarios },
+    yo: { ...enPerfil(env, yo), desde: yo.creado, estado: estadoDe(yo), creditos: !!yo.creditos, apoya: apoya(yo), publicaciones: n.publicaciones, comentarios: n.comentarios },
     miembros: numeros.miembros,
     activos: numeros.activos,
     avisos: n.avisos,
@@ -638,10 +754,58 @@ export async function miembros(env: Env, ids: string[]): Promise<Map<string, Aut
   // D1 acepta hasta 100 valores por consulta.
   for (let i = 0; i < unicos.length; i += 90) {
     const parte = unicos.slice(i, i + 90)
-    const { results } = await env.DB.prepare(`SELECT m.id, m.clave, m.nombre, m.foto, ${insignia(env)} FROM miembros m WHERE m.id IN (${parte.map(() => '?').join(', ')})`).bind(...parte).all<Miembro>()
+    const { results } = await env.DB.prepare(`SELECT m.id, m.clave, m.nombre, m.foto, m.visto, m.estado, m.tema, ${insignia(env)} FROM miembros m WHERE m.id IN (${parte.map(() => '?').join(', ')})`).bind(...parte).all<Miembro>()
     for (const m of results) mapa.set(m.id, autor(env, m))
   }
   return mapa
+}
+
+/** Las redes de un miembro como se guardaron, y solo las que siguen valiendo (`redesValidas`). */
+export function redesGuardadas(guardadas: string | null | undefined): RedesPerfil {
+  try {
+    return redesValidas(JSON.parse(guardadas || '{}'))
+  } catch {
+    return {}
+  }
+}
+
+/** Las redes que manda «Mi perfil», como se guardan: JSON con la URL de cada una, o `null` sin ninguna. */
+export function redesDe(valor: unknown): string | null {
+  const { redes, mala } = normalizarRedes(valor)
+  if (mala) throw new Rechazo(400, `Ese no es un perfil de ${NOMBRE_RED[mala]}. Escribe solo tu @usuario, sin enlaces.`)
+  return Object.keys(redes).length ? JSON.stringify(redes) : null
+}
+
+/**
+ * Las dos consultas del perfil de `autor`, como lo ve `yo`: una página de sus publicaciones (`consultaFeed`, lo más
+ * nuevo primero) y sus números. Los números son de lo que `yo` puede ver: lo oculto o sin aprobar no se delata ni contándolo.
+ */
+export function consultaPerfil(yo: Quien, autor: string, antes: string) {
+  const pagina = consultaFeed(yo, { categoria: '', antes, orden: 'recientes', autor })
+  const todas = consultaFeed(yo, { categoria: '', antes: '', orden: 'recientes', autor })
+  return {
+    pagina,
+    cuentas: {
+      // Sus estilos son los que están en la tienda: aprobados y a la vista. Cuántos son es público (`cerrada` en `tienda.ts`).
+      sql: `SELECT (SELECT COUNT(*) FROM (${todas.sql.replace(/ ORDER BY .*$/, '')})) AS publicaciones, (SELECT COUNT(*) FROM comentarios WHERE autor = ?${yo.creador ? '' : ' AND (reportes < ? OR autor = ?)'}) AS comentarios, (SELECT COUNT(*) FROM publicaciones WHERE autor = ? AND categoria = 'estilos' AND ${aLaVista()} AND reportes < ?) AS estilos`,
+      valores: [...todas.valores, autor, ...(yo.creador ? [] : [OCULTAR, yo.id]), autor, OCULTAR]
+    }
+  }
+}
+
+/** El perfil público de un miembro: lo que todos ven de él, y sus publicaciones que `yo` puede ver. */
+async function perfilDe(env: Env, yo: Miembro, id: string, antes: string): Promise<PerfilComunidad> {
+  const m = await env.DB.prepare(`SELECT m.*, ${insignia(env)} FROM miembros m WHERE m.id = ?`).bind(id).first<Miembro>()
+  if (!m) throw new Rechazo(404, 'Ese miembro ya no está en la comunidad.')
+  const { pagina, cuentas } = consultaPerfil({ id: yo.id, creador: esCreador(yo) }, id, antes)
+  const [pubs, numeros] = await env.DB.batch([env.DB.prepare(pagina.sql).bind(...pagina.valores), env.DB.prepare(cuentas.sql).bind(...cuentas.valores)])
+  const filas = pubs.results as unknown as Guardada[]
+  const n = numeros.results[0] as { publicaciones: number; comentarios: number; estilos: number }
+  return {
+    miembro: { ...enPerfil(env, m), desde: m.creado, publicaciones: n.publicaciones, comentarios: n.comentarios, estilos: n.estilos },
+    publicaciones: await armar(env, yo, filas.slice(0, PAGINA)),
+    mas: filas.length > PAGINA
+  }
 }
 
 /** Una publicación, con sus comentarios (del más viejo al más nuevo; las respuestas dicen a cuál responden). */
@@ -1186,6 +1350,91 @@ async function avisos(env: Env, yo: Miembro, soloCuenta: boolean): Promise<{ avi
   }
 }
 
+/** El tope del día de lo que escribe en su perfil: que un programa no lo golpee sin fin. */
+async function sinAbuso(env: Env, yo: Miembro, tipo: 'perfil' | 'compras' | 'favoritas') {
+  if (!esCreador(yo) && !(await conCupo(env, yo, tipo))) throw new Rechazo(429, 'Hiciste muchos cambios hoy. Mañana sigues.')
+}
+
+/** El artículo de la tienda que se pidió: uno de la lista, o nada. */
+export function deLaTienda(articulo: unknown) {
+  const d = [...DECORACIONES, ...EFECTOS_PERFIL].find((item) => item.id === articulo)
+  if (!d) throw new Rechazo(400, 'Esa decoración no está en la tienda.')
+  return d
+}
+
+/** Pone o quita una favorita de `id`, que es quien pide: nunca un miembro que diga la petición. */
+export async function favorita(env: Env, id: string, c: Record<string, unknown>): Promise<ColeccionPerfil> {
+  const d = deLaTienda(c.articulo)
+  if (typeof c.favorita !== 'boolean') throw new Rechazo(400, 'Petición inválida.')
+  await env.DB.prepare(c.favorita ? 'INSERT INTO favoritas_decoracion (miembro, articulo) VALUES (?, ?) ON CONFLICT DO NOTHING' : 'DELETE FROM favoritas_decoracion WHERE miembro = ? AND articulo = ?')
+    .bind(id, d.id)
+    .run()
+  return coleccion(env, id)
+}
+
+async function coleccion(env: Env, id: string): Promise<ColeccionPerfil> {
+  const { results: gustan } = await env.DB.prepare('SELECT articulo FROM favoritas_decoracion WHERE miembro = ?').bind(id).all<{ articulo: ColeccionPerfil['propias'][number] }>()
+  const { results } = await env.DB.prepare('SELECT articulo, precio FROM compras_decoracion WHERE miembro = ?').bind(id).all<{ articulo: ColeccionPerfil['propias'][number]; precio: number }>()
+  const incluidas = [...DECORACIONES, ...EFECTOS_PERFIL].filter(d => d.precio === 0).map(d => d.id)
+  return {
+    saldo: FICHAS_BIENVENIDA - results.reduce((total, compra) => total + compra.precio, 0),
+    propias: [...new Set([...incluidas, ...results.map(compra => compra.articulo)])],
+    favoritas: gustan.map((f) => f.articulo),
+    ...(await cartelActivo(env))
+  }
+}
+
+type Tema = { id: string; nombre: string; activo: number; desde: string | null; hasta: string | null; portada: string | null; portada_efectos: string | null }
+
+/** Las imágenes del banner del tema activo hoy. Sin tema (o sin la tabla, si falta la migración 0044), nada: la app usa las suyas. */
+async function cartelActivo(env: Env): Promise<Pick<ColeccionPerfil, 'portada' | 'portadaEfectos'>> {
+  const ahora = new Date().toISOString()
+  try {
+    const t = await env.DB.prepare('SELECT portada, portada_efectos FROM tienda_temas WHERE activo = 1 AND (desde IS NULL OR desde <= ?) AND (hasta IS NULL OR hasta >= ?) ORDER BY coalesce(desde, \'\') DESC, id LIMIT 1')
+      .bind(ahora, ahora)
+      .first<Pick<Tema, 'portada' | 'portada_efectos'>>()
+    return { ...(t?.portada ? { portada: t.portada } : {}), ...(t?.portada_efectos ? { portadaEfectos: t.portada_efectos } : {}) }
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * Una imagen del banner: solo una subida a la comunidad (su llave, en R2). Una `data:image` iría dentro de cada respuesta
+ * de la tienda, y una dirección de fuera la pediría el navegador de cada miembro a otro sitio.
+ */
+function imagenCartel(env: Env, valor: unknown): string | null {
+  if (valor === undefined || valor === null || valor === '') return null
+  if (typeof valor === 'string' && LLAVE.test(valor) && IMAGEN.test(valor)) return urlDe(env, valor)
+  throw new Rechazo(400, 'La imagen del banner debe ser una imagen subida a la comunidad.')
+}
+
+/** Los temas del cartel de la tienda: solo el creador los ve y los cambia. Un tema no se borra: se desactiva. */
+async function temasDeTienda(env: Env, yo: Miembro, c: Record<string, unknown> | undefined) {
+  if (!esCreador(yo)) throw new Rechazo(403, 'Eso solo lo hace el creador de Sloth.')
+  if (!c) return { temas: ((await env.DB.prepare('SELECT * FROM tienda_temas ORDER BY id').all<Tema>()).results ?? []) }
+  const id = typeof c.id === 'string' && /^[a-z0-9-]{1,40}$/.test(c.id) ? c.id : ''
+  if (!id) throw new Rechazo(400, 'El tema necesita un id (letras minúsculas, números y guiones).')
+  const antes = await env.DB.prepare('SELECT * FROM tienda_temas WHERE id = ?').bind(id).first<Tema>()
+  const fecha = (v: unknown, previa: string | null) => {
+    if (v === undefined) return previa
+    if (v === null || v === '') return null
+    if (typeof v !== 'string' || Number.isNaN(Date.parse(v))) throw new Rechazo(400, 'La fecha no es válida (usa AAAA-MM-DD).')
+    return new Date(v).toISOString()
+  }
+  const nombre = c.nombre === undefined ? (antes?.nombre ?? id) : texto(c.nombre, 60) || id
+  const activo = c.activo === undefined ? (antes?.activo ?? 0) : c.activo === true ? 1 : 0
+  const portada = c.portada === undefined ? (antes?.portada ?? null) : imagenCartel(env, c.portada)
+  const portadaEfectos = c.portadaEfectos === undefined ? (antes?.portada_efectos ?? null) : imagenCartel(env, c.portadaEfectos)
+  await env.DB.prepare(
+    `INSERT INTO tienda_temas (id, nombre, activo, desde, hasta, portada, portada_efectos) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET nombre = excluded.nombre, activo = excluded.activo, desde = excluded.desde, hasta = excluded.hasta, portada = excluded.portada, portada_efectos = excluded.portada_efectos`
+  )
+    .bind(id, nombre, activo, fecha(c.desde, antes?.desde ?? null), fecha(c.hasta, antes?.hasta ?? null), portada, portadaEfectos)
+    .run()
+  return { tema: await env.DB.prepare('SELECT * FROM tienda_temas WHERE id = ?').bind(id).first<Tema>(), ...(await cartelActivo(env)) }
+}
+
 async function perfil(env: Env, yo: Miembro, c: Record<string, unknown>): Promise<Autor> {
   const nombre = c.nombre === undefined ? yo.nombre : texto(c.nombre, 40).replace(/\s+/g, ' ')
   if (!nombre) throw new Rechazo(400, 'Escribe tu nombre.')
@@ -1195,11 +1444,39 @@ async function perfil(env: Env, yo: Miembro, c: Record<string, unknown>): Promis
     if (c.foto && !foto) throw new Rechazo(400, 'La foto debe ser una imagen.')
     if (foto) await soloSuyos(env, yo, [foto], yo.foto ? [yo.foto] : [])
   }
+  let banner = yo.banner ?? null
+  if (c.banner !== undefined) {
+    banner = typeof c.banner === 'string' && LLAVE.test(c.banner) && IMAGEN.test(c.banner) ? c.banner : null
+    if (c.banner && !banner) throw new Rechazo(400, 'El banner debe ser una imagen.')
+    if (banner) await soloSuyos(env, yo, [banner], yo.banner ? [yo.banner] : [])
+  }
+  const bio = c.bio === undefined ? (yo.bio ?? '') : bioDe(c.bio)
+  // El GIF va con su cuadro quieto: si la foto (o el banner) cambia o se quita y no llega otro GIF, el de antes se va.
+  const animada = (mandada: unknown, quieta: string | null, cambia: boolean, antes: string | null) => (!quieta ? null : mandada !== undefined ? animadaDe(mandada) : cambia ? null : antes)
+  const fotoAnimada = animada(c.fotoAnimada, foto, c.foto !== undefined, yo.foto_animada ?? null)
+  const bannerAnimado = animada(c.bannerAnimado, banner, c.banner !== undefined, yo.banner_animado ?? null)
+  const antes = [yo.foto, yo.banner, yo.foto_animada, yo.banner_animado].filter((l): l is string => !!l)
+  await soloSuyos(env, yo, [fotoAnimada, bannerAnimado].filter((l): l is string => !!l), antes)
+  const elegido = temaValido(c.tema)
+  // Los marcos para quienes apoyan: solo al ponérselo; quien ya lo lleva puede seguir guardando lo demás.
+  if (marcoDeSloth(elegido?.marco)?.apoyo && !yo.insignia && !esCreador(yo) && temaGuardado(yo.tema)?.marco !== elegido?.marco) throw new Rechazo(403, 'Ese marco es para quienes apoyan Sloth.')
+  const puestos = [elegido?.decoracion, elegido?.efecto].filter((a) => !!a)
+  if (puestos.length) {
+    const { propias } = await coleccion(env, yo.id)
+    if (puestos.some((a) => !propias.includes(a!))) throw new Rechazo(403, 'Cómpralo antes de ponértelo.')
+  }
+  const tema = c.tema === undefined ? (yo.tema ?? null) : elegido ? JSON.stringify(elegido) : null
   if (c.creditos === true && yo.insignia !== 'fundador') throw new Rechazo(403, 'Los créditos de la página son de los Fundadores.')
   const creditos = c.creditos === undefined ? yo.creditos : c.creditos === true ? 1 : 0
-  await env.DB.prepare('UPDATE miembros SET nombre = ?, foto = ?, creditos = ? WHERE id = ?').bind(nombre, foto, creditos, yo.id).run()
-  if (yo.foto && yo.foto !== foto) await quitarArchivos(env, [yo.foto])
-  return { ...autor(env, { ...yo, nombre, foto }), creditos: !!creditos }
+  const redes = c.redes === undefined ? (yo.redes ?? null) : redesDe(c.redes)
+  await env.DB.prepare('UPDATE miembros SET nombre = ?, foto = ?, foto_animada = ?, banner = ?, banner_animado = ?, bio = ?, tema = ?, creditos = ?, redes = ? WHERE id = ?')
+    .bind(nombre, foto, fotoAnimada, banner, bannerAnimado, bio, tema, creditos, redes, yo.id)
+    .run()
+  // Las de antes que ya no usa nada.
+  const siguen = [foto, banner, fotoAnimada, bannerAnimado]
+  const viejas = antes.filter((l) => !siguen.includes(l))
+  if (viejas.length) await quitarArchivos(env, viejas)
+  return { ...enPerfil(env, { ...yo, nombre, foto, foto_animada: fotoAnimada, banner, banner_animado: bannerAnimado, bio, tema, redes }), creditos: !!creditos }
 }
 
 /**
@@ -1292,7 +1569,7 @@ export const esDe = (metadatos: Record<string, string> | undefined, miembro: str
 
 /**
  * Cada mañana: lo subido con dueño (desde que se anota, ver `subir`) que pasado `SUELTO` nada usa (ni una publicación,
- * ni un comentario, ni una foto de perfil, ni la prueba de un video de un estilo) se borra.
+ * ni un comentario, ni una foto o un banner de perfil, ni la prueba de un video de un estilo) se borra.
  */
 export async function olvidarSueltos(env: Env, ahora = Date.now()) {
   const viejos: string[] = []
@@ -1309,6 +1586,8 @@ export async function olvidarSueltos(env: Env, ahora = Date.now()) {
     "SELECT coalesce(adjuntos, '') || ' ' || coalesce(texto, '') || ' ' || coalesce(publica, '') AS t FROM publicaciones",
     "SELECT coalesce(adjuntos, '') || ' ' || coalesce(texto, '') AS t FROM comentarios",
     'SELECT foto AS t FROM miembros WHERE foto IS NOT NULL',
+    'SELECT banner AS t FROM miembros WHERE banner IS NOT NULL',
+    "SELECT coalesce(foto_animada, '') || ' ' || coalesce(banner_animado, '') AS t FROM miembros WHERE foto_animada IS NOT NULL OR banner_animado IS NOT NULL",
     // Las portadas que prueban los videos de los estilos (`tienda.ts`).
     'SELECT prueba AS t FROM estilo_usos WHERE prueba IS NOT NULL'
   ]) {

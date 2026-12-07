@@ -214,7 +214,7 @@
 .logo-codex { background: #000; box-shadow: none; }
 .logo-opencode { background: #f1ecec; box-shadow: none; }
 .logo-deepseek { background: #4d6bfe; box-shadow: none; }
-.logo-cursor, .logo-grok, .logo-elevenlabs, .logo-openrouter, .logo-freellmapi, .logo-ollama { background: #000; box-shadow: none; }
+.logo-cursor, .logo-grok, .logo-elevenlabs, .logo-openrouter, .logo-freellmapi, .logo-ollama, .logo-x { background: #000; box-shadow: none; }
 .logo-muse { background: #0467df; box-shadow: none; }
 .logo-ffmpeg { background: #007808; box-shadow: none; }
 .logo-paquetes { background: #3775a9; box-shadow: none; }
@@ -251,6 +251,8 @@
 
 .opcion-fila { display: flex; align-items: center; gap: 10px; }
 .opcion-fila input { flex: 1; min-width: 0; padding: 7px 11px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); outline: none; }
+/* El nombre de la cuenta, al lado de la llave: ocupa menos, que es lo corto de los dos. */
+.opcion-fila input.corto { flex: 0 1 180px; }
 .opcion-fila input:focus { border-color: var(--amber); }
 .opcion-fila .ghost { flex-shrink: 0; }
 /* En el aviso del hilo nuevo, `.new-head p` pinta todo de gris: el error sigue en rojo. */
@@ -260,6 +262,44 @@
 .con-interruptor { flex: none; display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12.5px; cursor: pointer; }
 .con-interruptor + .con-interruptor { margin-left: 6px; }
 /* Un interruptor: apagado, la bolita gris a la izquierda; encendido, el fondo ámbar y la bolita a la derecha. */
+/* Barra lateral: el nombre de un grupo se escribe en su fila. */
+.barra-grupo-nombre { width: min(100%, 240px); padding: 3px 8px; margin-left: -8px; border: 1px solid transparent; border-radius: 6px; background: none; outline: none; font-size: 13.5px; font-weight: 600; }
+.barra-grupo-nombre:hover { border-color: var(--line); }
+.barra-grupo-nombre:focus { border-color: var(--amber); background: var(--bg); }
+/*
+ * Barra lateral, con los botones de cristal de la app (`--cristal-*` de styles.css) y el color de cada destino: al
+ * pasar se levantan y les cruza un brillo, al apretar se hunden. Todo el movimiento es finito.
+ */
+.opciones-barra { display: contents; --acento-destino: var(--amber); }
+body .opciones-barra .panel { background: var(--cristal-fondo); border-color: var(--cristal-borde); box-shadow: var(--cristal-reflejo); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); }
+body .opciones-barra .logo { background: linear-gradient(145deg, color-mix(in srgb, var(--acento-destino) 26%, transparent), transparent), var(--cristal-fondo); box-shadow: var(--cristal-reflejo), inset 0 0 0 1px color-mix(in srgb, var(--acento-destino) 35%, transparent); color: var(--acento-destino); }
+body .opciones-barra :is(.boton, .picker-trigger, .ghost) {
+  position: relative; overflow: hidden; height: 34px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 12px;
+  border: 1px solid var(--cristal-borde); background: var(--cristal-fondo); color: var(--text); text-decoration: none; font-size: 13px; font-weight: 600;
+  box-shadow: var(--cristal-reflejo); backdrop-filter: blur(14px) saturate(170%); -webkit-backdrop-filter: blur(14px) saturate(170%);
+  transition: transform 180ms cubic-bezier(.3,1.5,.5,1), border-color 180ms, background 180ms, box-shadow 180ms;
+}
+body .opciones-barra .item :is(.boton, .picker-trigger):hover, body .opciones-barra .picker.open > .picker-trigger {
+  border-color: color-mix(in srgb, var(--acento-destino) 55%, transparent);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--acento-destino) 24%, transparent), transparent 80%), var(--cristal-fondo);
+  box-shadow: var(--cristal-sombra-flotante);
+}
+body .opciones-barra .picker-trigger .ico { color: var(--acento-destino); }
+body .opciones-barra :is(.boton, .ghost):disabled { opacity: .45; }
+/* Lo oculto se apaga un poco, para verlo de un vistazo. */
+.opciones-barra .item[data-donde='oculto'] :is(.logo, .fila-nombre) { opacity: .5; transition: opacity 200ms; }
+@media (prefers-reduced-motion: no-preference) {
+  .opciones-barra .item { animation: barra-fila-entra 420ms cubic-bezier(.22,1,.36,1) calc(var(--i, 0) * 45ms) backwards; }
+  .opciones-barra .logo { transition: transform 260ms cubic-bezier(.3,1.6,.5,1); }
+  .opciones-barra .item:hover .logo { transform: scale(1.12) rotate(-6deg); }
+  .opciones-barra .barra-sitio { display: inline-flex; animation: barra-boom 420ms ease-out backwards; }
+  body .opciones-barra :is(.boton, .picker-trigger, .ghost):hover:not(:disabled) { transform: translateY(-1px) scale(1.03); }
+  body .opciones-barra :is(.boton, .picker-trigger, .ghost):active:not(:disabled) { transform: scale(.94); }
+  /* El brillo que cruza el cristal al pasar el ratón. */
+  .opciones-barra :is(.boton, .picker-trigger, .ghost)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--text) 28%, transparent) 50%, transparent 65%); translate: -110% 0; pointer-events: none; }
+  .opciones-barra :is(.boton, .picker-trigger, .ghost):hover:not(:disabled)::after { translate: 110% 0; transition: translate 600ms ease-out; }
+}
+@keyframes barra-fila-entra { from { opacity: 0; transform: translateY(10px) scale(.97); filter: blur(4px); } }
 .interruptor { flex: none; position: relative; width: 34px; height: 20px; border-radius: 999px; background: var(--line); transition: background 0.15s; }
 .interruptor span { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform 0.15s, background 0.15s; }
 .interruptor.on { background: var(--amber); }
@@ -362,3 +402,30 @@
 .cuentas-agente-lista { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .cuentas-agente-lista li { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: 13px; }
 .cuentas-agente-lista li > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Proveedores UGC (OpcionesUgc.tsx, shared/ugc.ts): su tarjeta en la barra y su panel. */
+.opciones-columna { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.opciones-ugc { display: grid; gap: 2px; }
+.opciones-ugc h3 { margin: 12px 8px 3px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; font-weight: 500; letter-spacing: 0.02em; }
+.opciones-ugc h2 + h3 { margin-top: 2px; padding-top: 0; border-top: 0; }
+/* El cuadro de cada proveedor UGC, igual que el de los agentes de arriba: el fondo es el color de su marca, sacado de
+   su propio icono, y encima va su trazo (o su inicial) en blanco. Un tinte sobre el fondo oscuro los dejaba ilegibles. */
+.logo:is(.logo-fal, .logo-replicate, .logo-pika, .logo-kling, .logo-runway, .logo-minimax,
+  .logo-hedra, .logo-sync) { box-shadow: none; color: #fff; }
+.logo-fal { background: #f57ec3; }
+.logo-minimax { background: #e73562; }
+.logo-sync { background: #0000ff; }
+/* Las demás son marcas en blanco y negro, como Cursor o Grok. */
+.logo-replicate, .logo-pika, .logo-kling, .logo-runway, .logo-hedra { background: #000; }
+/* Estos van con su icono entero (`ICONOS` en Logos.tsx): llena el cuadro, que solo lo recorta. */
+.logo:is(.logo-segmind, .logo-did, .logo-heygen, .logo-tavus, .logo-akool, .logo-arcads, .logo-captions,
+  .logo-creatify, .logo-magichour) { background: none; box-shadow: none; overflow: hidden; }
+.logo:is(.logo-segmind, .logo-did, .logo-heygen, .logo-tavus, .logo-akool, .logo-arcads, .logo-captions,
+  .logo-creatify, .logo-magichour) img { width: 100%; height: 100%; }
+/* Lo que sabe hacer, en etiquetas: se parten en varias filas sin desbordar el panel. Van dentro de un `.fila-extra`,
+   que ya las separa de la línea del SDK; aquí solo se les da un poco más de aire al de arriba, que es la descripción. */
+.ugc-hace { gap: 10px; padding-top: 4px; padding-bottom: 16px; }
+/* `flex-flow` va explícito: `.fila-extra` las pone en columna y saldrían apiladas a todo lo ancho. */
+.ugc-capacidades { display: flex; flex-flow: row wrap; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.ugc-capacidades li { padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--acento-modelo, transparent) 30%, var(--line)); border-radius: 8px; color: var(--suave); font-size: 11.5px; line-height: 1.5; white-space: nowrap; }
+.opciones-agentes-principal code { display: inline; padding: 1px 5px; border-radius: 4px; background: var(--panel-2); font-size: 11.5px; }

@@ -1,9 +1,9 @@
-import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type DragEvent, type MouseEvent as Clic, type ReactNode, useEffect, useRef, useState } from 'react'
 import type { AdjuntoComunidad, CategoriaComunidad, FeedComunidad, OrdenComunidad, PublicacionComunidad } from '../../shared/types'
 import { api, ErrorApi } from './api'
 import { CampoAscii } from './CampoAscii'
 import { Abierta } from './ComunidadAbierta'
-import { Cara, ElegirSeccion, enlacesDe, escribeEn, EstadoEstilo, EstadoMejora, fechaLarga, hace, hayDialogo, Icono, INSIGNIAS, Nombre, SECCIONES, seccionDe, Texto, type Yo } from './ComunidadBase'
+import { Cara, ElegirSeccion, enlacesDe, escribeEn, EstadoEstilo, EstadoMejora, fechaLarga, hace, hayDialogo, Icono, IconoInsignia, INSIGNIAS, irAPerfilDe, Nombre, Persona, PuntoPresencia, SECCIONES, seccionDe, Texto, VER_PERFIL, type VerPerfil, type Yo } from './ComunidadBase'
 import { conocidas, consulta as consultaDe, guardado, guardar as guardarVista, olvidar, olvidarTodo, pedir, precargarPublicacion, precargarVista, recordar, ultimoFeed } from './comunidadDatos'
 import { ParaInstalar } from './ComunidadInstalar'
 import { Avisos, Bienvenida, Buscador, Perfil, Votar } from './ComunidadPaneles'
@@ -19,7 +19,7 @@ import { Rifa } from './Rifa'
 import { Tienda } from './Tienda'
 import './Comunidad.css'
 
-export { Cara, EstadoEstilo, hace, INSIGNIAS, ParaInstalar, SECCIONES, Texto }
+export { Cara, EstadoEstilo, fechaLarga, hace, IconoInsignia, INSIGNIAS, irAPerfilDe, ParaInstalar, PuntoPresencia, SECCIONES, Texto, VER_PERFIL, type VerPerfil }
 
 /**
  * «Comunidad»: lo que la gente hace con Sloth y cómo lo hace, como la comunidad de Skool y en la paleta de Sloth. Arriba
@@ -43,7 +43,8 @@ export { Cara, EstadoEstilo, hace, INSIGNIAS, ParaInstalar, SECCIONES, Texto }
  * cada sección (se adelanta al pasar por su pestaña), una publicación con sus comentarios (al detenerte en ella) y la
  * página siguiente, que entra sola al bajar. Lo que se adelanta es poco y una vez por sesión: D1 tiene tope. El buscador de arriba (`/`) busca mientras escribes en lo que ya se tiene y
  * en el Worker (`/comunidad/buscar`). Con el teclado, j y k van de una publicación a otra (el cursor empieza en la
- * primera, como en Gmail), Enter u o la abre y Esc la cierra.
+ * primera, como en Gmail), Enter u o la abre y Esc la cierra. Con el ratón, una tarjeta se abre al pulsarla donde sea;
+ * la cara o el nombre de alguien (`Persona`) abre su vista previa y de ahí su perfil (`Perfil.tsx`).
  *
  * Los comentarios llevan imágenes, como el chat (se pegan, se sueltan o se eligen), se responden (un nivel) y se les da
  * me gusta. Lo de los demás se reporta, y lo reportado por 3 deja de
@@ -678,17 +679,34 @@ function Tarjeta({ p, yo, nueva, visto, onAbrir, onFoco, onMegusta }: { p: Publi
   const adelantar = () => precargarPublicacion(p.id)
   const detenerse = () => (clearTimeout(espera.current), (espera.current = setTimeout(adelantar, 120)))
   useEffect(() => () => clearTimeout(espera.current), [])
+  function alPulsar(e: Clic<HTMLElement>) {
+    // Lo que ya hace otra cosa (un botón, un enlace) no la abre; tampoco soltar el ratón tras seleccionar su texto.
+    if ((e.target as Element).closest('button, a, input, textarea, select, video[controls]')) return
+    const sel = getSelection()
+    if (sel && !sel.isCollapsed && e.currentTarget.contains(sel.anchorNode)) return
+    onAbrir()
+  }
   const botonAbrir = (contenido: ReactNode, etiqueta?: string) => (
-    <button className="com-post-abrir" aria-label={etiqueta} onClick={onAbrir} onFocus={() => (onFoco(), adelantar())} onPointerDown={(e) => e.button === 0 && adelantar()}>
+    <button className="com-post-abrir" aria-label={etiqueta} onClick={onAbrir} onFocus={() => (onFoco(), adelantar())}>
       {contenido}
     </button>
   )
   return (
-    <article className={`com-post${p.fijada ? ' fijada' : ''}${nueva ? ' nueva' : ''}`} onPointerEnter={detenerse} onPointerLeave={() => clearTimeout(espera.current)}>
+    <article
+      className={`com-post${p.fijada ? ' fijada' : ''}${nueva ? ' nueva' : ''}`}
+      onClick={alPulsar}
+      onPointerDown={(e) => e.button === 0 && adelantar()}
+      onPointerEnter={detenerse}
+      onPointerLeave={() => clearTimeout(espera.current)}
+    >
       <header className="com-post-cabeza">
-        <Cara autor={p.autor} />
+        <Persona autor={p.autor} punto>
+          <Cara autor={p.autor} />
+        </Persona>
         <div className="com-post-quien">
-          <Nombre autor={p.autor} />
+          <Persona autor={p.autor}>
+            <Nombre autor={p.autor} />
+          </Persona>
           <span className="com-meta">
             <time dateTime={p.creada} title={fechaLarga(p.creada)}>
               {hace(p.creada)}

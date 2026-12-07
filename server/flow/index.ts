@@ -11,7 +11,8 @@ import type { Browser, Page } from 'playwright-core'
 import { A_LA_VEZ, AVISO_FRENADA, AVISO_INUSUAL, CALMA, CALMA_INUSUAL, type CargoFlow, cargoDeFallo, type Descanso, descansoNuevo, descansoVids, elegirCuenta, espacioEntrePedidos, esVids, etiquetaDeFallo, type FalloFlow, type FaseFlow, FORMATOS_IMAGEN, FORMATOS_VIDEO, INGREDIENTES_VIDS, type Motivo, MODELOS_IMAGEN, MODELOS_VIDEO, modeloDeImagen, motivoDeAviso, motivoDeVids, esOmni, PAUSA_CUENTA, puede, referenciasDeVideo, RESOLUCIONES_OMNI, type Saldo, SEGUNDOS_OMNI, SEGUNDOS_VIDS, tipoDeArchivo, TOPE_CREDITOS, type TrabajoFlowPublico, VIDEO_MAS_BARATO } from '../../shared/flow.ts'
 import type { EstadoFlow, GastoFlow, SaldoFlow, TrabajoFlow } from '../../shared/types.ts'
 import { VENTA } from '../../shared/venta.ts'
-import { AJUSTES_EDICION_IMAGEN, areaDeContorno, ESTILOS_IMAGEN, HERRAMIENTAS_IMAGEN, LIMITE_MARCAS, LIMITE_PUNTOS_MARCA, MODELO_RECORTE, MODELO_SUBIDA, PEDIDO_RECORTE, type EstiloImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen } from '../../shared/estilos-imagen.ts'
+import type { ImagenDelPlan } from '../extras.ts'
+import { AJUSTES_EDICION_IMAGEN, areaDeContorno, ESTILOS_IMAGEN, HERRAMIENTAS_IMAGEN, LIMITE_MARCAS, LIMITE_PUNTOS_MARCA, MODELO_RECORTE, MODELO_SUBIDA, PEDIDO_RECORTE, planDeFusion, REGLA_ZONAS_IMAGEN, REGLAS_EDICION_IMAGEN, type EstiloImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen, type PlanFusion } from '../../shared/estilos-imagen.ts'
 import { guardar } from '../disco.ts'
 import { cuerpo, json } from '../http.ts'
 import { type CuentaFlow, cuentasFlow, nombreNavegador } from './cuentas.ts'
@@ -100,6 +101,8 @@ type Trabajo = TrabajoFlow & {
   /** Ya se pidió otra vez tras un rechazo que no cobró: no se repite más. */
   repetido?: boolean
   creado: number
+  /** Si falló solo porque Google pausó las cuentas: cuándo acaba la pausa. No gastó, y entonces se puede pedir otra vez. */
+  vuelve?: number
 }
 interface Ajustes {
   calmaHasta?: number
@@ -133,7 +136,7 @@ const AGREGANDO =
   'El usuario está agregando una cuenta de Google en Opciones → Google Flow: cuenta en cuanto cierre la ventana del navegador donde entró (ya dentro de Flow). Pídele que la cierre y vuelve a pedirlo en este mismo hilo.'
 const SIN_DERECHOS = 'Para mandar imágenes a Flow (referencias o fotogramas), el usuario debe confirmar que tiene sus derechos, en Opciones → Google Flow. No se generó nada.'
 const IMAGEN = /\.(png|jpe?g|webp)$/i
-const POR_QUE: Record<Motivo, string> = { creditos: 'sin créditos de video', frenada: 'Flow la frenó por pedir mucho', sesion: 'perdió la sesión' }
+const POR_QUE: Record<Motivo, string> = { creditos: 'sin créditos de video', frenada: 'Google la pausó un rato por «actividad inusual»', sesion: 'perdió la sesión' }
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
 const dia = (ms: number) => new Date(ms).toLocaleDateString('sv')
 /** Los días de `uso` que se guardan. */
@@ -144,7 +147,11 @@ const NADA: GastoFlow = { videos: 0, creditos: 0 }
 interface MotoresEstudio {
   preparar(modelo: string, prompt: string, formato: string, carpeta: string): Promise<PromptPreparado>
   chatgpt(prompt: string, formato: string, carpeta: string, referencia?: string): Promise<Uint8Array>
+  /** Los modelos de imágenes del plan de `privado/` (`server/extras.ts`), y dibujar con uno. */
+  premium?: { imagenes: ImagenDelPlan[]; dibujar(modelo: string, prompt: string, formato: string, referencia?: string): Promise<Uint8Array> }
   quitarFondo?(referencia: string, marcas: MarcaImagen[]): Promise<Uint8Array>
+  /** Funde la editada sobre su original según el plan (`server/flow/fundir.ts`); `null` si no se pudo. */
+  fundir?(original: string, editada: string, plan: PlanFusion, png: boolean): Promise<Uint8Array | null>
   registrar?: ReturnType<typeof registroDeImagen>
 }
 type EncargoImagen = ImagenEstudio & { estado: 'en-fila' | 'preparando' | 'generando' | 'error'; error?: string; paso?: PasoImagen }
@@ -239,8 +246,15 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     return base
   }
   const encargos = new Map<string, EncargoImagen>()
-  let procesandoEstudio = false
-  const estudioOcupado = () => procesandoEstudio || [...encargos.values()].some((p) => p.estado === 'en-fila')
+  /**
+   * El estudio atiende en dos carriles, cada uno de uno en uno: lo que va a Google Flow, y lo que no (ChatGPT y quitar
+   * fondo, que corre en esta computadora). Con uno solo, un recorte esperaba detrás de todo lo que Flow tuviera en fila,
+   * también los videos de un Modelo UGC o de un agente.
+   */
+  const procesandoEstudio = { flow: false, local: false }
+  const delPlan = (modelo: string | undefined) => motores?.premium?.imagenes.find((x) => x.id === modelo)
+  const carrilDe = (p: EncargoImagen) => (p.modelo === 'chatgpt' || p.modelo === MODELO_RECORTE || delPlan(p.modelo) ? 'local' : 'flow')
+  const estudioOcupado = () => procesandoEstudio.flow || procesandoEstudio.local || [...encargos.values()].some((p) => p.estado === 'en-fila')
   const descargas = join(carpeta, 'descargas')
   const archivoAjustes = join(carpeta, 'ajustes.json')
   let ajustes: Ajustes = {}
@@ -318,7 +332,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     }
     const maximo = Math.max(ajustes.saldos?.[correo]?.maximo ?? 0, s.creditos)
     ajustes.saldos = { ...ajustes.saldos, [correo]: { ...s, leido: Date.now(), maximo } }
-    if (s.creditos < VIDEO_MAS_BARATO) return descansar(correo, 'creditos')
+    if (s.creditos < VIDEO_MAS_BARATO && !frenada(correo)) return descansar(correo, 'creditos')
     if (ajustes.descansos?.[correo]?.motivo === 'creditos') {
       const { [correo]: _, ...resto } = ajustes.descansos
       ajustes.descansos = resto
@@ -356,10 +370,12 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     const vuelve = Math.min(...descansan.map((c) => c.descansa!.hasta))
     const motivo = (m: Motivo) => (vids && m === 'creditos' ? 'sin cupo de Google Vids este mes' : vids && m === 'frenada' ? 'Google Vids pidió esperar' : POR_QUE[m])
     const cuales = descansan.map((c) => `${c.correo} (${motivo(c.descansa!.motivo)})`).join(', ')
-    const antes = t.ultimo ? `${t.ultimo} ` : ''
-    // El cupo de Vids vuelve el día 1: más allá de hoy, con su fecha.
+    // Con todas en pausa por lo mismo, lo que dijo la tarjeta de Flow (cortado y en bruto) sobra: el motivo ya va dicho.
+    const soloPausas = descansan.length > 0 && descansan.every((c) => c.descansa!.motivo === 'frenada')
+    const antes = t.ultimo && !soloPausas ? `${t.ultimo} ` : ''
+    // El cupo de Vids vuelve el día 1: más allá de hoy, con su fecha. La hora no cierra la frase: «12:38 p.m.» ya acaba en punto.
     const cuando = vuelve - ahora > 20 * 60 * 60_000 ? `el ${new Date(vuelve).toLocaleString('es-MX', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : `las ${hora(vuelve)}`
-    return `${antes}Ninguna cuenta de Google puede generarlo ahora${cuales ? `: ${cuales}` : ''}.${descansan.length ? ` Vuelven a probar desde ${cuando}.` : ''} No se gastó nada. Para tener más, el usuario puede agregar cuentas en Opciones → Google Flow.`
+    return `${antes}Ninguna cuenta de Google puede generarlo ahora${cuales ? `: ${cuales}` : ''}.${descansan.length ? ` Desde ${cuando} vuelven a probar.` : ''} No se gastó nada. Para tener más, el usuario puede agregar cuentas en Opciones → Google Flow.`
   }
 
   async function generar(t: Trabajo, c: CuentaFlow) {
@@ -441,13 +457,18 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       const inusual = (e instanceof Rechazado || e instanceof SinEmpezar) && AVISO_INUSUAL.test(e.aviso)
       const gasto = e instanceof Rechazado ? (inusual && e.gasto === null ? 0 : e.gasto) : undefined
       const cargo = e instanceof SinEmpezar || e instanceof SinModelo ? 'ninguno' : cargoDeFallo(t.tipo, e instanceof Rechazado && fase !== 'descargar' ? 'enviado' : fase, gasto)
-      if (e instanceof Rechazado) {
-        if (e.saldo) apuntarSaldo(c.correo, e.saldo)
-        if (e.gasto) apuntarUso(c.correo, e.gasto, 0)
-        if (frenada) descansar(c.correo, 'frenada', inusual)
-      }
       const motivo = e instanceof SinEmpezar ? e.sesion ? 'sesion' : motivoDeAviso(e.aviso, t.tipo) : undefined
-      if (motivo) descansar(c.correo, motivo, inusual)
+      try {
+        if (e instanceof Rechazado) {
+          if (e.saldo) apuntarSaldo(c.correo, e.saldo)
+          if (e.gasto) apuntarUso(c.correo, e.gasto, 0)
+          if (frenada) descansar(c.correo, 'frenada', inusual)
+        }
+        if (motivo) descansar(c.correo, motivo, inusual)
+      } catch (disco) {
+        // Si no se pudo apuntar (disco lleno), el pedido acaba igual en su error: en «generando» se quedaba para siempre.
+        console.error(`Flow no pudo guardar sus ajustes: ${mensaje(disco)}`)
+      }
       const alFrente = () => {
         t.estado = 'en-fila'
         t.fase = 'turno'
@@ -553,30 +574,53 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
 
   let leyendo = false
   const sinLeer = () => cuentas().filter((c) => !ajustes.saldos?.[c.correo])
+  async function leerSaldoCuenta(c: CuentaFlow) {
+    try {
+      const s = await c.enEdge(async (b) => {
+        const page = await paginaFlow(b)
+        try {
+          return await saldoEnFlow(page)
+        } finally {
+          await page.close().catch(() => {})
+        }
+      })
+      apuntarSaldo(c.correo, s)
+    } catch (e) {
+      if (e instanceof SinEmpezar && e.sesion && !frenada(c.correo)) descansar(c.correo, 'sesion')
+    }
+  }
+
+  function frenada(correo: string) {
+    const d = ajustes.descansos?.[correo]
+    return d?.motivo === 'frenada' && d.hasta > Date.now()
+  }
+
+  /** Al volver de iniciar sesión se comprueba el acceso. Una pausa por actividad inusual conserva su hora. */
+  async function comprobarCuentaVideo() {
+    const disponible = () => usos(Date.now()).some((c) => puede(c, 'video', Date.now()))
+    if (disponible()) return
+    if (otras.agregando()) throw new Error('Termina de vincular la cuenta en el navegador y cierra su ventana.')
+    for (const c of cuentas()) {
+      if (ajustes.descansos?.[c.correo]?.motivo !== 'sesion') continue
+      await leerSaldoCuenta(c)
+      if (disponible()) return
+    }
+    const descansos = usos(Date.now()).flatMap((c) => c.descansa ?? [])
+    if (descansos.length && descansos.every((d) => d.motivo === 'frenada')) {
+      throw new Error(`Google mantiene la pausa hasta las ${hora(Math.min(...descansos.map((d) => d.hasta)))}.`)
+    }
+    throw new Error('Flow necesita una cuenta con sesión abierta y créditos de video. Revisa la cuenta y vuelve a pulsar Continuar.')
+  }
+
   /** Lee lo que le queda a cada cuenta (`faltan`: solo a las que nunca se leyeron), `A_LA_VEZ` a la vez. No gasta. */
   async function leerSaldos(faltan: boolean) {
     const pendientes = faltan ? sinLeer() : cuentas()
     if (leyendo || !pendientes.length) return
     leyendo = true
-    const una = async (c: CuentaFlow) => {
-      try {
-        const s = await c.enEdge(async (b) => {
-          const page = await paginaFlow(b)
-          try {
-            return await saldoEnFlow(page)
-          } finally {
-            await page.close().catch(() => {})
-          }
-        })
-        apuntarSaldo(c.correo, s)
-      } catch (e) {
-        if (e instanceof SinEmpezar && e.sesion) descansar(c.correo, 'sesion')
-      }
-    }
     try {
       await Promise.all(
         Array.from({ length: A_LA_VEZ }, async () => {
-          for (let c = pendientes.shift(); c; c = pendientes.shift()) await una(c)
+          for (let c = pendientes.shift(); c; c = pendientes.shift()) await leerSaldoCuenta(c)
         })
       )
     } finally {
@@ -608,6 +652,10 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       if (elegida === 'ninguna') {
         t.estado = 'error'
         t.error = porQueNinguna(t)
+        // Si lo único que lo impide es una pausa de Google, se dice hasta cuándo: quien lo pidió puede esperar y
+        // pedirlo otra vez él solo, en vez de darle el fallo al usuario (no se gastó nada).
+        const pausadas = usos(ahora, esVids(t.modelo)).filter((c) => !puede(c, t.tipo, ahora) && c.descansa)
+        if (pausadas.length && pausadas.every((c) => c.descansa!.motivo === 'frenada')) t.vuelve = Math.min(...pausadas.map((c) => c.descansa!.hasta))
         continue
       }
       const c = cuentas().find((x) => x.correo === elegida)!
@@ -637,8 +685,9 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     if (igual) return igual
     const t: Trabajo = { ...d, id: randomBytes(6).toString('hex'), estado: 'en-fila', huella, probadas: [], fase: 'turno', creado: Date.now() }
     trabajos.set(t.id, t)
-    // Los de hace rato ya los recogió su agente.
-    for (const id of [...trabajos.keys()].slice(0, -100)) trabajos.delete(id)
+    // Los de hace rato ya los recogió su agente. Uno que sigue en fila o generando no se olvida: preguntar por él daría
+    // «Sloth se reinició», y pedirlo otra vez lo pagaría dos veces.
+    for (const id of [...trabajos.keys()].slice(0, -100)) if (!['en-fila', 'generando'].includes(trabajos.get(id)!.estado)) trabajos.delete(id)
     if (existsSync(d.salida) && existsSync(`${d.salida}.huella`) && readFileSync(`${d.salida}.huella`, 'utf8') === huella) return Object.assign(t, { estado: 'lista', archivo: d.salida, creditos: 0 })
     // El mismo video ya se pidió, pudo pagarse y no bajó (un tiempo vencido, un reinicio): pedirlo solo lo pagaría dos veces.
     const previo = repetir ? undefined : registro.pagado(d.salida, huella)
@@ -737,15 +786,19 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     }
   }
 
-  async function procesarEstudio() {
-    if (procesandoEstudio) return
-    procesandoEstudio = true
+  const procesarEstudio = () => Promise.all([procesarCarril('flow'), procesarCarril('local')])
+
+  async function procesarCarril(carril: 'flow' | 'local') {
+    if (procesandoEstudio[carril]) return
+    procesandoEstudio[carril] = true
     try {
       for (const actual of encargos.values()) {
-        if (actual.estado !== 'en-fila') continue
+        if (actual.estado !== 'en-fila' || carrilDe(actual) !== carril) continue
         const { id, prompt, estilo, modelo, formato, orquestador, origen, marcas, ajustesEdicion } = actual
         const chatgpt = modelo === 'chatgpt'
         const recorte = modelo === MODELO_RECORTE
+        const premium = !!delPlan(modelo)
+        const deFlow = !chatgpt && !recorte && !premium
         let registro: ReturnType<NonNullable<MotoresEstudio['registrar']>>
         let referencia: string | undefined
         try {
@@ -759,9 +812,9 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
             guardarMetadatos(actual)
           }
           registro = motores?.registrar?.(base, actual)
-          const pausa = !chatgpt && !recorte && pausaEstudio()
+          const pausa = deFlow && pausaEstudio()
           if (pausa) throw new Error(pausa)
-          if (!chatgpt && !recorte && !cuentas().length) throw new Error(sinCuenta())
+          if (deFlow && !cuentas().length) throw new Error(sinCuenta())
           const salida = join(estudio, `${id}.jpg`)
           if (recorte) {
             actual.estado = 'generando'
@@ -787,7 +840,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
           }
           const guia = ESTILOS_IMAGEN[estilo].guia
           const descripcion = [
-            origen ? 'Edita la imagen original adjunta. Conserva el contenido, la identidad y el encuadre fuera de los cambios pedidos. No dibujes marcas ni números en el resultado.' : '',
+            origen ? REGLAS_EDICION_IMAGEN : '',
+            origen && (marcas ?? []).some((m) => m.herramienta !== 'conservar') ? REGLA_ZONAS_IMAGEN : '',
             `Instrucción original del usuario: ${prompt}`,
             ...(ajustesEdicion ?? []).map((id) => AJUSTES_EDICION_IMAGEN[id]),
             guia && !origen ? `Dirección visual: ${guia}` : '',
@@ -810,6 +864,13 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
             actual.paso = 'guardar'
             guardar(salida, bytes)
             guardar(`${salida}.huella`, 'chatgpt')
+          } else if (premium) {
+            actual.paso = 'generar'
+            const bytes = await motores!.premium!.dibujar(modelo, texto, formato, referencia)
+            if (tipoDeArchivo(bytes) !== 'imagen') throw new Error('El modelo devolvió un archivo de imagen inválido.')
+            actual.paso = 'guardar'
+            guardar(salida, bytes)
+            guardar(`${salida}.huella`, modelo)
           } else {
             const pausa = pausaEstudio()
             if (pausa) throw new Error(pausa)
@@ -819,6 +880,14 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
               await new Promise((r) => setTimeout(r, 600))
             }
             if (trabajo.estado !== 'lista') throw new Error(trabajo.error || 'Google Flow no terminó la imagen.')
+          }
+          // Con zonas marcadas, lo de fuera vuelve a ser el original píxel a píxel: editar muchas veces no gasta el fondo.
+          const plan = origen && motores?.fundir ? planDeFusion(marcas, ajustesEdicion) : undefined
+          if (plan) {
+            actual.paso = 'guardar'
+            const hecha = await readFile(salida)
+            const fundida = await motores!.fundir!(join(estudio, `${origen}.jpg`), salida, plan, hecha[0] === 0x89).catch(() => null)
+            if (fundida && tipoDeArchivo(fundida) === 'imagen') guardar(salida, fundida)
           }
           registro?.terminar()
           encargos.delete(id)
@@ -832,7 +901,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
           if (referencia) await rm(referencia, { force: true }).catch(() => {})
         }
       }
-    } finally { procesandoEstudio = false }
+    } finally { procesandoEstudio[carril] = false }
   }
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
@@ -862,9 +931,11 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       const modelo = typeof d.modelo === 'string' ? modeloDeImagen(d.modelo) : d.modelo
       const chatgpt = modelo === 'chatgpt'
       const recorte = modelo === MODELO_RECORTE
+      const premium = delPlan(modelo)
+      const deFlow = !chatgpt && !recorte && !premium
       const prompt = recorte ? PEDIDO_RECORTE : typeof d.prompt === 'string' ? d.prompt.trim() : ''
       if (!prompt || prompt.length > 4000) return json(res, 400, { error: 'Escribe una descripción de hasta 4000 caracteres.' })
-      if (typeof estilo !== 'string' || !Object.hasOwn(ESTILOS_IMAGEN, estilo) || !modelo || (!chatgpt && !recorte && !MODELOS_IMAGEN.includes(modelo)) ||
+      if (typeof estilo !== 'string' || !Object.hasOwn(ESTILOS_IMAGEN, estilo) || !modelo || (deFlow && !MODELOS_IMAGEN.includes(modelo)) ||
           typeof formato !== 'string' || !Object.hasOwn(FORMATOS_IMAGEN, formato))
         return json(res, 400, { error: 'Elige un estilo, modelo y formato disponibles.' })
       if (orquestador !== undefined && (typeof orquestador !== 'string' || orquestador.length > 160))
@@ -880,10 +951,11 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
         return json(res, 400, { error: 'Los ajustes de edición no son válidos.' })
       if (recorte && (!origen || orquestador || marcas?.some((m) => m.herramienta !== 'conservar')))
         return json(res, 400, { error: 'Elige una imagen y usa solo marcas de conservación para el recorte local.' })
+      if (premium && origen && !premium.edita) return json(res, 400, { error: 'Ese modelo solo crea imágenes nuevas. Para editar usa GPT Image, ChatGPT o Google Flow.' })
       if (recorte && !motores?.quitarFondo) return json(res, 409, { error: 'El recorte local no está disponible.' })
-      if (origen && !chatgpt && !recorte && !ajustes.derechos) return json(res, 409, { error: SIN_DERECHOS })
-      if (!chatgpt && !recorte && !cuentas().length) return json(res, 409, { error: sinCuenta() })
-      const pausa = !chatgpt && !recorte && pausaEstudio()
+      if (origen && deFlow && !ajustes.derechos) return json(res, 409, { error: SIN_DERECHOS })
+      if (deFlow && !cuentas().length) return json(res, 409, { error: sinCuenta() })
+      const pausa = deFlow && pausaEstudio()
       if (pausa) return json(res, 429, { error: pausa })
       if ([...encargos.values()].filter((p) => p.estado !== 'error').length >= LIMITE_ESTUDIO)
         return json(res, 409, { error: 'La cola está llena. Espera a que termine alguna imagen.' })
@@ -896,7 +968,6 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       const actual: EncargoImagen = { ...imagen, estado: 'en-fila' }
       encargos.set(id, actual)
       void procesarEstudio()
-      return json(res, 200, actual)
       return json(res, 200, actual)
     }
     // Una imagen que el usuario sube (ya en `data/attachments` por `/api/upload`): entra a la galería como una más, lista
@@ -971,7 +1042,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     }
     if (path === '/api/flow/abrir' && metodo === 'POST') {
       const { correo } = await cuerpo<{ correo?: string }>(req)
-      const c = cuentas().find((x) => x.correo === correo) ?? cuentas()[0]
+      const c = correo ? cuentas().find((x) => x.correo === correo) : cuentas()[0]
+      if (correo && !c) return json(res, 409, { error: 'Esa cuenta ya no está vinculada. Actualiza la lista y elige la cuenta que quieres revisar.' })
       if (!c) return json(res, 409, { error: sinCuenta() })
       if (ocupadas.has(c.correo)) return json(res, 409, { error: `${c.correo} está generando: ábrela cuando acabe.` })
       await c.abrir(URL_FLOW)
@@ -1024,10 +1096,10 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     }
     if (path === '/api/flow/cuentas/agregar' && metodo === 'POST') {
       otras.agregar(google.cuenta(), (correo) => {
-        // Volver a conectarla la deja lista aunque descansara, y se vuelve a leer lo que le queda.
+        // Una sesión nueva no cambia una pausa activa de Google.
         const { [correo]: _d, ...descansos } = ajustes.descansos ?? {}
         const { [correo]: _s, ...saldos } = ajustes.saldos ?? {}
-        ajustes.descansos = descansos
+        if (!frenada(correo)) ajustes.descansos = descansos
         ajustes.saldos = saldos
         guardarAjustes()
         void leerSaldos(true)
@@ -1108,7 +1180,9 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   }
 
   return {
-    api, archivosDelHilo, moverImagenesDelHilo,
+    api, archivosDelHilo, moverImagenesDelHilo, comprobarCuentaVideo,
+    /** Cuántas imágenes del estudio se hacen o esperan ahora, para el aviso de carga. Lo que piden a Flow un agente o un Modelo UGC ya lo cuentan ellos. */
+    cuantas: () => [...encargos.values()].filter((p) => p.estado !== 'error').length,
     /** Por qué no se puede reiniciar el servidor: cortaría un pedido ya pagado o en fila, o la ventana donde entras con Google. */
     ocupado: () => (estudioOcupado() ? 'Hay un pedido en curso en Imágenes.' : ocupadas.size || fila.length ? 'Sloth está generando en Google Flow. Espera a que termine.' : otras.agregando() ? 'Hay una ventana abierta para entrar con Google en Flow: termina o ciérrala.' : null)
   }

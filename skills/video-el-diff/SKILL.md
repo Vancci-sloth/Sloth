@@ -164,6 +164,8 @@ Qué enseñar por cada cosa que se menciona y las recetas de lo raro (un post de
 
 ## Los pasos
 
+Si el mensaje trae `Imagen adjunta:`, es la referencia del usuario: ábrela con Read antes de planear, cópiala a `public/img/` y úsala en vez de buscar otra imagen (regla de `video-base/LEEME.md`, «Lo que adjunta el usuario»).
+
 1. **En un solo mensaje**: `python <skill>/scripts/nuevo.py <carpeta> --formato <vertical|horizontal>` (la carpeta de
    la línea `Carpeta:`, exacta; sin ella, `el-diff-N`; `--marca <nombre>` si hay línea `Marca:`) y, ya en esa carpeta,
    `node <skill>/scripts/preinvestigar.mjs <los enlaces del mensaje>` (lee lo que trajo el usuario y lo que eso

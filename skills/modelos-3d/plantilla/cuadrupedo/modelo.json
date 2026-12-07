@@ -1,0 +1,33 @@
+{
+  "nombre": "Cuadrúpedo",
+  "resumen": "Animal de cuatro patas de piel continua",
+  "categoria": "Protagonistas",
+  "descripcion": "Un animal de cuatro patas con cuello, cola y garras, de piel continua con escamas, lomo oscuro con bandas y vientre claro. Es el ejemplo de cómo se hace un modelo orgánico con formas.ts: una piel por grupo que se mueve, cada una nacida de la del tronco.",
+  "hace": [
+    "respira",
+    "mece la cabeza y la cola",
+    "cambia de colores"
+  ],
+  "etiquetas": [
+    "cuadrúpedo",
+    "animal",
+    "reptil",
+    "lagarto",
+    "dinosaurio",
+    "criatura",
+    "orgánico",
+    "piel",
+    "escamas",
+    "ejemplo"
+  ],
+  "exporta": [
+    "Cuadrupedo"
+  ],
+  "usa": [],
+  "iconos": [],
+  "cuadro": 0,
+  "actua": "respira",
+  "origen": "ejemplo de la skill",
+  "creado": "2026-11-27",
+  "actualizado": "2026-11-27"
+}

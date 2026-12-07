@@ -39,6 +39,10 @@ export interface CtxSesiones {
   moverImagenesDelHilo(imagenes: any): ReturnType<typeof moverProyectos>
   anotarPorBorrar(rutas: string[]): void
   reintentarBorrado(): void
+  /** El aviso de sobrecarga de la máquina (`server/carga.ts`) antes de lanzar `nuevas` cosas más; nada si no hace falta. */
+  avisoDeCarga(req: IncomingMessage, nuevas: number): string | undefined
+  /** Su título en la confirmación. */
+  tituloCarga: string
 }
 
 /** El audio en WAV, junto al original, con FFmpeg. `null` si no se pudo. */
@@ -86,12 +90,19 @@ export function rutasSesiones(ctx: CtxSesiones) {
     return nombre
   }
 
-  /** Si arrancar `nuevos` videos pasa de los que van sin aviso y no lo han confirmado: contesta 409 con confirmación. */
-  function pideConfirmar(res: ServerResponse, confirmado: boolean | undefined, nuevos = 1, cola = false): boolean {
-    const aviso = confirmado ? undefined : avisoDeVideos(sessions.videosTrabajando(), nuevos)
-    if (aviso) send(res, 409, { confirmar: true, error: aviso, ...(cola ? { cola: true } : {}) })
+  /**
+   * Si arrancar `nuevos` hilos pasa de lo que va sin aviso y no lo han confirmado: contesta 409 con confirmación. Con
+   * `video`, primero el aviso de los videos (que puede ponerse en cola); si ese no sale, el de la carga de toda la máquina.
+   */
+  function pideConfirmar(req: IncomingMessage, res: ServerResponse, confirmado: boolean | undefined, nuevos = 1, video = true, cola = false): boolean {
+    if (confirmado) return false
+    const deVideos = video ? avisoDeVideos(sessions.videosTrabajando(), nuevos) : undefined
+    const aviso = deVideos ?? ctx.avisoDeCarga(req, nuevos)
+    if (aviso) send(res, 409, { confirmar: true, error: aviso, ...(deVideos ? (cola ? { cola: true } : {}) : { titulo: ctx.tituloCarga }) })
     return !!aviso
   }
+  /** Un hilo quieto que se pone a trabajar otra vez. */
+  const quieto = (meta: { running?: boolean; background?: unknown[] }) => !meta.running && !meta.background?.length
 
   /** Lo que quedó de subidas por trozos que no acabaron, de hace más de un día. */
   function olvidarSubidas() {
@@ -121,7 +132,7 @@ export function rutasSesiones(ctx: CtxSesiones) {
       const card = input.cardId === PUBLICACIONES_CARD.id ? { ...PUBLICACIONES_CARD, cwd: join(carpetaTrabajo(app), PUBLICACIONES_CARD.id) } : cards().find((c) => c.id === input.cardId)
       if (!card) return send(res, 404, { error: 'No existe esa card' }), true
       if (card.bloqueada) return send(res, 402, { error: sinApoyo }), true
-      if (card.etapas?.some((e) => e.fase) && pideConfirmar(res, input.masDeDos, 1, true)) return true
+      if (pideConfirmar(req, res, input.masDeDos, 1, !!card.etapas?.some((e) => e.fase), true)) return true
       const sinSkill = await conSuSkill(card)
       if (sinSkill) return send(res, 502, { error: sinSkill }), true
       mkdirSync(card.cwd, { recursive: true })
@@ -150,7 +161,7 @@ export function rutasSesiones(ctx: CtxSesiones) {
       if (card.bloqueada) return send(res, 402, { error: sinApoyo }), true
       const n = input.enlaces.length
       if (n < 2) return send(res, 400, { error: 'Un lote lleva al menos dos enlaces' }), true
-      if (pideConfirmar(res, input.masDeDos, n)) return true
+      if (pideConfirmar(req, res, input.masDeDos, n)) return true
       const sinSkill = await conSuSkill(card)
       if (sinSkill) return send(res, 502, { error: sinSkill }), true
       mkdirSync(card.cwd, { recursive: true })
@@ -191,7 +202,7 @@ export function rutasSesiones(ctx: CtxSesiones) {
     if (otra) {
       const meta = sessions.meta(otra[1])
       const { masDeDos } = await body<{ masDeDos?: boolean }>(req)
-      if (meta && sessions.sumaVideo(meta) && pideConfirmar(res, masDeDos)) return true
+      if (meta && quieto(meta) && pideConfirmar(req, res, masDeDos, 1, sessions.sumaVideo(meta))) return true
     }
 
     return false
@@ -264,7 +275,7 @@ export function rutasSesiones(ctx: CtxSesiones) {
       } else if (action === 'send' && method === 'POST') {
         const input = await body<{ text: string; images?: string[]; masDeDos?: boolean }>(req)
         const meta = sessions.meta(id)
-        if (meta && sessions.sumaVideo(meta) && pideConfirmar(res, input.masDeDos)) return true
+        if (meta && quieto(meta) && pideConfirmar(req, res, input.masDeDos, 1, sessions.sumaVideo(meta))) return true
         try {
           sessions.steer(id, input.text, input.images)
           send(res, 200, { ok: true })
@@ -274,7 +285,7 @@ export function rutasSesiones(ctx: CtxSesiones) {
       } else if (action === 'empezar' && method === 'POST') {
         const input = await body<{ masDeDos?: boolean }>(req)
         const meta = sessions.meta(id)
-        if (meta && sessions.sumaVideo(meta) && pideConfirmar(res, input.masDeDos)) return true
+        if (meta && quieto(meta) && pideConfirmar(req, res, input.masDeDos, 1, sessions.sumaVideo(meta))) return true
         sessions.empezarYa(id)
         send(res, 200, { ok: true })
       } else if (action === 'stop' && method === 'POST') {

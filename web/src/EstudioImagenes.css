@@ -185,12 +185,15 @@ body .editor-imagen .editor-imagen-boton:is(:hover:not(:disabled), [aria-pressed
 .editor-imagen-menu-herramientas .picker-label { white-space: normal; }
 .editor-imagen-control { display: grid; place-items: center; width: 32px; flex: none; }
 .editor-imagen-control:disabled { opacity: .35; }
+/* La lupa: un botón que se queda encendido mientras la rueda acerca y arrastrar mueve; dice a cuánto está. */
+.editor-imagen-lupa { display: inline-flex; align-items: center; gap: 7px; width: auto; padding-inline: 10px; font-variant-numeric: tabular-nums; }
+.editor-imagen-lupa[aria-pressed="true"] svg { color: var(--acento-modelo); }
 @container editor-barra (max-width: 495px) {
   .editor-imagen-grupo-ajustes .picker-trigger .editor-imagen-etiqueta-herramienta > span { display: none; }
 }
 @container editor-barra (max-width: 380px) {
   .editor-imagen-grupo .picker-trigger { padding-inline: 6px; }
-  .editor-imagen-grupo-ajustes .picker-trigger > svg, .editor-imagen-selector-vista .picker-trigger .editor-imagen-etiqueta-herramienta > span { display: none; }
+  .editor-imagen-grupo-ajustes .picker-trigger > svg, .editor-imagen-lupa > span { display: none; }
 }
 @container editor-barra (max-width: 340px) {
   .editor-imagen-herramientas .picker-trigger .editor-imagen-etiqueta-herramienta > span { display: none; }
@@ -204,7 +207,8 @@ body .editor-imagen .editor-imagen-boton:is(:hover:not(:disabled), [aria-pressed
   flex: 1; min-height: 0; padding: 12px; display: grid; place-items: safe center; overflow: auto; container-type: size;
 }
 .editor-imagen-lienzo[data-zoom] { overscroll-behavior: contain; }
-.editor-imagen-lienzo[data-mover] { cursor: grab; }
+.editor-imagen-lienzo[data-mover] { cursor: zoom-in; }
+.editor-imagen-lienzo[data-mover][data-zoom] { cursor: grab; }
 .editor-imagen-lienzo[data-mover]:active { cursor: grabbing; }
 .editor-imagen-lienzo[data-mover] .editor-imagen-capa { pointer-events: none; }
 .editor-imagen-marco { position: relative; max-width: 100cqw; overflow: hidden; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
@@ -217,6 +221,15 @@ body .editor-imagen .editor-imagen-boton:is(:hover:not(:disabled), [aria-pressed
 .editor-imagen-guia-comparacion { position: absolute; inset-block: 0; left: var(--division); border-inline-start: 2px solid var(--text); }
 .editor-imagen-control-comparacion { display: grid; grid-template-columns: auto minmax(70px, 1fr) auto; align-items: center; gap: 10px; width: 100%; }
 .editor-imagen-control-comparacion input { width: 100%; accent-color: var(--acento-modelo); }
+/* Con qué versión se compara: cada opción lleva su miniatura. */
+.editor-imagen-contra-opcion { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 9px; flex: 1; min-width: 0; text-align: left; }
+.editor-imagen-contra-opcion img { width: 30px; height: 30px; border-radius: 6px; object-fit: cover; }
+.editor-imagen-contra-opcion > span { display: grid; gap: 1px; min-width: 0; }
+.editor-imagen-contra-opcion strong { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.editor-imagen-contra-opcion small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* La ficha de una versión: su imagen y lo que se pidió, entero. */
+.editor-imagen-contra-vista img { display: block; width: 100%; max-height: 220px; margin-top: 8px; border-radius: 8px; object-fit: contain; background: var(--bg); }
+.editor-imagen-contra-vista .ejemplo-edicion-frase span { max-height: 180px; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
 .editor-imagen-capa { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 .editor-imagen-capa :is(polygon, polyline) { stroke: var(--tinte-editor); stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .editor-imagen-capa polyline { fill: none; }

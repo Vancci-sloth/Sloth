@@ -1,0 +1,44 @@
+/* El efecto de perfil cubre la tarjeta entera sin atrapar el cursor. */
+.efecto-perfil { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; pointer-events: none; --efe-a: var(--acento-imagen); --efe-b: var(--acento-sync); }
+.efecto-perfil[data-efecto='ef-alas'] { --efe-a: var(--acento-arcads); --efe-b: var(--acento-akool); }
+.efecto-perfil[data-efecto='ef-carmesi'] { --efe-a: var(--acento-youtube); --efe-b: var(--acento-tiktok-rosa); }
+.efecto-perfil[data-efecto='ef-kitsune'] { --efe-a: var(--acento-captions); --efe-b: var(--acento-sync); }
+.efecto-perfil[data-efecto='ef-estrellas'] { --efe-a: var(--acento-gemini); --efe-b: var(--acento-akool); }
+.efecto-perfil[data-efecto='ef-petalos'] { --efe-a: var(--acento-fal); --efe-b: var(--acento-minimax); }
+.efecto-perfil[data-efecto='ef-llamas'] { --efe-a: var(--acento-instagram-final); --efe-b: var(--acento-did); }
+.efecto-perfil[data-efecto='ef-nevada'] { --efe-a: var(--acento-codex); --efe-b: var(--acento-sync); }
+.efecto-perfil[data-efecto='ef-marino'] { --efe-a: var(--acento-voz); --efe-b: var(--acento-sync); }
+.efecto-perfil[data-efecto='ef-tormenta'] { --efe-a: var(--acento-captions); --efe-b: var(--acento-akool); }
+
+/* Todo lo que se mueve es sin fin, así que va a pasos (steps): gasta poco. */
+.efecto-perfil [class^='efe-'] { transform-box: fill-box; transform-origin: center; animation-duration: var(--dura); animation-delay: var(--desde); animation-iteration-count: infinite; animation-timing-function: steps(var(--pasos)); }
+.efecto-perfil .efe-cae { animation-name: efe-cae; }
+.efecto-perfil .efe-sube { animation-name: efe-sube; }
+.efecto-perfil .efe-cruza { animation-name: efe-cruza; }
+.efecto-perfil .efe-late { animation-name: efe-late; }
+.efecto-perfil .efe-titila { animation-name: efe-late; animation-timing-function: steps(4); }
+.efecto-perfil .efe-flota { animation-name: efe-flota; }
+.efecto-perfil .efe-aletea { transform-box: view-box; transform-origin: 0 0; animation-name: efe-aletea; }
+.efecto-perfil .efe-gira { animation-name: efe-gira; }
+.efecto-perfil .efe-arde { transform-origin: 50% 100%; animation-name: efe-arde; animation-timing-function: steps(8); }
+.efecto-perfil .efe-relampago { animation-name: efe-relampago; animation-timing-function: steps(1); }
+@keyframes efe-cae { 0% { translate: 0 0; opacity: 0; } 12%, 75% { opacity: 1; } 100% { translate: 0 165px; opacity: 0; } }
+@keyframes efe-sube { 0% { translate: 0 160px; opacity: 0; } 15%, 70% { opacity: 1; } 100% { translate: 0 15px; opacity: 0; } }
+@keyframes efe-cruza { from { translate: 190px 0; } to { translate: -70px -14px; } }
+@keyframes efe-late { 50% { opacity: 0.2; } }
+@keyframes efe-flota { 50% { translate: 0 -5px; } }
+@keyframes efe-aletea { 50% { scale: 0.62 1; } }
+@keyframes efe-gira { to { rotate: 360deg; } }
+@keyframes efe-arde { 33% { scale: 1.06 1.16; } 66% { scale: 0.94 0.88; } }
+@keyframes efe-relampago { 0% { opacity: 0.25; } 80% { opacity: 1; } 86% { opacity: 0.1; } 91% { opacity: 1; } 98%, 100% { opacity: 0.25; } }
+/* Quieto: se queda en un cuadro con las piezas repartidas. */
+@media (prefers-reduced-motion: reduce) { .efecto-perfil [class^='efe-'] { animation-play-state: paused; } }
+
+/* El efecto entra con un fundido, no de golpe. Y bajo él la tarjeta no desenfoca el fondo: repintarlo en cada paso traba. */
+.efecto-perfil { animation: efe-entra 0.6s ease-out backwards; }
+@keyframes efe-entra { from { opacity: 0; } }
+.perfil-tarjeta:has(> .efecto-perfil) { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* En la tarjeta de verdad va algo más tenue, para que se siga leyendo; las llamas, más bajas. */
+.perfil-tarjeta > .efecto-perfil { opacity: 0.74; }
+.perfil-tarjeta > .efecto-perfil[data-efecto='ef-llamas'] { top: auto; height: 62%; opacity: 0.62; mask-image: linear-gradient(transparent, var(--negro) 55%); }

@@ -1,7 +1,8 @@
+import { sinRetirados } from '../../shared/retirados'
 import { createPortal } from 'react-dom'
 import { memo, useCallback, type KeyboardEvent as TeclaReact, type PointerEvent as PunteroReact, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { rutaEditor3D, tipoMarca3D } from '../../shared/modelos3d'
-import { OPERACIONES_3D, type OperacionModelo3D, type PuntoModelo3D } from '../../shared/modelos3d'
+import { OPERACIONES_3D, type CamaraModelo3D, type OperacionModelo3D, type PuntoModelo3D } from '../../shared/modelos3d'
 import type { AgentEvent, Biblioteca3D, Model, Modelo3D, SessionMeta } from '../../shared/types'
 import { proveedorDe } from '../../shared/providers'
 import { Timeline, UrlEditor3DActual } from './Timeline'
@@ -43,8 +44,8 @@ import './EstudioCreacion.css'
 
 type Orden = 'tipo' | 'recientes' | 'nombre'
 const ORDENES: [Orden, string][] = [
-  ['tipo', 'Por tipo'],
   ['recientes', 'Recientes'],
+  ['tipo', 'Por tipo'],
   ['nombre', 'A–Z'],
 ]
 /** Lo que no dice su tipo, o dice uno que ya no está en `categorias.json`. */
@@ -99,12 +100,30 @@ const ayudaOperaciones3D = {
   },
 }
 
-function MarcadorModelo3D({ activo, modo, fijada, zonas, onChange, onFijar }: { activo: boolean; modo?: OperacionModelo3D; fijada: boolean; zonas: PuntoModelo3D[][]; onChange(zonas: PuntoModelo3D[][]): void; onFijar(): void }) {
+/** `puede`: si el visor 3D ya enseña el modelo (sobre el video que se mece, o sin visor, una marca no señala nada fijo). */
+function MarcadorModelo3D({ activo, puede, modo, fijada, zonas, onChange, onFijar }: { activo: boolean; puede: boolean; modo?: OperacionModelo3D; fijada: boolean; zonas: PuntoModelo3D[][]; onChange(zonas: PuntoModelo3D[][]): void; onFijar(): void }) {
   const seleccionar = modo === 'seleccionar'
+  const capa = useRef<HTMLDivElement>(null)
+  // Las marcas son porcentajes del hueco, y el visor no se estira con él (encaja el modelo en su lado corto): si el
+  // hueco cambia de proporción, ya no caen sobre lo que se marcó y se quitan.
+  const hayZonas = zonas.length > 0
+  useEffect(() => {
+    const el = capa.current
+    if (!el || !hayZonas) return
+    const r = el.getBoundingClientRect()
+    if (!r.height) return
+    const antes = r.width / r.height
+    const ob = new ResizeObserver(() => {
+      const c = el.getBoundingClientRect()
+      if (c.height && Math.abs(c.width / c.height - antes) > 0.01) onChange([])
+    })
+    ob.observe(el)
+    return () => ob.disconnect()
+  }, [hayZonas])
   return <>
-    <div className={`m3d-marcador-capa${activo ? ' activo' : ''}${fijada ? ' fijada' : ''}`} hidden={!activo}>
+    <div ref={capa} className={`m3d-marcador-capa${activo ? ' activo' : ''}${fijada ? ' fijada' : ''}`} hidden={!activo}>
       <LienzoZonas key={`${modo}-${fijada}`} className="m3d-marcador" etiqueta="Dibuja una zona del modelo 3D"
-        libre habilitado={activo && fijada && (seleccionar || zonas.length < LIMITE_MARCAS)}
+        libre habilitado={activo && puede && fijada && (seleccionar || zonas.length < LIMITE_MARCAS)}
         onPunto={seleccionar ? p => onChange([[p]]) : undefined} onZona={zona => onChange(seleccionar ? [zona] : [...zonas, zona])}>
         {zonas.map((zona, i) => zona.length === 1
           ? <circle key={i} cx={zona[0].x} cy={zona[0].y} r="1.2" />
@@ -114,10 +133,10 @@ function MarcadorModelo3D({ activo, modo, fijada, zonas, onChange, onFijar }: { 
       </LienzoZonas>
     </div>
     {activo && <div className="m3d-marcador-ayuda">
-      <span>{modo === 'seleccionar'
+      <span>{!puede ? 'Espera a que cargue el visor 3D para marcar' : modo === 'seleccionar'
         ? fijada ? 'Haz clic para señalar o arrastra para dibujar' : 'Gira el modelo y fija la vista para seleccionar'
         : fijada ? 'Vista fijada. Dibuja alrededor de la cara o pieza' : 'Gira el modelo hasta encontrar la zona y fíjalo para dibujar'}</span>
-      <button type="button" onClick={onFijar}><Icono de={fijada ? 'cerrar' : 'palomita'} /> {fijada ? 'Desbloquear vista' : 'Fijar vista'}</button>
+      {puede && <button type="button" onClick={onFijar}><Icono de={fijada ? 'cerrar' : 'palomita'} /> {fijada ? 'Desbloquear vista' : 'Fijar vista'}</button>}
     </div>}
     {!!zonas.length && <button type="button" className="m3d-marcador-limpiar" onClick={() => onChange(zonas.slice(0, -1))}>
       <Icono de="reabrir" /> {seleccionar ? 'Quitar selección' : `Deshacer marca · ${zonas.length}/${LIMITE_MARCAS}`}
@@ -142,7 +161,7 @@ function ChatModelo3D({ grupo }: { grupo: SessionMeta[] }) {
     if (ids) Promise.all(ids.split(',').map(async id => {
       const { events } = await api<{ events: (AgentEvent | null)[] }>(`/api/sessions/${id}/historial`)
       const mensajes: AgentEvent[] = []
-      for (const e of events) {
+      for (const e of sinRetirados(events)) {
         if (e?.t === 'user') mensajes.push(e)
         if (e?.t === 'text' && !e.parent) mensajes.push({ ...e, id: id + '/' + e.id })
       }
@@ -164,12 +183,26 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
   const [error, setError] = useState('')
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState<string | null>(null)
-  const [orden, setOrden] = useState<Orden>('tipo')
+  const [orden, setOrden] = useState<Orden>('recientes')
   const [abierto, setAbierto] = useState<string | null>(null)
   const [borrador, nuevoBorrador] = useState(0)
   const [marcando, setMarcando] = useState(false)
   const [operacionActiva, setOperacionActiva] = useState<OperacionModelo3D>()
   const [vistaFijada, setVistaFijada] = useState(false)
+  /** «Simular»: el modelo a toda la ventana, con su suelo y sus herramientas, sin el chat al lado. Esc sale. */
+  const [simulando, setSimulando] = useState(false)
+  useEffect(() => setSimulando(false), [modeloId])
+  // El visor sigue solo a su hueco cuando crece o se achica (`Visor3D.tsx`). Esc sale, salvo que cierre otra cosa
+  // (una imagen en grande, una ventana o un menú abierto).
+  useEffect(() => {
+    if (!simulando) return
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.lightbox, .modal-backdrop, .picker.open')) setSimulando(false) }
+    addEventListener('keydown', tecla)
+    return () => removeEventListener('keydown', tecla)
+  }, [simulando])
+  /** Si el visor 3D ya enseña el modelo del editor (lo dice su `Escena`), y desde dónde se mira con la vista fijada. */
+  const [visorListo, setVisorListo] = useState(false)
+  const [camaraFijada, setCamaraFijada] = useState<CamaraModelo3D>()
   const [zonasMarcadas, setZonasMarcadas] = useState<PuntoModelo3D[][]>([])
   useEffect(() => { setZonasMarcadas([]); setMarcando(false); setVistaFijada(false); setOperacionActiva(undefined) }, [modeloId])
   const campo = useRef<HTMLInputElement>(null)
@@ -218,6 +251,10 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
   const modelos = useMemo(() => biblioteca?.modelos ?? [], [biblioteca])
   const enEditor = modelos.find((m) => m.id === modeloId)
   const idVisor = enEditor?.visor
+  // Al entrar o salir de «Simular» (el hueco cambia y el modelo se vuelve a encuadrar) y cuando el visor se vuelve a
+  // armar (la escena empieza de nuevo en su ángulo de inicio), las marcas ya no caen donde se dibujaron: se quitan, y la
+  // vista hay que fijarla otra vez.
+  useEffect(() => { setZonasMarcadas([]); setVistaFijada(false) }, [simulando, idVisor])
   useEffect(() => {
     if (!modeloId || idVisor || (!enEditor && !trabajando)) return
     let intentos = 0
@@ -231,6 +268,13 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
   // El visor 3D, uno solo mientras la sección está abierta (`Visor3D.tsx`). Con el ratón 350 ms sobre un cartel, ya
   // prepara su modelo: casi siempre es el que se va a abrir, y su ficha lo tiene al instante.
   const { visor, listo, marco } = useVisor3D(modelos)
+  // Con la vista fijada se le pregunta al visor desde dónde se mira: va con las marcas, para que el agente sepa a qué
+  // cara corresponden. Se pregunta otra vez con cada marca (y al quitarlas): si el hueco cambió de tamaño con la vista
+  // fijada, las marcas nuevas viajan con el ancho y el alto de ahora.
+  useEffect(() => {
+    if (vistaFijada && visorListo) visor.camara()
+    else setCamaraFijada(undefined)
+  }, [vistaFijada, visorListo, visor, zonasMarcadas])
   // Y los que se ven en la rejilla, con ella quieta (al entrar y cada vez que se deja de desplazar): el visor los prepara
   // de fondo, y abrir uno ya no tarda. Siempre todos los que se ven: el visor salta los que ya tiene, y vuelve a preparar
   // los que tuvo que quitar.
@@ -285,7 +329,7 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
   const hayBusqueda = busca.trim().length > 0
   const posicion = (m: Modelo3D) => (nombres.includes(tipoDe(m)) ? nombres.indexOf(tipoDe(m)) : nombres.length)
   const comparar = (a: Modelo3D, b: Modelo3D) =>
-    orden === 'recientes' ? (b.actualizado ?? '').localeCompare(a.actualizado ?? '') || porNombre(a, b) : orden === 'nombre' ? porNombre(a, b) : posicion(a) - posicion(b) || porNombre(a, b)
+    orden === 'recientes' ? (b.actualizado ?? b.creado ?? '').localeCompare(a.actualizado ?? a.creado ?? '') || porNombre(a, b) : orden === 'nombre' ? porNombre(a, b) : posicion(a) - posicion(b) || porNombre(a, b)
   // El orden en que se ven, que es también el que siguen ← y → en la ficha: buscando, el más parecido primero.
   const enOrden = buscar(indices, busca)
     .filter((r) => !tipo || tipoDe(r.modelo) === tipo)
@@ -313,6 +357,18 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
   }, [abierto, tipos, modeloId])
 
   /** Las flechas en la rejilla: a los lados, y arriba y abajo una fila; arriba de la primera, al buscador. */
+  /** Lo que se está generando va en la misma rejilla, como una tarjeta más: igual que una imagen que espera en su galería. */
+  const idDe = (s: SessionMeta) => s.modelo3d?.editando ?? s.modelo3d?.resultado
+  /** Los modelos de la biblioteca que algún hilo está tocando ahora, con lo que va diciendo. */
+  const tocando = new Map(activos.flatMap((s) => { const id = idDe(s); return id && modelos.some((m) => m.id === id) ? [[id, s.background?.[0] ?? 'Generando modelo 3D…'] as const] : [] }))
+  const enProceso = activos.filter((s) => !tocando.has(idDe(s) ?? '')).map((s) => (
+    <a key={s.id} className="m3d-cartel m3d-en-proceso" href={rutaEditor3D(s.modelo3d!.editando ?? s.modelo3d!.resultado)} role="status" title="Ver progreso">
+      <span className="m3d-matriz" aria-hidden="true" />
+      <span className="m3d-etapa">{s.background?.[0] ?? 'Generando modelo 3D…'}</span>
+      <span className="m3d-pie"><strong>{s.title.replace(/^Modelo 3D:\s*/i, '')}</strong><span>Ver progreso</span></span>
+    </a>
+  ))
+
   function moverse(e: TeclaReact) {
     const paso = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 0, ArrowUp: 0 }[e.key]
     if (paso === undefined || abierto || !rejilla.current) return
@@ -347,7 +403,12 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
 
   function abrirResultado(sesion: SessionMeta) {
     nuevoBorrador((n) => n + 1)
+    // El cambio ya se mandó: se quita la operación y se suelta la vista, para poder girar el resultado; el siguiente
+    // pedido no sale con la misma herramienta sin haberla elegido.
     setZonasMarcadas([])
+    setMarcando(false)
+    setOperacionActiva(undefined)
+    setVistaFijada(false)
     location.hash = sesion.modelo3d ? rutaEditor3D(modeloId ?? sesion.modelo3d.resultado) : `#/s/${sesion.id}`
   }
 
@@ -371,13 +432,21 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
       const marcar = id === 'seleccionar' || id === 'marcar' || id === 'borrar' || id === 'texturas'
       setMarcando(marcar)
       setOperacionActiva(id)
-      setVistaFijada(id === 'marcar' || id === 'seleccionar')
+      // Solo se fija sobre el visor 3D ya puesto: sin él no hay dónde marcar, y la capa fijada tapaba el giro de la vista
+      // previa sin botón para soltarla.
+      setVistaFijada((id === 'marcar' || id === 'seleccionar') && visorListo && !!enEditor?.visor)
       setZonasMarcadas([])
     }
     const elegirOperacion = (id: string) => {
+      // La operación se manda desde la caja del chat, que en «Simular» no se ve: elegir una vuelve al editor, con el
+      // foco en la caja. Al revés (entrar en «Simular» con una elegida), la capa de marcar no se enseña.
+      setSimulando(false)
       activarOperacion(id as OperacionModelo3D)
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('.m3d-editor-panel textarea')?.focus())
     }
-    return <section key={modeloId} className="m3d m3d-editor">
+    // El visor (`marco`) va de hermano, en el mismo sitio que en la biblioteca: así no se desmonta ni se vuelve a cargar
+    // al entrar o salir del editor ni al cambiar de modelo (la `key` de la sección).
+    return <><section key={modeloId} className={`m3d m3d-editor${simulando ? ' m3d-simulando' : ''}`}>
       <header ref={cabeceraRef} className="m3d-editor-cabecera">
         <div className="m3d-editor-titulo">
           <a className="m3d-editor-volver boton" href="#/modelos-3d" aria-label="Volver a Modelos 3D" title="Volver a Modelos 3D"><Icono de="izquierda" /></a>
@@ -390,32 +459,34 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
             </div>
           </div>
         </div>
+        {enEditor && <button type="button" className="boton m3d-simular" aria-pressed={simulando} title={simulando ? 'Volver al editor (Esc)' : 'Ver el modelo en grande, con su suelo y sus herramientas'} onClick={() => setSimulando((s) => !s)}>
+          <Icono de="cubo" /><span>{simulando ? 'Salir de la simulación' : 'Simular'}</span>
+        </button>}
       </header>
       <div className="m3d-editor-cuerpo">
         <section className="m3d-editor-visual" aria-label="Vista previa del modelo 3D">
           <div ref={barraRef} className="m3d-editor-herramientas" role="toolbar" aria-label="Herramientas de modelado 3D">
-            <Picker flotante ayuda={ayudaOperaciones3D} etiqueta="Crear modelo" className="m3d-selector-herramientas m3d-selector-crear"
-              menuClassName="m3d-menu-herramientas" menuWidth={280} value="" label={<span className="m3d-etiqueta-herramienta"><Icono de="crear" /><span>Crear modelo</span></span>}
-              onChange={elegirOperacion} groups={[{ label: 'Crear modelo', options: operacionesDe(['texto', 'imagen']) }]} />
             <Picker flotante ayuda={ayudaOperaciones3D} etiqueta="Selección y marcado" className="m3d-selector-herramientas m3d-selector-seleccion"
-              menuClassName="m3d-menu-herramientas" menuWidth={300} value="" label={<span className="m3d-etiqueta-herramienta"><Icono de="seleccionar" /><span>Seleccionar</span></span>}
+              menuClassName="m3d-menu-herramientas" menuWidth={300} value={operacionActiva ?? ''} disabled={!enEditor} label={<span className="m3d-etiqueta-herramienta"><Icono de="seleccionar" /><span>Seleccionar</span></span>}
               onChange={elegirOperacion} groups={[{ label: 'Trabajar sobre una zona', options: operacionesDe(['seleccionar', 'marcar', 'borrar', 'texturas']) }]} />
             <Picker flotante ayuda={ayudaOperaciones3D} etiqueta="Geometría" className="m3d-selector-herramientas m3d-selector-geometria"
-              menuClassName="m3d-menu-herramientas" menuWidth={280} value="" label={<span className="m3d-etiqueta-herramienta"><Icono de="geometria" /><span>Geometría</span></span>}
+              menuClassName="m3d-menu-herramientas" menuWidth={280} value={operacionActiva ?? ''} disabled={!enEditor} label={<span className="m3d-etiqueta-herramienta"><Icono de="geometria" /><span>Geometría</span></span>}
               onChange={elegirOperacion} groups={[{ label: 'Forma y malla', options: operacionesDe(['mejorar', 'remesh', 'reconstruir', 'suavizar', 'simetria', 'partes']) }]} />
             <Picker flotante ayuda={ayudaOperaciones3D} etiqueta="Materiales y movimiento" className="m3d-selector-herramientas m3d-selector-materiales"
-              menuClassName="m3d-menu-herramientas" menuWidth={280} value="" label={<span className="m3d-etiqueta-herramienta"><Icono de="materiales" /><span>Materiales</span></span>}
+              menuClassName="m3d-menu-herramientas" menuWidth={280} value={operacionActiva ?? ''} disabled={!enEditor} label={<span className="m3d-etiqueta-herramienta"><Icono de="materiales" /><span>Materiales</span></span>}
               onChange={elegirOperacion} groups={[{ label: 'Acabado y animación', options: operacionesDe(['materiales', 'rig', 'animar']) }]} />
-            <Picker flotante ayuda={ayudaOperaciones3D} etiqueta="Optimizar y exportar" className="m3d-selector-herramientas m3d-selector-optimizar"
-              menuClassName="m3d-menu-herramientas" menuWidth={280} value="" label={<span className="m3d-etiqueta-herramienta"><Icono de="optimizar" /><span>Optimizar</span></span>}
-              onChange={elegirOperacion} groups={[{ label: 'Preparar salida', options: operacionesDe(['optimizar']) }]} />
+            <Picker flotante ayuda={ayudaOperaciones3D} etiqueta="Optimizar" className="m3d-selector-herramientas m3d-selector-optimizar"
+              menuClassName="m3d-menu-herramientas" menuWidth={280} value={operacionActiva ?? ''} disabled={!enEditor} label={<span className="m3d-etiqueta-herramienta"><Icono de="optimizar" /><span>Optimizar</span></span>}
+              onChange={elegirOperacion} groups={[{ label: 'Aligerar el modelo', options: operacionesDe(['optimizar']) }]} />
           </div>
           <div className={`m3d-editor-visor${vistaFijada ? ' m3d-editor-visor-fijado' : ''}`}>
             {enEditor
-              ? <Escena key={enEditor.id + (idVisor ?? '')} visor={visor} listo={listo} modelo={enEditor} herramientas barra={barraRef} cabecera={cabeceraRef} onTecla={(tecla) => {
-                  if (tecla === 'Tab') document.querySelector<HTMLElement>('.m3d-editor-panel textarea')?.focus()
+              ? <Escena key={enEditor.id + (idVisor ?? '')} visor={visor} listo={listo} modelo={enEditor} herramientas mundo={simulando} fijada={vistaFijada} onListo={setVisorListo} onCamara={setCamaraFijada} barra={barraRef} cabecera={cabeceraRef} onTecla={(tecla) => {
+                  // Las teclas con el foco dentro del visor, que no llegan a esta página. Al simular, la caja del chat no se ve.
+                  if (tecla === 'Escape') setSimulando(false)
+                  if (tecla === 'Tab') document.querySelector<HTMLElement>(simulando ? '.m3d-simular' : '.m3d-editor-panel textarea')?.focus()
                   if (tecla === 'Shift+Tab') document.querySelector<HTMLElement>('.m3d-editor-cabecera a:first-child')?.focus()
-                  if (tecla === 'ArrowLeft' || tecla === 'ArrowRight') visor.girar([tecla === 'ArrowLeft' ? -1 : 1, 0])
+                  if (!vistaFijada && (tecla === 'ArrowLeft' || tecla === 'ArrowRight')) visor.girar([tecla === 'ArrowLeft' ? -1 : 1, 0])
                 }} />
               : trabajando
                 ? <div className="m3d-generacion" role="status">
@@ -427,7 +498,7 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
                       : error || (biblioteca ? 'Vuelve a la biblioteca para abrir otro modelo.' : '')}>
                     {anterior && <a className="m3d-enlace" href={rutaEditor3D(anterior.id)}>Continuar con {anterior.nombre}</a>}
                   </Vacio>}
-            <MarcadorModelo3D activo={marcando} modo={operacionActiva} fijada={vistaFijada} zonas={zonasMarcadas} onChange={setZonasMarcadas} onFijar={() => { setZonasMarcadas([]); setVistaFijada(fijada => !fijada) }} />
+            {enEditor && <MarcadorModelo3D activo={marcando && !simulando} puede={!!enEditor.visor && visorListo} modo={operacionActiva} fijada={vistaFijada} zonas={zonasMarcadas} onChange={setZonasMarcadas} onFijar={() => { setZonasMarcadas([]); setVistaFijada(fijada => !fijada) }} />}
           </div>
         </section>
         <section className="m3d-editor-panel" aria-label="Chat de edición 3D">
@@ -442,16 +513,15 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
                 <p className="m3d-editor-vacio-pista">¿Prefieres a mano? Elige Mover, Girar o Escalar y toca una pieza.</p>
               </div>}
           {error && <p className="bad small" role="alert">{error}</p>}
-          {(enEditor || trabajando) && <BorradorModelo3D key={modeloId} modelos={modelosIA} agente={trabajo?.model} onModelo={setModeloChat} origen={enEditor ?? { id: modeloId, nombre: modeloId }} zonas={zonasMarcadas}
+          {(enEditor || trabajando) && <BorradorModelo3D key={modeloId} modelos={modelosIA} agente={trabajo?.model} onModelo={setModeloChat} origen={enEditor ?? { id: modeloId, nombre: modeloId }} zonas={zonasMarcadas} camara={vistaFijada ? camaraFijada : undefined}
             herramienta={operacionActiva} onQuitarHerramienta={() => activarOperacion()} onCreado={abrirResultado} />}
         </section>
       </div>
-      {marco}
-    </section>
+    </section>{marco}</>
   }
 
   return (
-    <div className="m3d m3d-biblioteca fondo-ramas" ref={raiz}>
+    <><div className="m3d m3d-biblioteca fondo-ramas" ref={raiz}>
       <CampoAscii variante="ramas" />
       <header className="creacion-portada">
         <img className="creacion-portada-fondo" src="/estudio-modelos-3d.webp" alt="" width={1440} height={480} fetchPriority="high" decoding="async" />
@@ -534,14 +604,6 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
         </div>
       )}
       {error && <p className="bad small">{error}</p>}
-      {activos.length > 0 && <ul className="m3d-pedidos" aria-label="Modelos en proceso">
-        {activos.map((s) => <li key={s.id}>
-          <span className="spinner" aria-hidden="true" />
-          <div><strong>{s.title}</strong><small>{s.background?.[0] ?? 'Generando modelo 3D…'}</small></div>
-          <a className="m3d-enlace" href={rutaEditor3D(s.modelo3d!.editando ?? s.modelo3d!.resultado)}>Ver progreso</a>
-        </li>)}
-      </ul>}
-
       {!biblioteca && !error ? (
         <div className="m3d-rejilla">
           {Array.from({ length: 8 }, (_, i) => (
@@ -549,8 +611,9 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
           ))}
         </div>
       ) : biblioteca && !modelos.length ? (
-        !activos.length && <Vacio titulo="La biblioteca está vacía" texto="Los modelos que crees o importes aparecerán aquí." />
-      ) : biblioteca && !enOrden.length ? (
+        activos.length ? <div className="m3d-rejilla" ref={rejilla} onKeyDown={moverse}>{enProceso}</div>
+          : <Vacio titulo="La biblioteca está vacía" texto="Los modelos que crees o importes aparecerán aquí." />
+      ) : biblioteca && !enOrden.length && !(activos.length && !hayBusqueda) ? (
         <Vacio titulo={`Ningún modelo${tipo ? ` de ${tipo}` : ''}${hayBusqueda ? ` con «${busca.trim()}»` : ''}`} texto="El siguiente video que lo necesite lo hará y lo guardará aquí.">
           <button className="m3d-boton" onClick={() => (setBusca(''), setTipo(null))}>
             Ver todos
@@ -558,15 +621,14 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
         </Vacio>
       ) : (
         <div className="m3d-rejilla" ref={rejilla} onKeyDown={moverse}>
+          {!hayBusqueda && enProceso}
           {(todos ? enOrden : enOrden.slice(0, 2 * PRIMEROS)).map((m, i) => (
-            <Cartel key={m.id} modelo={m} tipo={tipo ? undefined : tipoDe(m)} pronto={i < PRIMEROS} onAbrir={setAbierto} onPreparar={preparar} />
+            <Cartel key={m.id} modelo={m} tipo={tipo ? undefined : tipoDe(m)} pronto={i < PRIMEROS} proceso={tocando.get(m.id)} onAbrir={setAbierto} onPreparar={preparar} />
           ))}
         </div>
       )}
 
       {biblioteca && <SeccionComunidad3D busca={busca} tipo={tipo} tipoDe={tipoDe} version={cambiosComunidad} onCambio={() => void cargar()} />}
-
-      <Trabajos3D trabajos={trabajos.slice(0, 6)} modelos={modelos} titulo="Actividad reciente" />
 
       {marco}
       {ficha && (
@@ -599,7 +661,7 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
           }}
         />
       )}
-    </div>
+    </div>{marco}</>
   )
 })
 
@@ -625,7 +687,7 @@ const PREPARA = 350
  * giros, y los que ya se vieron no se quedan ocupando memoria ni capas de la tarjeta gráfica. Con el teclado, la tecla C
  * copia su nombre. `tipo`, si no se está filtrando por uno; `pronto`, si se ve al entrar.
  */
-const Cartel = memo(function Cartel({ modelo, tipo, pronto, onAbrir, onPreparar }: { modelo: Modelo3D; tipo?: string; pronto: boolean; onAbrir(id: string): void; onPreparar(id: string): void }) {
+const Cartel = memo(function Cartel({ modelo, tipo, pronto, proceso, onAbrir, onPreparar }: { modelo: Modelo3D; tipo?: string; pronto: boolean; proceso?: string; onAbrir(id: string): void; onPreparar(id: string): void }) {
   const video = useRef<HTMLVideoElement>(null)
   const [fotoFallida, setFotoFallida] = useState(false)
   const [vivo, setVivo] = useState(false)
@@ -689,6 +751,7 @@ const Cartel = memo(function Cartel({ modelo, tipo, pronto, onAbrir, onPreparar 
       {vivo && (
         <video ref={video} className="m3d-giro" src={modelo.giro} muted loop autoPlay playsInline disablePictureInPicture disableRemotePlayback onPlaying={() => setGirando(true)} />
       )}
+      {proceso && <span className="m3d-etapa m3d-etapa-cartel" role="status">{proceso}</span>}
       {tipo && <span className="m3d-tipo">{tipo}</span>}
       <span className={`m3d-procedencia ${modelo.procedencia ?? 'video'}`}>{PROCEDENCIA[modelo.procedencia ?? 'video']}</span>
       {modelo.editado && <span className="m3d-procedencia editado">Editado</span>}
@@ -708,6 +771,7 @@ const Cartel = memo(function Cartel({ modelo, tipo, pronto, onAbrir, onPreparar 
       <span className="m3d-pie">
         <strong>{modelo.nombre}</strong>
         <span className="m3d-resumen">{modelo.resumen ?? modelo.descripcion}</span>
+        {(modelo.actualizado ?? modelo.creado) && <span className="m3d-fecha">{modelo.actualizado && modelo.actualizado !== modelo.creado ? 'Editado' : 'Creado'} · {fecha(modelo.actualizado ?? modelo.creado)}</span>}
         {modelo.hace?.length ? (
           <span className="m3d-hace" title={modelo.hace.join(' · ')}>
             <Icono de="palomita" />
@@ -759,14 +823,33 @@ const HERRAMIENTAS_EDICION: { id: HerramientaEdicion; nombre: string; titulo: st
   { id: 'escalar', nombre: 'Escalar', titulo: 'Escalar la pieza elegida', icono: 'escalar' },
 ]
 
-function Escena({ visor, listo, modelo, herramientas, barra, cabecera, onPaso, onTecla }: { visor: Visor3D; listo: ListoVisor; modelo: Modelo3D; herramientas?: boolean; barra?: { current: HTMLElement | null }; cabecera?: { current: HTMLElement | null }; onPaso?(paso: number): void; onTecla?(tecla: string): void }) {
+function Escena({ visor, listo, modelo, herramientas, mundo, fijada, barra, cabecera, onPaso, onTecla, onListo, onCamara }: { visor: Visor3D; listo: ListoVisor; modelo: Modelo3D; herramientas?: boolean; mundo?: boolean; fijada?: boolean; barra?: { current: HTMLElement | null }; cabecera?: { current: HTMLElement | null }; onPaso?(paso: number): void; onTecla?(tecla: string): void; onListo?(si: boolean): void; onCamara?(camara: CamaraModelo3D): void }) {
   const entera = !!modelo.vuelta
   const conVisor = visor.hay && !!modelo.visor
   const [visorListo, setVisorListo] = useState(false)
-  /** La barra del visor (editor): malla, cuadrícula y las cifras del modelo que se ve. */
-  const [vista, setVista] = useState<VistaVisor>({ malla: false, cuadricula: false })
+  // El editor sabe si el visor ya enseña este modelo (para dejar marcar sobre él).
+  useEffect(() => {
+    onListo?.(visorListo)
+    return () => onListo?.(false)
+  }, [visorListo])
+  /** La barra del visor (editor): malla, cuadrícula y las cifras del modelo que se ve. Simulando, nace con su suelo. */
+  const [vista, setVista] = useState<VistaVisor>({ malla: false, cuadricula: !!mundo })
+  // Al simular se pone el suelo y se vuelve a encuadrar en el hueco grande; al salir, la cuadrícula queda como estaba
+  // antes de entrar y se encuadra otra vez en el chico. Solo se encuadra un modelo que ya se ve: si aún se está
+  // poniendo, ese encuadre de más lo dejaba un instante en otro ángulo.
+  const enMundo = useRef(!!mundo)
+  const cuadriculaAntes = useRef(false)
+  useEffect(() => {
+    if (enMundo.current === !!mundo) return
+    enMundo.current = !!mundo
+    setVista((v) => {
+      if (mundo) cuadriculaAntes.current = v.cuadricula
+      return { ...v, cuadricula: mundo ? true : cuadriculaAntes.current }
+    })
+    const espera = setTimeout(() => { if (fase.current === 'puesto') visor.encuadrar() }, 260)
+    return () => clearTimeout(espera)
+  }, [mundo, visor])
   const [cifras, setCifras] = useState<{ triangulos: number; piezas: number } | null>(null)
-  const vistaPrimera = useRef(true)
   /** La edición a mano: la herramienta de la barra, lo que se puede deshacer y el nombre de la pieza elegida. */
   const [herramienta, setHerramienta] = useState<HerramientaEdicion>('ver')
   const [historial, setHistorial] = useState({ deshacer: false, rehacer: false })
@@ -778,13 +861,17 @@ function Escena({ visor, listo, modelo, herramientas, barra, cabecera, onPaso, o
   const [pendientes, setPendientes] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [fallo, setFallo] = useState(false)
+  const pendientesRef = useRef(false)
+  pendientesRef.current = pendientes
   const guardarAhora = async () => {
     if (guardando) return
     setGuardando(true)
-    const ok = await guardarEdicionesYa(modelo.id, edicionesRef.current)
+    const enviado = edicionesRef.current
+    const ok = await guardarEdicionesYa(modelo.id, enviado)
     setGuardando(false)
     setFallo(!ok)
-    if (ok) setPendientes(false)
+    // Si mientras se guardaba llegó otro cambio, ese sigue pendiente.
+    if (ok && edicionesRef.current === enviado) setPendientes(false)
   }
   const alSoltar = useRef<(() => void) | null>(null)
   const fase = useRef<'pedido' | 'alineando' | 'puesto'>('pedido')
@@ -794,6 +881,8 @@ function Escena({ visor, listo, modelo, herramientas, barra, cabecera, onPaso, o
   useEffect(() => {
     if (!conVisor) return
     visor.colocar(escena.current, false)
+    // Las piezas se editan en el editor (que las guarda); en la ficha de la biblioteca, solo se mira.
+    visor.edicion({ activa: !!herramientas })
     // Primero sus piezas movidas (si las tiene), para que se enseñe ya con ellas.
     let vigente = true
     void cargarEdiciones(modelo.id).then((e) => {
@@ -803,6 +892,8 @@ function Escena({ visor, listo, modelo, herramientas, barra, cabecera, onPaso, o
     })
     return () => {
       vigente = false
+      // Al salir (otro modelo, otra sección) lo que quedó sin guardar se guarda: no se pierde sin aviso.
+      if (pendientesRef.current) void guardarEdicionesYa(modelo.id, edicionesRef.current)
       visor.colocar(null)
     }
   }, [])
@@ -811,12 +902,15 @@ function Escena({ visor, listo, modelo, herramientas, barra, cabecera, onPaso, o
     if (!conVisor) return
     visor.oir((d) => {
       if (d.que === 'toca') setAMano(true)
-      else if (d.que === 'tecla' && d.key) onTecla?.(d.key)
+      else if (d.que === 'tecla' && d.key === 'Ctrl+S') {
+        if (herramientas && pendientes) void guardarAhora()
+      } else if (d.que === 'tecla' && d.key) onTecla?.(d.key)
+      else if (d.que === 'camara' && d.id === modelo.id) onCamara?.({ azimut: d.azimut ?? 0, elevacion: d.elevacion ?? 0, ancho: d.ancho ?? 0, alto: d.alto ?? 0 })
       else if (d.que === 'rueda' && d.dy) escena.current?.closest('.m3d-ficha')?.scrollBy({ top: d.dy })
       else if (d.que === 'estadisticas' && d.id === modelo.id) setCifras({ triangulos: d.triangulos ?? 0, piezas: d.piezas ?? 0 })
       else if (d.que === 'ediciones' && d.id === modelo.id && d.ediciones) {
         edicionesRef.current = d.ediciones
-        // Guardado a mano: el cambio queda pendiente hasta pulsar «Guardar cambios» (o Ctrl+S).
+        // El cambio queda pendiente hasta pulsar «Guardar cambios» (o Ctrl+S); al salir del editor se guarda solo.
         setPendientes(true)
         setFallo(false)
       } else if (d.que === 'historial') setHistorial({ deshacer: !!d.deshacer, rehacer: !!d.rehacer })
@@ -825,33 +919,40 @@ function Escena({ visor, listo, modelo, herramientas, barra, cabecera, onPaso, o
     })
     return () => visor.oir(null)
   })
-  // Malla y cuadrícula: se mandan al visor al cambiar (la primera vez no, que el visor aún no se ha pedido).
+  // Malla y cuadrícula: se mandan al visor al abrir y cada vez que cambian. El visor es uno solo y recuerda la última
+  // vista: sin el envío de apertura, una ficha nueva heredaba la cuadrícula o la malla de la anterior con sus botones
+  // apagados (y al revés: simulando, el botón encendido y el suelo sin poner).
   useEffect(() => {
-    if (vistaPrimera.current) return void (vistaPrimera.current = false)
-    if (conVisor && herramientas) visor.vista(vista)
+    if (conVisor) visor.vista(vista)
   }, [vista])
-  // Con cambios sin guardar: Ctrl+S guarda, y al cerrar la página se avisa antes de perderlos.
+  // Ctrl+S guarda, y Ctrl+Z, Ctrl+Mayús+Z y Ctrl+Y deshacen y rehacen también con el foco en la página (dentro del
+  // visor lo hace él); escribiendo, son del campo.
   useEffect(() => {
     if (!conVisor || !herramientas) return
     const tecla = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      if (!e.ctrlKey && !e.metaKey) return
+      const k = e.key.toLowerCase()
+      if (k === 's') {
         e.preventDefault()
         if (pendientes) void guardarAhora()
+      } else if ((k === 'z' || k === 'y') && !escribiendo(e)) {
+        e.preventDefault()
+        visor.edicion({ accion: k === 'y' || e.shiftKey ? 'rehacer' : 'deshacer' })
       }
     }
     addEventListener('keydown', tecla)
     return () => removeEventListener('keydown', tecla)
   })
+  // Al cerrar o recargar la ventana con cambios sin guardar, se guardan (el envío sigue aunque la página se vaya).
+  // Frenar la salida con `beforeunload` no servía: en la app (Electron) no enseña ningún aviso y la ventana se quedaba
+  // sin poder cerrarse ni recargarse.
   useEffect(() => {
     if (!pendientes) return
-    const avisa = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-      e.returnValue = ''
-    }
-    addEventListener('beforeunload', avisa)
-    return () => removeEventListener('beforeunload', avisa)
+    const guarda = () => void guardarEdicionesYa(modelo.id, edicionesRef.current)
+    addEventListener('pagehide', guarda)
+    return () => removeEventListener('pagehide', guarda)
   }, [pendientes])
-  // La herramienta de edición (la primera vez, «Ver», que es la del visor al abrir).
+  // La herramienta de edición (la primera vez no: al abrir una ficha el visor ya se pone en «Ver»).
   useEffect(() => {
     if (herramientaPrimera.current) return void (herramientaPrimera.current = false)
     if (conVisor && herramientas) visor.edicion({ herramienta })
@@ -949,7 +1050,8 @@ function Escena({ visor, listo, modelo, herramientas, barra, cabecera, onPaso, o
     if (!entera && !visorListo) return
     const tecla = (e: KeyboardEvent) => {
       const de = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
-      if (!e.shiftKey || !de || hayVentana(escena.current?.closest('[role="dialog"]'))) return
+      // Escribiendo, Mayús y las flechas seleccionan texto; con la vista fijada, el modelo no se gira bajo las marcas.
+      if (!e.shiftKey || !de || escribiendo(e) || fijada || hayVentana(escena.current?.closest('[role="dialog"]'))) return
       e.preventDefault()
       if (visorListo) {
         visor.girar([-de[0], de[1]])
@@ -1019,7 +1121,7 @@ function Escena({ visor, listo, modelo, herramientas, barra, cabecera, onPaso, o
     pendiente.current = null
     if (t !== null) ir(t)
   }
-  /** El botón de guardar va en la cabecera del editor (no en la barra): así no deja una fila vacía. Guardar es automático. */
+  /** El botón de guardar va en la cabecera del editor (no en la barra): así no deja una fila vacía. Se guarda con él, con Ctrl+S o al salir del editor. */
   const botonGuardar = (
           <button type="button" className={`m3d-edicion-guardar${pendientes || fallo ? ' pendiente' : ''}${fallo ? ' fallo' : ''}`} title={fallo ? 'No se pudo guardar: reintenta' : `${pendientes ? 'Guardar ahora los cambios de este modelo' : 'Todos los cambios están guardados'}. Las piezas movidas a mano se ven aquí; los videos aún usan el modelo como lo hizo el agente`} disabled={guardando || (!pendientes && !fallo)} onClick={guardarAhora}>
             <Icono de="guardar" /><span>{guardando ? 'Guardando…' : fallo ? 'Reintentar' : pendientes ? 'Guardar cambios' : 'Guardado'}</span>
@@ -1048,7 +1150,7 @@ function Escena({ visor, listo, modelo, herramientas, barra, cabecera, onPaso, o
            onError={() => setVideoFallido(true)}
           onSeeked={entera ? undefined : alSaltar}
         />
-      ) : modelo.vista && !fotoFallida ? <img src={modelo.vista} alt={`Vista previa de ${modelo.nombre}`} draggable={false} onError={() => setFotoFallida(true)} /> : (
+      ) : modelo.vista && !fotoFallida ? <img className={visorListo ? 'oculto' : undefined} src={modelo.vista} alt={`Vista previa de ${modelo.nombre}`} draggable={false} onError={() => setFotoFallida(true)} /> : visorListo ? null : (
         <div className="m3d-escena-preparando" role="status">
           <Icono de="cubo" />
           <strong>Visor 3D en preparación</strong>
@@ -1075,7 +1177,7 @@ function Escena({ visor, listo, modelo, herramientas, barra, cabecera, onPaso, o
       {sola && !videoFallido && !aMano && cerca === 1 && (
         <span className="m3d-arrastra">
           <Icono de="girar" />
-          {visorListo || entera ? (matchMedia(ANGOSTO).matches ? 'Arrastra para verlo por todos lados' : 'Arrastra para verlo por todos lados; la rueda lo acerca') : 'Arrastra para girarlo'}
+          {mundo && visorListo ? 'Arrastra para girarlo; la rueda lo acerca y Esc sale' : visorListo || entera ? (matchMedia(ANGOSTO).matches ? 'Arrastra para verlo por todos lados' : 'Arrastra para verlo por todos lados; la rueda lo acerca') : 'Arrastra para girarlo'}
         </span>
       )}
       {onPaso && <>
@@ -1094,7 +1196,7 @@ function Escena({ visor, listo, modelo, herramientas, barra, cabecera, onPaso, o
         <span className="m3d-edicion-pieza" title={pieza} aria-live="polite">{pieza}</span>
       </div>
       <div className="m3d-vista-barra" role="toolbar" aria-label="Vista del modelo">
-      <button type="button" title="Volver a encuadrar el modelo" onClick={() => visor.encuadrar()}><Icono de="encuadrar" /><span>Encuadrar</span></button>
+      <button type="button" title={fijada ? 'Desbloquea la vista para volver a encuadrar' : 'Volver a encuadrar el modelo'} disabled={fijada} onClick={() => visor.encuadrar()}><Icono de="encuadrar" /><span>Encuadrar</span></button>
       <button type="button" title="Ver la malla (alambre)" aria-pressed={vista.malla} onClick={() => setVista(v => ({ ...v, malla: !v.malla }))}><Icono de="malla" /><span>Malla</span></button>
       <button type="button" title="Mostrar la cuadrícula del suelo" aria-pressed={vista.cuadricula} onClick={() => setVista(v => ({ ...v, cuadricula: !v.cuadricula }))}><Icono de="cuadricula" /><span>Cuadrícula</span></button>
       {cifras && <span className="m3d-vista-cifras">{cifras.triangulos.toLocaleString('es')} triángulos · {cifras.piezas} {cifras.piezas === 1 ? 'pieza' : 'piezas'}</span>}
@@ -1335,24 +1437,4 @@ function Vacio({ titulo, texto, children }: { titulo: string; texto: string; chi
       {children}
     </div>
   )
-}
-
-function Trabajos3D({ trabajos, modelos, titulo }: { trabajos: SessionMeta[]; modelos: Modelo3D[]; titulo: string }) {
-  const disponibles = trabajos.filter((trabajo) => {
-    const id = trabajo.modelo3d?.editando ?? trabajo.modelo3d?.resultado
-    return !!id && modelos.some((modelo) => modelo.id === id)
-  })
-  if (!disponibles.length) return null
-  return <section className="m3d-proyectos" aria-label={titulo}>
-    <h2>{titulo}</h2>
-    <ul>{disponibles.map((s) => {
-      const id = s.modelo3d?.editando ?? s.modelo3d?.resultado
-      if (!id) return null
-      const modelo = modelos.find((m) => m.id === id)
-      const estado = s.running || s.background?.length ? 'En proceso' : 'Listo'
-      return <li key={s.id}>
-        <a href={rutaEditor3D(id)}><Icono de="cubo" /><span>{modelo?.nombre ?? s.title}</span><small>{estado}</small></a>
-      </li>
-    })}</ul>
-  </section>
 }

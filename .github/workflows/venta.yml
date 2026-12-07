@@ -46,8 +46,17 @@ jobs:
   comprobar:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      PRIVADO_REPO: ${{ secrets.PRIVADO_REPO }}
     steps:
       - uses: actions/checkout@v5
+      # Lo de `privado/` (otro repo, de los socios; `docs/agents/mapa.md`): solo con sus secretos. Sin ellos, sale sin ello.
+      - uses: actions/checkout@v5
+        if: env.PRIVADO_REPO != ''
+        with:
+          repository: ${{ env.PRIVADO_REPO }}
+          ssh-key: ${{ secrets.PRIVADO_LLAVE }}
+          path: privado
       - uses: actions/setup-node@v5
         with:
           node-version: 24.18.0
@@ -78,8 +87,17 @@ jobs:
           - { os: ubuntu-latest, node: 24.18.0 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    env:
+      PRIVADO_REPO: ${{ secrets.PRIVADO_REPO }}
     steps:
       - uses: actions/checkout@v5
+      # Lo de `privado/` (otro repo, de los socios; `docs/agents/mapa.md`): solo con sus secretos. Sin ellos, sale sin ello.
+      - uses: actions/checkout@v5
+        if: env.PRIVADO_REPO != ''
+        with:
+          repository: ${{ env.PRIVADO_REPO }}
+          ssh-key: ${{ secrets.PRIVADO_LLAVE }}
+          path: privado
       - uses: actions/setup-node@v5
         with:
           # El Node que viaja dentro de la app: el mismo con que se prueba en la computadora del dueño.

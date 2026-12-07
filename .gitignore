@@ -35,3 +35,6 @@ dist
 /skills/synced/
 # Un repo aparte que comparta esta carpeta, para respaldar lo de arriba.
 /.privado.git/
+
+# Lo privado de los socios: su propio repo, fuera de este (privado/LEEME.md).
+/privado/

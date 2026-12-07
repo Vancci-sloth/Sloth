@@ -67,6 +67,44 @@ export interface MarcaImagen {
 }
 
 /**
+ * Lo primero que lee el modelo al editar: cada edición redibuja la imagen entera y la siguiente parte de esa, así que
+ * sin esto el fondo va perdiendo color y detalle de una edición a otra.
+ */
+export const REGLAS_EDICION_IMAGEN = [
+  'Edita la imagen original adjunta y devuelve la misma fotografía con solo el cambio pedido.',
+  'Todo lo que no se pide cambiar queda idéntico al original: los mismos colores y balance de blancos, la misma luz y contraste, la misma nitidez, grano y textura, el mismo encuadre y los mismos objetos del fondo, cada uno en su sitio.',
+  'No apliques filtros, tintes de color, suavizado, desenfoque ni cambio de estilo que no se pidan. No bajes la resolución ni el detalle, y no recomprimas la imagen.',
+  'El cambio se integra con la luz, las sombras y el grano de la foto original.',
+  'No dibujes marcas ni números en el resultado.'
+].join(' ')
+/** Con zonas marcadas para cambiar: el cambio no sale de ellas. */
+export const REGLA_ZONAS_IMAGEN = 'Solo cambia el interior de las zonas marcadas para cambiar o quitar. Fuera de ellas no toques ni un píxel: ni el color, ni el detalle, ni la posición de nada.'
+
+/** Qué zonas se toman de la imagen editada al fundirla sobre su original (`server/flow/fundir.ts`), en % del lienzo. */
+export interface PlanFusion { modo: 'zonas' | 'resto'; zonas: [number, number][][]; conservar: [number, number][][] }
+
+/** Los ajustes que actúan sobre una zona; los demás cambian la imagen entera. */
+const AJUSTES_DE_ZONA: readonly string[] = ['objeto', 'reemplazar']
+/** Los que mueven la imagen: con ellos una zona del original ya no cae en el mismo sitio. */
+const AJUSTES_QUE_MUEVEN: readonly string[] = ['reencuadre', 'perspectiva']
+
+/**
+ * Cómo conservar los píxeles del original tras una edición, o nada si no procede. Con zonas de «Cambiar» o «Quitar» (y
+ * sin ajustes que cambien toda la imagen), de la editada solo se toma el interior de esas zonas. Con solo zonas de
+ * «Conservar», se toma todo menos ellas. Sin marcas no hay forma de saber qué se quiso cambiar: decide el modelo.
+ */
+export function planDeFusion(marcas: MarcaImagen[] = [], ajustes: readonly string[] = []): PlanFusion | undefined {
+  if (ajustes.some((a) => AJUSTES_QUE_MUEVEN.includes(a))) return undefined
+  const contorno = (m: MarcaImagen): [number, number][] =>
+    m.contorno?.map((p) => [p.x, p.y]) ?? [[m.x, m.y], [m.x + m.ancho, m.y], [m.x + m.ancho, m.y + m.alto], [m.x, m.y + m.alto]]
+  const conservar = marcas.filter((m) => m.herramienta === 'conservar').map(contorno)
+  const zonas = marcas.filter((m) => m.herramienta !== 'conservar').map(contorno)
+  if (zonas.length && ajustes.every((a) => AJUSTES_DE_ZONA.includes(a))) return { modo: 'zonas', zonas, conservar }
+  if (conservar.length) return { modo: 'resto', zonas: [], conservar }
+  return undefined
+}
+
+/**
  * El área de la envolvente convexa de un contorno. Solo sirve para descartar zonas diminutas: el área con signo (fórmula
  * del cordón) da 0 en un trazo a mano que se cruza, como un ocho, porque sus lóbulos se restan.
  */

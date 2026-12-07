@@ -1,9 +1,13 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { NOMBRE_AGENTE, PROVEEDORES, type Proveedor } from '../../shared/providers'
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
+import { NOMBRE_AGENTE, type Proveedor } from '../../shared/providers'
 import { NAVEGADOR_REDES } from '../../shared/types'
 import { VENTA } from '../../shared/venta'
+import { EXTRAS, PROVEEDORES_VISIBLES } from './extras'
 import { ActividadAgente } from './ActividadAgente'
+import { ProveedorUgcPanel, TarjetaUgc } from './OpcionesUgc'
 import { AvisoAgentes } from './Actualizar'
+import { type AjusteBarra, DESTINOS, destinoDe, dondeEsta, EN_BARRA, moverDestino, nuevoGrupo, OCULTO, puedeMasGrupos, quitarGrupo, renombrarGrupo } from './barra-destinos'
+import { Desplegable, type OpcionDesplegable } from './Desplegable'
 import { abrirBienvenida } from './Bienvenida'
 import { CampoAscii } from './CampoAscii'
 import { TuCelular } from './Celular' // tu celular
@@ -37,26 +41,27 @@ export { AvisoPrimerAgente, CuentaAgente, CuentaClaude, CuentaOpenCode, Notifica
  * puesta (a veces se abre para cambiarla); a la derecha su estado, verde si está bien, ámbar si te toca hacer algo, y
  * lo que se puede hacer con ella, en un botón o en un desplegable.
  */
-type PreferenciaAvisosEstilos = { avisosEstilos: boolean; onAvisosEstilos(si: boolean): void }
+type PreferenciaAvisosEstilos = { avisosEstilos: boolean; onAvisosEstilos(si: boolean): void; barra: AjusteBarra; onBarra(a: AjusteBarra): void }
 
-export function Opciones({ onDone, seccion, apartado, avisosEstilos, onAvisosEstilos }: PreferenciaAvisosEstilos & { onDone(): void; seccion?: string; apartado?: string }) {
+export function Opciones({ onDone, seccion, apartado, volverUgc, avisosEstilos, onAvisosEstilos, barra, onBarra }:PreferenciaAvisosEstilos & { onDone(): void; seccion?: string; apartado?: string; volverUgc?: string }) {
   const [iniciando, setIniciando] = useState(false)
   // A la derecha, como en los hilos, el navegador de las redes mientras inicias sesión en él: se abre solo al conectar
   // TikTok, y el globo del título lo enseña o lo esconde.
   return (
     <ConNavegadorRedes puede={iniciando && (!seccion || seccion === 'redes')}>
-      <Ajustes seccion={seccion} apartado={apartado} onDone={onDone} iniciando={iniciando} onIniciando={setIniciando} avisosEstilos={avisosEstilos} onAvisosEstilos={onAvisosEstilos} />
+      <Ajustes seccion={seccion} apartado={apartado} volverUgc={volverUgc} onDone={onDone} iniciando={iniciando} onIniciando={setIniciando} avisosEstilos={avisosEstilos} onAvisosEstilos={onAvisosEstilos} barra={barra} onBarra={onBarra} />
     </ConNavegadorRedes>
   )
 }
 
 const SECCIONES = [
   ['redes', 'Redes', 'compartir'], ['agentes', 'Agentes de IA', 'cubo'], ['creacion', 'Voz e imágenes', 'imagen'],
-  ['perfil', 'Perfil y avisos', 'campana'], ['equipo', 'Equipo', 'pulso'], ['dispositivos', 'Otros dispositivos', 'movil'],
+  ['perfil', 'Perfil y avisos', 'campana'], ['barra', 'Barra lateral', 'carpeta'], ['equipo', 'Equipo', 'pulso'],
+  ['dispositivos', 'Otros dispositivos', 'movil'],
   VENTA ? ['apoyo', 'Apoyo', 'estrella'] : ['integraciones', 'Integraciones', 'globo']
 ] as const satisfies readonly Apartado[]
 
-function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEstilos, onAvisosEstilos }: PreferenciaAvisosEstilos & { onDone(): void; iniciando: boolean; onIniciando(si: boolean): void; seccion?: string; apartado?: string }) {
+function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, volverUgc, avisosEstilos, onAvisosEstilos, barra, onBarra }:PreferenciaAvisosEstilos & { onDone(): void; iniciando: boolean; onIniciando(si: boolean): void; seccion?: string; apartado?: string; volverUgc?: string }) {
   const activa = SECCIONES.some(([id]) => id === seccion) ? seccion : 'redes'
   const [redesVisitadas, setRedesVisitadas] = useState(activa === 'redes')
   const contenido = useRef<HTMLDivElement>(null)
@@ -68,7 +73,8 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEsti
     <div className="opciones fondo-ramas" data-seccion={activa}>
       <CampoAscii variante="ramas" />
       <header className="opciones-titulo">
-        <button className="opciones-volver" type="button" title="Volver al chat" aria-label="Volver al chat" onClick={onDone}><Icono de="izquierda" /></button>
+        {volverUgc ? <button className="boton" type="button" onClick={onDone}>Volver al video</button>
+          : <button className="opciones-volver" type="button" title="Volver al chat" aria-label="Volver al chat" onClick={onDone}><Icono de="izquierda" /></button>}
         <div className="opciones-nombre">
           <h1>Opciones</h1>
           <VersionYApoyo className="muted small" />
@@ -159,6 +165,7 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEsti
       </Grupo>
       <TuCelular />
       </>}
+      {activa === 'barra' && <OpcionesBarra barra={barra} onBarra={onBarra} />}
       {activa === 'creacion' && <OpcionesCreacion apartado={apartado} />}
       {activa === 'integraciones' && !VENTA && <>
         <Grupo titulo="Llaves de API"><Llave id="youtube" /><Llave id="meta" /></Grupo>
@@ -170,25 +177,84 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEsti
   )
 }
 
+/**
+ * Barra lateral: dónde va cada destino (suelto en la barra, dentro de un grupo que se abre, u oculto) y los grupos.
+ * Lo oculto se abre desde aquí con «Abrir». La lógica está en `barra-destinos.ts`.
+ */
+function OpcionesBarra({ barra, onBarra }: { barra: AjusteBarra; onBarra(a: AjusteBarra): void }) {
+  const sitios: OpcionDesplegable[] = [
+    { value: EN_BARRA, label: 'En la barra' },
+    ...barra.grupos.map((g) => ({ value: g.id, label: g.nombre || 'Grupo' })),
+    { value: OCULTO, label: 'Oculta' }
+  ]
+  // Botones de cristal y movimiento (Opciones.css, «Barra lateral»): las filas entran una tras otra y el menú de una
+  // opción rebota al cambiarla de sitio (su `key` es dónde está).
+  return <div className="opciones-barra">
+    <Grupo titulo="Qué sale en la barra" nota="Lo que ocultes no se pierde: se abre desde aquí con «Abrir». Para juntar varias en una sola fila, crea un grupo abajo y elígelo en su menú.">
+      {DESTINOS.map((d, i) => {
+        const donde = dondeEsta(barra, d.id)
+        return (
+          <div className="item" key={d.id} data-destino={d.id} data-donde={donde === OCULTO ? OCULTO : undefined} style={{ '--i': i } as CSSProperties}>
+            <div className="fila">
+              <span className="logo" aria-hidden><Icono de={d.icono} /></span>
+              <div className="fila-nombre"><strong>{d.nombre}</strong></div>
+              <span className="barra-sitio" key={donde}>
+                <Desplegable nombre={`Dónde va ${d.nombre}`} opciones={sitios} valor={donde} onCambio={(a) => onBarra(moverDestino(barra, d.id, a))} />
+              </span>
+              <a className="boton" href={d.ruta}>Abrir</a>
+            </div>
+          </div>
+        )
+      })}
+    </Grupo>
+    <Grupo
+      titulo="Grupos"
+      extra={<button className="boton" disabled={!puedeMasGrupos(barra)} onClick={() => onBarra(nuevoGrupo(barra))}>Nuevo grupo</button>}
+      nota="Un grupo es una fila de la barra, como «Herramientas»: al pulsarla se desliza hacia abajo lo que metiste dentro. Uno vacío no sale."
+    >
+      {barra.grupos.length === 0 && <div className="item"><div className="fila"><span className="muted small">Aún no hay grupos.</span></div></div>}
+      {barra.grupos.map((g) => (
+        <div className="item" key={g.id}>
+          <div className="fila">
+            <span className="logo" aria-hidden><Icono de="carpeta" /></span>
+            <div className="fila-nombre">
+              <input className="barra-grupo-nombre" aria-label="Nombre del grupo" placeholder="Nombre del grupo" maxLength={24} value={g.nombre} onChange={(e) => onBarra(renombrarGrupo(barra, g.id, e.target.value))} />
+              <span>{g.destinos.length ? g.destinos.map((id) => destinoDe(id).nombre).join(', ') : 'Vacío: elige este grupo en el menú de una opción'}</span>
+            </div>
+            <button className="ghost small" title="Quitar el grupo: lo suyo vuelve a la barra" onClick={() => onBarra(quitarGrupo(barra, g.id))}>Quitar</button>
+          </div>
+        </div>
+      ))}
+    </Grupo>
+  </div>
+}
+
 function OpcionesAgentes() {
   const [p, elegir] = useState<Proveedor>('claude')
+  /** Un proveedor de modelos UGC elegido (`PROVEEDORES_UGC`); vacío mientras se ve un agente. */
+  const [ugc, elegirUgc] = useState('')
   const navegacion = (
     <div className="opciones-agentes-lista" role="group" aria-labelledby="lista-proveedores">
       <h2 id="lista-proveedores">Proveedores</h2>
-      {PROVEEDORES.map((agente) => <button key={agente} data-proveedor={agente} aria-pressed={agente === p} onClick={() => elegir(agente)}>
+      {PROVEEDORES_VISIBLES.map((agente) => <button key={agente} data-proveedor={agente} aria-pressed={!ugc && agente === p} onClick={() => (elegirUgc(''), elegir(agente))}>
         <Logo de={agente} nombre={NOMBRE_AGENTE[agente]} /><span>{NOMBRE_AGENTE[agente]}</span>
       </button>)}
     </div>
   )
+  const tarjetaUgc = VENTA ? undefined : <TarjetaUgc activo={ugc} onElegir={elegirUgc} />
+  if (ugc && !VENTA) return <ProveedorUgcPanel key={ugc} id={ugc} navegacion={navegacion} tarjeta={tarjetaUgc} />
   const conexion = (<>
-    <Grupo titulo="Actualizaciones de agentes">
+    {/* El plan va por su API: no hay programas suyos que actualizar. */}
+    {p !== 'sloth' && <Grupo titulo="Actualizaciones de agentes">
       <AvisoAgentes />
-    </Grupo>
+    </Grupo>}
     <Grupo titulo="Conexión">
-      {p === 'claude' ? <Agentes /> : p === 'codex' ? <CuentaCodex /> : p === 'opencode' ? <CuentaOpenCode /> : <CuentaAgente key={p} p={p} />}
+      {p === 'claude' ? <Agentes /> : p === 'codex' ? <CuentaCodex /> : p === 'opencode' ? <CuentaOpenCode /> : p === 'sloth' ? EXTRAS && <EXTRAS.Plan cuadricula /> : <CuentaAgente key={p} p={p} />}
     </Grupo>
   </>)
-  return <ActividadAgente proveedor={p} navegacion={navegacion} conexion={conexion} />
+  // El consumo del plan lo cuenta un proxy local, que la app que se vende no lleva.
+  const Uso = p === 'sloth' && !VENTA ? EXTRAS?.Uso : undefined
+  return <ActividadAgente proveedor={p} navegacion={navegacion} ugc={tarjetaUgc} conexion={conexion} antes={Uso && <Uso />} />
 }
 
 type Apartado = readonly [id: string, titulo: string, icono: NombreIcono]

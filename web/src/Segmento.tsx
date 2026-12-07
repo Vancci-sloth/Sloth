@@ -12,7 +12,7 @@ export function Segmento<T extends string | number>({ label, valor, opciones, on
         </svg>
       </span>}
       {opciones.map((o) => (
-        <button key={o.id} role="radio" aria-checked={valor === o.id} className={valor === o.id ? 'on' : ''} title={o.title} disabled={o.disabled} onClick={() => onCambio(o.id)}>
+        <button key={o.id} type="button" role="radio" aria-checked={valor === o.id} className={valor === o.id ? 'on' : ''} title={o.title} disabled={o.disabled} onClick={() => onCambio(o.id)}>
           {o.texto}
         </button>
       ))}

@@ -1,0 +1,50 @@
+/* La barra de productos, con las mismas medidas que la de «Mi perfil». Las animaciones de avatar van en gris medio
+   y los efectos de perfil, en azul. */
+.productos { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 2px; width: 200px; padding: 6px; overflow: hidden; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--gris-50) 13%, transparent); background: color-mix(in srgb, var(--negro) 42%, transparent); transition: width 0.45s cubic-bezier(.34,1.5,.5,1); }
+.productos[data-chica] { width: 52px; }
+.productos > div { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--gris-50) 9%, transparent); }
+.productos h2 { margin: 0; padding: 0 10px 4px; overflow: hidden; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.productos button { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; height: 34px; padding: 0 11px; border-radius: 10px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 650; white-space: nowrap; text-align: left; transition: background 0.15s, color 0.15s; }
+.productos button[data-producto='avatar'] { --tono: var(--gris-300); }
+.productos button[data-producto='efectos'] { --tono: var(--acento-codex); }
+.productos button[data-producto='coleccion'] { --tono: var(--acento-voz); }
+.productos button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--tono, var(--gris-50)) 13%, transparent); color: var(--text); }
+.productos [aria-current] { background: linear-gradient(90deg, color-mix(in srgb, var(--tono) 28%, transparent), color-mix(in srgb, var(--tono) 7%, transparent)); color: var(--text); }
+.productos [data-producto]::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--tono); scale: 1 0; transition: scale 0.3s cubic-bezier(.3,1.8,.5,1); }
+.productos [aria-current]::before { scale: 1 1; }
+.productos-icono { position: relative; flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: var(--tono); }
+.productos .ico { width: 16px; height: 16px; }
+.productos button:hover .productos-icono .ico { animation: productos-meneo 0.5s ease-out; }
+@keyframes productos-meneo { 30% { rotate: -16deg; scale: 1.25; } 65% { rotate: 10deg; } }
+.productos [aria-current] .productos-icono { animation: productos-salta 0.5s cubic-bezier(.3,1.9,.5,1); }
+/* El «boom» al elegir: un aro que estalla una vez. */
+.productos [aria-current] .productos-icono::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; border: 2px solid var(--tono); opacity: 0; pointer-events: none; animation: productos-boom 0.65s ease-out; }
+@keyframes productos-salta { from { scale: 0.4; } }
+@keyframes productos-boom { from { opacity: 1; scale: 0.8; } to { opacity: 0; scale: 2.1; } }
+.productos button .productos-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.productos em { flex: none; color: var(--muted); font-size: 11px; font-style: normal; font-weight: 800; }
+
+/* «Plegar»: sobre negro, y gris al acercarse. */
+.productos-plegar i { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.productos-plegar i::before { content: ''; width: 6px; height: 6px; margin-left: 3px; border: solid currentColor; border-width: 0 0 1.8px 1.8px; rotate: 45deg; transition: rotate 0.4s cubic-bezier(.3,1.8,.5,1), margin 0.4s; }
+.productos[data-chica] .productos-plegar i::before { margin: 0 3px 0 0; rotate: 225deg; }
+
+.productos-fichas { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; padding: 9px 7px 3px; border-top: 1px solid color-mix(in srgb, var(--gris-50) 9%, transparent); }
+.productos-fichas > i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(145deg, var(--acento-codex), var(--acento-sync)); color: var(--gris-950); }
+.productos-fichas > i .ico { width: 13px; height: 13px; }
+.productos-fichas > span { display: flex; flex-direction: column; min-width: 0; overflow: hidden; line-height: 1.25; white-space: nowrap; }
+.productos-fichas small { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.productos-fichas b { font-size: 13px; }
+
+/* Plegada: solo los iconos. */
+.productos[data-chica] :is(.productos-texto, em, h2) { display: none; }
+.productos[data-chica] button { justify-content: center; padding: 0; }
+.productos[data-chica] .productos-fichas { justify-content: center; padding-inline: 0; }
+
+@media (max-width: 760px) {
+  .productos, .productos[data-chica] { position: static; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .productos, .productos [data-producto]::before, .productos-plegar i::before { transition: none; }
+  .productos .productos-icono, .productos .productos-icono::after, .productos .productos-icono .ico { animation: none !important; }
+}

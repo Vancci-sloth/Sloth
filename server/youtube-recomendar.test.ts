@@ -6,6 +6,7 @@ import test from 'node:test'
 import type { ReferenciaYoutube } from '../shared/youtube.ts'
 import { guardar, huella } from './disco.ts'
 import { capitulosYoutube, enlacesYoutube, frasesYoutube, marcaYoutube, recomendacionesYoutube, validarDescripcionYoutube, validarRecomendacion } from './youtube-recomendar.ts'
+import { sinFfmpeg } from './ffmpeg-pruebas.ts'
 
 test('la descripción respeta los bytes de YouTube y solo enlaza fuentes verificadas', () => {
   const fuente = 'https://www.youtube.com/watch?v=referencia1'
@@ -16,7 +17,7 @@ test('la descripción respeta los bytes de YouTube y solo enlaza fuentes verific
   assert.throws(() => validarDescripcionYoutube({ texto: 'Compra en https://inventado.example/venta', razon: '' }, [fuente]), /enlace/)
 })
 
-test('acepta recomendaciones de varios videos, ejecuta dos a la vez y continúa aunque falle uno', async (t) => {
+test('acepta recomendaciones de varios videos, ejecuta dos a la vez y continúa aunque falle uno', { skip: sinFfmpeg }, async (t) => {
   const base = resolve('data'); mkdirSync(base, { recursive: true })
   const app = mkdtempSync(join(base, 'prueba-youtube-cola-'))
   let servicio: ReturnType<typeof recomendacionesYoutube> | undefined
@@ -120,7 +121,7 @@ test('rechaza referencias inventadas y títulos demasiado largos, conservando m�
   assert.throws(() => validarRecomendacion(p, [ref]), /título/)
 })
 
-test('el análisis adjunta fotogramas y miniaturas reales, conserva su resultado y no modifica borradores', async (t) => {
+test('el análisis adjunta fotogramas y miniaturas reales, conserva su resultado y no modifica borradores', { skip: sinFfmpeg }, async (t) => {
   const base = resolve('data'); mkdirSync(base, { recursive: true })
   const app = mkdtempSync(join(base, 'prueba-youtube-analisis-'))
   t.after(() => { assert.ok(app.startsWith(base + sep)); rmSync(app, { recursive: true, force: true }) })

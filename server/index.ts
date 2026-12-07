@@ -4,7 +4,8 @@ import { createServer as servidorTcp } from 'node:net'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer, type WebSocket } from 'ws'
-import type { AlmacenR2, Card, Model, ServerPush } from '../shared/types.ts'
+import type { AlmacenR2, Card, Model, ServerPush, SessionMeta } from '../shared/types.ts'
+import { MODELO3D_CARD } from '../shared/modelos3d.ts'
 import { VENTA } from '../shared/venta.ts'
 import { dictado, dictadoAdmin } from './dictado.ts' // dictado con Deepgram
 import { dictadoVivo } from './dictado-vivo.ts'
@@ -16,6 +17,7 @@ import { codexModels } from './codex.ts'
 import { alBajarAgente, bajandoAgente, rutaAgente } from './agentes.ts'
 import { opencodeModels } from './opencode.ts'
 import { conectandoOtro, OTROS } from './proveedores.ts'
+import { cargarExtras } from './extras.ts' // lo de privado/, si está
 import { proveedorDe, type Proveedor } from '../shared/providers.ts'
 import { alEntrarCodex, conectandoCodex } from './cuenta-codex.ts'
 import { ponerAppPerfiles } from './perfiles-agentes.ts' // varias cuentas de Claude y de ChatGPT
@@ -49,7 +51,7 @@ import { flow } from './flow/index.ts' // Google Flow
 import { meta } from './meta/index.ts' // Meta Muse
 import { appSloth, youtube } from './youtube.ts'
 import { peticionDeConfianza } from './origen.ts'
-import { actualizarYtDlp, BANDERAS, instalandoAlgo, pythonSlothEntero, rutaPythonSloth } from './requisitos.ts'
+import { actualizarYtDlp, BANDERAS, instalandoAlgo, motorSloth, pythonSlothEntero, rutaPythonSloth } from './requisitos.ts'
 import { espacio } from './espacio.ts' // espacio en disco
 import { equipo } from './equipo.ts' // tu equipo
 import { celular } from './celular.ts' // tu celular
@@ -60,10 +62,12 @@ import { redactar } from './redactar.ts'
 import { pendientes } from './borrar-hilo.ts'
 import { edicionesModelos3d } from './modelos3d-ediciones.ts' // modelos 3D: piezas movidas a mano
 import { quitarFondo } from './flow/recorte.ts'
+import { fundirEdicion } from './flow/fundir.ts'
 import { registroDeImagen } from './flow/hilo-imagen.ts'
 import { actividadAgentes } from './actividad-agentes.ts' // actividad de los agentes
 import { mantenerVoz } from './voz-viva.ts'
-import { avisoDeVideos } from '../shared/limites.ts'
+import { avisoDeCarga, avisoDeVideos } from '../shared/limites.ts'
+import { avisoAlLanzar, vigiaDeCarga } from './carga.ts'
 import { eventosEnVivo } from './eventos-en-vivo.ts'
 import { enviarCliente } from './enviar-cliente.ts'
 import { cuidarEstilos, mudarTuyas } from './estilos-perdidos.ts'
@@ -78,6 +82,13 @@ import { deLaNube, latir, NUBE } from './nube.ts' // Sloth en la nube
 import { rutasAgentes } from './rutas-agentes.ts'
 import { rutasCards } from './rutas-cards.ts'
 import { rutasSesiones } from './rutas-sesiones.ts'
+import { rutasUgc } from './rutas-ugc.ts' // Modelos UGC
+import { entrandoUgc } from './ugc-oauth.ts' // Modelos UGC
+import { cargaUgc, ocupadoUgc, preparadorUgc } from './ugc-estudio.ts' // Modelos UGC
+import { audiosTranscribiendo, ocupadoAudiosUgc, transcriptorAudios, transcriptorPython } from './ugc-audios.ts' // Modelos UGC
+
+// Lo de `privado/` (`server/extras.ts`), antes que nada que lo use. Sin la carpeta, nada.
+const extras = await cargarExtras()
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 ponerAppPerfiles(APP)
@@ -330,6 +341,10 @@ const subtitular = subtitulos({
   python: rutaPythonSloth,
   banderas: BANDERAS
 }) // subtítulos
+// El Audio Studio de Modelos UGC transcribe con el mismo transcriptor local.
+transcriptorAudios(transcriptorPython(rutaPythonSloth, BANDERAS, join(carpetaSkill('video-base') ?? join(APP, 'skills', 'video-base'), 'scripts'), () => motorSloth() !== 'whisper'))
+// El Audio Studio de Modelos UGC transcribe con el mismo transcriptor local.
+transcriptorAudios(transcriptorPython(rutaPythonSloth, BANDERAS, join(carpetaSkill('video-base') ?? join(APP, 'skills', 'video-base'), 'scripts'), () => motorSloth() !== 'whisper'))
 // El buscador propio de noticias de tecnología: lee sus fuentes en segundo plano y las skills buscan ahí.
 const noticias = radar(APP) // radar
 // Tus estilos en un archivo para compartirlos, y los de otros, instalados entre los tuyos.
@@ -462,7 +477,9 @@ const PROMPT_IMAGEN = 'Escribes el pedido para un generador de imágenes. Te lle
 const generarFlow = flow(APP, narrar.google, {
   // El estudio de Imágenes: ChatGPT, quitar el fondo aquí, su chat y el agente que escribe el pedido.
   chatgpt: imagenCodex,
+  premium: extras.plan && { imagenes: extras.plan.imagenes, dibujar: extras.plan.imagen },
   quitarFondo: (referencia, marcas) => quitarFondo(APP, referencia, marcas),
+  fundir: (original, editada, plan, png) => fundirEdicion(APP, original, editada, plan, png),
   registrar: registroDeImagen(sessions, join(APP, 'data', 'imagenes')),
   async preparar(id, descripcion, formato, cwd) {
     if (!modelos.some((m) => m.id === id)) throw new Error('Ese modelo ya no está. Elige otro en «Prompt» o usa tu descripción tal cual.')
@@ -478,6 +495,25 @@ const generarFlow = flow(APP, narrar.google, {
 // Las imágenes y videos de Meta Muse, con la cuenta de Meta del usuario, en su propio Edge.
 const generarMeta = meta(APP) // Meta Muse
 
+/** Lo que se le pide al agente de «Prompt» en Modelos UGC: el encargo trae qué juntar y cómo; solo devuelve el prompt. */
+const PROMPT_UGC = 'Escribes el prompt final para un generador de video UGC. Sigue el encargo que te llega y devuelve solo ese prompt, sin herramientas ni archivos.'
+// Modelos UGC con «Prompt: <modelo>»: ese modelo escribe el prompt final justo antes de generar, en un turno suyo sin
+// herramientas, como el de Imágenes de arriba. El encargo (qué juntar y cómo) lo arma `server/ugc-estudio.ts`.
+preparadorUgc(async (id, encargo, cwd) => {
+  const modelo = modelos.find((m) => m.id === id)
+  if (!modelo) throw new Error('Ese modelo ya no está disponible.')
+  const respuesta = await redactar(modelo.id, cwd, encargo, PROMPT_UGC, { type: 'object', properties: { prompt: { type: 'string' } }, required: ['prompt'] })
+  let texto = ''
+  try {
+    texto = String((JSON.parse(/\{[\s\S]*\}/.exec(respuesta)?.[0] ?? 'null') as { prompt?: unknown })?.prompt ?? '').trim()
+  } catch {}
+  if (!texto) throw new Error('El agente no devolvió el prompt. Vuelve a intentarlo o usa el tuyo tal cual.')
+  return texto
+})
+
+// El plan de `privado/`: quién eres para el cobro, y sus modelos en cuanto el plan se activa o se acaba.
+extras.conectar?.({ credencial: async () => llaveDelCreador() ?? (await suscripcion?.credencial()), cambio: () => pedirModelos() })
+
 // Si el agente (o tú) edita cards.json, las cards se actualizan solas. En la app que se vende, una card tuya que un
 // agente puso ahí pasa a tus-cards.json: la siguiente versión reemplaza cards.json.
 watch(CARDS, () => {
@@ -491,6 +527,36 @@ watch(dirname(CARDS_TUYAS), (_, archivo) => {
   broadcast({ type: 'cards', cards: cards() })
 })
 
+/**
+ * El aviso de sobrecarga (ADR 0011, `server/carga.ts`): lo que trabaja en todas las secciones, contado una vez. Un modelo
+ * 3D que se genera es su hilo; lo que un agente o un Modelo UGC le piden a Flow ya va en su cuenta.
+ */
+const trabaja = (s: SessionMeta) => s.running || !!s.background?.length
+const hilos = (cuales: (s: SessionMeta) => boolean) => () => sessions.list().filter((s) => trabaja(s) && cuales(s)).length
+const es3D = (s: SessionMeta) => !!s.modelo3d || s.cardId === MODELO3D_CARD.id
+const vigia = vigiaDeCarga(
+  [
+    { cuantas: hilos((s) => sessions.esVideo(s)), una: 'un video', varias: 'videos' },
+    { cuantas: hilos(es3D), una: 'un modelo 3D', varias: 'modelos 3D' },
+    { cuantas: hilos((s) => !sessions.esVideo(s) && !es3D(s)), una: 'un chat con un agente', varias: 'chats con agentes' },
+    { cuantas: () => generarFlow.cuantas(), una: 'una imagen', varias: 'imágenes' },
+    { cuantas: cargaUgc, una: 'un modelo UGC', varias: 'modelos UGC' },
+    { cuantas: audiosTranscribiendo, una: 'un audio transcribiéndose', varias: 'audios transcribiéndose' },
+    { cuantas: () => (acciones3d.ocupado() ? 1 : 0), una: 'una importación de modelo 3D', varias: 'importaciones de modelos 3D' },
+    { cuantas: () => (subtitular.ocupado() ? 1 : 0), una: 'unos subtítulos', varias: 'subtítulos' },
+    { cuantas: () => (idear?.ocupado() ? 1 : 0), una: 'una investigación de Ideas', varias: 'investigaciones de Ideas' }
+  ],
+  (aviso) => broadcast({ type: 'carga', aviso })
+)
+/** Lo que, pedido desde la interfaz, pone a trabajar algo más fuera de los hilos: antes se mira la carga. */
+const LANZAN = ['/api/flow/estudio', '/api/ugc/estudio/generar', '/api/ugc/estudio/continuar', '/api/ugc/audios/subir', '/api/modelos3d/nuevo', '/api/modelos3d/importar']
+const TITULO_CARGA = 'Tu PC puede saturarse'
+/**
+ * Solo pregunta a quien puede preguntar: la interfaz lo dice con `x-sloth-avisa`, y con `x-sloth-seguir` que ya
+ * dijeron que sí. Los scripts de las skills y los MCP no mandan ninguna, y nunca se quedan sin hacer lo suyo por esto.
+ */
+const avisoDeLanzar = (req: IncomingMessage, nuevas = 1) => avisoAlLanzar(req.headers, vigia.carga(), nuevas)
+
 /** Por qué ahora no se puede reiniciar el servidor: lo cortaría a medias. `null` si nada trabaja. */
 function ocupado(): string | null {
   if (sessions.anyRunning()) return 'Hay un agente trabajando. Espera a que termine.'
@@ -502,7 +568,7 @@ function ocupado(): string | null {
   if (generarMeta.ocupado()) return generarMeta.ocupado() // Meta Muse: un pedido a medias
   if (acciones3d.ocupado()) return acciones3d.ocupado() // modelos 3D: una importación a medias
   if (subtitular.ocupado()) return subtitular.ocupado() // subtítulos: uno a medias
-  return maquina.ocupado() ?? instalandoAlgo() ?? bajandoAgente() ?? conectando() ?? conectandoCodex() ?? conectandoOpenCode() ?? conectandoOtro()
+  return maquina.ocupado() ?? instalandoAlgo() ?? bajandoAgente() ?? conectando() ?? conectandoCodex() ?? conectandoOpenCode() ?? conectandoOtro() ?? entrandoUgc() ?? ocupadoUgc() ?? ocupadoAudiosUgc()
 }
 
 /** Vuelve a levantar el servidor (lo hace scripts/start.mjs), con lo que haya cambiado. Los agentes se retoman al volver. */
@@ -583,14 +649,25 @@ const atenderSesiones = rutasSesiones({
   archivosDeImagen: (img) => generarFlow.archivosDelHilo(img),
   moverImagenesDelHilo: (imgs) => generarFlow.moverImagenesDelHilo(imgs),
   anotarPorBorrar: (quedan) => porBorrar.anotar(quedan),
-  reintentarBorrado: () => void porBorrar.reintentar()
+  reintentarBorrado: () => void porBorrar.reintentar(),
+  avisoDeCarga: avisoDeLanzar,
+  tituloCarga: TITULO_CARGA
 })
+const atenderUgc = rutasUgc({ sessions, modelos: () => modelos, cargandoModelos: () => cargandoModelos, comprobarCuentaVideo: () => generarFlow.comprobarCuentaVideo() })
 
 async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const path = url.pathname
   const method = req.method ?? 'GET'
   if (path === '/api/dictado') return dictado(credencialDictado, req, res) // dictado con Deepgram, por el cobro
   if (path === '/api/admin/dictado') return dictadoAdmin(llaveDelCreador(), req, res) // Administrador → Dictado
+
+  // La carga de la máquina, para quien quiera mirarla; y el aviso antes de lanzar algo más desde la interfaz.
+  if (path === '/api/carga' && method === 'GET') return send(res, 200, { ...vigia.carga(), aviso: avisoDeCarga(vigia.carga()) ?? null }), true
+  if (method === 'POST' && LANZAN.includes(path)) {
+    const aviso = avisoDeLanzar(req)
+    // Lo que venía en el cuerpo (un audio, un .glb) se deja pasar sin guardarlo, para que el navegador lea la respuesta.
+    if (aviso) return req.resume(), send(res, 409, { confirmar: true, titulo: TITULO_CARGA, error: aviso }), true
+  }
 
   if (path === '/api/state' && method === 'GET') {
     if (!cargandoModelos && (['claude', 'codex', 'opencode'] as const).some((p) => rutaAgente(p) && !modelos.some((m) => proveedorDe(m.id) === p))) pedirModelos()
@@ -604,6 +681,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (await narrar.api(req, res, path)) return true // voz de AI Studio
   if (await generarFlow.api(req, res, path)) return true // Google Flow
   if (await generarMeta.api(req, res, path)) return true // Meta Muse
+  if (await atenderUgc(req, res, url)) return true // Modelos UGC
 
   if (await atenderAgentes(req, res, url)) return true
   if (await atenderCards(req, res, url)) return true
@@ -724,6 +802,7 @@ server.on('request', async (req, res) => {
       if (url.pathname.startsWith('/api/web') && ((await ventanas.api(req, res, url)) || (await web.api(req, res, url)))) return
       if ((url.pathname.startsWith('/api/navegador/') || url.pathname.startsWith('/api/ventana/')) && (await navegadorRemoto(req, res, url))) return
       if (suscripcion && (await suscripcion.api(req, res, url))) return // suscripción
+      if (extras.rutas && (await extras.rutas(req, res, url))) return // lo de privado/
       if (await api(req, res, url)) return
       return send(res, 404, { error: 'El servidor aún no conoce esta función: pulsa «Reiniciar backend».' })
     }
