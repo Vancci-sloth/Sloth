@@ -10,7 +10,7 @@ test('nubeDe solo toma un nombre de host', () => {
   for (const malo of [undefined, '', 'localhost', `https://${HOST}`, `${HOST}/x`, 'a b.c']) assert.equal(nubeDe(malo), null)
 })
 
-test('deLaNube atiende la página de Sloth por su dirección y nada más', () => {
+test('deLaNube atiende la página de La Fábrica por su dirección y nada más', () => {
   const pide = (headers: Record<string, string>) => deLaNube({ headers }, HOST)
   assert.equal(pide({ host: HOST }), true)
   assert.equal(pide({ host: HOST, origin: `https://${HOST}`, 'sec-fetch-site': 'same-origin' }), true)

@@ -1,6 +1,6 @@
 /**
  * El dictado en vivo (`/api/dictado/vivo`): el navegador manda trozos de audio de 250 ms y este servidor los pasa por
- * WebSocket al cobro de Sloth (`licencias/src/dictado.ts`), que los pasa a Deepgram con sus llaves. Vuelven los
+ * WebSocket al cobro de La Fábrica (`licencias/src/dictado.ts`), que los pasa a Deepgram con sus llaves. Vuelven los
  * resultados provisionales y finales de Deepgram, y al navegador solo le llega el texto (`{tipo:'texto', final}`).
  * Uno a la vez, 12 MB y 80 s como mucho.
  */
@@ -8,7 +8,7 @@ import { WebSocket } from 'ws'
 import type { Credencial } from './comunidad.ts'
 import { cabecerasDe, NUBE, type CredencialDictado } from './dictado.ts'
 
-const SIN_CUENTA = 'El dictado es para quien apoya a Sloth. Apóyalo en Opciones → Apoyo.'
+const SIN_CUENTA = 'El dictado es para quien apoya a La Fábrica. Apóyalo en Opciones → Apoyo.'
 let activo = false
 
 const conectarA = (c: Credencial) => new WebSocket(`${NUBE.replace(/^http/, 'ws')}/dictado/vivo`, { headers: cabecerasDe(c), handshakeTimeout: 10_000 })
@@ -60,7 +60,7 @@ export async function dictadoVivo(cliente: WebSocket, credencial: CredencialDict
     } catch { fallar('Deepgram contestó algo que no se entiende.') }
   })
   remoto.on('close', () => { if (!terminado) enviar({ tipo: 'fin' }); limpiar() })
-  remoto.on('error', () => fallar('No se pudo conectar con el dictado de Sloth. Revisa tu internet.'))
+  remoto.on('error', () => fallar('No se pudo conectar con el dictado de La Fábrica. Revisa tu internet.'))
   cliente.on('message', (dato, binario) => {
     if (remoto.readyState !== WebSocket.OPEN) return
     if (binario) {

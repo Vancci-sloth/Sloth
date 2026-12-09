@@ -6,7 +6,7 @@ import { Icono } from './Iconos'
 import './Respaldo.css'
 
 /**
- * Tu Sloth en otra computadora (`server/respaldo.ts`, ADR 0020). Con tu clave, cada Sloth guarda sola una copia de tus
+ * Tu Fábrica en otra computadora (`server/respaldo.ts`, ADR 0020). Con tu clave, cada Fábrica guarda sola una copia de tus
  * estilos, tus chats, «Sobre ti» y tus marcas. `TraerSloth` la ofrece a toda la pantalla al escribir la clave en otra
  * computadora (`claveEscrita`) o al abrir una que ya la tenía y a la que le faltan estilos de la otra; «Ahora no» no
  * vuelve a preguntar sola. `RespaldoOpciones` dice cómo va la copia de esta computadora, la apaga y deja traer la de las
@@ -41,7 +41,7 @@ const hayOtroAviso = () => [...document.querySelectorAll<HTMLElement>('[role="di
 
 export function TraerSloth() {
   const [oferta, setOferta] = useState<RespaldoNube | null>(null)
-  // Al abrir Sloth la oferta espera su turno; con la clave recién escrita o pedida en Opciones, sale ya.
+  // Al abrir La Fábrica la oferta espera su turno; con la clave recién escrita o pedida en Opciones, sale ya.
   const [espera, setEspera] = useState(false)
   const [trayendo, setTrayendo] = useState(false)
   const [traido, setTraido] = useState<Traido | null>(null)
@@ -91,10 +91,10 @@ export function TraerSloth() {
   const entro = traido ? [traido.estilos.length ? cuantos(traido.estilos.length, 'estilo', 'estilos') : '', traido.chats ? cuantos(traido.chats, 'chat', 'chats') : '', traido.sobreTi ? '«Sobre ti»' : '', traido.marcas ? cuantos(traido.marcas, 'marca', 'marcas') : ''].filter(Boolean) : []
   return createPortal(
     <div className="modal-backdrop traer-fondo" onClick={traido ? cerrar : undefined}>
-      <div className="modal modal-ancho" role="dialog" aria-modal aria-label="Traer tu Sloth de otra computadora" onClick={(e) => e.stopPropagation()}>
+      <div className="modal modal-ancho" role="dialog" aria-modal aria-label="Traer tu Fábrica de otra computadora" onClick={(e) => e.stopPropagation()}>
         {traido ? (
           <>
-            <h2>{entro.length ? 'Listo: tu Sloth ya está aquí' : 'Ya lo tenías todo aquí'}</h2>
+            <h2>{entro.length ? 'Listo: tu Fábrica ya está aquí' : 'Ya lo tenías todo aquí'}</h2>
             <div className="modal-body">
               {entro.length ? (
                 <p>
@@ -112,9 +112,9 @@ export function TraerSloth() {
           </>
         ) : (
           <>
-            <h2>¿Traer tu Sloth de «{nombre}»?</h2>
+            <h2>¿Traer tu Fábrica de «{nombre}»?</h2>
             <div className="modal-body">
-              <p>Con tu clave, Sloth guardó una copia de lo que tienes en esa computadora ({hace(oferta.guardado)}). Trae:</p>
+              <p>Con tu clave, La Fábrica guardó una copia de lo que tienes en esa computadora ({hace(oferta.guardado)}). Trae:</p>
               <ul className="traer-lista">
                 {oferta.estilos.length > 0 && (
                   <li>
@@ -182,7 +182,7 @@ export function RespaldoOpciones() {
         ? e.error || error
         : e.subido
           ? `Guardada ${hace(e.subido)}`
-          : 'Se guarda sola a los pocos minutos de abrir Sloth'
+          : 'Se guarda sola a los pocos minutos de abrir La Fábrica'
   return (
     <>
       <div className="item">

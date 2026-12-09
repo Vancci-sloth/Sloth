@@ -13,18 +13,18 @@ cuando cumple los 30»:
   archivo en Windows. De esos ocho, cinco no tenían nada peligroso ni nada que impidiera hacer el video.
 - A dos autores que arreglaron lo pedido y lo volvieron a mandar se les contestó con otra lista, de cosas que ya estaban
   la primera vez y no se les habían dicho.
-- Dos fallas eran de lo que Sloth ya sabía: que la prueba se hizo con un agente, o usó una herramienta, que la guía no
+- Dos fallas eran de lo que La Fábrica ya sabía: que la prueba se hizo con un agente, o usó una herramienta, que la guía no
   marcaba. La prueba no la escribe nadie, sale del hilo.
 
 La tienda se quedó en cero estilos y sus autores, con una lista tras otra.
 
 ## Decisión
 
-- **Frena lo que le importa a quien lo instala**: lo que comprueba Sloth; que le salga el video sin programar nada, en
+- **Frena lo que le importa a quien lo instala**: lo que comprueba La Fábrica; que le salga el video sin programar nada, en
   Windows, Mac o Linux (17); «Lo que no hace» (22 a 26); y que no prometa lo que no hace ni gaste lo que no dice (28).
   Lo demás de la vara sigue siendo la vara, pero no frena: quien lo lee lo da como `sugerencias`, que le llegan a su
   autor con su aprobación (`respuestaAlAutor`). Lo dice `skills/video-base/ESTILO.md`, «Cómo se aprueba en la comunidad».
-- **Lo que Sloth sabe arreglar, lo arregla** en vez de devolverlo:
+- **Lo que La Fábrica sabe arreglar, lo arregla** en vez de devolverlo:
   - los acentos rotos (`shared/acentos.ts`), al empaquetar y al abrir un paquete (`cardLimpia`), en su guía (`guiaDe`) y
     en lo que la comunidad guarda y enseña (`texto` y `armar` en `licencias/src/comunidad.ts`). Lo que ya estaba
     guardado mal sale bien sin que nadie lo vuelva a mandar;
@@ -43,5 +43,5 @@ La tienda se quedó en cero estilos y sus autores, con una lista tras otra.
   Lo que se repita va a `video-base`, de donde ya no es una señal.
 - Qué frena y qué no lo juzga quien lo lee: un mismo estilo puede caer de un lado u otro. Lo que se le pidió queda
   apuntado, así que al menos no cambia entre una vuelta y la siguiente.
-- La revisión corre en la Sloth del creador: vale desde que tenga la versión que lo trae. Lo de los acentos y la guía
+- La revisión corre en La Fábrica del creador: vale desde que tenga la versión que lo trae. Lo de los acentos y la guía
   en la comunidad vale desde que se publica el cobro.

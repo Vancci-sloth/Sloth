@@ -1,22 +1,22 @@
 // El visor 3D de la biblioteca: el modelo de verdad (su `Muestra`, con el mismo código de los videos y quieta en su
 // `cuadro`) en una escena con la luz de estudio de la vitrina, que se gira, se acerca y se mueve con el ratón (o con
-// el dedo) en todos los ejes. Sloth lo tiene abierto en un iframe mientras está en «Modelos 3D» y le dice qué modelo
+// el dedo) en todos los ejes. La Fábrica lo tiene abierto en un iframe mientras está en «Modelos 3D» y le dice qué modelo
 // enseñar (`mostrar`): cambiar de modelo no vuelve a cargar el visor. Tiene montados, escondidos, hasta 16: el que se
 // enseña, los que preparó el ratón y los que se ven en la rejilla (`precalentar`); con el visor quieto les compila los
 // materiales y les sube las texturas, así que enseñar uno de esos es solo encuadrarlo. Va dentro del Player de Remotion para que el
 // modelo tenga su cuadro (`useCurrentFrame`), con `ThreeCanvas` en vista previa. Dibuja solo cuando algo cambia
-// (`frameloop="demand"`): quieto, no gasta. Abre encuadrado como su foto (vitrina.tsx) y en el ángulo que Sloth le diga,
+// (`frameloop="demand"`): quieto, no gasta. Abre encuadrado como su foto (vitrina.tsx) y en el ángulo que La Fábrica le diga,
 // para que al ponerse encima del giro no salte. Doble clic: como estaba. Mayús y las flechas: lo gira 10°.
 // `modelos.py visor` lo arma para toda la biblioteca con `scripts/visor.mjs` (un trozo por modelo, lo demás compartido).
 //
-// Mensajes. De Sloth: `mostrar` (el id, y `azimut` en grados), `girar` ([de lado, de arriba abajo]), `angosto` y
+// Mensajes. De La Fábrica: `mostrar` (el id, y `azimut` en grados), `girar` ([de lado, de arriba abajo]), `angosto` y
 // `precalentar` (los ids que se ven en la rejilla: se montan y se preparan de fondo) y `pausa` (mientras se desplaza la
-// rejilla, nada de fondo). A Sloth
+// rejilla, nada de fondo). A La Fábrica
 // (con `visor3d: true`): `hola` cuando ya oye, `listo` (con el id) cuando el modelo ya se ve, `falta`, `toca` al primer arrastre, `tecla` con
 // Esc, las flechas y Tab (la ficha las usa) y `rueda` en angosto, donde la rueda desplaza la ficha y no acerca (salvo con
 // Ctrl). En `window.__visor`, para medirlo desde fuera: los ángulos de la cámara, su distancia y cuándo respondió.
 //
-// Con `?exportar=1` es otro: Sloth lo abre escondido al compartir modelos en la comunidad (`web/src/exportarGlb.ts`) y,
+// Con `?exportar=1` es otro: La Fábrica lo abre escondido al compartir modelos en la comunidad (`web/src/exportarGlb.ts`) y,
 // cada vez que uno queda listo (el de `id`, y luego los que pida con `mostrar`), le manda `glb` con el modelo como .glb
 // (GLTFExporter): quieto en el cuadro de su foto y sin lo movido a mano, como lo recibe quien lo instala. Lo apagado de
 // él (lo que no se ve) no va. Si no sale, `glb` con `error`.
@@ -52,7 +52,7 @@ const medidas: Medidas = { id: "", listo: 0, respondio: 0, azimut: 0, polar: 0, 
 const fase = (nombre: string) => (medidas.fases[nombre] = Math.round(performance.now() - (medidas.fases.desde ?? 0)));
 (window as unknown as { __visor: Medidas }).__visor = medidas;
 const avisar = (m: Record<string, unknown>) => window.parent !== window && window.parent.postMessage({ visor3d: true, ...m }, "*");
-/** Lo que pide Sloth y aún no se aplica (el ángulo con que abre el siguiente modelo, un giro con el teclado). */
+/** Lo que pide La Fábrica y aún no se aplica (el ángulo con que abre el siguiente modelo, un giro con el teclado). */
 const pedidos: {
   azimut: number | null;
   girar: [number, number] | null;
@@ -188,7 +188,7 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
     c.enableDamping = true;
     gl.domElement.style.touchAction = "none";
     // En angosto, el dedo de arriba abajo desplaza la ficha (el iframe va fijo, fuera de ella: su desplazamiento no le
-    // llega solo, se le pide a Sloth como la rueda); de lado, gira. Se decide con los primeros 8 px.
+    // llega solo, se le pide a La Fábrica como la rueda); de lado, gira. Se decide con los primeros 8 px.
     let toque: { x: number; y: number; ultimo: number; modo: "" | "desplaza" | "gira" } | null = null;
     const baja = (e: PointerEvent) => {
       toque = angosto && e.pointerType === "touch" ? { x: e.clientX, y: e.clientY, ultimo: e.clientY, modo: "" } : null;
@@ -226,7 +226,7 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
     });
     controles.current = c;
     // La edición: el gizmo de three.js sobre la pieza elegida. Al soltarlo, lo que cambió se guarda como diferencia con
-    // la original y se avisa a Sloth, que lo guarda en el servidor. Clic sobre una pieza la elige; sobre el vacío, la suelta.
+    // la original y se avisa a La Fábrica, que lo guarda en el servidor. Clic sobre una pieza la elige; sobre el vacío, la suelta.
     const tc = new TransformControls(camera, gl.domElement);
     const ayuda = tc.getHelper();
     ayuda.visible = false;
@@ -546,7 +546,7 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
     }, 200);
     return () => clearInterval(t);
   }, [id, gl, camera, scene]);
-  // Los pedidos de Sloth: girar con el teclado.
+  // Los pedidos de La Fábrica: girar con el teclado.
   useEffect(() => {
     const oir = (e: MessageEvent) => {
       const g = (e.data as { girar?: [number, number] })?.girar;
@@ -570,7 +570,7 @@ const Estudio: React.FC<{ id: string }> = ({ id }) => {
 };
 
 /**
- * El modelo que ya se ve, a Sloth como .glb (`EXPORTAR`), si sigue siendo el pedido. Mientras se exporta, lo que glTF no
+ * El modelo que ya se ve, a La Fábrica como .glb (`EXPORTAR`), si sigue siendo el pedido. Mientras se exporta, lo que glTF no
  * sabe guardar se arregla y luego vuelve como estaba: un ShaderMaterial o un brillo que suma luz saldrían como una pieza
  * blanca (no van), y una instancia escondida con escala cero, con su giro en NaN (va diminuta, en su lugar).
  */
@@ -613,7 +613,7 @@ async function exportar(id: string, g: THREE.Group) {
   }
 }
 
-/** Solo la sombra en el piso: el fondo lo pone Sloth. */
+/** Solo la sombra en el piso: el fondo lo pone La Fábrica. */
 const Sombra: React.FC = () => (
   <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow>
     <planeGeometry args={[200, 200]} />
@@ -636,8 +636,8 @@ const MONTADOS = 16;
 /** Si alguien arrastra el modelo: mientras tanto no se monta nada de fondo. */
 const arrastrandoYa = { ahora: false };
 /**
- * Lo de fondo (montar y preparar) espera a que la página de Sloth esté quieta: preparar un modelo ocupa la tarjeta
- * gráfica medio segundo, y a la vez que se desplaza la rejilla, se notaba. Sloth avisa con `pausa` al desplazar, y la
+ * Lo de fondo (montar y preparar) espera a que la página de La Fábrica esté quieta: preparar un modelo ocupa la tarjeta
+ * gráfica medio segundo, y a la vez que se desplaza la rejilla, se notaba. La Fábrica avisa con `pausa` al desplazar, y la
  * primera vez se espera un momento desde que el visor carga.
  */
 const quieta = { desde: performance.now() + 1500, pausa: false };
@@ -746,14 +746,14 @@ const Escena: React.FC<{ id: string; montados: string[] }> = ({ id, montados }) 
 
 /** El último modelo pedido (el que se enseña o se está armando). */
 const pedido = { id: parametros.get("id") ?? "" };
-/** Lo que Sloth pidió precalentar (lo último que se ve en la rejilla): se monta de fondo, uno a la vez, con el visor quieto. */
+/** Lo que La Fábrica pidió precalentar (lo último que se ve en la rejilla): se monta de fondo, uno a la vez, con el visor quieto. */
 const porMontar: string[] = [];
 /** Cuándo se usó cada montado (se enseñó, se pidió o se vio en la rejilla): sobran, se quita el que hace más que no. */
 const usados = new Map<string, number>();
 let reloj = 0;
 const usar = (i: string) => usados.set(i, ++reloj);
 
-/** El visor: el Player con el modelo que pide Sloth (y los montados de fondo), quieto en el cuadro de su foto. */
+/** El visor: el Player con el modelo que pide La Fábrica (y los montados de fondo), quieto en el cuadro de su foto. */
 const Visor: React.FC = () => {
   const [id, setId] = useState(pedido.id);
   const [montados, setMontados] = useState<string[]>(pedido.id ? [pedido.id] : []);
@@ -772,7 +772,7 @@ const Visor: React.FC = () => {
     });
   };
   const player = useRef<PlayerRef>(null);
-  // Del tamaño del iframe, también si cambia (Sloth lo pone encima de la ficha).
+  // Del tamaño del iframe, también si cambia (La Fábrica lo pone encima de la ficha).
   const [tam, setTam] = useState({ w: innerWidth, h: innerHeight });
   useEffect(() => {
     const cambia = () => setTam({ w: innerWidth, h: innerHeight });
@@ -847,7 +847,7 @@ const Visor: React.FC = () => {
     };
     addEventListener("message", oir);
     addEventListener("message", precalentar);
-    // Ya oye: Sloth le manda lo que tenía guardado.
+    // Ya oye: La Fábrica le manda lo que tenía guardado.
     avisar({ que: "hola" });
     return () => (removeEventListener("message", oir), removeEventListener("message", precalentar));
   }, []);
@@ -883,7 +883,7 @@ const Visor: React.FC = () => {
   );
 };
 
-// Esc, las flechas y Tab son de la ficha de Sloth, también con el foco aquí dentro; con Mayús, las flechas giran el modelo.
+// Esc, las flechas y Tab son de la ficha de La Fábrica, también con el foco aquí dentro; con Mayús, las flechas giran el modelo.
 addEventListener("keydown", (e) => {
   // Ctrl+Z deshace, Ctrl+Mayús+Z o Ctrl+Y rehacen (lo mismo que los botones de la barra).
   if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {

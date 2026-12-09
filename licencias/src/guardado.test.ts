@@ -37,7 +37,7 @@ function preparar(t: { after(fn: () => void): void }) {
       { waitUntil() {} } as never
     )).json() as Promise<T>
   const precio = () => pedir<{ apoyan: number; quedan: number }>('/precio')
-  /** Alguien con su lugar gratis de por vida (Fundador), que entra desde su Sloth. */
+  /** Alguien con su lugar gratis de por vida (Fundador), que entra desde su Fábrica. */
   const fundador = (clave: string) => {
     db.prepare("INSERT INTO licencias (id, clave, email, plan, monto, fundador, estado, creada, modo) VALUES (?, ?, ?, 'gratis', 0, 0, 'gratis', '2026-11-01', 'produccion')").run(clave, clave, `${clave}@x.mx`)
     db.prepare('INSERT INTO equipos (clave, equipo, visto) VALUES (?, ?, ?)').run(clave, EQUIPO, new Date().toISOString())

@@ -19,8 +19,8 @@ test('un renglón partido en dos sigue siendo uno, y los saltos de Windows no es
 
 test('lo que no es un «le falta» no se lee: otro comentario, o la revisión diciendo que se aprobó', () => {
   assert.equal(faltaDeRespuesta('Gracias por compartirlo, se ve muy bien.\n\n- una lista cualquiera'), undefined)
-  assert.equal(faltaDeRespuesta('Revisión automática de Sloth: «Recetas» se aprobó y ya sale en la tienda. No tienes que hacer nada.'), undefined)
-  assert.equal(faltaDeRespuesta('Revisión automática de Sloth: «Recetas» cumple lo que necesita para estar en la tienda.'), undefined)
+  assert.equal(faltaDeRespuesta('Revisión automática de La Fábrica: «Recetas» se aprobó y ya sale en la tienda. No tienes que hacer nada.'), undefined)
+  assert.equal(faltaDeRespuesta('Revisión automática de La Fábrica: «Recetas» cumple lo que necesita para estar en la tienda.'), undefined)
   // Citada dentro de otro comentario, tampoco: la respuesta empieza por ahí.
   assert.equal(faltaDeRespuesta(`Me dijeron esto:\n${cabezaDeFalta('Recetas')}\n\n- Algo.`), undefined)
 })

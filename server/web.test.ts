@@ -10,7 +10,7 @@ import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
 import { aFirmar, CODIGO_CORTO, ID_EQUIPO } from '../shared/web.ts'
 
 /**
- * Sloth en la web con un túnel de prueba: el «túnel» es este mismo servidor, y su host es el que traería Cloudflare.
+ * La Fábrica en la web con un túnel de prueba: el «túnel» es este mismo servidor, y su host es el que traería Cloudflare.
  * El cobro es otro servidor de prueba que anota lo que le llega.
  */
 const HOST = 'prueba-de-sloth.trycloudflare.com'
@@ -65,7 +65,7 @@ const firmar = (k: { privateKey: KeyObject }, texto: string) => sign('sha256', B
 
 /** Entra como lo hace la página de entrada: pide un reto por el túnel, lo firma con el host y lo manda. */
 async function entrarCon(o: { codigo?: string; dispositivo: string; llave: { publicKey: KeyObject; privateKey: KeyObject }; nombre?: string; host?: string; reto?: string; publicaDe?: { publicKey: KeyObject }; ip?: string }) {
-  const reto = o.reto ?? (await porElTunel('/api/web/reto', { origen: 'https://web.sloth.vancci.org', sitio: 'cross-site' })).json.reto
+  const reto = o.reto ?? (await porElTunel('/api/web/reto', { origen: 'https://web.lafabrica.invalid', sitio: 'cross-site' })).json.reto
   return porElTunel('/api/web/entrar', {
     cuerpo: {
       codigo: o.codigo,
@@ -148,14 +148,14 @@ test('al encenderla abre el túnel y le dice al cobro su dirección, con la llav
 test('sin sesión, por el túnel solo se ve la entrada: lo demás manda a entrar por el cobro', async () => {
   const pagina = await porElTunel('/', { html: true, origen: null })
   assert.equal(pagina.status, 302)
-  assert.equal(pagina.headers.location, `https://web.sloth.vancci.org/${web.equipo}`)
+  assert.equal(pagina.headers.location, `https://web.lafabrica.invalid/${web.equipo}`)
   const api = await porElTunel('/api/state')
   assert.equal(api.status, 401)
-  assert.equal(api.json.entrar, `https://web.sloth.vancci.org/${web.equipo}`)
+  assert.equal(api.json.entrar, `https://web.lafabrica.invalid/${web.equipo}`)
   const entrar = await porElTunel('/web/entrar', { origen: null, sitio: 'cross-site' })
   assert.equal(entrar.status, 200)
-  assert.match(entrar.texto, /Entrando a tu Sloth/)
-  const hola = await porElTunel('/api/web/hola', { origen: 'https://web.sloth.vancci.org', sitio: 'cross-site' })
+  assert.match(entrar.texto, /Entrando a tu Fábrica/)
+  const hola = await porElTunel('/api/web/hola', { origen: 'https://web.lafabrica.invalid', sitio: 'cross-site' })
   assert.deepEqual(hola.json, { equipo: web.equipo })
 })
 
@@ -268,8 +268,8 @@ test('una firma no sirve en otro túnel, ni dos veces, ni con una llave que no e
   assert.equal((await entrarCon({ dispositivo: OTRO, llave: LLAVE, reto })).status, 200)
   assert.equal((await entrarCon({ dispositivo: OTRO, llave: LLAVE, reto })).status, 400)
   // El reto se pide desde la entrada: solo ella lo puede leer.
-  const r = await porElTunel('/api/web/reto', { origen: 'https://web.sloth.vancci.org', sitio: 'cross-site' })
-  assert.equal(r.headers['access-control-allow-origin'], 'https://web.sloth.vancci.org')
+  const r = await porElTunel('/api/web/reto', { origen: 'https://web.lafabrica.invalid', sitio: 'cross-site' })
+  assert.equal(r.headers['access-control-allow-origin'], 'https://web.lafabrica.invalid')
 })
 
 test('quitar con un id que no es de un dispositivo no toca nada', async () => {

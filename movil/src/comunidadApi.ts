@@ -1,7 +1,7 @@
 /**
  * La comunidad, con o sin computadora. Conectado a ella, va por su puerta (`/api/comunidad`, que pone tu cuenta). Sin
  * ella, va directo al cobro (`COBRO`) con la credencial de la comunidad que el celular guardó la última vez que estuvo
- * conectado (`/api/comunidad/credencial`: tu clave de Sloth y su equipo, o la llave del creador), en el llavero del celular.
+ * conectado (`/api/comunidad/credencial`: tu clave de La Fábrica y su equipo, o la llave del creador), en el llavero del celular.
  */
 import { Platform } from 'react-native'
 import * as SecureStore from 'expo-secure-store'
@@ -39,7 +39,7 @@ export async function recordarCredencial() {
     if (!nueva) return
     credencial = nueva
     await guardado.escribir(JSON.stringify(nueva))
-  } catch { /* Una Sloth sin cuenta de la comunidad: nada que guardar. */ }
+  } catch { /* Una Fábrica sin cuenta de la comunidad: nada que guardar. */ }
 }
 
 const porComputadora = () => modoActual() === 'computadora' && !!conexion()

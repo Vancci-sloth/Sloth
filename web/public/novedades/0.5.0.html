@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  La guía de lo nuevo de la 0.5.0: sale una vez al abrir Sloth después de actualizar (web/src/Novedades.tsx, en un
+  La guía de lo nuevo de la 0.5.0: sale una vez al abrir La Fábrica después de actualizar (web/src/Novedades.tsx, en un
   iframe), y también se abre sola en un navegador. Una página suelta, sin dependencias: el logo (web/public/icon.svg) va
   adentro, en #cara. Once escenas (el perreo, nueve novedades y el final, que es el mismo perreo); cada una tiene su
   guion en `guiones`, y «Siguiente», las flechas o deslizar pasan de una a otra. Con ?escena=N abre directo en una. La
@@ -13,9 +13,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sloth 0.5.0</title>
+<title>La Fábrica 0.5.0</title>
 <style>
-  /* Paleta de Sloth (web/src/styles.css) y la crema del logo. */
+  /* Paleta de La Fábrica (web/src/styles.css) y la crema del logo. */
   :root {
     --bg: #0f0e0c; --panel: #171512; --panel-2: #221f1b; --line: #2e2a24; --text: #ede6d6; --muted: #9a907f;
     --amber: #e8a33d; --amber-2: #f4b04a; --sobre-ambar: #1b1408; --ok: #8fc177; --bad: #e06c55;
@@ -158,7 +158,7 @@
     <symbol id="i-onda" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></symbol>
     <symbol id="i-enviar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
 
-    <!-- El logo de Sloth (web/public/icon.svg), en sus coordenadas de 512 -->
+    <!-- El logo de La Fábrica (web/public/icon.svg), en sus coordenadas de 512 -->
     <g id="cara">
       <g fill="#f2e7cf" fill-rule="evenodd" stroke="#171719" stroke-width="10" stroke-linejoin="round" paint-order="stroke">
       <path d="M 229 35.0 C 203.1 37.0, 175.6 43.3, 151.5 52.7 C 75.1 82.6, 25.4 152.6, 26.4 228.7 C 26.8 253.4, 29.9 267.6, 39.0 286.9 C 53.2 316.5, 75.6 338.7, 107.5 354.7 C 125.7 363.8, 157.2 372.5, 179.5 374.4 C 183.3 374.8, 189.6 375.5, 193.5 376.0 C 197.3 376.5, 224.8 377.4, 254.5 378.0 C 312.2 379.0, 316.5 379.4, 324.9 383.7 C 332.5 387.6, 335.9 392.6, 335.9 400.3 C 336.1 424.8, 300.0 439.2, 238.5 439.2 C 188.7 439.2, 153.8 432.4, 108.5 413.8 C 93.9 407.8, 92.1 408.1, 98.4 415.2 C 125.0 445.1, 164.7 465.4, 215 474.6 C 230.1 477.4, 282.4 477.2, 297.5 474.2 C 340.8 465.7, 366.8 448.3, 377.0 421 C 379.2 415.2, 379.5 412.8, 379.5 400.5 C 379.5 392.8, 379.2 385.0, 378.8 383.2 C 377.4 376.6, 372.0 366.8, 366.3 360.9 C 348.4 342.1, 324.6 337.0, 255 337 C 228.5 336.9, 195.5 335.4, 186.5 333.9 C 167.6 330.6, 162.5 329.5, 153.0 326.8 C 109.6 314.5, 80.0 285.3, 70.3 245.1 C 68.7 238.5, 68.8 212.8, 70.4 204.1 C 80.4 152.0, 118.7 110.7, 176 90.4 C 189.5 85.5, 208.4 81.1, 222.5 79.4 C 225.8 79.0, 229.6 78.5, 231 78.3 C 232.3 78.2, 242.7 77.7, 254 77.4 C 300.0 75.9, 339.1 84.6, 371.5 103.7 C 405.4 123.7, 433.0 160.6, 440.6 196 C 441.0 197.9, 441.5 200.1, 441.7 201 C 444.3 212.9, 444.1 234.1, 441.2 245.8 C 439.7 251.8, 439.8 254.2, 441.9 281.8 C 443.1 298.1, 444.9 315.7, 446.0 321 C 447.1 326.2, 448.0 333.5, 448.0 337.2 C 448.0 342.3, 448.3 344, 449.4 344 C 451.0 344, 460.7 328.1, 465.0 318.3 C 466.7 314.5, 468.7 310.1, 469.4 308.5 C 471.1 304.7, 477.3 286.3, 479.3 279 C 480.8 273.5, 483.0 261.8, 484.8 250.5 C 486.0 243.0, 485.5 204.4, 484.1 196.5 C 477.8 159.6, 462.9 127.6, 440.7 103.5 C 438.7 101.3, 437.0 99.2, 437.0 98.8 C 436.9 97.3, 412.3 76.7, 403.7 70.9 C 379.9 55.0, 347.3 42.7, 315 37.5 C 294.7 34.2, 255.0 33.1, 229 35.0" />
@@ -168,7 +168,7 @@
       </g>
     </g>
 
-    <!-- Sloth de reguetonero: gorra, lentes oscuros, cadena de oro con su martillito y el martillo en la mano -->
+    <!-- La Fábrica de reguetonero: gorra, lentes oscuros, cadena de oro con su martillito y el martillo en la mano -->
     <g id="sloth-perreo">
       <path d="M150 412 C 168 560 344 560 362 412" fill="none" stroke="#171719" stroke-width="30" stroke-linecap="round"/>
       <path d="M150 412 C 168 560 344 560 362 412" fill="none" stroke="#e8a33d" stroke-width="15" stroke-linecap="round" stroke-dasharray=".1 21"/>
@@ -243,7 +243,7 @@
     <g class="publico"></g>
     <rect class="apagon" width="1080" height="1080" fill="url(#apagonG)"/>
     <rect class="destello" width="1080" height="1080" fill="#f4b04a" opacity="0"/>
-    <g class="titulo"><text class="partir-palabras" x="540" y="700" text-anchor="middle" font-size="64" font-weight="800" fill="#ede6d6" letter-spacing="1">Ya salió Sloth</text></g>
+    <g class="titulo"><text class="partir-palabras" x="540" y="700" text-anchor="middle" font-size="64" font-weight="800" fill="#ede6d6" letter-spacing="1">Ya salió La Fábrica</text></g>
     <g class="version-neon" style="transform-box: view-box; transform-origin: 540px 810px">
       <text class="neon-glow" x="540" y="880" text-anchor="middle" font-size="210" font-weight="900" fill="none" stroke="#f4b04a" stroke-width="44" stroke-opacity=".22" stroke-linejoin="round">0.5.0</text>
       <text class="partir-letras" x="540" y="880" text-anchor="middle" font-size="210" font-weight="900" fill="#f2e7cf" stroke="#e8a33d" stroke-width="16" stroke-linejoin="round" paint-order="stroke">0.5.0</text>
@@ -281,7 +281,7 @@
       <g class="cursor"><g class="punta" style="transform-box: fill-box; transform-origin: 0 0"><use href="#puntero"/></g></g>
     </g>
     <g class="kicker"><use href="#i-columnas" x="150" y="693" width="32" height="32" style="color:#e8a33d"/><text x="194" y="720" font-size="30" font-weight="800" fill="#e8a33d" letter-spacing="4">DISEÑO NUEVO</text></g>
-    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#ede6d6">Sloth se ve nuevo</text>
+    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#ede6d6">La Fábrica se ve nuevo</text>
     <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#9a907f">Tus estilos en carrusel y un compositor nuevo:</text></g>
     <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#9a907f">el celular gira cuando cambias de formato.</text></g>
   </g></g>
@@ -426,7 +426,7 @@
       </g>
     </g>
     <g class="kicker"><use href="#i-microfono" x="150" y="693" width="32" height="32" style="color:#e8a33d"/><text x="194" y="720" font-size="30" font-weight="800" fill="#e8a33d" letter-spacing="4">DICTADO</text></g>
-    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#ede6d6">Díctaselo a Sloth</text>
+    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#ede6d6">Díctaselo a La Fábrica</text>
     <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#9a907f">El micrófono, junto a enviar: lo que dices entra</text></g>
     <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#9a907f">al campo mientras hablas, para revisarlo.</text></g>
   </g></g>
@@ -490,7 +490,7 @@
     <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#9a907f">límite, sigue con otra. Y ves cuánto usa cada una.</text></g>
   </g></g>
 
-  <!-- 8 · El tema Cristal: la misma Sloth, de vidrio -->
+  <!-- 8 · El tema Cristal: la misma Fábrica, de vidrio -->
   <g class="escena" id="e8"><g class="cuerpo">
     <use href="#panel"/>
     <g clip-path="url(#clipPanel)">
@@ -506,7 +506,7 @@
     </g>
     <g class="kicker"><use href="#i-paleta" x="150" y="693" width="32" height="32" style="color:#e8a33d"/><text x="194" y="720" font-size="30" font-weight="800" fill="#e8a33d" letter-spacing="4">TEMAS</text></g>
     <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#ede6d6">Tema Cristal</text>
-    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#9a907f">En Opciones → Apariencia: Sloth, el de siempre,</text></g>
+    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#9a907f">En Opciones → Apariencia: La Fábrica, el de siempre,</text></g>
     <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#9a907f">o Cristal, de vidrio. Cambia al instante.</text></g>
   </g></g>
 
@@ -532,8 +532,8 @@
       <text class="neon-glow" x="540" y="772" text-anchor="middle" font-size="140" font-weight="900" fill="none" stroke="#f4b04a" stroke-width="40" stroke-opacity=".22" stroke-linejoin="round">¡A crear!</text>
       <text class="partir-letras" x="540" y="772" text-anchor="middle" font-size="140" font-weight="900" fill="#f2e7cf" stroke="#e8a33d" stroke-width="14" stroke-linejoin="round" paint-order="stroke">¡A crear!</text>
     </g>
-    <g class="linea"><text x="540" y="838" text-anchor="middle" font-size="32" font-weight="600" fill="#ede6d6">Todo esto ya está en tu Sloth.</text></g>
-    <g class="linea"><text x="540" y="882" text-anchor="middle" font-size="28" font-weight="500" fill="#9a907f" class="despedida">Actualiza desde la app o en sloth.vancci.org</text></g>
+    <g class="linea"><text x="540" y="838" text-anchor="middle" font-size="32" font-weight="600" fill="#ede6d6">Todo esto ya está en tu Fábrica.</text></g>
+    <g class="linea"><text x="540" y="882" text-anchor="middle" font-size="28" font-weight="500" fill="#9a907f" class="despedida">Actualiza desde la app o en lafabrica.invalid</text></g>
   </g></g>
 </svg>
 <canvas id="chispas"></canvas>
@@ -557,7 +557,7 @@
 const NS = 'http://www.w3.org/2000/svg';
 const svg = document.getElementById('lienzo');
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Dentro de Sloth (web/src/Novedades.tsx, en un iframe): el final cierra la guía en vez de volver a empezar.
+// Dentro de La Fábrica (web/src/Novedades.tsx, en un iframe): el final cierra la guía en vez de volver a empezar.
 const enSloth = window.parent !== window;
 const cerrarGuia = () => parent.postMessage('sloth-novedades-cerrar', location.origin);
 const escenas = [...svg.querySelectorAll('.escena')];
@@ -719,7 +719,7 @@ const esCorte = (n) => CORTES.has(n);
 const esGolpe = (n) => !CORTES.has(n) && CORTES.has(n - 1);
 // Lo que suena manda: el reproductor de YouTube dice en qué segundo va (infoDelivery) y entre aviso y aviso se cuenta
 // con el reloj de la página. Sin reproductor (en un navegador, antes del primer clic), un reloj propio que empieza en
-// YT_DESDE; dentro de Sloth espera un momento a que cargue el video antes de echar a andar.
+// YT_DESDE; dentro de La Fábrica espera un momento a que cargue el video antes de echar a andar.
 const inicioPagina = performance.now();
 let tYT = null, tYTen = 0, pausaYT = false;
 addEventListener('message', (ev) => {
@@ -1200,7 +1200,7 @@ function cuentas(e) {
   const [ux, uy] = pts[pts.length - 1];
   el('circle', { class: 'punto-act a', cx: ux, cy: uy, r: 8, fill: C.amber, stroke: '#12110f', 'stroke-width': 3 }, gr);
 }
-// 8 · La misma ventana de Sloth en sus dos temas: Sloth (ámbar) y Cristal (sus grises y el acento de cada agente)
+// 8 · La misma ventana de La Fábrica en sus dos temas: La Fábrica (ámbar) y Cristal (sus grises y el acento de cada agente)
 const TEMA_SLOTH = { bg: '#0f0e0c', panel: '#171512', p2: '#221f1b', line: '#2e2a24', text: '#ede6d6', muted: '#9a907f', acento: '#e8a33d', sobre: '#1b1408', acentos: ['#e8a33d', '#e8a33d', '#e8a33d'], radio: 12 };
 const TEMA_CRISTAL = { bg: '#0d0d0d', panel: '#1a1a1a', p2: '#272727', line: '#404040', text: '#f5f5f5', muted: '#a3a3a3', acento: '#d3d3d3', sobre: '#0d0d0d', acentos: ['#d99b80', '#8cbcff', '#b5a2f6'], radio: 17, vidrio: true };
 function ventana(g, T, cristal) {
@@ -1212,7 +1212,7 @@ function ventana(g, T, cristal) {
   el('rect', { x: 160, y: 230, width: 176, height: 380, fill: T.panel }, g);
   el('line', { x1: 336, y1: 230, x2: 336, y2: 610, stroke: T.line, 'stroke-width': 2 }, g);
   el('use', { href: '#cara', transform: 'translate(178 246) scale(.05)' }, g);
-  el('text', { x: 210, y: 266, 'font-size': 17, 'font-weight': 800, fill: T.text }, g).textContent = 'Sloth';
+  el('text', { x: 210, y: 266, 'font-size': 17, 'font-weight': 800, fill: T.text }, g).textContent = 'La Fábrica';
   [['Nuevo chat', 'i-mas'], ['Redes', 'i-compartir'], ['Mis videos', 'i-video'], ['Estilos', 'i-claqueta'], ['Imágenes', 'i-imagen']].forEach(([t, i], k) => {
     const y = 296 + k * 40;
     if (k === 0) caja(172, y - 4, 152, 34, 10);
@@ -1238,7 +1238,7 @@ function ventana(g, T, cristal) {
   el('text', { x: 376, y: 420, 'font-size': 13, fill: T.muted }, g).textContent = 'y se recuerda.';
   el('rect', { x: 690, y: 372, width: 192, height: 44, rx: T.vidrio ? 16 : 10, fill: T.p2, stroke: T.line, 'stroke-width': 2 }, g);
   if (T.vidrio) caja(788, 377, 89, 34, 13, T.panel); else el('rect', { x: 695, y: 377, width: 89, height: 34, rx: 8, fill: T.panel, stroke: T.acento, 'stroke-width': 2 }, g);
-  el('text', { x: 739, y: 400, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: T.text }, g).textContent = 'Sloth';
+  el('text', { x: 739, y: 400, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: T.text }, g).textContent = 'La Fábrica';
   el('text', { x: 832, y: 400, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: T.text }, g).textContent = 'Cristal';
   caja(356, 456, 546, 140, T.radio, T.panel);
   [['Claude', 0.72], ['ChatGPT', 0.48], ['Gemini', 0.3]].forEach(([t, uso], k) => {
@@ -1312,7 +1312,7 @@ function construir() {
     el('stop', { offset: 1, 'stop-color': c, 'stop-opacity': 0 }, g);
   });
   tablado(escenas[0], 'SLOTH'); publico(escenas[0], 1050);
-  tablado(escenas[FIN], document.title.replace('Sloth ', '')); publico(escenas[FIN], 1075);
+  tablado(escenas[FIN], document.title.replace('La Fábrica ', '')); publico(escenas[FIN], 1075);
   todos(svg, '.giro').forEach(giratorio);
   carrusel(escenas[1]); redes(escenas[2]); mosaico(escenas[3]); motion(escenas[4]); dictado(escenas[5]); voces(escenas[6]); cuentas(escenas[7]);
   ventana(el('g', { id: 'dibujo-sloth' }, en(escenas[8], '.ventana-sloth')), TEMA_SLOTH, false); ventana(en(escenas[8], '.ventana-cristal'), TEMA_CRISTAL, true);
@@ -1326,7 +1326,7 @@ function construir() {
     ['El navegador de un hilo solo suena en la página que ves', 'Navegador', 'i-musica'],
     ['Opciones por secciones, con «Otros dispositivos»', 'Opciones', 'i-movil'],
     ['La app del celular se actualiza sola, sin bajar otro .apk', 'Celular', 'i-descargar'],
-    ['Sloth abre más rápido y gasta menos en segundo plano', 'Rendimiento', 'i-zap'],
+    ['La Fábrica abre más rápido y gasta menos en segundo plano', 'Rendimiento', 'i-zap'],
   ], 46);
 }
 
@@ -1383,7 +1383,7 @@ const guiones = [
     clavos.textContent = '';
     const puntos = letras.map((l) => { const b = l.getBBox(); return [b.x + b.width / 2, l.textContent === '.' ? 838 : 722]; });
     const usosClavo = puntos.map(([x, y]) => { const c = el('use', { href: '#clavo', transform: `translate(${x.toFixed(1)} ${y}) scale(1.6)` }, clavos); oculto(c); return c; });
-    // «Ya salió Sloth», una palabra por tiempo, en el corte de la entrada
+    // «Ya salió La Fábrica», una palabra por tiempo, en el corte de la entrada
     for (const [k, p] of palabras.entries()) {
       if (!await aTiempo(B - 3 + k, vivo)) return;
       A(p, [{ opacity: 0, transform: 'translateY(30px) scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: REBOTE });
@@ -1742,7 +1742,7 @@ const guiones = [
     }
   },
   // 8 · Cristal: el martillo estrella la ventana ámbar justo en «Cristal», se cuartea, al siguiente tiempo cae en
-  // pedazos y debajo queda la de vidrio; dos compases después «Sloth» la vuelve a armar, y otra vez
+  // pedazos y debajo queda la de vidrio; dos compases después «La Fábrica» la vuelve a armar, y otra vez
   async (e, vivo) => {
     textos(e);
     const cur = en(e, '.cursor'), cristal = en(e, '.ventana-cristal'), sloth = en(e, '.ventana-sloth'), piezas = todos(e, '.trozo'), grietas = todos(e, '.grieta-v'), mazo = en(e, '.mazo-chico');
@@ -1773,7 +1773,7 @@ const guiones = [
       });
       grietas.forEach((g) => A(g, [{ strokeDashoffset: 0, opacity: 1 }, { strokeDashoffset: 0, opacity: 0 }], { duration: 300 }));
       confeti(540, 300, 50, -90, 150, [6, 12]);
-      // Dos compases después, «Sloth»: los pedazos regresan a su lugar y la ventana ámbar vuelve
+      // Dos compases después, «La Fábrica»: los pedazos regresan a su lugar y la ventana ámbar vuelve
       if (!await aTiempo(n + 7, vivo)) return;
       await mover(cur, [px, py + 60], [739, 400], 450); if (!vivo()) return;
       if (!await aTiempo(n + 8, vivo)) return;
@@ -1846,7 +1846,7 @@ function pulsar() {
   pulso = sigBtn.animate([{ boxShadow: '0 0 0 0 rgba(232, 163, 61, .6)' }, { boxShadow: '0 0 0 16px rgba(232, 163, 61, 0)' }], { duration: 1400, iterations: Infinity });
 }
 // La canción: arranca con el perreo (el reproductor oficial de YouTube, que se carga hasta entonces), sigue en las
-// novedades en chiquito y sigue en el final, que es la misma fiesta; se calla al cerrar la guía. Dentro de Sloth suena sola (Electron deja reproducir sin
+// novedades en chiquito y sigue en el final, que es la misma fiesta; se calla al cerrar la guía. Dentro de La Fábrica suena sola (Electron deja reproducir sin
 // clic); en un navegador, que no deja sonar nada sin un clic, espera y arranca con el primer clic o tecla.
 const YT_ID = 'NEJ3bnieiIU'; // MARTILLAZO - Dani Flow, Uzielito Mix & El Bogueto (Official Video), del canal de Dani Flow
 const YT_DESDE = 17; // El segundo donde arranca: el corte de la entrada y, a los 19,2 s, la base (el primer martillazo)
@@ -1907,7 +1907,7 @@ function ir(i, dir = 1) {
   guiones[i](e, vivo);
 }
 const siguiente = () => (actual === N - 1 ? (enSloth ? cerrarGuia() : ir(0, 1)) : ir(actual + 1, 1));
-if (enSloth) document.querySelector('.despedida').textContent = 'Gracias por crear con Sloth.';
+if (enSloth) document.querySelector('.despedida').textContent = 'Gracias por crear con La Fábrica.';
 const anterior = () => ir(actual - 1, -1);
 sigBtn.addEventListener('click', siguiente);
 antBtn.addEventListener('click', anterior);

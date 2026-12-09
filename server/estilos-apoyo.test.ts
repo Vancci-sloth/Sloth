@@ -6,7 +6,7 @@ import test from 'node:test'
 import type { Card } from '../shared/types.ts'
 import { deLaComunidad, faltan, quitarDeLaComunidad } from './estilos-apoyo.ts'
 
-/** Una Sloth con un estilo de la tienda (y su copia de antes), uno tuyo, uno de Sloth y sus enlaces de Claude. */
+/** Una Fábrica con un estilo de la tienda (y su copia de antes), uno tuyo, uno de La Fábrica y sus enlaces de Claude. */
 function sloth(t: test.TestContext) {
   const raiz = mkdtempSync(join(tmpdir(), 'sloth-apoyo-'))
   t.after(() => rmSync(raiz, { recursive: true, force: true }))
@@ -32,7 +32,7 @@ function sloth(t: test.TestContext) {
   return { app, enlaces, cards }
 }
 
-test('sin apoyo, la skill de un estilo de la comunidad se borra sin copia; los tuyos y los de Sloth se quedan', (t) => {
+test('sin apoyo, la skill de un estilo de la comunidad se borra sin copia; los tuyos y los de La Fábrica se quedan', (t) => {
   const { app, enlaces, cards } = sloth(t)
   assert.deepEqual(cards.map(deLaComunidad), [false, true, true, false])
   assert.deepEqual(faltan(app, cards), [])

@@ -11,7 +11,7 @@ import { enLaWeb } from './web'
  *
  * Si se vuelve a armar (cambia su dirección), carga otra vez y se le pide de nuevo lo último.
  *
- * Va en la otra dirección de esta computadora (`127.0.0.1` si Sloth es `localhost`, y al revés), como la vista en vivo
+ * Va en la otra dirección de esta computadora (`127.0.0.1` si La Fábrica es `localhost`, y al revés), como la vista en vivo
  * del estudio (`Monitor.tsx`): para el navegador es otro sitio y lo carga en su propio proceso, sin trabar la página.
  * Vive fijo en la raíz de la sección y se coloca encima del lugar del modelo en la ficha (`colocar`), sin tapar las
  * botones de la ficha que caen encima (las flechas y, en angosto, cerrar), que quedan fuera de su recorte.

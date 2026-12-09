@@ -9,7 +9,7 @@ import './Evidencia.css'
 /**
  * La evidencia de la prueba de un estilo: el hilo completo donde se hizo su video (`EvidenciaEstilo`,
  * `server/prueba-estilo.ts`), para comprobar que lo que dice su prueba es cierto. «Ver la evidencia», en la publicación
- * del estilo, sale solo para su autor y el creador de Sloth, que son los únicos a quienes el cobro les da el archivo.
+ * del estilo, sale solo para su autor y el creador de La Fábrica, que son los únicos a quienes el cobro les da el archivo.
  *
  * Arriba, la prueba en una línea y lo que se le pidió; debajo, el hilo como pasó: lo que escribió quien lo hizo, lo que
  * contestó el agente, cada herramienta que usó (con lo que se le pasó y lo que devolvió, plegado) y cómo acabó cada
@@ -20,7 +20,7 @@ export function VerEvidencia({ prueba }: { prueba: PruebaEstilo }) {
   if (!prueba.evidencia) return null
   return (
     <>
-      <button className="hiloprueba-boton" title="El hilo completo donde se hizo el video de su prueba. Solo lo ven su autor y el creador de Sloth" onClick={() => setAbierta(true)}>
+      <button className="hiloprueba-boton" title="El hilo completo donde se hizo el video de su prueba. Solo lo ven su autor y el creador de La Fábrica" onClick={() => setAbierta(true)}>
         <Icono de="hilo" /> Ver la evidencia
       </button>
       {abierta && <Evidencia prueba={prueba} onCerrar={() => setAbierta(false)} />}
@@ -46,7 +46,7 @@ function Evidencia({ prueba, onCerrar }: { prueba: PruebaEstilo; onCerrar(): voi
         <h2>La evidencia de su prueba</h2>
         <div className="modal-body">
           <p className="hiloprueba-prueba">{pruebaEnLinea(prueba)}</p>
-          {prueba.hilo && <p className="hiloprueba-usa">Lo que usó de Sloth: {conQue(prueba.hilo.usa) || 'nada que deje rastro'}.</p>}
+          {prueba.hilo && <p className="hiloprueba-usa">Lo que usó de La Fábrica: {conQue(prueba.hilo.usa) || 'nada que deje rastro'}.</p>}
           {error && <p className="bad">{error}</p>}
           {!hilo && !error && <p className="hiloprueba-usa">Trayendo el hilo…</p>}
           {hilo && (

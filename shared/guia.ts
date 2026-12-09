@@ -5,7 +5,7 @@ import type { GuiaEstilo, PruebaEstilo } from './types.ts'
 /**
  * Lo que lleva todo estilo que se comparte en la comunidad, igual para todos, para que quien lo instala sepa qué es
  * antes de usarlo y sin adivinar:
- * - **Su guía de uso** (`GuiaEstilo`): qué le das, qué te entrega, un ejemplo, qué necesita, con qué de Sloth hace el
+ * - **Su guía de uso** (`GuiaEstilo`): qué le das, qué te entrega, un ejemplo, qué necesita, con qué de La Fábrica hace el
  *   video (`HERRAMIENTAS`: no es lo mismo uno que solo usa código que uno que gasta créditos de Google Flow) y con qué
  *   agentes se probó. La llena quien lo comparte (`CompartirEstilo` en `web/src/Estilos.tsx`), ya escrita si «Nuevo
  *   estilo» la dejó en su card, y al instalarlo queda en su card, a la vista donde se usa (`web/src/Guia.tsx`).
@@ -16,17 +16,17 @@ import type { GuiaEstilo, PruebaEstilo } from './types.ts'
  * Sin las tres el Worker no lo publica (`estiloEnSuSitio` en `licencias/src/comunidad.ts`) y el que ya estaba deja de
  * verse en la tienda hasta completarlo (`faltaEnEstilo`, `PublicacionComunidad.incompleto`).
  *
- * Lo que Sloth sabe arreglar no se le devuelve a su autor: los acentos rotos de su guía (`acentosBien`) y lo que su
+ * Lo que La Fábrica sabe arreglar no se le devuelve a su autor: los acentos rotos de su guía (`acentosBien`) y lo que su
  * prueba demuestra y su guía calla (`guiaConSuPrueba`).
  */
 export const CAMPOS_GUIA: { id: 'das' | 'entrega' | 'ejemplo' | 'necesita'; titulo: string; pista: string; max: number; opcional?: true }[] = [
   { id: 'das', titulo: 'Qué le das', pista: 'Lo que pones tú cada vez. Por ejemplo: solo el tema; la voz la grabas cuando te da el guion.', max: 200 },
   { id: 'entrega', titulo: 'Qué te entrega', pista: 'Por ejemplo: un video de 30 a 60 segundos, vertical u horizontal, con su portada.', max: 200 },
   { id: 'ejemplo', titulo: 'Ejemplo de lo que le escribes', pista: 'Un mensaje listo para mandar. Por ejemplo: Hazme un video de por qué el cielo es azul.', max: 400 },
-  { id: 'necesita', titulo: 'Qué necesita', pista: 'Lo que hace falta aparte de Sloth, si algo. Por ejemplo: Google Flow con créditos, o fotos tuyas.', max: 200, opcional: true }
+  { id: 'necesita', titulo: 'Qué necesita', pista: 'Lo que hace falta aparte de La Fábrica, si algo. Por ejemplo: Google Flow con créditos, o fotos tuyas.', max: 200, opcional: true }
 ]
 
-/** Con qué de Sloth hace el video un estilo. `gasta`: usa una cuenta o créditos de quien lo instala. */
+/** Con qué de La Fábrica hace el video un estilo. `gasta`: usa una cuenta o créditos de quien lo instala. */
 export const HERRAMIENTAS: { id: string; nombre: string; que: string; gasta?: true }[] = [
   { id: 'codigo', nombre: 'Código en tu computadora', que: 'Remotion, three.js o FFmpeg: lo dibuja tu computadora, sin créditos de nada' },
   { id: 'flow-imagenes', nombre: 'Imágenes de Google Flow', que: 'Con tu cuenta de Google', gasta: true },
@@ -34,8 +34,8 @@ export const HERRAMIENTAS: { id: string; nombre: string; que: string; gasta?: tr
   { id: 'chatgpt', nombre: 'Imágenes de ChatGPT', que: 'Con tu cuenta de ChatGPT', gasta: true },
   { id: 'voz-ia', nombre: 'Voz generada', que: 'AI Studio, Fish Audio, ElevenLabs o Voices Cloning', gasta: true },
   { id: 'tu-voz', nombre: 'Tu voz grabada', que: 'La grabas tú con el guion que te da' },
-  { id: 'internet', nombre: 'Material de internet', que: 'Lo busca y lo baja con el navegador de Sloth' },
-  { id: 'modelos-3d', nombre: 'Modelos 3D', que: 'Los de tu biblioteca de Sloth, y los que haga' }
+  { id: 'internet', nombre: 'Material de internet', que: 'Lo busca y lo baja con el navegador de La Fábrica' },
+  { id: 'modelos-3d', nombre: 'Modelos 3D', que: 'Los de tu biblioteca de La Fábrica, y los que haga' }
 ]
 
 /** Los títulos de lo que no son campos de texto, para decir qué falta. */
@@ -114,8 +114,8 @@ export function pruebaDe(valor: unknown): PruebaEstilo | undefined {
 
 /**
  * La guía con lo que su prueba demuestra: el agente con que se hizo su video funciona con él, y lo que ese hilo usó de
- * Sloth es con lo que lo hace. Antes era una falla que su autor tenía que corregir a mano y volver a mandar; la prueba
- * no se escribe, sale del hilo, así que lo pone Sloth. Sin guía no inventa una.
+ * La Fábrica es con lo que lo hace. Antes era una falla que su autor tenía que corregir a mano y volver a mandar; la prueba
+ * no se escribe, sale del hilo, así que lo pone La Fábrica. Sin guía no inventa una.
  */
 export function guiaConSuPrueba(guia: GuiaEstilo | undefined, prueba: PruebaEstilo | undefined): GuiaEstilo | undefined {
   if (!guia || !prueba) return guia

@@ -1,5 +1,5 @@
 /**
- * Tu Sloth en otra computadora (ADR 0020): cada Sloth con clave guarda aquí una copia de lo suyo (sus estilos, sus chats,
+ * Tu Fábrica en otra computadora (ADR 0020): cada Fábrica con clave guarda aquí una copia de lo suyo (sus estilos, sus chats,
  * «Sobre ti» y sus marcas; qué entra lo dice `server/respaldo.ts`) y, al escribir la clave en otra computadora, esa
  * ofrece traerla. Una copia por clave y computadora: el paquete en R2 (`DESCARGAS`, bajo `respaldos/`) y su ficha en D1
  * (`respaldos`, migración 0031).
@@ -75,7 +75,7 @@ async function quien(req: Request, env: Env, ahora: number): Promise<{ clave: st
           .bind(clave, equipo)
           .first<Pick<Fila, 'estado' | 'pagado_hasta'> & { vetada: number }>()
       : null
-  if (!fila || fila.vetada || !vigencia(fila, ahora).activa) throw new Rechazo(401, 'Para guardar tu Sloth y traerlo a otra computadora, entra con tu clave de Sloth.')
+  if (!fila || fila.vetada || !vigencia(fila, ahora).activa) throw new Rechazo(401, 'Para guardar tu Fábrica y traerlo a otra computadora, entra con tu clave de La Fábrica.')
   return { clave, equipo }
 }
 
@@ -108,7 +108,7 @@ export async function respaldo(req: Request, env: Env, url: URL): Promise<Respon
     if (previa && ahora - Date.parse(previa.guardado) < CADA) throw new Rechazo(429, 'Tu copia se guardó hace un momento. La siguiente va en un rato.')
     // Lo que pesan todas recorre la tabla entera: se lee guardado (`guardado.ts`), que para un tope de sobra alcanza.
     const todas = await guardado(env, 'respaldos', async () => (await env.DB.prepare('SELECT COALESCE(SUM(bytes), 0) AS n FROM respaldos').first<{ n: number }>())?.n ?? 0)
-    if (!cabe(Math.max(0, todas - (previa?.bytes ?? 0)), bytes)) throw new Rechazo(507, 'Por ahora no hay sitio para más copias en la nube de Sloth. Se vuelve a intentar sola.')
+    if (!cabe(Math.max(0, todas - (previa?.bytes ?? 0)), bytes)) throw new Rechazo(507, 'Por ahora no hay sitio para más copias en la nube de La Fábrica. Se vuelve a intentar sola.')
     let resumen: unknown
     try {
       resumen = JSON.parse(url.searchParams.get('resumen') ?? '{}')

@@ -3,7 +3,7 @@
  *
  * Pasa cuando un agente reescribe un archivo en Windows leyéndolo como si no fuera UTF-8 (PowerShell, sobre todo): cada
  * letra con acento queda en dos o tres signos. Llegaba así a la card de un estilo, a su guía y a la tienda, y a su
- * autor se le devolvía para que lo arreglara. Como se sabe deshacer, lo deshace Sloth: al empaquetar y al instalar un
+ * autor se le devolvía para que lo arreglara. Como se sabe deshacer, lo deshace La Fábrica: al empaquetar y al instalar un
  * estilo (`cardLimpia` en `server/estilos.ts`), en su guía (`guiaDe`) y en lo que se escribe y se lee de la comunidad
  * (`licencias/src/comunidad.ts`).
  *

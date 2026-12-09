@@ -1,11 +1,11 @@
 /**
- * La app de escritorio de Sloth, con Electron. En la que se vende (`npm run compilar`) es Sloth.exe: levanta el servidor
+ * La app de escritorio de La Fábrica, con Electron. En la que se vende (`npm run compilar`) es LaFabrica.exe: levanta el servidor
  * con su propio Node (`node\node.exe app\scripts\start.mjs`) y lo enseña en su ventana; al cerrarla se cierra todo, sin
- * quedarse de fondo. También pone las versiones nuevas: electron-updater pregunta al cobro de Sloth y baja
+ * quedarse de fondo. También pone las versiones nuevas: electron-updater pregunta al cobro de La Fábrica y baja
  * el instalador completo en Windows y solo lo que cambió en Mac y Linux. En el repo, `npm start` levanta el servidor
  * y abre esta misma ventana con `SLOTH_VENTANA`, su dirección: entonces solo se pone la ventana.
  *
- * En Windows todo va junto a Sloth.exe, como hasta la 0.2: `app\` (el servidor, la interfaz, y tus videos y tus hilos en
+ * En Windows todo va junto a LaFabrica.exe, como hasta la 0.2: `app\` (el servidor, la interfaz, y tus videos y tus hilos en
  * `app\trabajo` y `app\data`) y `node\`. Al actualizar, el instalador cambia lo demás y deja eso (scripts/instalador.nsh).
  * En Mac y Linux la app no se puede escribir (un .app firmado, un AppImage): el servidor viaja en resources/sloth y pasa a
  * `DATOS` al estrenar cada versión, junto a tus videos y tus hilos (`prepararApp`); Node se queda en resources/node.
@@ -34,7 +34,7 @@ import type { ActualizacionSloth } from '../shared/types.ts'
 const SOLO_VENTANA = process.env.SLOTH_VENTANA
 /**
  * En la nube (ADR 0026, `.devcontainer/sloth-nube.sh`): la ventana está en una pantalla que nadie ve. Ningún aviso que
- * espere un clic: lo que diría queda en el registro, y si el servidor se cae, Sloth sale y la nube la vuelve a abrir.
+ * espere un clic: lo que diría queda en el registro, y si el servidor se cae, La Fábrica sale y la nube la vuelve a abrir.
  */
 const NUBE = !!process.env.SLOTH_NUBE
 const URL_SLOTH = SOLO_VENTANA ?? `http://localhost:${process.env.PORT ?? '4848'}`
@@ -44,13 +44,13 @@ const MAC = process.platform === 'darwin'
 declare const __MAC12__: boolean
 /** El sistema ante el cobro (`?so=`): la de Mac con Apple Silicon y la de macOS 12 tienen su propia última versión. */
 const SO = MAC ? (__MAC12__ ? 'mac12' : process.arch === 'arm64' ? 'mac-arm64' : 'mac') : WINDOWS ? 'windows' : 'linux'
-/** Fuera de Windows, dónde viven Sloth y lo tuyo: la app no se puede escribir. */
-const DATOS = MAC ? join(homedir(), 'Library', 'Application Support', 'Sloth') : join(process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'sloth')
-/** La carpeta de Sloth.exe. */
+/** Fuera de Windows, dónde viven La Fábrica y lo tuyo: la app no se puede escribir. */
+const DATOS = MAC ? join(homedir(), 'Library', 'Application Support', 'LaFabrica') : join(process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'lafabrica')
+/** La carpeta de LaFabrica.exe. */
 const RAIZ = dirname(process.execPath)
 const APP = SOLO_VENTANA ? (process.env.SLOTH_APP ?? process.cwd()) : WINDOWS ? join(RAIZ, 'app') : DATOS
-/** El cobro de Sloth (`licencias/`): de ahí bajan el instalador y las actualizaciones. */
-const COBRO = 'https://api.sloth.vancci.org'
+/** El cobro de La Fábrica (`licencias/`): de ahí bajan el instalador y las actualizaciones. */
+const COBRO = 'https://api.lafabrica.invalid'
 /**
  * En Mac, electron-updater solo pone la versión nueva en una app firmada por Apple (scripts/compilar.mjs). Sin firma,
  * «Actualizar» abre en el navegador la descarga de la nueva, que se instala encima.
@@ -74,7 +74,7 @@ const CADA = 6 * 3600_000
  * una o se liberó para todos en un live, y se pregunta ya.
  */
 const VISTAZO = 5 * 60_000
-/** Cada cuánto se mira si cambió la clave de Sloth (se escribió la de un apoyo): el servidor la da sin salir a internet. */
+/** Cada cuánto se mira si cambió la clave de La Fábrica (se escribió la de un apoyo): el servidor la da sin salir a internet. */
 const CLAVE_NUEVA = 60_000
 /**
  * Si la descarga pasa este tiempo sin avanzar, está muerta: al irse el internet, la de Electron no siempre falla, se
@@ -89,10 +89,10 @@ const INTENTOS = 5
 let ventana: BrowserWindow | undefined
 let servidor: ChildProcess | undefined
 let registro: WriteStream | undefined
-/** El servidor ya dijo «Sloth en …»: la ventana puede cargar la interfaz. */
+/** El servidor ya dijo «La Fábrica en …»: la ventana puede cargar la interfaz. */
 let listo = !!SOLO_VENTANA
 let cerrando = false
-/** Llevando lo pesado a otro disco (`llevar`): el servidor está parado y Sloth no se deja cerrar. */
+/** Llevando lo pesado a otro disco (`llevar`): el servidor está parado y La Fábrica no se deja cerrar. */
 let mudando = false
 let actualizacion: ActualizacionSloth = { actual: app.getVersion(), ...(A_MANO && { aMano: true }) }
 /** La descarga en curso: cancelarla la da por muerta. */
@@ -105,8 +105,8 @@ let primera: Promise<unknown> = Promise.resolve()
 let avisarListo = () => {}
 const servidorListo = new Promise<void>((ok) => (avisarListo = ok))
 
-// Su propio nombre ante Windows: la ventana se junta con el acceso anclado y los avisos salen a nombre de Sloth.
-app.setAppUserModelId(SOLO_VENTANA ? 'Sloth.Dev' : 'Sloth.App')
+// Su propio nombre ante Windows: la ventana se junta con el acceso anclado y los avisos salen a nombre de La Fábrica.
+app.setAppUserModelId(SOLO_VENTANA ? 'LaFabrica.Dev' : 'LaFabrica.App')
 app.setPath('userData', join(APP, 'data', 'ventana'))
 nativeTheme.themeSource = pintura().claro ? 'light' : 'dark'
 
@@ -115,7 +115,7 @@ else {
   mudarPerfil()
   app.on('second-instance', () => abrir())
   app.on('activate', () => abrir())
-  // Cerrar la ventana cierra Sloth entera, también en Mac: el servidor y lo que lanzó se detienen (`before-quit`).
+  // Cerrar la ventana cierra La Fábrica entera, también en Mac: el servidor y lo que lanzó se detienen (`before-quit`).
   app.on('window-all-closed', () => app.quit())
   app.on('before-quit', (e) => {
     if (mudando) return e.preventDefault()
@@ -164,13 +164,13 @@ async function iniciar() {
     // Instalada en otro disco que el de tu usuario: la IA local y lo demás pesado nacen allí, junto a la app.
     if (WINDOWS) junto(APP, pesadas(APP))
   } catch (e) {
-    anotar(`No se pudo poner lo pesado junto a Sloth: ${e instanceof Error ? e.message : e}`)
+    anotar(`No se pudo poner lo pesado junto a La Fábrica: ${e instanceof Error ? e.message : e}`)
   }
   try {
     if (!WINDOWS) await prepararApp()
     await prepararSkills()
   } catch (e) {
-    anotar(`No se pudo poner esta versión de Sloth: ${e instanceof Error ? e.message : e}`)
+    anotar(`No se pudo poner esta versión de La Fábrica: ${e instanceof Error ? e.message : e}`)
   }
   arrancar()
   actualizaciones()
@@ -183,13 +183,13 @@ function abrir() {
   const { fondo } = pintura()
   const v = new BrowserWindow({
     ...medidas,
-    title: 'Sloth',
+    title: 'La Fábrica',
     show: false,
     backgroundColor: fondo,
-    // En Windows 11, la barra de título y el borde del color de Sloth (Electron los vuelve a pintar al enfocarla). En
+    // En Windows 11, la barra de título y el borde del color de La Fábrica (Electron los vuelve a pintar al enfocarla). En
     // Windows 10 solo se oscurecen.
     accentColor: fondo,
-    // La compilada lleva el logo en Sloth.exe y en Sloth.app; en el repo es electron.exe, con el suyo. Linux lo pide siempre.
+    // La compilada lleva el logo en LaFabrica.exe y en LaFabrica.app; en el repo es electron.exe, con el suyo. Linux lo pide siempre.
     icon: MAC || (WINDOWS && app.isPackaged) ? undefined : app.isPackaged ? join(process.resourcesPath, 'icon.png') : join(APP, 'assets', WINDOWS ? 'icon.ico' : 'icon.png'),
     webPreferences: { preload: join(__dirname, 'preload.cjs'), sandbox: true, autoplayPolicy: 'no-user-gesture-required' }
   })
@@ -208,14 +208,14 @@ function abrir() {
     if (d.reason === 'clean-exit') return
     caidas = [...caidas.filter((t) => Date.now() - t < 60_000), Date.now()]
     if (caidas.length <= 3) v.reload()
-    else if (caidas.length === 4 && !NUBE) dialog.showErrorBox('Sloth', 'La ventana se cerró varias veces seguidas. Recárgala con Ctrl+R: los agentes y tus archivos siguen trabajando.')
+    else if (caidas.length === 4 && !NUBE) dialog.showErrorBox('La Fábrica', 'La ventana se cerró varias veces seguidas. Recárgala con Ctrl+R: los agentes y tus archivos siguen trabajando.')
   })
   v.on('close', (e) => {
     if (mudando) {
       e.preventDefault()
-      return void dialog.showMessageBox(v, { type: 'info', title: 'Sloth', message: 'Espera a que Sloth acabe de mover tus cosas.', detail: 'Si se cierra a medias, tus videos quedarían partidos entre los dos discos.', noLink: true })
+      return void dialog.showMessageBox(v, { type: 'info', title: 'La Fábrica', message: 'Espera a que La Fábrica acabe de mover tus cosas.', detail: 'Si se cierra a medias, tus videos quedarían partidos entre los dos discos.', noLink: true })
     }
-    // Solo si el servidor es de esta ventana: si no (el repo, o Sloth ya abierta de otra forma), cerrarla no detiene nada.
+    // Solo si el servidor es de esta ventana: si no (el repo, o La Fábrica ya abierta de otra forma), cerrarla no detiene nada.
     if (servidor && !cerrando && !existsSync(SIN_AVISO)) {
       e.preventDefault()
       void avisarAlCerrar(v)
@@ -235,10 +235,10 @@ async function avisarAlCerrar(v: BrowserWindow) {
   avisando = true
   const { response, checkboxChecked } = await dialog.showMessageBox(v, {
     type: 'question',
-    title: 'Sloth',
-    message: '¿Cerrar Sloth?',
+    title: 'La Fábrica',
+    message: '¿Cerrar La Fábrica?',
     detail: 'Se cierra por completo, sin quedarse de fondo: se detiene todo lo que esté haciendo, también los videos a medias.',
-    buttons: ['Cerrar Sloth', 'Cancelar'],
+    buttons: ['Cerrar La Fábrica', 'Cancelar'],
     defaultId: 0,
     cancelId: 1,
     // Botones normales: si no, Windows los pinta como enlaces grandes con flecha.
@@ -352,7 +352,7 @@ function enlaces(wc: WebContents) {
   })
 }
 
-/** Lo que pide la interfaz (avisos, portapapeles, micrófono) se da sin preguntar: es Sloth. A nadie más. */
+/** Lo que pide la interfaz (avisos, portapapeles, micrófono) se da sin preguntar: es La Fábrica. A nadie más. */
 function permisos() {
   session.defaultSession.setPermissionRequestHandler((_wc, _permiso, responder, d) => responder(propia(d.requestingUrl)))
   session.defaultSession.setPermissionCheckHandler((_wc, _permiso, origen) => propia(origen))
@@ -381,14 +381,14 @@ async function prepararApp() {
     await cp(join(de, cosa), join(APP, cosa), { recursive: true, verbatimSymlinks: true })
   }
   // La copia hereda la marca de «bajado de internet» del .dmg, y macOS revisaría uno a uno los programas de los paquetes
-  // (Claude Code, Codex) al lanzarlos: ya se revisó Sloth al abrirla.
+  // (Claude Code, Codex) al lanzarlos: ya se revisó La Fábrica al abrirla.
   if (MAC) spawnSync('xattr', ['-dr', 'com.apple.quarantine', join(APP, 'node_modules')])
 }
 
 /**
  * Las skills viajan en resources\skills y se ponen en app\skills al estrenar cada versión, como hacía el instalador de
  * antes: lo que cada skill guarda de los tuyos (las huellas, el banco de temas, la biblioteca 3D) se queda. Los modelos
- * 3D del dueño de Sloth que traían las versiones de antes (la moneda incluida) se van, menos los que cambiaste
+ * 3D del dueño de La Fábrica que traían las versiones de antes (la moneda incluida) se van, menos los que cambiaste
  * (`MODELOS_VIEJOS`). Lo que cambiaste en las skills se pisa, pero antes se copia a `data/skills-tuyas`
  * (`respaldarCambios`). Lo que la versión de antes traía y esta ya no se va, si no lo cambiaste (`quitarViejos`). Un
  * estilo que esta versión cambia a fondo (`cambio` en su card) se guarda antes como estaba (`guardarAnteriores`).
@@ -477,18 +477,18 @@ function arrancar() {
   s.stdout!.on('data', escribir)
   s.stderr!.on('data', escribir)
   s.on('error', (e) => {
-    if (NUBE) anotar(`No se pudo abrir Sloth: ${e.message}`)
-    else dialog.showErrorBox('Sloth', `No se pudo abrir Sloth: ${e.message}`)
+    if (NUBE) anotar(`No se pudo abrir La Fábrica: ${e.message}`)
+    else dialog.showErrorBox('La Fábrica', `No se pudo abrir La Fábrica: ${e.message}`)
     salir()
   })
-  // Solo el que sigue siendo el de Sloth: el que se paró para mudarse ya no cuenta.
+  // Solo el que sigue siendo el de La Fábrica: el que se paró para mudarse ya no cuenta.
   s.on('exit', (codigo) => s === servidor && termino(codigo))
 }
 
 function escribir(d: Buffer) {
   registro?.write(d)
   // Lo que escribe el servidor al quedar escuchando (server/index.ts).
-  if (!listo && String(d).includes('Sloth en ')) marcarListo()
+  if (!listo && String(d).includes('La Fábrica en ')) marcarListo()
 }
 
 function marcarListo() {
@@ -498,7 +498,7 @@ function marcarListo() {
 }
 
 /**
- * start.mjs terminó solo. Con 0, Sloth ya corría (abierta de otra forma): queda su ventana, y al cerrarla se sale. Si no,
+ * start.mjs terminó solo. Con 0, La Fábrica ya corría (abierta de otra forma): queda su ventana, y al cerrarla se sale. Si no,
  * el servidor se cayó tres veces seguidas.
  */
 function termino(codigo: number | null) {
@@ -509,8 +509,8 @@ function termino(codigo: number | null) {
     if (!ventana) app.quit()
     return
   }
-  if (NUBE) return (anotar('El servidor se cayó: Sloth sale y la nube la vuelve a abrir'), app.exit(1))
-  dialog.showMessageBoxSync({ type: 'warning', title: 'Sloth', message: 'Sloth se cerró.', detail: `Lo que pasó está en el registro:\n${REGISTRO}` })
+  if (NUBE) return (anotar('El servidor se cayó: La Fábrica sale y la nube la vuelve a abrir'), app.exit(1))
+  dialog.showMessageBoxSync({ type: 'warning', title: 'La Fábrica', message: 'La Fábrica se cerró.', detail: `Lo que pasó está en el registro:\n${REGISTRO}` })
   salir()
 }
 
@@ -559,7 +559,7 @@ function bajar() {
     // Bajó entera y su firma no pasa: volver a bajarla daría lo mismo. Se pone a mano, encima, sin perder nada.
     if (/not signed by the application owner/.test(e.message)) {
       bajada = undefined
-      actualizacion = { ...actualizacion, avance: undefined, sinRed: undefined, error: 'Esta versión no se puede poner sola. Bájala de sloth.vancci.org e instálala encima de la que tienes: tus cosas se quedan.' }
+      actualizacion = { ...actualizacion, avance: undefined, sinRed: undefined, error: 'Esta versión no se puede poner sola. Bájala de lafabrica.invalid e instálala encima de la que tienes: tus cosas se quedan.' }
       return
     }
     const enLinea = net.isOnline()
@@ -604,7 +604,7 @@ function guardarInstalador(cache: string) {
 const gb = (b: number) => `${(b / 1e9).toFixed(1).replace('.', ',')} GB`
 
 /**
- * Opciones → Espacio en disco, «Cambiar de disco…»: eliges dónde, Sloth para el servidor, lleva lo pesado allí
+ * Opciones → Espacio en disco, «Cambiar de disco…»: eliges dónde, La Fábrica para el servidor, lleva lo pesado allí
  * (electron/mudanza.ts) enseñando cuánto va, y vuelve a arrancar. Solo si nada trabaja. Devuelve por qué no, o nada.
  */
 async function llevar(): Promise<{ error?: string }> {
@@ -623,19 +623,19 @@ async function llevar(): Promise<{ error?: string }> {
   if (canceled || !filePaths[0]) return {}
   const lista = pesadas(APP)
   const prohibidas = [RAIZ, APP, process.resourcesPath]
-  // Si la carpeta «Sloth» de ahí es la instalación (instalada en D:\Sloth y eliges D:\), va al lado.
-  const opciones = [destinoDe(filePaths[0]), join(filePaths[0], 'Sloth datos')]
+  // Si la carpeta «La Fábrica» de ahí es la instalación (instalada en D:\La Fábrica y eliges D:\), va al lado.
+  const opciones = [destinoDe(filePaths[0]), join(filePaths[0], 'La Fábrica datos')]
   const destino = opciones.find((d) => !porQueNo(d, lista, prohibidas))
   if (!destino) return { error: porQueNo(opciones[0], lista, prohibidas) ?? undefined }
   const total = await porCopiar(destino, lista)
   if (total + 1e9 > libre(destino)) return { error: `En ese disco no cabe: hacen falta ${gb(total + 1e9)} y quedan ${gb(libre(destino))} libres.` }
   const { response } = await dialog.showMessageBox(v, {
     type: 'question',
-    title: 'Sloth',
+    title: 'La Fábrica',
     message: total ? `¿Llevar ${gb(total)} a ${destino}?` : `¿Poner tus videos y la IA local en ${destino}?`,
     detail:
-      'Van tus videos, la IA local (el Python de Sloth y sus modelos), los agentes y las dependencias de los videos; tus hilos se quedan. ' +
-      'Sloth se detiene mientras tanto y vuelve sola al acabar. No apagues la computadora ni desconectes el disco.',
+      'Van tus videos, la IA local (el Python de La Fábrica y sus modelos), los agentes y las dependencias de los videos; tus hilos se quedan. ' +
+      'La Fábrica se detiene mientras tanto y vuelve sola al acabar. No apagues la computadora ni desconectes el disco.',
     buttons: ['Llevar', 'Cancelar'],
     defaultId: 0,
     cancelId: 1,
@@ -666,20 +666,20 @@ async function llevar(): Promise<{ error?: string }> {
     mudando = false
     v.setProgressBar(-1)
   }
-  decir('Volviendo a abrir Sloth…')
+  decir('Volviendo a abrir La Fábrica…')
   arrancar()
-  if (error) void dialog.showMessageBox(v, { type: 'warning', title: 'Sloth', message: 'No se pudo mover todo.', detail: `${error}\n\nLo que ya se movió funciona igual y lo demás sigue donde estaba: puedes volver a intentarlo.`, noLink: true })
+  if (error) void dialog.showMessageBox(v, { type: 'warning', title: 'La Fábrica', message: 'No se pudo mover todo.', detail: `${error}\n\nLo que ya se movió funciona igual y lo demás sigue donde estaba: puedes volver a intentarlo.`, noLink: true })
   return {}
 }
 
 /** Lo que se ve mientras se mueve: el servidor está parado y la interfaz no carga. */
 function paginaMudanza(destino: string) {
   const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
-  return `<!doctype html><meta charset="utf-8"><title>Sloth</title><style>
+  return `<!doctype html><meta charset="utf-8"><title>La Fábrica</title><style>
 body{margin:0;height:100vh;display:grid;place-content:center;gap:8px;text-align:center;background:${FONDO};color:#ede6d6;font:15px system-ui,sans-serif}
 p{margin:0}.m{color:#9a907f;font-size:13px}</style>
 <p>Llevando tus videos y la IA local a ${esc(destino)}</p><p class="m" id="t">Empezando…</p>
-<p class="m">No cierres Sloth ni apagues la computadora.</p>`
+<p class="m">No cierres La Fábrica ni apagues la computadora.</p>`
 }
 
 function anotar(texto: unknown) {
@@ -687,15 +687,15 @@ function anotar(texto: unknown) {
 }
 
 /**
- * Las versiones nuevas, del cobro de Sloth (`/actualizaciones`, lo que sube `npm run publicar`). Al abrir y cada 6 horas
+ * Las versiones nuevas, del cobro de La Fábrica (`/actualizaciones`, lo que sube `npm run publicar`). Al abrir y cada 6 horas
  * pregunta, y antes si el vistazo de cada 5 minutos ve que cambió la última (la que el creador libera en un live llega
  * así); «Actualizar» (web/src/Actualizar.tsx) la baja, entera en Windows y por diferencias en Mac y Linux.
- * Luego cierra Sloth, el instalador la pone y la vuelve a abrir.
+ * Luego cierra La Fábrica, el instalador la pone y la vuelve a abrir.
  */
 function actualizaciones() {
   // La versión que se bajó la última vez ya está puesta: su instalador sobra. El de esta versión se queda aparte
   // (installer.exe), que es de donde salen los pedazos que no cambian.
-  const cache = WINDOWS && process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'sloth-updater') : undefined
+  const cache = WINDOWS && process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'lafabrica-updater') : undefined
   try {
     if (cache) rmSync(join(cache, 'pending'), { recursive: true, force: true })
   } catch {
@@ -739,7 +739,7 @@ function actualizaciones() {
   let conClave: string | undefined
   const revisar = async () => {
     // Quien apoya recibe lo nuevo antes: el cobro lo reconoce por su clave y esta computadora, que da el servidor. Al
-    // abrir Sloth, se espera a que arranque: sin la clave, la versión de quien apoya le llegaba 6 horas después. Si no
+    // abrir La Fábrica, se espera a que arranque: sin la clave, la versión de quien apoya le llegaba 6 horas después. Si no
     // arranca en 2 minutos, se pregunta igual: una versión nueva puede ser el arreglo.
     await Promise.race([servidorListo, new Promise((ok) => setTimeout(ok, 120_000))])
     const c = await credencial()
@@ -749,7 +749,7 @@ function actualizaciones() {
   }
   primera = revisar()
   setInterval(revisar, CADA)
-  // Quien escribe la clave de su apoyo con Sloth abierta ve la versión nueva en un minuto: sin esto se preguntaba con la
+  // Quien escribe la clave de su apoyo con La Fábrica abierta ve la versión nueva en un minuto: sin esto se preguntaba con la
   // clave de antes (o sin ninguna) hasta la siguiente vuelta, y parecía que apoyar no la daba.
   setInterval(async () => {
     await primera

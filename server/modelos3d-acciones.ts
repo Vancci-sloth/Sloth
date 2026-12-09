@@ -50,8 +50,8 @@ export function mensajeNuevo(descripcion: string, conImagen: boolean, trabajo?: 
     'Ejecuta solo lo necesario, comprueba el resultado desde varios ángulos y resume las decisiones sin repetir el contexto.',
   ].join(' ') : ''
   const salida = trabajo ? modo + '\n' + [
-    'Este pedido ya tiene su hilo y su carpeta. Construye el modelo aquí con modelos.py y revisa su render local. No abras Sloth ni vuelvas a enviar el pedido desde el formulario o la API.',
-    `Guarda el resultado en la biblioteca con el id exacto «${trabajo.resultado}». Este id conecta el resultado con el editor de Sloth.`,
+    'Este pedido ya tiene su hilo y su carpeta. Construye el modelo aquí con modelos.py y revisa su render local. No abras La Fábrica ni vuelvas a enviar el pedido desde el formulario o la API.',
+    `Guarda el resultado en la biblioteca con el id exacto «${trabajo.resultado}». Este id conecta el resultado con el editor de La Fábrica.`,
     trabajo.editando ? 'Edita el componente del id indicado en este proyecto. Si la carpeta aún no tiene package.json, inicialízala con modelos.py nuevo usando un id auxiliar libre, sin guardarlo. Si falta el componente que debes corregir, trae su código y archivos con modelos.py usar y el id indicado. Guarda la corrección bajo el mismo id y regenera sus vistas.'
       : trabajo.origen
       ? `Copia «${trabajo.origen}» al proyecto con la skill y úsalo como punto de partida. Crea un componente para el id de salida y conserva lo que el usuario no pidió cambiar. Si usa archivos propios, prepara las copias que necesite. No sobrescribas ni borres el modelo original.`
@@ -189,7 +189,7 @@ export function modelos3dAcciones(d: Dependencias) {
       return json(res, 400, { error: `Puedes usar hasta ${MAX_REFERENCIAS_3D} imágenes de referencia.` })
     const referencias = [...new Set(pedidas.map((p) => resolve(p)))]
     if (referencias.some((p) => dirname(p) !== resolve(d.adjuntos) || !IMAGENES.has(extname(p).toLowerCase()) || !lstatSync(p, { throwIfNoEntry: false })?.isFile()))
-      return json(res, 400, { error: 'Usa imágenes PNG, JPG, WebP o GIF subidas desde Sloth.' })
+      return json(res, 400, { error: 'Usa imágenes PNG, JPG, WebP o GIF subidas desde La Fábrica.' })
     const origen = i.origen
     const grupo = origen ? chatsPorModelo3D(d.sessions.list()).get(origen) : undefined
     const previo = grupo?.[0]

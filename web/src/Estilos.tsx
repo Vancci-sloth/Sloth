@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { COBRAR } from '../../shared/cobro'
 import { faltaEnGuia, guiaDe } from '../../shared/guia'
 import type { AdjuntoComunidad, Card, FeedComunidad, GuiaEstilo, PruebaEstilo, PublicacionComunidad, VideoHecho } from '../../shared/types'
 import { api, ErrorApi } from './api'
@@ -13,7 +14,7 @@ import { abrirRuta } from './web'
  * Compartir tus estilos y usar los de otros (`server/estilos.ts`). «Compartir» de un estilo tuyo (en su card, junto a su
  * nombre al elegirlo, o en la sección Estilos de la comunidad) lo publica ahí mismo, en un solo paso, donde nadie más lo
  * ve hasta que el creador lo aprueba; o lo guarda como archivo `.sloth-estilo` en Descargas. «Importar», arriba de los
- * estilos, instala uno de esos archivos. Tras instalar, si video-base cambió desde la Sloth donde se hizo, se ofrece
+ * estilos, instala uno de esos archivos. Tras instalar, si video-base cambió desde La Fábrica donde se hizo, se ofrece
  * adaptarlo con «Nuevo estilo» (`abrirBorrador`).
  */
 
@@ -64,7 +65,7 @@ export function incompletosGuardados(): number {
 /** Lo que se le pide a «Nuevo estilo» para que un estilo instalado use lo de esta versión de video-base. */
 const adaptar = (r: Instalado) =>
   [
-    `Adapta mi estilo «${r.titulo}» (la skill ${r.id}) a esta versión de Sloth. Se hizo con Sloth ${r.sloth} y desde entonces cambiaron en video-base: ${r.adaptar.join(', ')}.`,
+    `Adapta mi estilo «${r.titulo}» (la skill ${r.id}) a esta versión de La Fábrica. Se hizo con La Fábrica ${r.sloth} y desde entonces cambiaron en video-base: ${r.adaptar.join(', ')}.`,
     'Sigue «Adaptar un estilo instalado» de tu skill.'
   ].join('\n\n')
 
@@ -111,7 +112,7 @@ export function TrasInstalar({ r, onCerrar }: { r: Instalado; onCerrar(): void }
     >
       {r.adaptar.length ? (
         <p>
-          Se hizo con Sloth {r.sloth} y desde entonces cambió lo que usa de video-base ({r.adaptar.join(', ')}). Puede funcionar igual, pero lo mejor es que
+          Se hizo con La Fábrica {r.sloth} y desde entonces cambió lo que usa de video-base ({r.adaptar.join(', ')}). Puede funcionar igual, pero lo mejor es que
           «Nuevo estilo» lo adapte a tu versión antes del primer video.
         </p>
       ) : (
@@ -138,15 +139,15 @@ const EL_MISMO = ':el-mismo'
  * pusiste nombre en la comunidad, se pide aquí. Abajo, guardarlo como archivo para pasarlo a mano.
  *
  * Lo que su autor ve de la revisión, que nadie tenga que explicarle:
- * - Antes de publicar, lo que no cumple de lo que necesita todo estilo y Sloth comprueba solo (`avisos`,
+ * - Antes de publicar, lo que no cumple de lo que necesita todo estilo y La Fábrica comprueba solo (`avisos`,
  *   `skills/video-base/ESTILO.md`): se arregla ahí mismo con «Nuevo estilo», o se manda igual y se lo piden.
  * - Uno que ya compartiste desde aquí no hace otra publicación: se pone al día la misma (`anterior`), con lo que ya
  *   decía, y se vuelve a revisar. Así se arregla lo que le faltaba sin perder sus comentarios ni sus números.
  * - Su evidencia es el hilo completo de ese video, que lee el creador: sube al publicar, y solo si marca que lo comparte.
- * - Al terminar, los pasos que siguen: Sloth lo lee solo (`server/estilos-revision.ts`); si le falta algo se lo dice en
- *   su publicación y su Sloth le avisa con la lista (`EstiloRevisado.tsx`), y si cumple todo se aprueba.
+ * - Al terminar, los pasos que siguen: La Fábrica lo lee solo (`server/estilos-revision.ts`); si le falta algo se lo dice en
+ *   su publicación y su Fábrica le avisa con la lista (`EstiloRevisado.tsx`), y si cumple todo se aprueba.
  * - Al creador que manda el estilo de otro (lo instaló con «Pre-aprobar», ADR 0024) le pone al día esa publicación y la
- *   deja «Pre-aprobado por Sloth» (`server/comunidad.ts`). Dice qué le cambió (`cambios`), y eso le llega a su autor en
+ *   deja «Pre-aprobado por La Fábrica» (`server/comunidad.ts`). Dice qué le cambió (`cambios`), y eso le llega a su autor en
  *   un comentario.
  */
 export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): void }) {
@@ -272,10 +273,10 @@ export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): vo
       const evidencia = video && video !== EL_MISMO ? (await api<{ llave: string }>('/api/comunidad/estilo/evidencia', { ruta: video })).llave : prueba?.evidencia
       const adjuntos = [{ ...estilo, guia: guiaDe(guia), prueba: { ...prueba, evidencia } }, ...(suVideo ? [suVideo] : []), ...(anterior?.adjuntos.filter((a) => a.tipo === 'imagen') ?? [])]
       const p = await api<PublicacionComunidad>('/api/comunidad/estilo/publicar', { cardId: card.id, titulo: titulo.trim(), texto: texto.trim(), adjuntos })
-      // A su autor le llega qué le cambió Sloth, en su publicación. Si no llega, el estilo ya quedó: se lo puedes decir tú.
+      // A su autor le llega qué le cambió La Fábrica, en su publicación. Si no llega, el estilo ya quedó: se lo puedes decir tú.
       if (preaprueba)
         await api(`/api/comunidad/p/${p.id}/comentar`, {
-          texto: `Sloth pre-aprobó tu estilo: le hizo la prueba, y para que a quien lo instale le salga a la primera le cambió esto:\n\n${cambios.trim()}\n\nYa lo ve toda la comunidad. Si te gusta así, pulsa «Así está bien» en esta publicación. Si no, cámbialo y pulsa «Compartir» en su card: mientras se revisa tu versión, la comunidad sigue viendo esta.`
+          texto: `La Fábrica pre-aprobó tu estilo: le hizo la prueba, y para que a quien lo instale le salga a la primera le cambió esto:\n\n${cambios.trim()}\n\nYa lo ve toda la comunidad. Si te gusta así, pulsa «Así está bien» en esta publicación. Si no, cámbialo y pulsa «Compartir» en su card: mientras se revisa tu versión, la comunidad sigue viendo esta.`
         }).catch(() => {})
       dispatchEvent(new Event('sloth-comunidad'))
       setHecha(p)
@@ -300,7 +301,7 @@ export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): vo
       <Modal
         titulo={
           hecha.preaprobada
-            ? 'Listo: pre-aprobado por Sloth'
+            ? 'Listo: pre-aprobado por La Fábrica'
             : hecha.porAprobar
               ? anterior
                 ? 'Listo: tu versión nueva está en revisión'
@@ -325,19 +326,19 @@ export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): vo
               <Icono de="palomita" className="icon-trazo" />
               <span>
                 <strong>{anterior ? 'Mandaste la versión nueva' : 'Publicado'}.</strong>{' '}
-                {hecha.publicaAun ? `Mientras se revisa, la comunidad sigue viendo la versión de antes de «${hecha.titulo}».` : `Por ahora «${hecha.titulo}» solo lo ven tú y el creador de Sloth.`}
+                {hecha.publicaAun ? `Mientras se revisa, la comunidad sigue viendo la versión de antes de «${hecha.titulo}».` : `Por ahora «${hecha.titulo}» solo lo ven tú y el creador de La Fábrica.`}
               </span>
             </li>
             <li>
               <Icono de="escudo" className="icon-trazo" />
               <span>
-                <strong>Sloth lo lee solo,</strong> contra lo que necesita todo estilo. No es al instante: puede tardar unas horas.
+                <strong>La Fábrica lo lee solo,</strong> contra lo que necesita todo estilo. No es al instante: puede tardar unas horas.
               </span>
             </li>
             <li>
               <Icono de="claqueta" className="icon-trazo" />
               <span>
-                <strong>Si le falta algo, Sloth te avisa</strong> y te lleva a tu estilo, con la lista de lo que hay que arreglar. Lo arreglas y pulsas «Compartir» otra vez en su card: se pone al día esta misma
+                <strong>Si le falta algo, La Fábrica te avisa</strong> y te lleva a tu estilo, con la lista de lo que hay que arreglar. Lo arreglas y pulsas «Compartir» otra vez en su card: se pone al día esta misma
                 publicación.
               </span>
             </li>
@@ -347,6 +348,8 @@ export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): vo
                 <strong>Si cumple todo, se aprueba</strong> y sale en la tienda para todos. Lo que añadas para conectarse a internet o lanzar otros programas lo aprueba el creador a mano. Todo te llega a la campana de Comunidad.
               </span>
             </li>
+            {/* El fondo sale de lo que pagan quienes apoyan: sin cobro (`COBRAR`), no va. */}
+            {COBRAR && (
             <li>
               <Icono de="personas" className="icon-trazo" />
               <span>
@@ -354,9 +357,10 @@ export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): vo
                 cuenta de Binance, el de tu perfil. Sin él tu estilo sale igual, pero no se lleva nada.
               </span>
             </li>
+            )}
           </ol>
         ) : hecha.preaprobada ? (
-          <p>Ya todos lo ven en Estilos como «Pre-aprobado por Sloth». A {hecha.autor.nombre || 'su autor'} le llegó un aviso con lo que le cambiaste: lo deja así o manda su versión.</p>
+          <p>Ya todos lo ven en Estilos como «Pre-aprobado por La Fábrica». A {hecha.autor.nombre || 'su autor'} le llegó un aviso con lo que le cambiaste: lo deja así o manda su versión.</p>
         ) : (
           <p>Ya todos lo ven en Estilos y lo pueden instalar con un clic.</p>
         )}
@@ -396,7 +400,7 @@ export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): vo
         <div className="compartir-anterior">
           {preaprueba ? (
             <span>
-              Es el estilo de {anterior.autor.nombre || 'alguien de la comunidad'}. Se pone al día su misma publicación, con sus comentarios, y queda «Pre-aprobado por Sloth»: ya lo ve toda la
+              Es el estilo de {anterior.autor.nombre || 'alguien de la comunidad'}. Se pone al día su misma publicación, con sus comentarios, y queda «Pre-aprobado por La Fábrica»: ya lo ve toda la
               comunidad. Sigue siendo suyo, y le llega un aviso con lo que le cambiaste.
             </span>
           ) : (
@@ -427,7 +431,7 @@ export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): vo
               <button className="primary" onClick={() => (abrirBorrador('nuevo-estilo', mejorar(card, avisos)), onCerrar())}>
                 Que «Nuevo estilo» lo arregle
               </button>
-              <span>Es lo que Sloth comprueba solo de lo que necesita todo estilo. Si lo mandas así, te lo va a pedir.</span>
+              <span>Es lo que La Fábrica comprueba solo de lo que necesita todo estilo. Si lo mandas así, te lo va a pedir.</span>
             </div>
           </div>
         ) : 'listo' in paquete ? (
@@ -435,7 +439,7 @@ export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): vo
             <Icono de="palomita" className="icon-trazo" /> Se puede compartir. Viajan su skill y su card; tus huellas, tu banco y tus poses se quedan aquí.
           </>
         ) : 'sinCuenta' in paquete ? (
-          <>Para publicar en la comunidad necesitas tu cuenta gratis de Sloth. Se hace en un minuto, con tu correo.</>
+          <>Para publicar en la comunidad necesitas tu cuenta gratis de La Fábrica. Se hace en un minuto, con tu correo.</>
         ) : (
           <div>
             <strong>Aún no se puede compartir.</strong> {paquete.error}
@@ -518,7 +522,7 @@ export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): vo
                 <label className="compartir-acepto">
                   <input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} />
                   <span>
-                    <strong>Comparto ese hilo completo como evidencia:</strong> lo que le escribí al agente, lo que contestó y lo que hizo en cada turno. Lo ven el creador de Sloth y yo, nadie más.
+                    <strong>Comparto ese hilo completo como evidencia:</strong> lo que le escribí al agente, lo que contestó y lo que hizo en cada turno. Lo ven el creador de La Fábrica y yo, nadie más.
                   </span>
                 </label>
               </div>
@@ -535,17 +539,17 @@ export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): vo
 /** Lo que se le pide a «Nuevo estilo» cuando un estilo no se puede compartir. */
 const arreglar = (card: Card, error: string) =>
   [
-    `Mi estilo «${card.title}» (la skill ${card.skill ?? card.id}) no se puede compartir en la comunidad. Sloth dice: ${error}`,
+    `Mi estilo «${card.title}» (la skill ${card.skill ?? card.id}) no se puede compartir en la comunidad. La Fábrica dice: ${error}`,
     'Arréglalo para que se pueda compartir sin cambiar lo que hace. Sigue «Compartir un estilo» de tu skill.'
   ].join('\n\n')
 
 /** Un aviso, con lo que va entre acentos graves (un archivo, un campo) como código. */
 const conCodigo = (texto: string) => texto.split('`').map((t, i) => (i % 2 ? <code key={i}>{t}</code> : t))
 
-/** Lo que se le pide a «Nuevo estilo» con lo que Sloth avisó antes de compartirlo. */
+/** Lo que se le pide a «Nuevo estilo» con lo que La Fábrica avisó antes de compartirlo. */
 const mejorar = (card: Card, avisos: string[]) =>
   [
-    `Antes de compartir mi estilo «${card.title}» (la skill ${card.skill ?? card.id}) en la comunidad, Sloth me avisó esto:`,
+    `Antes de compartir mi estilo «${card.title}» (la skill ${card.skill ?? card.id}) en la comunidad, La Fábrica me avisó esto:`,
     avisos.map((a) => `- ${a}`).join('\n'),
     'Arréglalo sin cambiar lo que hace. Sigue «Compartir un estilo» de tu skill.'
   ].join('\n\n')
@@ -596,7 +600,7 @@ export function CompartirTuyo({ onCerrar }: { onCerrar(): void }) {
           ))}
         </div>
       ) : (
-        <p>Con «Nuevo estilo» le cuentas a Sloth el video que quieres, o le pasas ejemplos, y arma tu propio estilo. Luego lo compartes desde aquí.</p>
+        <p>Con «Nuevo estilo» le cuentas a La Fábrica el video que quieres, o le pasas ejemplos, y arma tu propio estilo. Luego lo compartes desde aquí.</p>
       )}
     </Modal>
   )

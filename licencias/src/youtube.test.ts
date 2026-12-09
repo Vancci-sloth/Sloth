@@ -1,4 +1,4 @@
-// La app de Google de Sloth para YouTube (`youtube.ts`), de punta a punta: solo quien apoya (o el creador) consigue el
+// La app de Google de La Fábrica para YouTube (`youtube.ts`), de punta a punta: solo quien apoya (o el creador) consigue el
 // permiso, el secreto nunca sale del cobro y a Google solo llega lo que debe.
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -58,7 +58,7 @@ function google(t: { mock: { method: typeof test.mock.method } }, respuesta = ()
   return pedidos
 }
 
-test('sin sus dos secretos, la app de Sloth no se ofrece; con ellos, dice su id y si quien pregunta apoya', async () => {
+test('sin sus dos secretos, la app de La Fábrica no se ofrece; con ellos, dice su id y si quien pregunta apoya', async () => {
   assert.deepEqual(await (await cobro(false).pedir('/youtube', de(APOYA))).json(), {})
   assert.equal((await cobro(false).pedir('/youtube/token', de(APOYA), { refresh: 'r' })).status, 503)
   const c = cobro()

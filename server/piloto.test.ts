@@ -90,7 +90,7 @@ test('piloto: el primer mensaje lleva el brief y dice quién publica', () => {
   assert.match(m, /el usuario lo revisa/)
   assert.match(m, /Otros ganchos[^]*- G2/)
   assert.doesNotMatch(m.split('Otros ganchos')[1], /- G1/)
-  assert.match(primerMensaje(b, { modo: 'auto', gancho: '', tema: '' }), /Sloth mete el video a su cola/)
+  assert.match(primerMensaje(b, { modo: 'auto', gancho: '', tema: '' }), /La Fábrica mete el video a su cola/)
 })
 
 test('piloto: las horas del ritmo de hoy que aún dan tiempo', () => {

@@ -50,8 +50,8 @@ test('dice el agente por el modelo del hilo, y sin un turno cerrado antes del vi
   assert.equal(pruebaDelHilo(hilo.map((e) => (e.t === 'turn_end' ? { ...e, costUsd: undefined } : e)), 'opencode:grok-code', 25 * MIN)!.costo, 0)
 })
 
-test('un turno que cortó una caída cuenta hasta lo último que hizo, no hasta que Sloth se volvió a abrir', () => {
-  // Trabajó 10 minutos, se cerró Sloth y se abrió al día siguiente (el caso de un estilo de la comunidad: 1.297 min en un turno).
+test('un turno que cortó una caída cuenta hasta lo último que hizo, no hasta que La Fábrica se volvió a abrir', () => {
+  // Trabajó 10 minutos, se cerró La Fábrica y se abrió al día siguiente (el caso de un estilo de la comunidad: 1.297 min en un turno).
   const cortado: AgentEvent[] = [
     { t: 'user', text: 'Edita este video.', at: 0 },
     { t: 'turn_start', at: 0 },

@@ -36,7 +36,7 @@ function biblioteca(raiz: string) {
   return b
 }
 
-/** La biblioteca de quien instala: vacía, con la plantilla que trae toda Sloth. */
+/** La biblioteca de quien instala: vacía, con la plantilla que trae toda Fábrica. */
 function receptor(raiz: string) {
   const b = join(raiz, 'biblioteca')
   mkdirSync(join(b, 'modelos'), { recursive: true })
@@ -86,7 +86,7 @@ test('un paquete solo trae modelos: lo que importa, sus archivos y su ficha se m
   assert.throws(con({ archivos: { 'caja.tsx': "import fs from 'fs';" } }), /importa «fs»/)
   assert.throws(con({ archivos: { 'caja.tsx': 'const x = await import("./otro");' } }), /carga código al correr/)
   assert.throws(con({ archivos: { 'caja.tsx': 'import { Otro } from "./otro";' } }), /importa «\.\/otro», que no viene con él/)
-  // Nada de internet, de la API de Sloth ni de lo guardado en el navegador; el enlace de su licencia, en un comentario, sí.
+  // Nada de internet, de la API de La Fábrica ni de lo guardado en el navegador; el enlace de su licencia, en un comentario, sí.
   for (const malo of ['fetch("http://127.0.0.1:4848/api/licencia")', 'new WebSocket(u)', 'const k = localStorage.getItem("x")', 'const u = "https://otro.com/x.png"', 'new Function("return 1")()', 'eval(x)'])
     assert.throws(con({ archivos: { 'caja.tsx': `export const Caja = () => { ${malo}; return null }` } }), /se conecta a otro lado/, malo)
   assert.equal(leer(paqueteCon([{ ...bien, archivos: { 'caja.tsx': '// Licencia: CC-BY https://sketchfab.com/x\n/* de https://x.org */\nexport const Caja = () => null; // https://y.org' } }]), plantilla).principal, 'caja')
@@ -108,7 +108,7 @@ function comunidadDePrueba(paquete: Buffer, publicaciones: PublicacionComunidad[
     estado.peticiones++
     if (ruta === '/comunidad/modelos') return Response.json({ publicaciones, apoya: estado.apoya })
     if (ruta === '/comunidad/modelos/paquetes') {
-      if (!estado.apoya) return Response.json({ error: 'Los modelos 3D de la comunidad son para quienes apoyan a Sloth.' }, { status: 402 })
+      if (!estado.apoya) return Response.json({ error: 'Los modelos 3D de la comunidad son para quienes apoyan a La Fábrica.' }, { status: 402 })
       const { llaves } = JSON.parse(String(init?.cuerpo)) as { llaves: string[] }
       estado.paquetesPedidos += llaves.length
       return new Response(new Uint8Array(juntarPaquetes(llaves.map((llave) => ({ llave, bytes: new Uint8Array(paquete) })))))
@@ -195,7 +195,7 @@ test('instalar no baja nada; usarlo baja su código a la memoria, en una petici�
     await assert.rejects(c.instalar({ publicacion: 'pub1' }), /para quienes apoyan/)
     assert.deepEqual((await c.seccion()).cerrados, 1)
 
-    // Si su Sloth no se entera (otra computadora con la lista), el cobro tampoco le da el paquete.
+    // Si su Fábrica no se entera (otra computadora con la lista), el cobro tampoco le da el paquete.
     const otra = modelos3dComunidad({ app, biblioteca: b, sloth: '0.5.0', sinApoyo: () => false, nube })
     await assert.rejects(otra.archivos('caja'), /para quienes apoyan/)
     assert.equal(otra.enMemoria(), 0)

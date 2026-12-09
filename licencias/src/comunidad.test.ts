@@ -98,7 +98,7 @@ test('un estilo no se publica sin lo que lleva todo estilo: qué hace, su guía 
   assert.deepEqual(adjuntosDe([{ ...estilo, prueba: { costo: 1, segundos: 60 } }]), [estilo])
   assert.doesNotThrow(() => estiloEnSuSitio('estilos', completo({ ...guia, necesita: 'Google Flow con créditos.' }), 'Recetas en 30 segundos.'))
   assert.doesNotThrow(() => estiloEnSuSitio('estilos', completo(), 'Recetas en 30 segundos.'))
-  // Una Sloth de antes no manda todo: dice qué falta, todo de una vez, y que se actualice.
+  // Una Fábrica de antes no manda todo: dice qué falta, todo de una vez, y que se actualice.
   assert.throws(() => estiloEnSuSitio('estilos', adjuntosDe([estilo]), 'Recetas.'), /falta: Qué le das; Un video entero hecho con él; La prueba de con qué agente.*actualízala/)
   assert.throws(() => estiloEnSuSitio('estilos', completo({ ...guia, ejemplo: 'x' }), 'Recetas.'), /falta: Ejemplo de lo que le escribes\./)
   assert.throws(() => estiloEnSuSitio('estilos', completo({ ...guia, herramientas: [] }), 'Recetas.'), /falta: Con qué lo hace\./)
@@ -252,9 +252,9 @@ test('a quien le aprueban un estilo y no ha puesto su Binance ID se le dice cóm
   db.prepare("INSERT INTO comentarios (id, publicacion, autor, texto, creada, adjuntos) VALUES ('c1', 'e1', 'creador', ?, '2026-11-20', '[]')").run(COMO_PONER_BINANCE)
   assert.equal(falta('ana'), false)
   // Lo que se le dice: dónde se pone, paso a paso, y qué es.
-  assert.match(COMO_PONER_BINANCE, /^Aviso automático de Sloth: tu estilo ya está en la tienda\. /)
+  assert.match(COMO_PONER_BINANCE, /^Aviso automático de La Fábrica: tu estilo ya está en la tienda\. /)
   // D1 no acepta un patrón de LIKE de más de 50 bytes, y este aviso empieza con más: la consulta no lo usa.
   assert.doesNotMatch(FALTA_BINANCE, /LIKE|GLOB/i)
-  assert.match(COMO_PONER_BINANCE, /1\. En Sloth, abre Comunidad y dale clic al renglón «Fondo», arriba\.\n2\. Pulsa «¿Quieres participar\?» y baja a «Pon tu Binance ID y cobra»\.\n3\. Escribe tu Binance ID y pulsa «Participar»\./)
+  assert.match(COMO_PONER_BINANCE, /1\. En La Fábrica, abre Comunidad y dale clic al renglón «Fondo», arriba\.\n2\. Pulsa «¿Quieres participar\?» y baja a «Pon tu Binance ID y cobra»\.\n3\. Escribe tu Binance ID y pulsa «Participar»\./)
   db.close()
 })

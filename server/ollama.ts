@@ -2,13 +2,13 @@ import type { CuentaClaude, Model } from '../shared/types.ts'
 import { direccionGuardada, entornoClaudeCon, llaveGuardada } from './acceso.ts'
 
 /**
- * Ollama (ollama.com) con el mismo Claude Code de Sloth, como FreeLLMAPI (`server/freellmapi.ts`). Ollama es el programa
+ * Ollama (ollama.com) con el mismo Claude Code de La Fábrica, como FreeLLMAPI (`server/freellmapi.ts`). Ollama es el programa
  * con que cada quien corre modelos en su computadora y, con su cuenta de Ollama, los de su nube (`…:cloud`). Habla la API
- * de Anthropic en su misma dirección y documenta cómo usar Claude Code con ella. Sloth no lo instala ni baja modelos:
+ * de Anthropic en su misma dirección y documenta cómo usar Claude Code con ella. La Fábrica no lo instala ni baja modelos:
  * guarda la dirección donde escucha (`server/acceso.ts` lo busca en esta computadora). No tiene llave (se guarda
  * `LLAVE_OLLAMA`, que no mira) y aquí no cuesta. Los ids llevan prefijo (`ollama:qwen3.5:latest`).
  *
- * Lo que Sloth no puede hacer por él es darle a un modelo de esta computadora la ventana que pide un hilo: la pone quien
+ * Lo que La Fábrica no puede hacer por él es darle a un modelo de esta computadora la ventana que pide un hilo: la pone quien
  * lo usa, en Ollama, y `antesDeOllama` lo comprueba antes de cada mensaje (ADR 0029).
  */
 
@@ -35,7 +35,7 @@ const cifra = (n: number) => n.toLocaleString('es-MX')
 /** Los que pueden llevar un hilo: conversan, usan herramientas y su ventana llega a la mínima. Fuera los de embeddings. */
 const sirve = (m: ModeloOllama) => !!m.capabilities?.includes('completion') && m.capabilities.includes('tools') && (m.details?.context_length ?? 0) >= VENTANA_MINIMA
 
-/** El catálogo como modelos de Sloth, en el orden de Ollama (lo último que bajaste, primero). Sin esfuerzos: cada modelo piensa a su manera. */
+/** El catálogo como modelos de La Fábrica, en el orden de Ollama (lo último que bajaste, primero). Sin esfuerzos: cada modelo piensa a su manera. */
 export function modelosDe(catalogo: ModeloOllama[]): Model[] {
   return catalogo.filter(sirve).map((m) => ({ id: `ollama:${m.name}`, label: `Ollama · ${m.name}`, efforts: [] }))
 }
@@ -60,7 +60,7 @@ async function catalogo(): Promise<ModeloOllama[] | null> {
   }
 }
 
-/** Vacío sin conectar o con Ollama cerrado: tras abrirlo, sus modelos vuelven al entrar a Opciones o al abrir Sloth. */
+/** Vacío sin conectar o con Ollama cerrado: tras abrirlo, sus modelos vuelven al entrar a Opciones o al abrir La Fábrica. */
 export async function modelosOllama(): Promise<Model[]> {
   const data = await catalogo()
   return data ? modelosDe(data) : []
@@ -90,7 +90,7 @@ export function entornoOllama(model: string, effort?: string): Record<string, st
 /**
  * Antes de cada mensaje. Ollama abre cada modelo con el contexto que tenga puesto (4 096 con menos de 24 GB de VRAM) y
  * recorta sin avisar lo que no le cabe: el hilo contestaría sin haber leído sus instrucciones ni sus herramientas, y sin
- * error. Sloth no puede pedir otro contexto por la API de Anthropic, así que le pide que lo cargue (lo que haría igual
+ * error. La Fábrica no puede pedir otro contexto por la API de Anthropic, así que le pide que lo cargue (lo que haría igual
  * con el mensaje) y mira con cuánto quedó. De paso dice en claro lo que Claude Code diría tras minutos de reintentos:
  * que Ollama está cerrado, que el modelo no cabe en la memoria o que falta la cuenta para uno de su nube.
  */
@@ -116,7 +116,7 @@ export async function antesDeOllama(model: string, direccion = direccionGuardada
   const contexto = cargados.models?.find((m) => m.name === nombre)?.context_length
   if (contexto && contexto < VENTANA_MINIMA)
     throw new Error(
-      `Ollama abrió «${nombre}» con ${cifra(contexto)} tokens de contexto y un hilo de Sloth necesita ${cifra(VENTANA_MINIMA)} o más: con menos, Ollama recorta el mensaje sin avisar. Súbelo en los ajustes de la app de Ollama (Settings → Context length) o, si lo arrancas tú, con OLLAMA_CONTEXT_LENGTH=${VENTANA_MINIMA}, y manda el mensaje otra vez.`
+      `Ollama abrió «${nombre}» con ${cifra(contexto)} tokens de contexto y un hilo de La Fábrica necesita ${cifra(VENTANA_MINIMA)} o más: con menos, Ollama recorta el mensaje sin avisar. Súbelo en los ajustes de la app de Ollama (Settings → Context length) o, si lo arrancas tú, con OLLAMA_CONTEXT_LENGTH=${VENTANA_MINIMA}, y manda el mensaje otra vez.`
     )
 }
 

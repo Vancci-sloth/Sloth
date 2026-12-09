@@ -15,7 +15,7 @@ efectos) a −15 LUFS, como pedía la referencia.
 
 Desde la raíz del proyecto. En orden, y para en el primer ✗ diciendo qué arreglar:
 1. Comprueba momentos.json contra guion.md (cada palabra, cada lugar y cada cosa) antes de pagar la voz.
-2. La voz (solo si el guion cambió) y sus palabras con su segundo (el transcriptor de Sloth).
+2. La voz (solo si el guion cambió) y sus palabras con su segundo (el transcriptor de La Fábrica).
 3. Ancla cada momento a la palabra que dijo la voz y escribe revision/plan.json: lo que dibuja el director (kit/low-poly.js).
 4. Dibuja cada cuadro en Chrome con la tarjeta (render.mjs, 64 sub-render por cuadro, como la referencia) y su sonido,
    salido del mismo plan; si el plan y el kit no cambiaron, no lo dibuja otra vez.
@@ -260,7 +260,7 @@ def voz(args: list[str], guion_txt: str, reloj: Reloj) -> None:
 
 
 def palabras(reloj: Reloj) -> list[dict]:
-    """Las palabras de la voz con su segundo (WhisperX de Sloth)."""
+    """Las palabras de la voz con su segundo (WhisperX de La Fábrica)."""
     return palabras_de_la_voz(RAIZ, reloj)
 
 
@@ -355,7 +355,7 @@ def main() -> None:
         reloj.paso("render: el de antes (ni el plan ni el kit cambiaron)")
     else:
         reloj.paso(f"render de {p['duracion']:.1f} s ({round(p['duracion'] * 30)} cuadros, {muestras or 64} sub-render cada uno)…")
-        from sloth import turno  # uno a la vez en la tarjeta, como los demás renders de Sloth
+        from sloth import turno  # uno a la vez en la tarjeta, como los demás renders de La Fábrica
         with turno("render-gpu", "Esperando: otro video está usando la tarjeta."):
             r = subprocess.run(["node", str(SKILL / "scripts" / "render.mjs"), ".", "--plan", "revision/plan.json", "--salida", str(imagen.relative_to(RAIZ)),
                                 "--sonido", str(efectos.relative_to(RAIZ)), *([] if sin_voz else ["--voz"]), *(["--muestras", muestras] if muestras else [])],

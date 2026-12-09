@@ -94,7 +94,7 @@ export function Tienda(props: {
   /** Cambia un filtro; el mismo otra vez lo quita. */
   const alternar = <K extends 'tema' | 'forma' | 'nuevos' | 'aprobacion'>(k: K, v: Filtros[K]) => setFiltros((x) => ({ ...x, [k]: x[k] === v ? undefined : v }))
 
-  // Al entrar el pago, lo instalado de antes se abre también: Sloth vuelve a preguntar al cobro y quita el candado de
+  // Al entrar el pago, lo instalado de antes se abre también: La Fábrica vuelve a preguntar al cobro y quita el candado de
   // esos estilos (`SinApoyo.tsx`) sin esperar a su vistazo de cada 6 horas.
   const sinApoyo = useRef(false)
   useEffect(() => {
@@ -161,7 +161,7 @@ export function Tienda(props: {
             </button>
           )}
           {(opciones.nuevos > 0 || filtros.nuevos) && (
-            <Opcion on={!!filtros.nuevos} n={opciones.nuevos} titulo="Los que no estaban la última vez que abriste Sloth" onClick={() => alternar('nuevos', true)}>
+            <Opcion on={!!filtros.nuevos} n={opciones.nuevos} titulo="Los que no estaban la última vez que abriste La Fábrica" onClick={() => alternar('nuevos', true)}>
               Nuevos para ti
             </Opcion>
           )}
@@ -250,7 +250,7 @@ function Opcion({ on, n, titulo, onClick, children }: { on: boolean; n: number; 
   )
 }
 
-const PAGINA = 'https://sloth.vancci.org'
+const PAGINA = 'https://lafabrica.invalid'
 /** La versión de los términos que acepta quien apoya desde aquí: la de `TERMINOS` en la página (su «Última actualización»). */
 const TERMINOS = '2026-11-28'
 /** Cada cuánto se mira si el pago ya entró, y durante cuánto, después de abrir el cobro. */
@@ -311,7 +311,7 @@ export function ApoyarParaInstalar({ nombre, estilos, modelo, onListo, onCerrar 
  * La invitación a apoyar, para quien quiere instalar un estilo (`para`) y no apoya: cuántos estilos hay, lo que recibe quien apoya y el botón que los desbloquea.
  * «Desbloquea N estilos» abre de una vez el pago con tarjeta en Stripe, con el correo de su cuenta
  * (`/api/licencia/apoyar`): al pagarse, la comunidad lo reconoce por ese correo y la tienda se abre sola (`onRevisar`
- * vuelve a pedirla al regresar a Sloth y cada pocos segundos). Las otras formas de pago siguen en la página; quien
+ * vuelve a pedirla al regresar a La Fábrica y cada pocos segundos). Las otras formas de pago siguen en la página; quien
  * apoyó con otro correo pega su clave en Opciones. Lo que se cobra lo dice el cobro (`precio`), y con la escalera va
  * también lo que más pesa: su precio se queda con él mientras siga, y si cancela y vuelve entra con el del día.
  */
@@ -357,12 +357,12 @@ function Cerrada({ para, estilos, modelo, onRevisar }: { para: string; estilos: 
       <span className="tienda-cerrada-icono">
         <Icono de={modelo ? 'cubo' : 'claqueta'} />
       </span>
-      <h2>Para instalar «{para}», apoya a Sloth</h2>
+      <h2>Para instalar «{para}», apoya a La Fábrica</h2>
       {modelo ? (
-        <p>Los modelos 3D de la comunidad son para quienes apoyan a Sloth. Con tu apoyo instalas este y todos los demás, y tu agente los usa en tus videos como los tuyos.</p>
+        <p>Los modelos 3D de la comunidad son para quienes apoyan a La Fábrica. Con tu apoyo instalas este y todos los demás, y tu agente los usa en tus videos como los tuyos.</p>
       ) : (
         <p>
-          Instalar los estilos de la comunidad es para quienes apoyan a Sloth. Con tu apoyo instalas este{mas >= 1 ? ` y los más de ${numero(mas)} que hay` : ''}, con un clic cada uno.
+          Instalar los estilos de la comunidad es para quienes apoyan a La Fábrica. Con tu apoyo instalas este{mas >= 1 ? ` y los más de ${numero(mas)} que hay` : ''}, con un clic cada uno.
         </p>
       )}
       <ul>
@@ -370,7 +370,7 @@ function Cerrada({ para, estilos, modelo, onRevisar }: { para: string; estilos: 
           <Icono de={modelo ? 'cubo' : 'claqueta'} /> {modelo ? 'Todos los modelos 3D y los estilos de la comunidad, y los que vayan llegando.' : 'Todos los estilos de la comunidad, y los que vayan llegando.'}
         </li>
         <li>
-          <Icono de="estrella" /> Lo nuevo de Sloth antes que nadie, y tu voto en lo que sale primero.
+          <Icono de="estrella" /> Lo nuevo de La Fábrica antes que nadie, y tu voto en lo que sale primero.
         </li>
         <li>
           <Icono de="personas" /> La mitad de tu apoyo con tarjeta va al fondo de quienes hacen los estilos.
@@ -532,8 +532,8 @@ function Portada({ e, orden, elegida, nuevo, onVer }: { e: EstiloTienda; orden: 
         ) : p.porAprobar ? (
           <span className="tienda-revision">En revisión</span>
         ) : p.preaprobada ? (
-          <span className="tienda-revision pre" title="Sloth le hizo la prueba, lo completó y lo arregló">
-            Pre-aprobado por Sloth
+          <span className="tienda-revision pre" title="La Fábrica le hizo la prueba, lo completó y lo arregló">
+            Pre-aprobado por La Fábrica
           </span>
         ) : (
           nuevo && <span className="tienda-revision nuevo">Nuevo</span>

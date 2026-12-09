@@ -127,7 +127,7 @@ function MarcadorModelo3D({ activo, modo, fijada, zonas, onChange, onFijar }: { 
 
 /** La última biblioteca leída: al volver a la sección se ve al instante y se vuelve a leer detrás. */
 let guardada: Biblioteca3D | null = null
-/** Si Sloth abre en esta sección, la lista se pide al cargar el código, sin esperar a que React arme la app. */
+/** Si La Fábrica abre en esta sección, la lista se pide al cargar el código, sin esperar a que React arme la app. */
 let pedida: Promise<Biblioteca3D> | null = typeof location !== 'undefined' && location.hash.startsWith('#/modelos-3d') ? api<Biblioteca3D>('/api/modelos3d') : null
 
 function ChatModelo3D({ grupo }: { grupo: SessionMeta[] }) {
@@ -188,7 +188,7 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
     ), [])
   /** Lo que cambió en la sección de la comunidad (quitar uno de los suyos): se vuelve a pedir. */
   const [cambiosComunidad, setCambiosComunidad] = useState(0)
-  /** Borra uno tuyo; uno de la comunidad solo sale de tu biblioteca (y de la memoria de Sloth). */
+  /** Borra uno tuyo; uno de la comunidad solo sale de tu biblioteca (y de la memoria de La Fábrica). */
   const borrarModelo = useCallback(async (m: Modelo3D) => {
     if (m.comunidad) await api('/api/modelos3d/comunidad/quitar', { publicacion: m.comunidad.publicacion })
     else await api('/api/modelos3d/borrar', { id: m.id })

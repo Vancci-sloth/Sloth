@@ -110,7 +110,7 @@ async function cobro() {
     ADMIN: 'admin',
     VOICES_PK_LIVE: 'pk_live_a',
     MP_MODO: 'prueba',
-    CORREO_DE: 'Sloth <a@x.com>',
+    CORREO_DE: 'La Fábrica <a@x.com>',
     CORREO_RESPUESTA: 'soporte@x.com',
     RESEND_API_KEY: 're_x'
   }

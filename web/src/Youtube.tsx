@@ -37,7 +37,7 @@ export function YoutubeOpciones() {
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
     finally { setOcupado(false); if (fichero.current) fichero.current.value = '' }
   }
-  /** `conSloth`: con la app de Google de Sloth (si apoyas); si no, con la tuya. */
+  /** `conSloth`: con la app de Google de La Fábrica (si apoyas); si no, con la tuya. */
   async function conectar(conSloth: boolean) {
     // Abre la pestaña en el clic para que el navegador no bloquee la autorización como ventana emergente.
     const ventana = window.open('about:blank', '_blank')
@@ -82,17 +82,17 @@ export function YoutubeOpciones() {
       </div>
       {conSloth && !conexion?.conSloth && <div className="fila-extra small"><p><Legal /></p></div>}
       {conexion?.conSloth && conexion.sloth && !conexion.sloth.apoya && (
-        <p className="fila-extra small">Tu canal está conectado con la app de Sloth, que es para quienes apoyan. Vuelve a apoyar para seguir subiendo, o conéctalo con tu propia app de Google en «Conexión y ayuda».</p>
+        <p className="fila-extra small">Tu canal está conectado con la app de La Fábrica, que es para quienes apoyan. Vuelve a apoyar para seguir subiendo, o conéctalo con tu propia app de Google en «Conexión y ayuda».</p>
       )}
       {abierto && (
         <div className="fila-extra">
-          {conexion?.sloth && <p>{conexion.sloth.apoya ? 'Con tu apoyo, tu canal se conecta con la app de Sloth, sin estos pasos.' : 'Quienes apoyan a Sloth conectan su canal con la app de Sloth, sin estos pasos.'}</p>}
-          {conSloth && conexion?.cuenta && !conexion.conSloth && <div className="opcion-fila"><button className="boton" disabled={ocupado} onClick={() => conectar(true)}>Pasar a la app de Sloth</button></div>}
+          {conexion?.sloth && <p>{conexion.sloth.apoya ? 'Con tu apoyo, tu canal se conecta con la app de La Fábrica, sin estos pasos.' : 'Quienes apoyan a La Fábrica conectan su canal con la app de La Fábrica, sin estos pasos.'}</p>}
+          {conSloth && conexion?.cuenta && !conexion.conSloth && <div className="opcion-fila"><button className="boton" disabled={ocupado} onClick={() => conectar(true)}>Pasar a la app de La Fábrica</button></div>}
           <p>{conexion?.sloth ? 'O con tu propia app de Google: es gratis y se hace una sola vez.' : 'Subes con tu propia app de Google: es gratis y se hace una sola vez.'}</p>
           <ol className="youtube-pasos">
             <li>
               En Google Cloud, <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">crea un proyecto</a> (por ejemplo,
-              «Sloth») y <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">activa YouTube Data API v3</a>.
+              «La Fábrica») y <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">activa YouTube Data API v3</a>.
             </li>
             <li>
               En <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">Google Auth Platform</a>, pulsa «Comenzar»: un nombre
@@ -116,7 +116,7 @@ export function YoutubeOpciones() {
             <button className="boton" disabled={ocupado || conexion?.conectando} onClick={() => fichero.current?.click()}>{conexion?.cliente ? 'Cambiar JSON OAuth' : 'Importar JSON OAuth'}</button>
             {conexion?.cuenta && <button className="ghost" disabled={ocupado} onClick={desconectar}>Desconectar canal</button>}
           </div>
-          {conexion?.cuenta && <p className="small muted">Al desconectar, Sloth retira su permiso en Google y borra de esta computadora lo que leyó de tu canal, como el registro de lo que subiste. Tus videos siguen en YouTube.</p>}
+          {conexion?.cuenta && <p className="small muted">Al desconectar, La Fábrica retira su permiso en Google y borra de esta computadora lo que leyó de tu canal, como el registro de lo que subiste. Tus videos siguen en YouTube.</p>}
           {conexion?.conectando && enlace && <a href={enlace} target="_blank" rel="noreferrer">Continuar autorización en Google</a>}
         </div>
       )}
@@ -126,12 +126,12 @@ export function YoutubeOpciones() {
   )
 }
 
-/** Lo que las políticas de la API de YouTube piden enseñar antes de conectar el canal con la app de Sloth. */
+/** Lo que las políticas de la API de YouTube piden enseñar antes de conectar el canal con la app de La Fábrica. */
 function Legal() {
   return <>
-    Al conectar tu canal con la app de Sloth aceptas los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Términos de servicio de YouTube</a>.
-    Google trata tus datos según su <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Política de privacidad</a>; lo que hace Sloth con ellos está
-    en su <a href="https://sloth.vancci.org/privacidad#youtube" target="_blank" rel="noreferrer">aviso de privacidad</a>.
+    Al conectar tu canal con la app de La Fábrica aceptas los <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Términos de servicio de YouTube</a>.
+    Google trata tus datos según su <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Política de privacidad</a>; lo que hace La Fábrica con ellos está
+    en su <a href="https://lafabrica.invalid/privacidad#youtube" target="_blank" rel="noreferrer">aviso de privacidad</a>.
   </>
 }
 

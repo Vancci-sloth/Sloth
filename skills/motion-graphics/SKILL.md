@@ -24,7 +24,7 @@ Lo que el estilo dibuja (tipografía, figuras, tramas, paneles) es código y sal
 
 ## Formato
 
-Sloth manda `Formato: vertical` o `Formato: horizontal` y va en `momentos.json` como `"formato"` (sin él,
+La Fábrica manda `Formato: vertical` o `Formato: horizontal` y va en `momentos.json` como `"formato"` (sin él,
 vertical). En **vertical** (1080×1920) el contenido va en la banda central que la red no tapa, el titular reparte
 hasta tres renglones y la portada es su primer cuadro. Con **`Formato: horizontal`** (1920×1080, para YouTube) el
 contenido ocupa el 90 % del ancho, el titular va en uno o dos renglones y la portada es la miniatura de 1280×720,
@@ -39,11 +39,11 @@ la suma, entre 6 y 45 s. **El último plano es siempre `cierre`.**
 {
   "formato": "vertical",
   "paleta": "coral",
-  "marca": "Sloth",
+  "marca": "La Fábrica",
   "sello": "Estudio de video",
   "portada": "Cada skill es una card",
   "momentos": [
-    { "plano": "destello", "texto": "Sloth 2.0" },
+    { "plano": "destello", "texto": "La Fábrica" },
     { "plano": "frase", "texto": "Describes el trabajo y el agente lo hace", "compases": 1.5 },
     { "plano": "titular", "texto": "Cada skill es una card" },
     { "plano": "panel", "titulo": "Lo que hace sola", "filas": ["guion", "voz", "render", "portada"], "compases": 2 },

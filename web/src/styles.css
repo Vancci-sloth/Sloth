@@ -1,4 +1,4 @@
-/* La paleta de Sloth: oscuro cálido con acento ámbar. Es el tema «Sloth»; los demás la cambian en su archivo (`web/src/temas/`). */
+/* La paleta de La Fábrica: oscuro cálido con acento ámbar. Es el tema «La Fábrica»; los demás la cambian en su archivo (`web/src/temas/`). */
 :root {
   --bg: #0f0e0c;
   --panel: #171512;
@@ -18,8 +18,8 @@
   --ok: #8fc177;
   --bad: #e06c55;
   /*
-   * Lo que usa el diseño común (el de Sloth) en los dos temas: la escala de grises, el borde y el radio de las tarjetas,
-   * el cristal y el color de cada agente, función y red. En el tema Sloth todo sale de su paleta (el acento es el ámbar
+   * Lo que usa el diseño común (el de La Fábrica) en los dos temas: la escala de grises, el borde y el radio de las tarjetas,
+   * el cristal y el color de cada agente, función y red. En el tema La Fábrica todo sale de su paleta (el acento es el ámbar
    * y el cristal es plano); Cristal les pone los suyos (`temas/cristal.css`).
    */
   --gris-50: var(--text);
@@ -576,7 +576,7 @@ a.link-chip:hover { border-color: var(--amber); }
 .desplegable-valor { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .desplegable.campo > .picker-trigger { width: 100%; min-height: 34px; justify-content: space-between; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
 .desplegable.campo > .picker-trigger:hover:not(:disabled), .desplegable.campo.open > .picker-trigger { border-color: var(--muted); background: var(--bg); }
-/* La lista de modelos dentro de Avanzado conserva el menú de Sloth y sale por encima de su panel. */
+/* La lista de modelos dentro de Avanzado conserva el menú de La Fábrica y sale por encima de su panel. */
 .picker-menu.picker-flotante { position: fixed; margin: 0; min-width: 0; color: var(--text); }
 .picker-buscable { scroll-padding-top: 48px; }
 .picker-buscar { position: sticky; z-index: 1; top: -6px; display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--panel); }

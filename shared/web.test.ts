@@ -17,8 +17,8 @@ test('el código corto se escribe como se quiera: con guion, espacios o en minú
 })
 
 test('el enlace de entrada lleva el código en el fragmento, que no llega a ningún servidor', () => {
-  assert.equal(enlaceEntrada('AbCdEfGhIjKlMnOpQrStUv'), 'https://web.sloth.vancci.org/AbCdEfGhIjKlMnOpQrStUv')
-  assert.equal(enlaceEntrada('AbCdEfGhIjKlMnOpQrStUv', 'xyz'), 'https://web.sloth.vancci.org/AbCdEfGhIjKlMnOpQrStUv#c=xyz')
+  assert.equal(enlaceEntrada('AbCdEfGhIjKlMnOpQrStUv'), 'https://web.lafabrica.invalid/AbCdEfGhIjKlMnOpQrStUv')
+  assert.equal(enlaceEntrada('AbCdEfGhIjKlMnOpQrStUv', 'xyz'), 'https://web.lafabrica.invalid/AbCdEfGhIjKlMnOpQrStUv#c=xyz')
 })
 
 test('cada dispositivo se nombra por su sistema y su navegador', () => {

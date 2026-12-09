@@ -1,11 +1,11 @@
 /**
- * El cobro de Sloth: el apoyo mensual, de 6 meses o anual con Stripe, Mercado Pago o cripto, las cuentas gratis y la
- * clave que revisa la app (`server/licencia.ts`). Sloth es gratis: el apoyo es opcional y quita el recordatorio de la
- * app. La página (sloth.vancci.org) suscribe desde el navegador (`POST /suscribir`, que da el enlace de pago) y,
+ * El cobro de La Fábrica: el apoyo mensual, de 6 meses o anual con Stripe, Mercado Pago o cripto, las cuentas gratis y la
+ * clave que revisa la app (`server/licencia.ts`). La Fábrica es gratis: el apoyo es opcional y quita el recordatorio de la
+ * app. La página (lafabrica.invalid) suscribe desde el navegador (`POST /suscribir`, que da el enlace de pago) y,
  * pagada, `/gracias` enseña el instalador; la clave llega por correo. La app crea una cuenta gratis con su `equipo`
  * (`plan: 'gratis'`, que da una de plan `cuenta`) para entrar a la comunidad; su clave solo llega por correo (`unirse`).
- * Al abrir y cada pocas horas, Sloth pregunta cómo va su clave (`POST /licencia`). La respuesta va firmada con `FIRMA`
- * (Ed25519): Sloth la guarda y, sin internet, vale hasta su `hasta` sin que se pueda alargar a mano.
+ * Al abrir y cada pocas horas, La Fábrica pregunta cómo va su clave (`POST /licencia`). La respuesta va firmada con `FIRMA`
+ * (Ed25519): La Fábrica la guarda y, sin internet, vale hasta su `hasta` sin que se pueda alargar a mano.
  *
  * En D1, `licencias` (una por suscripción o lugar gratis) y `equipos` (las computadoras de cada clave, `EQUIPOS` como
  * mucho). Cada cobro de una fila de una vez suma sus meses (`mesesDe`), y el cron avisa antes de que se acabe con un
@@ -39,7 +39,7 @@
  * tiempo (`bajar-apoyo.ts`). Desde el 18 de noviembre de 2026 ese precio es una escalera (`escalera.ts`): sube
  * `PRECIO_SUBE` por cada `PRECIO_CADA` personas que apoyan, y a quien entra con el precio del día le baja lo mismo cada
  * mes hasta `PRECIO_MENSUAL`, que sigue siendo el de Fundador y el que cuenta en `apoyan`.
- * Cuando Sloth se vendía, las primeras personas se unieron gratis de por vida (plan `gratis`, `GRATIS` como mucho): son
+ * Cuando La Fábrica se vendía, las primeras personas se unieron gratis de por vida (plan `gratis`, `GRATIS` como mucho): son
  * fundadoras como las primeras que apoyan (`esFundador`), con lo nuevo `ANTICIPO` antes y sin el recordatorio. Ya no se
  * dan.
  *
@@ -59,7 +59,7 @@
  * automático: se aceptan sus términos y el pago único.
  *
  * Y la comunidad (`/comunidad/*`, en `comunidad.ts`), de quien tiene una licencia activa, y la voz de Voices Cloning
- * (`/voz/*`, en `voz.ts`), que guarda aquí la llave del socio. Y la copia de cada Sloth, para traerla a otra computadora
+ * (`/voz/*`, en `voz.ts`), que guarda aquí la llave del socio. Y la copia de cada Fábrica, para traerla a otra computadora
  * con la misma clave (`/respaldo*`, en `respaldo.ts`).
  */
 import { actualizarCelular } from './actualizar-celular.ts'
@@ -228,7 +228,7 @@ const CUENTAS_AL_DIA = 5
 const CORREOS_AL_DIA = 3
 /** Los pagos que se abren desde una misma conexión en un día (un doble clic no cuenta: reusa el de la última hora). */
 const PAGOS_AL_DIA = 20
-/** La versión de los términos que acepta el cliente: la fecha de su «Última actualización» (sloth.vancci.org/terminos). */
+/** La versión de los términos que acepta el cliente: la fecha de su «Última actualización» (lafabrica.invalid/terminos). */
 const TERMINOS = /^\d{4}-\d{2}-\d{2}$/
 
 /** Un enlace de invitación de Fundador que sigue en pie (`enlaces_fundador`): sin revocar y sin que nadie haya pagado con él. */
@@ -238,19 +238,19 @@ async function enlaceFundador(env: Env, codigo: unknown): Promise<boolean> {
 }
 /** Se avisa del cobro cuando faltan esto o menos días: el cron corre cada mañana, así que el aviso llega con 6 o 7. */
 const AVISO = 7 * DIA
-/** Lo que la página de Sloth llama desde el navegador. */
+/** Lo que la página de La Fábrica llama desde el navegador. */
 const PUBLICAS = new Set(['/precio', '/version', '/suscribir', '/creditos'])
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url)
-    // La entrada de Sloth en la web tiene su propio dominio, donde no vive nada más (src/web.ts).
+    // La entrada de La Fábrica en la web tiene su propio dominio, donde no vive nada más (src/web.ts).
     if (url.hostname === HOST_ENTRADA) {
       url.pathname = `/web${url.pathname === '/' ? '' : url.pathname}`
       return web(req, env, url).catch((e) => (e instanceof Rechazo ? json({ error: e.message }, e.status) : json({ error: 'Algo falló. Intenta otra vez en un momento.' }, 500)))
     }
     if (!PUBLICAS.has(url.pathname)) return atender(req, env, ctx, url)
-    // La página de Sloth (sloth.vancci.org) enseña el precio y la versión, y suscribe: también sus errores se leen.
+    // La página de La Fábrica (lafabrica.invalid) enseña el precio y la versión, y suscribe: también sus errores se leen.
     const r =
       req.method === 'OPTIONS'
         ? new Response(null, { status: 204, headers: { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' } })
@@ -273,7 +273,7 @@ export default {
     ctx.waitUntil(olvidarDictado(env).catch((e) => console.error('Uso del dictado', e instanceof Error ? e.message : e)))
     ctx.waitUntil(olvidarSueltos(env).catch((e) => console.error('Archivos sueltos de la comunidad', e instanceof Error ? e.message : e)))
     ctx.waitUntil(olvidarRespaldos(env).catch((e) => console.error('Copias que nadie renueva', e instanceof Error ? e.message : e)))
-    ctx.waitUntil(olvidarWeb(env).catch((e) => console.error('Sloth en la web', e instanceof Error ? e.message : e)))
+    ctx.waitUntil(olvidarWeb(env).catch((e) => console.error('La Fábrica en la web', e instanceof Error ? e.message : e)))
   }
 } satisfies ExportedHandler<Env>
 
@@ -318,7 +318,7 @@ async function atender(req: Request, env: Env, ctx: ExecutionContext, url: URL):
     if (error instanceof Rechazo) return json({ error: error.message }, error.status)
     console.error(url.pathname, error instanceof Error ? error.message : error)
     if ((url.pathname === '/comunidad' || url.pathname.startsWith('/comunidad/')) && esTopeDeD1(error)) return json({ error: comunidadCaida() }, 503)
-    return json({ error: 'Algo falló en el cobro de Sloth. Intenta otra vez en un momento.' }, 500)
+    return json({ error: 'Algo falló en el cobro de La Fábrica. Intenta otra vez en un momento.' }, 500)
   }
 }
 
@@ -445,7 +445,7 @@ async function suscribir(env: Env, c: Record<string, unknown>, desde: string): P
   if (!EMAIL.test(email) || email.length > 254) throw new Rechazo(400, 'Escribe un correo válido.')
   const plan: Plan = c.plan === 'gratis' || c.plan === 'anual' || c.plan === 'semestral' || c.plan === 'unico' ? c.plan : 'mensual'
   if (plan !== 'gratis' && c.equipo !== undefined)
-    throw new Rechazo(409, 'Para apoyar, entra a sloth.vancci.org: tu clave te llega por correo al confirmarse el pago. Luego escríbela en Opciones de Sloth, en «Ya apoyo».')
+    throw new Rechazo(409, 'Para apoyar, entra a lafabrica.invalid: tu clave te llega por correo al confirmarse el pago. Luego escríbela en Opciones de La Fábrica, en «Ya apoyo».')
   const equipo = plan === 'gratis' ? equipoDe(c) : undefined
   if (c.pasarela === 'paypal') throw new Rechazo(400, 'Ya no aceptamos pagos con PayPal: elige tarjeta, Mercado Pago o cripto.')
   // Con Mercado Pago, en pesos; con tarjeta (Stripe) o con cripto, en `MONEDA`.
@@ -464,7 +464,7 @@ async function suscribir(env: Env, c: Record<string, unknown>, desde: string): P
   if ((pasa === 'mercadopago' && !t.mxn) || (pasa === 'tarjeta' && !t.tarjeta) || (pasa === 'cripto' && !t.cripto)) throw new Rechazo(400, 'Por ahora no se puede pagar así: elige otra forma de pago.')
   // La página de la tarjeta de Mercado Pago (`/pagar`, hasta el 6 de noviembre de 2026) mandaba el monto en pesos y su
   // token: abierta desde antes, cobraría esos pesos como dólares.
-  if (pasa === 'tarjeta' && c.tarjeta !== undefined) throw new Rechazo(400, 'La página de pago cambió: vuelve a sloth.vancci.org, elige tu apoyo y «Tarjeta» otra vez.')
+  if (pasa === 'tarjeta' && c.tarjeta !== undefined) throw new Rechazo(400, 'La página de pago cambió: vuelve a lafabrica.invalid, elige tu apoyo y «Tarjeta» otra vez.')
   // En pesos con Mercado Pago; con cripto, su propio mínimo; con tarjeta, los de `MONEDA`.
   const p: Precios = pasa === 'mercadopago' ? t.mxn! : pasa === 'cripto' ? t.cripto! : t
   const monto = montoDe(plan, c.monto, p)
@@ -544,14 +544,14 @@ async function suscribir(env: Env, c: Record<string, unknown>, desde: string): P
 }
 
 /** Lo que se paga, como lo ven las pasarelas: sin acentos ni «·» (con ellos, Mercado Pago contesta «Parameters passed are invalid»). */
-export const NOMBRE_DE_PAGO = { mensual: 'Sloth - apoyo mensual', anual: 'Sloth - plan anual', semestral: 'Sloth - plan de 6 meses', unico: 'Sloth - apoyo de una vez' }
+export const NOMBRE_DE_PAGO = { mensual: 'La Fabrica - apoyo mensual', anual: 'La Fabrica - plan anual', semestral: 'La Fabrica - plan de 6 meses', unico: 'La Fabrica - apoyo de una vez' }
 export const nombreDePago = (plan: string) => NOMBRE_DE_PAGO[plan as keyof typeof NOMBRE_DE_PAGO] ?? NOMBRE_DE_PAGO.unico
 
 /** La suscripción mensual en Mercado Pago, de su monto en pesos (con tarjeta). Lleva la fila en `external_reference`. */
 async function suscripcionMp(env: Env, f: Fila): Promise<{ id: string; enlace: string }> {
   const p = await mp<Preapproval>(env, 'POST', '/preapproval', {
     // Sin acentos ni «·»: con ellos, Mercado Pago contesta «Parameters passed are invalid».
-    reason: 'Sloth - plan mensual',
+    reason: 'La Fabrica - plan mensual',
     external_reference: f.id,
     payer_email: f.email,
     auto_recurring: { frequency: 1, frequency_type: 'months', transaction_amount: f.monto, currency_id: f.moneda },
@@ -599,7 +599,7 @@ async function preferenciaMp(env: Env, f: Fila): Promise<{ id: string; enlace: s
     // Hasta tantas mensualidades como meses vale (el año, 12); sin intereses, las que se ofrezcan en «Comisiones y MSI» del
     // panel de Mercado Pago.
     payment_methods: { installments: f.plan === 'unico' ? 1 : mesesDe(f.plan) },
-    statement_descriptor: 'SLOTH'
+    statement_descriptor: 'LA FABRICA'
   })
   return { id: p.id, enlace: p.init_point }
 }
@@ -614,7 +614,7 @@ async function facturaCripto(env: Env, f: Fila): Promise<{ id: string; enlace: s
     price_amount: f.monto,
     price_currency: f.moneda.toLowerCase(),
     order_id: f.id,
-    order_description: f.plan === 'mensual' ? 'Sloth - un mes de apoyo' : nombreDePago(f.plan),
+    order_description: f.plan === 'mensual' ? 'La Fabrica - un mes de apoyo' : nombreDePago(f.plan),
     ipn_callback_url: `${env.ORIGEN}/webhook/cripto`,
     success_url: vuelta,
     cancel_url: vuelta
@@ -630,10 +630,10 @@ async function facturaCripto(env: Env, f: Fila): Promise<{ id: string; enlace: s
  */
 async function renovar(env: Env, f: Fila): Promise<string> {
   if (menosDelMinimo(env, f)) {
-    if (!vigencia(f, Date.now()).activa) return 'https://sloth.vancci.org/#pago'
+    if (!vigencia(f, Date.now()).activa) return 'https://lafabrica.invalid/#pago'
     throw new Rechazo(
       409,
-      `El apoyo de $${f.monto.toLocaleString('es-MX')} ${f.moneda} ya no se ofrece. Cuando se acabe el tuyo, el ${fecha(f.pagado_hasta!)}, elige tu apoyo en sloth.vancci.org: cada mes, 6 o 12 meses.`
+      `El apoyo de $${f.monto.toLocaleString('es-MX')} ${f.moneda} ya no se ofrece. Cuando se acabe el tuyo, el ${fecha(f.pagado_hasta!)}, elige tu apoyo en lafabrica.invalid: cada mes, 6 o 12 meses.`
     )
   }
   // Cada vez abre un cobro nuevo en la pasarela: un enlace del correo pedido sin parar (un escáner, o quien lo tenga)
@@ -657,13 +657,13 @@ async function renovar(env: Env, f: Fila): Promise<string> {
     await env.DB.prepare('UPDATE licencias SET preferencia = ?, enlace = ? WHERE id = ?').bind(p.id, p.enlace, f.id).run()
     return p.enlace
   }
-  return 'https://sloth.vancci.org/#pago'
+  return 'https://lafabrica.invalid/#pago'
 }
 
 /**
  * Una cuenta gratis, para la comunidad, activa desde ya. Su clave solo va al correo: así cada cuenta es de un correo
  * de verdad, y quien escribe uno ajeno no entra. Pedirla otra vez la vuelve a mandar, pocas veces al día. La misma
- * computadora con el mismo correo (reinstaló Sloth) recupera la suya, y también un lugar gratis de por vida que ya
+ * computadora con el mismo correo (reinstaló La Fábrica) recupera la suya, y también un lugar gratis de por vida que ya
  * tuviera: el `equipo` solo no basta, porque cualquier programa de esa computadora lo lee. `desde` (su conexión) pide
  * pocas al día. La app de antes no manda `porCorreo` y espera la clave: se le dice dónde escribirla.
  */
@@ -692,14 +692,14 @@ async function unirse(env: Env, email: string, equipo: string, acepto: string, t
       .bind(crypto.randomUUID(), clave, email, acepto, acepto, acepto, terminos, modoActivo(env))
       .run()
   }
-  const enviada = await correo(env, email, 'Tu cuenta de Sloth', [
+  const enviada = await correo(env, email, 'Tu cuenta de La Fábrica', [
     'Hola:',
-    'Ya tienes tu cuenta de Sloth: con ella entras a la comunidad. Sloth es gratis y lo seguirá siendo.',
-    `Tu clave es ${clave}. Escríbela en Sloth para entrar, y guárdala: con ella entras desde otra computadora (dos a la vez). También queda en Opciones de Sloth.`,
-    'Sloth trabaja con la IA que ya tengas: Claude, ChatGPT, OpenCode (que tiene modelos gratis) y otros agentes. Con uno basta, y Sloth no te cobra aparte: lo conectas en Opciones, en Agentes. Si tienes dudas, responde a este correo.'
+    'Ya tienes tu cuenta de La Fábrica: con ella entras a la comunidad. La Fábrica es gratis y lo seguirá siendo.',
+    `Tu clave es ${clave}. Escríbela en La Fábrica para entrar, y guárdala: con ella entras desde otra computadora (dos a la vez). También queda en Opciones de La Fábrica.`,
+    'La Fábrica trabaja con la IA que ya tengas: Claude, ChatGPT, OpenCode (que tiene modelos gratis) y otros agentes. Con uno basta, y La Fábrica no te cobra aparte: lo conectas en Opciones, en Agentes. Si tienes dudas, responde a este correo.'
   ]).catch((e) => (console.error('Correo de la cuenta', e instanceof Error ? e.message : e), false))
   if (!enviada) throw new Rechazo(502, 'No pudimos mandarte el correo con tu clave. Prueba en un rato.')
-  if (!porCorreo) throw new Rechazo(409, `Te mandamos tu clave a ${email}. Escríbela en Opciones de Sloth, en «Ya apoyo».`)
+  if (!porCorreo) throw new Rechazo(409, `Te mandamos tu clave a ${email}. Escríbela en Opciones de La Fábrica, en «Ya apoyo».`)
   return json({ enviada: true })
 }
 
@@ -714,10 +714,10 @@ async function sinOtra(env: Env, email: string, apoyar: boolean) {
     .bind(email)
     .all<Pick<Fila, 'plan' | 'estado'>>()
   if (results.some((f) => f.plan === 'gratis'))
-    throw new Rechazo(409, 'Ese correo ya tiene Sloth gratis de por vida. Usa su clave: está en Opciones de Sloth, en la computadora donde te uniste.')
+    throw new Rechazo(409, 'Ese correo ya tiene La Fábrica gratis de por vida. Usa su clave: está en Opciones de La Fábrica, en la computadora donde te uniste.')
   if (results.some((f) => f.estado === 'authorized' || f.estado === 'pagado'))
-    throw new Rechazo(409, 'Ya hay un apoyo activo con ese correo. Usa su clave: te llegó a ese correo al apoyar, en «Tu clave de Sloth» (si no lo ves, revisa spam o promociones).')
-  if (!apoyar && results.length) throw new Rechazo(409, 'Ese correo ya tiene una cuenta de Sloth. Su clave te llegó por correo, en «Tu cuenta de Sloth».')
+    throw new Rechazo(409, 'Ya hay un apoyo activo con ese correo. Usa su clave: te llegó a ese correo al apoyar, en «Tu clave de La Fábrica» (si no lo ves, revisa spam o promociones).')
+  if (!apoyar && results.length) throw new Rechazo(409, 'Ese correo ya tiene una cuenta de La Fábrica. Su clave te llegó por correo, en «Tu cuenta de La Fábrica».')
 }
 
 /** Si la clave sigue activa en esta computadora, firmado. Lee la suscripción o los pagos de Stripe o Mercado Pago si hace rato que no. */
@@ -777,12 +777,12 @@ async function cancelar(env: Env, c: Record<string, unknown>): Promise<Response>
     fila = pusoFolio ? { ...fila, ...nuevo } : ((await env.DB.prepare('SELECT * FROM licencias WHERE id = ?').bind(fila.id).first<Fila>()) ?? fila)
   }
   if (pusoFolio && fila.folio) {
-    const hasta = fila.pagado_hasta && Date.parse(fila.pagado_hasta) > Date.now() ? ` Sloth sigue abierta hasta el ${fecha(fila.pagado_hasta)}, lo que ya pagaste.` : ''
+    const hasta = fila.pagado_hasta && Date.parse(fila.pagado_hasta) > Date.now() ? ` La Fábrica sigue abierta hasta el ${fecha(fila.pagado_hasta)}, lo que ya pagaste.` : ''
     // Con la escalera (`escalera.ts`), quien vuelve entra con el precio del día.
     const vuelve = pasoEn(env, fila.moneda) ? [siVuelves(fila, (await apoyoDeHoy(env))(fila.moneda))] : []
-    await correo(env, fila.email, `Cancelaste tu suscripción a Sloth · folio ${fila.folio}`, [
+    await correo(env, fila.email, `Cancelaste tu suscripción a La Fábrica · folio ${fila.folio}`, [
       'Hola:',
-      `Cancelamos tu suscripción a Sloth. Tu folio de cancelación es ${fila.folio}. ${pasarela(fila)} ya no te hará más cobros.${hasta}`,
+      `Cancelamos tu suscripción a La Fábrica. Tu folio de cancelación es ${fila.folio}. ${pasarela(fila)} ya no te hará más cobros.${hasta}`,
       ...vuelve,
       'Si no fuiste tú, responde a este correo.'
     ]).catch((e) => console.error('Correo de cancelación', e instanceof Error ? e.message : e))
@@ -791,7 +791,7 @@ async function cancelar(env: Env, c: Record<string, unknown>): Promise<Response>
 }
 
 /**
- * Adónde se va a pagar desde Sloth: con un año pagado de una vez, el pago del año siguiente (con el de una vez, otro
+ * Adónde se va a pagar desde La Fábrica: con un año pagado de una vez, el pago del año siguiente (con el de una vez, otro
  * mes). La tarjeta de la suscripción mensual se cambia en Stripe o Mercado Pago.
  */
 async function pago(env: Env, c: Record<string, unknown>): Promise<Response> {
@@ -1007,16 +1007,16 @@ function bienvenida(env: Env, f: Fila) {
   // cobro automático, que su precio se queda con él mientras siga.
   const sigue = comoSigue(env, f)
   const seQueda = f.plan === 'mensual' && !deUnaVez(f) && !deAMano(f) && pasoEn(env, f.moneda) ? tuPrecioSeQueda(env, f) : undefined
-  return correo(env, f.email, `Tu clave de Sloth: ${f.clave}`, [
+  return correo(env, f.email, `Tu clave de La Fábrica: ${f.clave}`, [
     'Hola:',
     deAMano(f)
-      ? `Recibimos tu apoyo: gracias por apoyar a Sloth. Eres Fundador hasta el ${fecha(f.pagado_hasta!)}. Guarda este correo, es donde queda tu clave.`
-      : `${pasarela(f)} confirmó tu pago: gracias por apoyar a Sloth. Guarda este correo, es donde queda tu clave.`,
+      ? `Recibimos tu apoyo: gracias por apoyar a La Fábrica. Eres Fundador hasta el ${fecha(f.pagado_hasta!)}. Guarda este correo, es donde queda tu clave.`
+      : `${pasarela(f)} confirmó tu pago: gracias por apoyar a La Fábrica. Guarda este correo, es donde queda tu clave.`,
     `Tu clave: ${f.clave}`,
     ...(sigue ? [sigue] : []),
     ...(seQueda ? [seQueda] : []),
-    `Pégala en Sloth, en Opciones, y deja de salirte el recordatorio. Si aún no la tienes, descárgala en ${env.ORIGEN}/descargar (Mac: ${env.ORIGEN}/descargar?so=mac; Linux: ${env.ORIGEN}/descargar?so=linux). La clave sirve en dos computadoras a la vez.`,
-    'Sloth trabaja con la IA que ya tengas: Claude, ChatGPT, OpenCode (que tiene modelos gratis) y otros agentes. Con uno basta, y Sloth no te cobra aparte: lo conectas en Opciones, en Agentes. Si tienes dudas, responde a este correo.'
+    `Pégala en La Fábrica, en Opciones, y deja de salirte el recordatorio. Si aún no la tienes, descárgala en ${env.ORIGEN}/descargar (Mac: ${env.ORIGEN}/descargar?so=mac; Linux: ${env.ORIGEN}/descargar?so=linux). La clave sirve en dos computadoras a la vez.`,
+    'La Fábrica trabaja con la IA que ya tengas: Claude, ChatGPT, OpenCode (que tiene modelos gratis) y otros agentes. Con uno basta, y La Fábrica no te cobra aparte: lo conectas en Opciones, en Agentes. Si tienes dudas, responde a este correo.'
   ])
 }
 
@@ -1070,7 +1070,7 @@ async function aMano(req: Request, env: Env): Promise<Response> {
   return json({ clave: fila.clave, hasta: fila.pagado_hasta, enviado })
 }
 
-/** Lo que guarda Sloth: `datos` tal cual se firmó (un JSON en texto) y su firma. */
+/** Lo que guarda La Fábrica: `datos` tal cual se firmó (un JSON en texto) y su firma. */
 async function firmada(env: Env, f: Fila, equipo: string, ahora: number): Promise<Response> {
   // La pausada al bajar el apoyo sigue activa y se reanuda sola: la app la enseña con su próximo cobro y su «Cancelar».
   const estado: Estado = f.estado === 'paused' && f.reanudar ? 'authorized' : f.estado
@@ -1124,17 +1124,17 @@ export async function avisarCobros(env: Env, ahora = Date.now()) {
     const con = f.stripe ? 'tarjeta, en Stripe' : f.cripto ? 'cripto, con NOWPayments' : 'Mercado Pago'
     const seQueda = f.estado === 'authorized' && f.plan === 'mensual' && pasoEn(env, f.moneda) ? [tuPrecioSeQueda(env, f, (hoy ??= await apoyoDeHoy(env))(f.moneda))] : []
     const enviado = await (f.estado === 'pagado'
-      ? correo(env, f.email, `Tu ${lapso} de Sloth se acaba el ${fecha(f.pagado_hasta!)}`, [
+      ? correo(env, f.email, `Tu ${lapso} de La Fábrica se acaba el ${fecha(f.pagado_hasta!)}`, [
           'Hola:',
-          `Tu ${lapso} de apoyo a Sloth se acaba el ${fecha(f.pagado_hasta!)}. No se renueva solo: no te vamos a cobrar nada.`,
+          `Tu ${lapso} de apoyo a La Fábrica se acaba el ${fecha(f.pagado_hasta!)}. No se renueva solo: no te vamos a cobrar nada.`,
           `Si quieres seguir apoyando, paga el ${lapso} siguiente (${f.monto.toLocaleString('es-MX')} ${f.moneda}, IVA incluido) con ${con}: ${env.ORIGEN}/renovar?s=${f.id}. Tu clave es la misma y el ${lapso} nuevo empieza cuando se acabe este.`,
-          'También lo renuevas desde Sloth: Opciones, Apoyo, «Renovar». Si tienes dudas, responde a este correo.'
+          'También lo renuevas desde La Fábrica: Opciones, Apoyo, «Renovar». Si tienes dudas, responde a este correo.'
         ])
-      : correo(env, f.email, `Tu próximo cobro de Sloth: ${fecha(f.pagado_hasta!)}`, [
+      : correo(env, f.email, `Tu próximo cobro de La Fábrica: ${fecha(f.pagado_hasta!)}`, [
           'Hola:',
-          `El ${fecha(f.pagado_hasta!)} ${pasarela(f)} te cobrará ${f.monto.toLocaleString('es-MX')} ${f.moneda} (IVA incluido) por tu suscripción ${cada} a Sloth.`,
+          `El ${fecha(f.pagado_hasta!)} ${pasarela(f)} te cobrará ${f.monto.toLocaleString('es-MX')} ${f.moneda} (IVA incluido) por tu suscripción ${cada} a La Fábrica.`,
           ...seQueda,
-          'Si no quieres que se renueve, cancélala antes de esa fecha en Sloth: Opciones, Suscripción, «Cancelar suscripción». También puedes responder a este correo o escribirnos por WhatsApp. Lo ya pagado sigue valiendo hasta su fecha.'
+          'Si no quieres que se renueve, cancélala antes de esa fecha en La Fábrica: Opciones, Suscripción, «Cancelar suscripción». También puedes responder a este correo o escribirnos por WhatsApp. Lo ya pagado sigue valiendo hasta su fecha.'
         ])
     ).catch((e) => (console.error('Aviso de cobro', e instanceof Error ? e.message : e), false))
     if (enviado) await env.DB.prepare('UPDATE licencias SET avisado_para = ? WHERE id = ?').bind(f.pagado_hasta, f.id).run()

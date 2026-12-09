@@ -43,7 +43,7 @@ test('la parte de impuesto se pesa por lo que vale cada pago, aunque se haya pag
   assert.equal(proporcionDeImpuesto([{ total: 0, impuesto: 0, peso: 0 }]), 0)
 })
 
-test('solo cuentan los apoyos de Sloth: sus pagos sueltos y sus mensuales, no un link de pago ni otra suscripción', () => {
+test('solo cuentan los apoyos de La Fábrica: sus pagos sueltos y sus mensuales, no un link de pago ni otra suscripción', () => {
   const tramo = { desde: 1000, hasta: 2000 }
   const sesion = (id: string, created: number, extra: Partial<Sesion> = {}): Sesion => ({ id, created, mode: 'payment', payment_status: 'paid', client_reference_id: 'lic', payment_intent: `pi_${id}`, amount_total: 1160, total_details: { amount_tax: 160 }, ...extra })
   const factura = (id: string, created: number, licencia?: string): Factura => ({ id, created, total: 1000, tax: 0, payment_intent: `pi_${id}`, subscription_details: { metadata: licencia ? { licencia } : {} } })

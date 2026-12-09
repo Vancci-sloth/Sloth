@@ -167,7 +167,7 @@ export function MisVideos({ cards, sessions, estilo, onEstilo, refDesplazamiento
   }, [estadoSobra, formaSobra])
   const claveVista = `${filtro ?? ''}|${formaVale ?? ''}|${busca}|${enEstado.length ? porEstado : ''}`
   useEffect(() => setElegidos(new Set()), [claveVista])
-  // redes: mientras Sloth sube a TikTok, su navegador se ve a la derecha (`ConNavegadorRedes`); al acabar la cola, se
+  // redes: mientras La Fábrica sube a TikTok, su navegador se ve a la derecha (`ConNavegadorRedes`); al acabar la cola, se
   // esconde. Entre un video y el siguiente no se cierra. Si lo escondes tú, sigue escondido.
   const enNavegador = !!todos?.redes?.enNavegador
   const abrio = useRef(false)

@@ -1,5 +1,5 @@
 /**
- * La app cerrada (`candado.ts`): el creador la dejó solo para quienes apoyan Sloth. Se entra con la clave de Sloth. Sin
+ * La app cerrada (`candado.ts`): el creador la dejó solo para quienes apoyan La Fábrica. Se entra con la clave de La Fábrica. Sin
  * botón ni enlace para pagar: Google Play no deja mandar a pagar fuera de su cobro.
  */
 import { useState } from 'react'
@@ -33,9 +33,9 @@ export function Candado() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.contenido} keyboardShouldPersistTaps="handled">
           <Image source={require('../../assets/splash-icon.png')} style={s.logo} />
-          <Text style={s.titulo}>Sloth en el celular es para quienes apoyan Sloth</Text>
+          <Text style={s.titulo}>La Fábrica en el celular es para quienes apoyan La Fábrica</Text>
           <Text style={s.texto}>
-            Entra con tu clave de Sloth: empieza con «SLOTH-» y te llegó por correo. Si ya conectaste este celular a tu computadora con Sloth, usa la de ella sola.
+            Entra con tu clave de La Fábrica: empieza con «SLOTH-» y te llegó por correo. Si ya conectaste este celular a tu computadora con La Fábrica, usa la de ella sola.
           </Text>
           {deAntes ? <Aviso texto={deAntes} /> : null}
           <TextInput

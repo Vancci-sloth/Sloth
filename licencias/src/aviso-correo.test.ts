@@ -36,11 +36,11 @@ function cobro() {
   fila('c', 'caro@ejemplo.com', 'gratis', 'gratis', null, null) // lugar gratis de por vida
   fila('d', 'dani@ejemplo.com', 'mensual', 'cancelled', ayer, '2026-10-01') // ya venció
   fila('e', 'eli@ejemplo.com', 'cuenta', 'gratis', null, null) // cuenta gratis: no apoya
-  fila('f', 'rifa-1@sloth.vancci.org', 'unico', 'pagado', manana, '2026-11-01') // de una rifa
+  fila('f', 'rifa-1@lafabrica.invalid', 'unico', 'pagado', manana, '2026-11-01') // de una rifa
   fila('g', 'gus@ejemplo.com', 'mensual', 'authorized', manana, '2026-11-01', 'pruebas')
   fila('h', 'hugo@ejemplo.com', 'mensual', 'pending', manana, null) // nunca pagó
   const enviados: { para: string; asunto: string; llave: string | null }[] = []
-  const env = { DB, ADMIN: 'secreto', RESEND_API_KEY: 'x', CORREO_DE: 'Sloth <avisos@x>', CORREO_RESPUESTA: 'soporte@x', ORIGEN: 'https://cobro.x' } as unknown as Env
+  const env = { DB, ADMIN: 'secreto', RESEND_API_KEY: 'x', CORREO_DE: 'La Fábrica <avisos@x>', CORREO_RESPUESTA: 'soporte@x', ORIGEN: 'https://cobro.x' } as unknown as Env
   globalThis.fetch = (async (_url: string, init: RequestInit) => {
     const c = JSON.parse(String(init.body))
     enviados.push({ para: c.to[0], asunto: c.subject, llave: new Headers(init.headers).get('idempotency-key') })

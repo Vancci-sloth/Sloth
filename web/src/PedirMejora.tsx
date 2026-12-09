@@ -84,7 +84,7 @@ export function PedirMejora({ sessions }: { sessions: SessionMeta[] }) {
                 // (el símbolo del agente en el encabezado abre esta ventana), y se publicaba para toda la comunidad.
                 if (texto.split(/\s+/).length < CORTA && texto !== avisado.current) {
                   avisado.current = texto
-                  throw new Error(`Esto se publica en la comunidad, no le llega a ${NOMBRE_AGENTE[agente]}. Si era para el video, escríbelo en el chat del hilo. Si es una mejora para Sloth, cuenta qué pasó y qué debería ser distinto, o vuelve a publicarla así.`)
+                  throw new Error(`Esto se publica en la comunidad, no le llega a ${NOMBRE_AGENTE[agente]}. Si era para el video, escríbelo en el chat del hilo. Si es una mejora para La Fábrica, cuenta qué pasó y qué debería ser distinto, o vuelve a publicarla así.`)
                 }
                 const m = await api<PublicacionComunidad>('/api/mejoras', { texto, adjuntos, origen })
                 setOrigen(null)

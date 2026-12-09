@@ -1,4 +1,4 @@
-// Los estilos pre-aprobados por Sloth y la versión que sigue a la vista mientras se revisa otra (ADR 0024), de punta a
+// Los estilos pre-aprobados por La Fábrica y la versión que sigue a la vista mientras se revisa otra (ADR 0024), de punta a
 // punta: con las migraciones reales, D1 sobre SQLite y R2 de mentira, como los pide la app.
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -74,7 +74,7 @@ function cobro() {
   return { db, archivos, miembro, creador, pedir, estilo }
 }
 
-test('Sloth pre-aprueba el estilo de alguien: ya lo ve la comunidad, a su autor le llega un aviso y puede dejarlo así', async () => {
+test('La Fábrica pre-aprueba el estilo de alguien: ya lo ve la comunidad, a su autor le llega un aviso y puede dejarlo así', async () => {
   const c = cobro()
   const ana = c.miembro('ana')
   const caro = c.miembro('caro')
@@ -98,7 +98,7 @@ test('Sloth pre-aprueba el estilo de alguien: ya lo ve la comunidad, a su autor 
   // Y, como al aprobarlo, cómo poner su Binance ID para cobrar su parte del fondo (un comentario).
   assert.deepEqual(avisos.map((a) => a.tipo).sort(), ['comento', 'preaprobado'])
 
-  // Su autor baja el paquete que le arregló Sloth aunque no apoye; otro que no apoya, no.
+  // Su autor baja el paquete que le arregló La Fábrica aunque no apoye; otro que no apoya, no.
   assert.equal((await c.pedir(ana, '/comunidad/archivo/bbbbbbbbbbbbbbbbbbbb.estilo')).status, 200)
   assert.equal((await c.pedir(caro, '/comunidad/archivo/bbbbbbbbbbbbbbbbbbbb.estilo')).status, 402)
 
@@ -116,7 +116,7 @@ test('si su autor manda otra versión, la comunidad sigue viendo la de antes has
   const ana = c.miembro('ana')
   const caro = c.miembro('caro')
   const id = (await c.pedir<PublicacionComunidad>(ana, '/comunidad/publicar', { categoria: 'estilos', titulo: 'Recetas', texto: 'Recetas.', adjuntos: c.estilo('a', 'ana') })).json.id
-  await c.pedir(c.creador, `/comunidad/p/${id}`, { titulo: 'Recetas de Sloth', texto: 'Recetas, probado.', adjuntos: c.estilo('b', 'creador'), aprobada: 2 })
+  await c.pedir(c.creador, `/comunidad/p/${id}`, { titulo: 'Recetas de La Fábrica', texto: 'Recetas, probado.', adjuntos: c.estilo('b', 'creador'), aprobada: 2 })
 
   // Ana manda su versión.
   const suya = await c.pedir<PublicacionComunidad>(ana, `/comunidad/p/${id}`, { titulo: 'Recetas de Ana', texto: 'Mis recetas.', adjuntos: c.estilo('c', 'ana') })
@@ -124,21 +124,21 @@ test('si su autor manda otra versión, la comunidad sigue viendo la de antes has
   assert.deepEqual([suya.json.titulo, suya.json.porAprobar, suya.json.publicaAun], ['Recetas de Ana', true, true])
   const ver = async (quien: Record<string, string>) => (await c.pedir<{ publicacion: PublicacionComunidad }>(quien, `/comunidad/p/${id}`)).json.publicacion
   const deCaro = await ver(caro)
-  assert.deepEqual([deCaro.titulo, deCaro.preaprobada, deCaro.porAprobar, deCaro.publicaAun], ['Recetas de Sloth', true, undefined, undefined])
+  assert.deepEqual([deCaro.titulo, deCaro.preaprobada, deCaro.porAprobar, deCaro.publicaAun], ['Recetas de La Fábrica', true, undefined, undefined])
   assert.equal(deCaro.adjuntos.find((a) => a.tipo === 'estilo')?.llave, 'bbbbbbbbbbbbbbbbbbbb.estilo')
   // En la tienda y en el feed, lo mismo.
   const tienda = (await c.pedir<{ estilos: { publicacion: PublicacionComunidad }[] }>(caro, '/comunidad/estilos')).json.estilos
-  assert.deepEqual(tienda.map((e) => e.publicacion.titulo), ['Recetas de Sloth'])
+  assert.deepEqual(tienda.map((e) => e.publicacion.titulo), ['Recetas de La Fábrica'])
   // Los dos paquetes siguen: el que se ve y el que se revisa.
   assert.equal(c.archivos.has('comunidad/bbbbbbbbbbbbbbbbbbbb.estilo'), true)
   assert.equal(c.archivos.has('comunidad/cccccccccccccccccccc.estilo'), true)
 
   // Otra versión más mientras se revisa: lo de antes que se ve no cambia.
   await c.pedir(ana, `/comunidad/p/${id}`, { titulo: 'Recetas de Ana 2', texto: 'Mis recetas.', adjuntos: c.estilo('d', 'ana') })
-  assert.equal((await ver(caro)).titulo, 'Recetas de Sloth')
+  assert.equal((await ver(caro)).titulo, 'Recetas de La Fábrica')
   assert.equal(c.archivos.has('comunidad/cccccccccccccccccccc.estilo'), false, 'la versión que nadie ve ya se borró')
 
-  // Se aprueba la nueva: ya es la que ven todos, y la de Sloth se borra.
+  // Se aprueba la nueva: ya es la que ven todos, y la de La Fábrica se borra.
   const aprobada = await c.pedir<PublicacionComunidad>(c.creador, `/comunidad/p/${id}`, { aprobada: true })
   assert.equal(aprobada.status, 200)
   const ahora = await ver(caro)

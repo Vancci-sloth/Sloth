@@ -172,7 +172,7 @@ export function NewSession(props: {
       onDraft={props.onDraft}
       bloqueo={sinCuenta ? 'Primero conecta tu cuenta (arriba)' : undefined}
       placeholder={card.id === NUEVO_ESTILO ? 'Describe el estilo de video que quieres crear o adjunta referencias…'
-        : card.skill ? `Qué quieres de ${card.title}… o escribe / para cambiar de estilo` : 'Qué cambio quieres en Sloth…'}
+        : card.skill ? `Qué quieres de ${card.title}… o escribe / para cambiar de estilo` : 'Qué cambio quieres en La Fábrica…'}
       estilos={opcionesBarra}
       onEstilo={(id) => {
         const c = props.cards.find((x) => x.id === id)

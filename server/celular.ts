@@ -1,15 +1,15 @@
 /**
- * Sloth en el celular (ADR 0034, la app de `movil/`): el celular no hace los videos, los pide a esta computadora. Sloth
+ * La Fábrica en el celular (ADR 0034, la app de `movil/`): el celular no hace los videos, los pide a esta computadora. La Fábrica
  * solo atiende a su propia ventana (`server/origen.ts`), así que el celular entra por otra puerta: un segundo puerto
- * (el de Sloth más uno, 4849 en la app instalada) que escucha en la red de la casa, solo con la llave que enseña el QR
- * de Opciones → Tu celular, y que reenvía a Sloth lo de `/api` y `/ws` como si viniera de esta computadora.
+ * (el de La Fábrica más uno, 4849 en la app instalada) que escucha en la red de la casa, solo con la llave que enseña el QR
+ * de Opciones → Tu celular, y que reenvía a La Fábrica lo de `/api` y `/ws` como si viniera de esta computadora.
  *
  * Apagado hasta que se enciende en Opciones. Cambiar la llave desconecta los celulares que tenían la de antes. Fuera
  * de casa funciona con una red privada como Tailscale: su dirección sale junto a las de la casa.
  *
- * `GET /api/celular`, `POST /api/celular {activo}` y `POST /api/celular/llave` son de la ventana de Sloth: el celular
+ * `GET /api/celular`, `POST /api/celular {activo}` y `POST /api/celular/llave` son de la ventana de La Fábrica: el celular
  * no se puede apagar ni cambiar la llave a sí mismo. `GET /api/celular/hola`, en el puerto del celular, le dice que
- * llegó a Sloth y a qué computadora.
+ * llegó a La Fábrica y a qué computadora.
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
@@ -26,10 +26,10 @@ type Conf = { activo: boolean; llave: string }
 /** El esquema de la app del celular: el QR es un enlace `slothmovil://conectar?…`, que la cámara del celular abre en ella. */
 export const ESQUEMA = 'slothmovil'
 
-/** Lo que no pasa a Sloth: lo que diría que viene de otro sitio, la llave y lo que es solo de esta conexión. */
+/** Lo que no pasa a La Fábrica: lo que diría que viene de otro sitio, la llave y lo que es solo de esta conexión. */
 const FUERA = new Set(['host', 'origin', 'referer', 'authorization', 'cookie', 'keep-alive', 'proxy-connection', 'transfer-encoding'])
 
-/** Las cabeceras para Sloth, como las de un script de esta computadora. Con `subir`, las del WebSocket se quedan. */
+/** Las cabeceras para La Fábrica, como las de un script de esta computadora. Con `subir`, las del WebSocket se quedan. */
 export function cabecerasParaSloth(headers: IncomingHttpHeaders, puerto: number, subir = false): Record<string, string> {
   const fuera: Record<string, string> = {}
   for (const [k, v] of Object.entries(headers)) {
@@ -120,7 +120,7 @@ export function celular({ app, puerto, version }: { app: string; puerto: number;
     const url = new URL(req.url ?? '/', 'http://celular')
     const ok = autorizado(req, url)
     if (ok === 'espera') return void json(res, 429, { error: 'Demasiados intentos con la llave equivocada. Espera unos minutos.' })
-    if (!ok) return void json(res, 401, { error: 'La llave no es la de esta Sloth: vuelve a escanear el QR de Opciones → Tu celular.' })
+    if (!ok) return void json(res, 401, { error: 'La llave no es la de esta Fábrica: vuelve a escanear el QR de Opciones → Tu celular.' })
     if (url.pathname === '/api/celular/hola') return void json(res, 200, { sloth: true, equipo: hostname(), version })
     if (!url.pathname.startsWith('/api/') || url.pathname.startsWith('/api/celular')) return void json(res, 404, { error: 'No existe' })
     url.searchParams.delete('llave')
@@ -133,7 +133,7 @@ export function celular({ app, puerto, version }: { app: string; puerto: number;
       vuelta.pipe(res)
     })
     ida.on('error', () => {
-      if (!res.headersSent) json(res, 502, { error: 'Sloth se está reiniciando en tu computadora. Intenta en unos segundos.' })
+      if (!res.headersSent) json(res, 502, { error: 'La Fábrica se está reiniciando en tu computadora. Intenta en unos segundos.' })
       else res.destroy()
     })
     // Si el celular se va a medias (cerró el video), se deja de pedir.
@@ -141,7 +141,7 @@ export function celular({ app, puerto, version }: { app: string; puerto: number;
     req.pipe(ida)
   }
 
-  // El WebSocket: se abre el de Sloth como lo abriría esta computadora y se unen los dos.
+  // El WebSocket: se abre el de La Fábrica como lo abriría esta computadora y se unen los dos.
   servidor.on('upgrade', (req, socket: Socket, head) => {
     const url = new URL(req.url ?? '/', 'http://celular')
     const ok = url.pathname === '/ws' && autorizado(req, url) === true

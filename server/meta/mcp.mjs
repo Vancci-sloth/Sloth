@@ -1,7 +1,7 @@
 /**
- * El MCP `meta`: las herramientas con que un agente pide a Sloth una imagen o un video de Meta Muse, que los genera con las
+ * El MCP `meta`: las herramientas con que un agente pide a La Fábrica una imagen o un video de Meta Muse, que los genera con las
  * cuentas de Meta del usuario (`index.ts`). Solo habla con la API del servidor (`SLOTH_URL`): la sesión de Meta no pasa por
- * aquí. Es JavaScript sin paquetes, como el de Flow, para que el Node de Sloth lo corra igual en el repo y en la app
+ * aquí. Es JavaScript sin paquetes, como el de Flow, para que el Node de La Fábrica lo corra igual en el repo y en la app
  * compilada (`scripts/compilar.mjs` lo copia tal cual). Habla MCP por stdio, un JSON por renglón.
  *
  * Cada herramienta espera como mucho 40 s: Codex corta una herramienta a los 60. Si no acabó, dice el id para seguir
@@ -56,7 +56,7 @@ const HERRAMIENTAS = [
 async function pedir(ruta, datos) {
   const r = await fetch(`${URL_SLOTH}${ruta}`, datos ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(datos) } : {})
   const json = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(json.error ?? `Sloth respondió ${r.status}`)
+  if (!r.ok) throw new Error(json.error ?? `La Fábrica respondió ${r.status}`)
   return json
 }
 

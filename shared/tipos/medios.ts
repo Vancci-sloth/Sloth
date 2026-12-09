@@ -36,7 +36,7 @@ export interface Modelo3D {
   glb?: string
   /**
    * De dónde sale: un video (lo hizo una skill), lo creó el usuario en «Nuevo modelo», lo trajo de un archivo .glb, o lo
-   * instaló de la comunidad (`server/modelos3d-comunidad.ts`: vive en la memoria de Sloth mientras apoya).
+   * instaló de la comunidad (`server/modelos3d-comunidad.ts`: vive en la memoria de La Fábrica mientras apoya).
    */
   procedencia?: 'video' | 'creado' | 'importado' | 'comunidad'
   /** Si el usuario movió piezas a mano en el visor (`server/modelos3d-ediciones.ts`). */
@@ -58,7 +58,7 @@ export interface Ficha3DComunidad {
   hace: string[]
   etiquetas: string[]
   exporta: string[]
-  /** Los modelos que usa (vienen en su paquete, o son de la plantilla de toda Sloth). */
+  /** Los modelos que usa (vienen en su paquete, o son de la plantilla de toda Fábrica). */
   usa?: string[]
   vuelta?: boolean
 }
@@ -66,7 +66,7 @@ export interface Ficha3DComunidad {
 /** Un modelo de la sección Modelos 3D de la comunidad, como lo ve esta computadora (`GET /api/modelos3d/comunidad`). */
 export interface Modelo3DComunidad extends Modelo3D {
   comunidad: { publicacion: string; autor: Autor }
-  /** Ya está en tu biblioteca (en la memoria de Sloth, mientras apoyas). */
+  /** Ya está en tu biblioteca (en la memoria de La Fábrica, mientras apoyas). */
   instalado: boolean
   /** Lo compartiste tú: ya lo tienes en tu biblioteca. */
   suyo?: boolean
@@ -181,7 +181,7 @@ export interface VozStudio {
 }
 
 /**
- * `GET /api/voz`: la cuenta de Google con que Sloth genera las voces (`null`: sin conectar), si está esperando a que
+ * `GET /api/voz`: la cuenta de Google con que La Fábrica genera las voces (`null`: sin conectar), si está esperando a que
  * entres en Edge, las voces que ofrece la página y cuántas esperan su turno. `error`: lo último que falló al conectar.
  */
 export interface EstadoVoz {
@@ -196,7 +196,7 @@ export interface EstadoVoz {
   negada?: boolean
   /** Los proveedores que van con una llave de API (`server/voz/apis.ts`). */
   motores: Record<ProveedorVoz, EstadoProveedorVoz>
-  /** Voices Cloning, el proveedor de Sloth (`server/voz/voices-cloning.ts`). */
+  /** Voices Cloning, el proveedor de La Fábrica (`server/voz/voices-cloning.ts`). */
   vc: EstadoVoicesCloning
 }
 
@@ -207,8 +207,8 @@ export type ProveedorVoz = 'fish' | 'elevenlabs' | 'vibi' | 'groq'
 export type FuenteVoz = ProveedorVoz | 'vc'
 
 /**
- * Voices Cloning, el proveedor de voz de Sloth: sin llave propia, con los créditos que da Sloth (su cobro guarda la del
- * socio, `licencias/src/voz.ts`). `disponible`: si se puede usar aquí (con cuenta de Sloth, la llave puesta y créditos, o
+ * Voices Cloning, el proveedor de voz de La Fábrica: sin llave propia, con los créditos que da La Fábrica (su cobro guarda la del
+ * socio, `licencias/src/voz.ts`). `disponible`: si se puede usar aquí (con cuenta de La Fábrica, la llave puesta y créditos, o
  * siendo el creador). `voces`: las que elegiste o clonaste en su ventana, para el menú. `error`: lo último que falló.
  */
 export interface EstadoVoicesCloning {
@@ -225,7 +225,7 @@ export interface EstadoVoicesCloning {
 }
 
 /**
- * Una voz de Fish Audio o ElevenLabs. `id`: el suyo allí (en Sloth va como `fish:<id>`, `shared/voz.ts`). `propia`: una
+ * Una voz de Fish Audio o ElevenLabs. `id`: el suyo allí (en La Fábrica va como `fish:<id>`, `shared/voz.ts`). `propia`: una
  * que clonaste o creaste tú; las demás son de su biblioteca.
  */
 export interface VozApi {
@@ -350,6 +350,6 @@ export interface TrabajoFlow {
   /** En un video ya hecho: lo que les queda a las cuentas con su saldo al día (`EstadoFlow.quedan`). */
   quedan?: number
   error?: string
-  /** En fila tras un fallo de la conexión: cuándo lo reintenta Sloth solo, sin gastar. */
+  /** En fila tras un fallo de la conexión: cuándo lo reintenta La Fábrica solo, sin gastar. */
   aviso?: string
 }

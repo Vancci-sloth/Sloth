@@ -10,7 +10,7 @@ import './EstiloRevisado.css'
 /**
  * Un estilo tuyo que la revisión de la comunidad ya leyó y no aprobó. Antes solo llegaba como «Vancci comentó en…» en la
  * campana de Comunidad, y lo que le faltaba quedaba al fondo de su publicación: quien lo compartió no se enteraba. Ahora
- * Sloth lo dice donde se ve, y lleva directo al estilo:
+ * La Fábrica lo dice donde se ve, y lleva directo al estilo:
  * - `AvisoDeRevision`: un aviso a media pantalla, una vez por respuesta, en cuanto se sabe.
  * - `RevisadosEnMenu` y `RevisadosEnNotificaciones`: una fila en la barra lateral y otra en la campana de arriba, que se
  *   quedan hasta que lo vuelves a compartir o se aprueba.
@@ -18,7 +18,7 @@ import './EstiloRevisado.css'
  *   arreglarlo («Nuevo estilo» recibe la lista) y «Compartir otra vez». Mientras está, la ficha crece y el carrusel le
  *   cede sitio (`.con-revision`).
  * La lista sale de lo que la revisión contestó en su publicación (`GET /api/comunidad/estilo/revisados`,
- * `server/comunidad.ts`). Se pide al abrir Sloth y con cada aviso nuevo de la comunidad (`App`), y al publicar.
+ * `server/comunidad.ts`). Se pide al abrir La Fábrica y con cada aviso nuevo de la comunidad (`App`), y al publicar.
  */
 
 const CAMBIO = 'sloth-estilos-revisados'
@@ -98,7 +98,7 @@ function vistos(): string[] {
 
 /**
  * «Tu estilo ya se revisó, pero no se aprobó»: a media pantalla, una vez por respuesta de la revisión (se recuerda por
- * su comentario). No se encima a otro aviso (la bienvenida, un estilo de Sloth que cambió): espera a que se cierre.
+ * su comentario). No se encima a otro aviso (la bienvenida, un estilo de La Fábrica que cambió): espera a que se cierre.
  */
 export function AvisoDeRevision() {
   const { lista, fresca } = useRevisados()
@@ -195,7 +195,7 @@ export function RevisadosEnMenu() {
   )
 }
 
-/** En la campana de arriba, con las demás notificaciones de Sloth. */
+/** En la campana de arriba, con las demás notificaciones de La Fábrica. */
 export function RevisadosEnNotificaciones({ alIr }: { alIr(): void }) {
   const { lista } = useRevisados()
   if (!lista.length) return null

@@ -1,5 +1,5 @@
 /**
- * El navegador integrado, como el de T3 Code: una página por hilo dentro de la ventana de Sloth, que la interfaz pone a
+ * El navegador integrado, como el de T3 Code: una página por hilo dentro de la ventana de La Fábrica, que la interfaz pone a
  * la derecha del chat (o en el centro del estudio) con el botón del globo (`web/src/Navegador.tsx`). La usan tú y el
  * agente a la vez: Playwright MCP (`server/navegador-agente.ts`) se conecta a la del hilo por el relevo CDP de aquí
  * (`relevo.ts`), y lo que abre se ve sin otra ventana. Las pestañas de más son tuyas: páginas como cualquier otra, con
@@ -13,8 +13,8 @@
  * nada con una que corre timers), aunque el agente siga conectado: solo se despierta mientras una operación suya está en
  * curso, y unos segundos después (`actividad-navegador.ts`). Las de las redes y la voz nunca: trabajan escondidas. Una que
  * nadie ve ni usa en `OCIOSA` se cierra; al volver a verla, o si vuelve el agente, se abre en su última dirección. Todas comparten un perfil aparte del de la interfaz (`persist:navegador`): lo que inicies en una lo
- * tiene el agente en todas. La de las redes (`NAVEGADOR_REDES`), donde Sloth publica en TikTok, va con el suyo
- * (`persist:redes`): la sesión con la que publicas no la tiene ningún agente. La de la voz (`NAVEGADOR_VOZ`), donde Sloth
+ * tiene el agente en todas. La de las redes (`NAVEGADOR_REDES`), donde La Fábrica publica en TikTok, va con el suyo
+ * (`persist:redes`): la sesión con la que publicas no la tiene ningún agente. La de la voz (`NAVEGADOR_VOZ`), donde La Fábrica
  * genera las voces en AI Studio con tu cuenta de Google (`server/voz/`), también (`persist:voz`).
  *
  * El relevo escucha en 127.0.0.1, con un secreto en la ruta, y anota dónde en `data/navegador-integrado.json` (con el
@@ -22,7 +22,7 @@
  * hilo que siguió abierto vuelve a encontrarlo.
  *
  * Desde la web (ADR 0025) no hay vista nativa: el mismo servidor del relevo da por HTTP (`remoto`) cómo van las páginas,
- * una captura de la de un hilo y lo que se le hace (ir, atrás, un clic, la rueda, el teclado), y el servidor de Sloth lo
+ * una captura de la de un hilo y lo que se le hace (ir, atrás, un clic, la rueda, el teclado), y el servidor de La Fábrica lo
  * pasa a la web (`server/navegador-remoto.ts`).
  */
 import { randomBytes } from 'node:crypto'
@@ -104,7 +104,7 @@ let vista: { hilo: string; caja: Caja; pantalla: PantallaNavegador | null } | nu
  * el agente no podría pulsar nada en ella.
  */
 let medida = { width: 1280, height: 800 }
-/** Donde va lo de Sloth (`data/`). */
+/** Donde va lo de La Fábrica (`data/`). */
 let carpeta = ''
 /** Las ventanas que abrió una página (las de OAuth), por su contenido. */
 const ventanasDeGoogle = new WeakMap<WebContents, BrowserWindow>()
@@ -139,7 +139,7 @@ const enGoogle: EnGoogle = {
 
 /**
  * Lo de la ventana que la web también pide por el relevo (`/<secreto>/ventana/…`, `server/navegador-remoto.ts`): la
- * versión nueva de Sloth y ponerla. En la nube (ADR 0026) nadie ve la ventana, y es lo único que la sabe.
+ * versión nueva de La Fábrica y ponerla. En la nube (ADR 0026) nadie ve la ventana, y es lo único que la sabe.
  */
 export interface DeLaVentana {
   actualizacion: () => Promise<unknown>
@@ -190,7 +190,7 @@ function prepararPerfil(perfil: Session) {
   })
 }
 
-/** La ventana de Sloth, cada vez que se abre: las páginas van dentro de ella. */
+/** La ventana de La Fábrica, cada vez que se abre: las páginas van dentro de ella. */
 export function ventanaDelNavegador(v: BrowserWindow) {
   ventana = v
   for (const h of hojas.values()) v.contentView.addChildView(h.vista)
@@ -223,7 +223,7 @@ function abrir(hilo: string): Hoja {
     wc.setBackgroundThrottling(frenable(hilo) && ahorro)
     if (wc.debugger.isAttached()) await wc.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: !ahorro })
   })
-  // Solo suena la página que se ve: una escondida (otro hilo, el panel cerrado, Sloth minimizada) se calla y, al volver,
+  // Solo suena la página que se ve: una escondida (otro hilo, el panel cerrado, La Fábrica minimizada) se calla y, al volver,
   // respeta el silencio que le pusiste. La de las redes publica escondida y la de la voz genera: esas nunca suenan.
   const audio = audioNavegador((si) => { if (!wc.isDestroyed()) wc.setAudioMuted(si) }, PERFILES.has(hilo))
   // Google no deja entrar dentro de la app: se entra en Edge (`google.ts`). Las redes y la voz lo hacen a su manera.
@@ -262,7 +262,7 @@ function abrir(hilo: string): Hoja {
   // El «¿Salir del sitio?» de una página: la ventana no lo enseña, y sin esto cancelaría cada navegación (la del agente,
   // la de las redes y la tuya). Se sale sin preguntar.
   wc.on('will-prevent-unload', (e) => e.preventDefault())
-  // Con el foco en la página, Ctrl+R es suyo: el menú de Sloth recargaría la interfaz.
+  // Con el foco en la página, Ctrl+R es suyo: el menú de La Fábrica recargaría la interfaz.
   wc.on('before-input-event', (e, t) => {
     if (t.type !== 'keyDown' || !(t.control || t.meta) || t.alt || t.key.toLowerCase() !== 'r') return
     e.preventDefault()
@@ -405,7 +405,7 @@ function colocar(h: Hoja) {
   const v = h.vista
   const e = estado(h)
   const visible = !!ventana && vista?.hilo === h.hilo && !!e.url && !e.error && !e.google
-  // Con Sloth minimizada o escondida tampoco la ve nadie: la vista sigue puesta, pero la página puede descansar y callarse.
+  // Con La Fábrica minimizada o escondida tampoco la ve nadie: la vista sigue puesta, pero la página puede descansar y callarse.
   const laVen = visible && ventana!.isVisible() && !ventana!.isMinimized()
   h.actividad.ver(laVen)
   h.audio.ver(laVen)

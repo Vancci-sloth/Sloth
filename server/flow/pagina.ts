@@ -193,7 +193,7 @@ export async function saldoEnFlow(page: Page): Promise<Saldo | null> {
   return leerSaldo(page)
 }
 
-/** Entra al proyecto de Sloth en Flow; si no hay (o se borró), crea uno. Devuelve su dirección. */
+/** Entra al proyecto de La Fábrica en Flow; si no hay (o se borró), crea uno. Devuelve su dirección. */
 async function entrar(page: Page, proyecto: string | undefined): Promise<string> {
   const caja = page.locator('.base-prompt-box [role=textbox]').first()
   if (proyecto) {
@@ -356,7 +356,7 @@ export function mirarEnvios(page: Page) {
 /**
  * Sube una imagen en el panel que abre `hueco` (el + de las referencias o un hueco de fotograma) y la elige. Va con un
  * nombre propio, para reconocerla en la lista, y al subir Flow puede pedir aceptar «Derechos para usar esta imagen»: eso
- * lo declaró el usuario en Sloth (`server/flow/index.ts`), y por eso aquí se acepta. `false` si no subió.
+ * lo declaró el usuario en La Fábrica (`server/flow/index.ts`), y por eso aquí se acepta. `false` si no subió.
  */
 async function subir(page: Page, hueco: Locator, ruta: string): Promise<boolean> {
   // Desde antes de poner el archivo: la subida sale al ponerlo, y una petición que ya iba en camino no contaría.
@@ -572,7 +572,7 @@ export async function prepararEnFlow(page: Page, proyecto: string | undefined, p
 }
 
 /**
- * Genera lo pedido en el proyecto de Sloth y lo baja a `carpeta`. Si cuesta más que `tope`, no genera. Los pedidos van de
+ * Genera lo pedido en el proyecto de La Fábrica y lo baja a `carpeta`. Si cuesta más que `tope`, no genera. Los pedidos van de
  * uno en uno: la tarjeta nueva es la primera del proyecto. `alEntrar` recibe el proyecto en cuanto se sabe, para no crear
  * otro si lo demás falla.
  *
@@ -624,7 +624,7 @@ export async function generarEnFlow(b: Browser, page: Page, proyecto: string | u
     try {
       return { creditos, archivo: await bajar(page, b, tarjeta, carpeta) }
     } catch (e) {
-      if (intento >= 3) throw new Error(`${primeraLinea(e)} Ya se hizo${p.tipo === 'video' ? ' (y se pagó)' : ''} en el proyecto de Flow de Sloth: no lo pidas otra vez; el usuario lo baja en Opciones → Google Flow → Abrir Flow.`)
+      if (intento >= 3) throw new Error(`${primeraLinea(e)} Ya se hizo${p.tipo === 'video' ? ' (y se pagó)' : ''} en el proyecto de Flow de La Fábrica: no lo pidas otra vez; el usuario lo baja en Opciones → Google Flow → Abrir Flow.`)
       await page.keyboard.press('Escape').catch(() => {})
       await page.waitForTimeout(5000 * intento)
     }

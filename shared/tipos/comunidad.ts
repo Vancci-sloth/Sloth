@@ -33,11 +33,11 @@ export interface Autor {
   nombre: string
   /** La URL de su foto. */
   foto?: string
-  /** El creador de Sloth. */
+  /** El creador de La Fábrica. */
   creador?: boolean
   /** Fundador (mientras tenga pagado el precio de Fundador), Donador PRO (`grande`) o Apoya, mientras apoya. */
   insignia?: 'fundador' | 'grande' | 'apoya'
-  /** Solo en tu perfil: si sales en los créditos de sloth.vancci.org (los Fundadores que lo piden). */
+  /** Solo en tu perfil: si sales en los créditos de lafabrica.invalid (los Fundadores que lo piden). */
   creditos?: boolean
 }
 
@@ -105,7 +105,7 @@ export interface PublicacionComunidad {
   /** Un estilo o un modelo 3D que aún no se aprueba: solo lo ven quien lo compartió y el creador. */
   porAprobar?: true
   /**
-   * Un estilo pre-aprobado por Sloth (ADR 0024): el creador le hizo la prueba, le completó lo que faltaba y le arregló sus
+   * Un estilo pre-aprobado por La Fábrica (ADR 0024): el creador le hizo la prueba, le completó lo que faltaba y le arregló sus
    * errores. Ya lo ve toda la comunidad; su autor lo deja así («Así está bien») o manda otra versión.
    */
   preaprobada?: true
@@ -139,7 +139,7 @@ export interface ComentarioComunidad {
 /**
  * Un estilo tuyo que la revisión de la comunidad ya leyó y no aprobó, con lo que te contestó de la versión que mandaste
  * (`GET /api/comunidad/estilo/revisados`, `revisadoDe` en `server/comunidad.ts`). Deja de serlo cuando lo vuelves a
- * compartir o se aprueba. Sloth lo dice en el menú, en un aviso y en su estilo (`web/src/EstiloRevisado.tsx`).
+ * compartir o se aprueba. La Fábrica lo dice en el menú, en un aviso y en su estilo (`web/src/EstiloRevisado.tsx`).
  */
 export interface EstiloRevisado {
   /** Su card en esta computadora. Sin ella (se compartió desde otra, o ya la borraste) se abre su publicación. */
@@ -160,7 +160,7 @@ export interface AvisoComunidad {
   id: string
   /**
    * `incompleto`: a un estilo tuyo le falta algo de lo que lleva todo estilo, y no sale en la tienda hasta que lo completes.
-   * `preaprobado`: Sloth lo probó, lo completó y lo arregló, y ya lo ve toda la comunidad.
+   * `preaprobado`: La Fábrica lo probó, lo completó y lo arregló, y ya lo ve toda la comunidad.
    */
   tipo: 'comento' | 'respondio' | 'gusta' | 'gustaComentario' | 'estado' | 'reporte' | 'anuncio' | 'estilo' | 'aprobado' | 'preaprobado' | 'incompleto'
   de: Autor
@@ -183,10 +183,10 @@ export interface RoadmapComunidad {
 /** `GET /api/comunidad`: quién eres, los números de la comunidad y una página del feed. */
 export interface FeedComunidad {
   /** Con lo que llevas hecho, para «Comienza aquí». */
-  yo: Autor & { publicaciones: number; comentarios: number; /** Apoya a Sloth ahora: entra a los estilos de la comunidad. */ apoya?: boolean }
+  yo: Autor & { publicaciones: number; comentarios: number; /** Apoya a La Fábrica ahora: entra a los estilos de la comunidad. */ apoya?: boolean }
   /** Las licencias activas. */
   miembros: number
-  /** Las que abrieron Sloth en las últimas 24 horas. */
+  /** Las que abrieron La Fábrica en las últimas 24 horas. */
   activos: number
   /** Tus avisos sin leer. */
   avisos: number
@@ -196,7 +196,7 @@ export interface FeedComunidad {
   mas: boolean
 }
 
-/** Un premio de la rifa que ganaste y aún no ves en tu Sloth (`GET /api/comunidad/avisos?cuenta` y `/rifa`). */
+/** Un premio de la rifa que ganaste y aún no ves en tu Fábrica (`GET /api/comunidad/avisos?cuenta` y `/rifa`). */
 export interface RifaGanada {
   rifa: string
   premio: string
@@ -290,7 +290,7 @@ export interface EstiloTienda {
   variantes: number
   /** Este mes, lo que cuenta para el fondo: los videos, con su tope por persona. */
   mes: { personas: number; videos: number; variantes: number; puntos: number }
-  /** Si se lleva del fondo: su autor quiso participar (dio su Binance ID) y no es el creador de Sloth. */
+  /** Si se lleva del fondo: su autor quiso participar (dio su Binance ID) y no es el creador de La Fábrica. */
   participa: boolean
   /** Lo que se llevaría del fondo si el periodo cerrara ahora; vacío si no participa. */
   estimado: FondoComunidad['montos']
@@ -365,7 +365,7 @@ export interface GanadorRifa {
 
 /** `GET /api/comunidad/rifa/admin`, solo el creador. */
 export interface RifaAdmin {
-  /** Si las voces de Sloth ya se abrieron a todos: sin eso no se rifan créditos. */
+  /** Si las voces de La Fábrica ya se abrieron a todos: sin eso no se rifan créditos. */
   vozAbierta: boolean
   /** La abierta, con quién participa y, de quien ya ganó en ella, qué (`gano`). */
   abierta?: RifaComunidad['abierta'] & { lista: { externo: string; nombre: string; email: string; desde: string; fuera?: string; gano?: string }[] }

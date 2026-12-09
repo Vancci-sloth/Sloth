@@ -1,5 +1,5 @@
 /**
- * Tu Sloth en otra computadora (ADR 0020): lo que comparten la app (`server/respaldo.ts`), el cobro
+ * Tu Fábrica en otra computadora (ADR 0020): lo que comparten la app (`server/respaldo.ts`), el cobro
  * (`licencias/src/respaldo.ts`) y la pantalla (`web/src/Respaldo.tsx`).
  */
 

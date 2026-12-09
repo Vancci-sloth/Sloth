@@ -15,7 +15,7 @@ import { Rechazado, SinEmpezar } from './pagina.ts'
  * (`collapsiblePromptBox…`, `…GenerationSettingsButton`), que no cambian con el idioma, y por su orden.
  *
  * Lo generado no queda en ningún lado hasta insertarlo en el video («se descartarán cuando cierres esta pestaña»): no se
- * inserta, se baja en cuanto sale. Cada cuenta tiene un archivo de Vids para Sloth, que solo abre el panel.
+ * inserta, se baja en cuanto sale. Cada cuenta tiene un archivo de Vids para La Fábrica, que solo abre el panel.
  */
 
 export const URL_VIDS = 'https://docs.google.com/videos/'
@@ -48,7 +48,7 @@ async function ir(page: Page, url: string) {
     throw new SinEmpezar('Google Vids ya no tiene la sesión de esta cuenta de Google: vuelve a conectarla (la de la voz en Opciones → Voz; las demás, agregándola otra vez en Opciones → Google Flow).', '', true)
 }
 
-/** Abre el archivo de Vids de Sloth con su panel; si no hay (o se borró), crea uno. Devuelve su dirección. */
+/** Abre el archivo de Vids de La Fábrica con su panel; si no hay (o se borró), crea uno. Devuelve su dirección. */
 async function entrar(page: Page, archivo: string | undefined): Promise<string> {
   if (archivo) {
     await ir(page, conPanel(archivo))
@@ -74,7 +74,7 @@ const marcarVisibles = (page: Page, marca: string) =>
 /**
  * Sube una imagen como ingrediente: el botón de ingredientes abre cuatro fuentes (avatar, Drive, Fotos, subir de la
  * compu) y subir es la última. Al subir, Vids puede pedir aceptar que se tienen los derechos de la imagen («Crea
- * contenido a partir de imágenes en Workspace»): eso lo declaró el usuario en Sloth, y por eso aquí se acepta. Entra a la
+ * contenido a partir de imágenes en Workspace»): eso lo declaró el usuario en La Fábrica, y por eso aquí se acepta. Entra a la
  * caja del prompt como una ficha («Imagen 1»).
  */
 async function subir(page: Page, ruta: string, n: number) {
@@ -158,7 +158,7 @@ async function esperar(page: Page): Promise<string> {
 }
 
 /**
- * Genera el video en el archivo de Vids de Sloth y lo baja a `carpeta`. `alEntrar` recibe el archivo en cuanto se sabe,
+ * Genera el video en el archivo de Vids de La Fábrica y lo baja a `carpeta`. `alEntrar` recibe el archivo en cuanto se sabe,
  * para no crear otro si lo demás falla.
  */
 export async function generarEnVids(page: Page, archivo: string | undefined, p: PedidoVids, carpeta: string, alEntrar: (archivo: string) => void) {

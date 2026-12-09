@@ -6,13 +6,13 @@ import { join } from 'node:path'
 const novedad = readFileSync(join(import.meta.dirname, '..', 'novedad.txt'), 'utf8').trim()
 const cuando = process.env.PARA_TODOS
   ? 'Sale para todos de inmediato.'
-  : 'Quien apoya a Sloth la recibe hoy; los demás, en 7 días, desde «Actualizar» en la app.'
+  : 'Quien apoya a La Fábrica la recibe hoy; los demás, en 7 días, desde «Actualizar» en la app.'
 
 process.stdout.write(`${novedad}
 
 ${cuando}
 
-**Descargar Sloth (gratis):** [Windows](https://api.sloth.vancci.org/descargar) · [Mac](https://api.sloth.vancci.org/descargar?so=mac) · [Mac con macOS 12](https://api.sloth.vancci.org/descargar?so=mac12) · [Linux](https://api.sloth.vancci.org/descargar?so=linux) · [sloth.vancci.org](https://sloth.vancci.org)
+**Descargar La Fábrica (gratis):** [Windows](https://api.lafabrica.invalid/descargar) · [Mac](https://api.lafabrica.invalid/descargar?so=mac) · [Mac con macOS 12](https://api.lafabrica.invalid/descargar?so=mac12) · [Linux](https://api.lafabrica.invalid/descargar?so=linux) · [lafabrica.invalid](https://lafabrica.invalid)
 
-Si ya la tienes, se actualiza desde la propia app. Sloth es una app gratis para hacer videos con IA para TikTok, Reels, Shorts y YouTube, con la IA que ya tengas: [las IA y sus modelos](https://sloth.vancci.org/ias) · [los estilos](https://sloth.vancci.org/estilos) · [preguntas](https://sloth.vancci.org/preguntas).
+Si ya la tienes, se actualiza desde la propia app. La Fábrica es una app gratis para hacer videos con IA para TikTok, Reels, Shorts y YouTube, con la IA que ya tengas: [las IA y sus modelos](https://lafabrica.invalid/ias) · [los estilos](https://lafabrica.invalid/estilos) · [preguntas](https://lafabrica.invalid/preguntas).
 `)

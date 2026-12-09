@@ -7,7 +7,7 @@ Fecha: 2026-11-28
 Cada quien llena su biblioteca de modelos 3D (`skills/modelos-3d`) con sus videos, y no hay cómo usar los de otros. Se
 pidió compartirlos como los estilos de la comunidad (ADR 0017), y que quien deja de apoyar ya no los tenga. Un estilo
 tiene que estar en el disco mientras se usa (sus scripts lo leen) y se borra al acabarse el apoyo (ADR 0030); un modelo
-puede ir más lejos: lo que necesita un agente se lo da Sloth, así que su código no tiene por qué tocar el disco.
+puede ir más lejos: lo que necesita un agente se lo da La Fábrica, así que su código no tiene por qué tocar el disco.
 
 ## Decisión
 
@@ -18,17 +18,17 @@ puede ir más lejos: lo que necesita un agente se lo da Sloth, así que su códi
   revisión automática). El paquete solo trae modelos: imports de la biblioteca, archivos de texturas, geometría, letras y
   sonido, y nada que pida a la red o lea lo guardado en el navegador, que ningún modelo de la biblioteca usa. Se mira al
   compartir y al instalar.
-- **El código de lo instalado vive en la memoria de Sloth**, nunca en el disco. Al disco va solo la lista de qué se
+- **El código de lo instalado vive en la memoria de La Fábrica**, nunca en el disco. Al disco va solo la lista de qué se
   instaló, con lo público de cada uno (su ficha, su foto y su vuelta, que ve cualquiera en la comunidad). Cuando deja de
   apoyar, se borra de la memoria y el cobro ya no le da su paquete (402). Al volver a apoyar, regresa solo. Se instalan
   uno a uno o todos de una vez.
-- **Gastar poco del cobro.** Sloth está en el plan gratis de Workers: 100.000 peticiones al día para todo (el 16 de
-  noviembre ya se acabó el tope de D1), y cada petición hace a lo más 50 subpeticiones. Bajar cada modelo al abrir Sloth
-  podía acabarse el tope solo. Por eso instalar y abrir Sloth no bajan nada (la biblioteca y `buscar` salen de lo
+- **Gastar poco del cobro.** La Fábrica está en el plan gratis de Workers: 100.000 peticiones al día para todo (el 16 de
+  noviembre ya se acabó el tope de D1), y cada petición hace a lo más 50 subpeticiones. Bajar cada modelo al abrir La Fábrica
+  podía acabarse el tope solo. Por eso instalar y abrir La Fábrica no bajan nada (la biblioteca y `buscar` salen de lo
   público); los paquetes se bajan la primera vez que un agente usa uno, de 40 en 40 por petición; y la sección se arma
   una vez cada 10 minutos para todos (`guardado`) y la app la recuerda otros 10. En pantalla salen de 24 en 24, porque
   cada foto es una petición.
-- **Los agentes los piden a Sloth** (`SLOTH_URL`): `modelos.py buscar`, `lista` y `usar` los encuentran como a los tuyos.
+- **Los agentes los piden a La Fábrica** (`SLOTH_URL`): `modelos.py buscar`, `lista` y `usar` los encuentran como a los tuyos.
   `usar` deja su copia en el proyecto del video, que la necesita para renderizar. `guardar` no mete en tu biblioteca uno
   de la comunidad, y no tienen editor.
 
@@ -36,7 +36,7 @@ puede ir más lejos: lo que necesita un agente se lo da Sloth, así que su códi
 
 - Los videos y los proyectos hechos con un modelo de la comunidad siguen funcionando sin apoyo: su copia en el proyecto
   se queda. Lo que se pierde es el modelo en la biblioteca: no se ve, no se busca y el agente no lo vuelve a traer.
-- No es un candado contra quien se empeñe (puede copiar el de un proyecto, o lo que pasa por la memoria): es que Sloth no
+- No es un candado contra quien se empeñe (puede copiar el de un proyecto, o lo que pasa por la memoria): es que La Fábrica no
   se lo guarde ni se lo siga dando.
 - Una sesión que no usa modelos de la comunidad no le pide nada al cobro; una que los usa, una petición por cada 40. El
   primer `usar` de la sesión tarda lo que tarda bajarlos (cientos de KB).

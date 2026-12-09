@@ -93,7 +93,7 @@ test('POST /nuevo abre un hilo de la card oculta, cada uno en su carpeta', async
     assert.equal(basename(a.meta.cwd), 'caja-fuerte-con-rueda')
     assert.equal(basename(b.meta.cwd), 'caja-fuerte-con-rueda-2')
     assert.ok(existsSync(a.meta.cwd) && existsSync(b.meta.cwd))
-    // Sin descripción, o con una imagen que no se subió desde Sloth, no abre nada.
+    // Sin descripción, o con una imagen que no se subió desde La Fábrica, no abre nada.
     assert.equal((await post(`${m.base}/api/modelos3d/nuevo`, { descripcion: '  ' })).status, 400)
     assert.equal((await post(`${m.base}/api/modelos3d/nuevo`, { descripcion: 'x', referencia: join(m.adjuntos, '..', 'fuera.png') })).status, 400)
     assert.equal((await post(`${m.base}/api/modelos3d/nuevo`, { descripcion: 'x', referencia: join(m.adjuntos, 'no-esta.png') })).status, 400)

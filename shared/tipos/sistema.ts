@@ -36,7 +36,7 @@ export interface Opciones {
 
 /**
  * El navegador de tu computadora donde se entra con Google, que no deja hacerlo dentro de la app (`server/chromium.ts`).
- * `elegido`: el programa del que elegiste en Opciones, o `null` si lo toma Sloth; `automatico`: el nombre del que toma
+ * `elegido`: el programa del que elegiste en Opciones, o `null` si lo toma La Fábrica; `automatico`: el nombre del que toma
  * entonces, o `null` si no hay ninguno; `lista`: los instalados que sirven.
  */
 export interface NavegadorDeFuera {
@@ -54,7 +54,7 @@ export interface Enlace {
   autor?: string
 }
 
-/** `GET /api/claude/version` (y la de Codex y OpenCode): la versión que trae Sloth. `null` si no está instalado. */
+/** `GET /api/claude/version` (y la de Codex y OpenCode): la versión que trae La Fábrica. `null` si no está instalado. */
 export interface VersionClaude {
   instalada: string | null
 }
@@ -82,8 +82,8 @@ export interface EstadoAgente {
 }
 
 /**
- * `GET /api/requisitos`: algo que las skills necesitan fuera de Sloth (FFmpeg, Python…). `detalle` es la versión que se
- * encontró o lo que falta; `aMano`, cómo conseguirlo cuando Sloth no lo puede instalar.
+ * `GET /api/requisitos`: algo que las skills necesitan fuera de La Fábrica (FFmpeg, Python…). `detalle` es la versión que se
+ * encontró o lo que falta; `aMano`, cómo conseguirlo cuando La Fábrica no lo puede instalar.
  */
 export interface Requisito {
   id: string
@@ -120,7 +120,7 @@ export interface CuentaClaude {
   /** Dónde se ven el saldo y el uso de la cuenta, en su página (OpenCode). */
   uso?: string
   /**
-   * Pi: las llaves de API guardadas en Sloth (de Claude, ChatGPT, DeepSeek) que puede usar, y si se las da. Sin dárselas no
+   * Pi: las llaves de API guardadas en La Fábrica (de Claude, ChatGPT, DeepSeek) que puede usar, y si se las da. Sin dárselas no
    * las ve (`server/acceso.ts`).
    */
   llavesSloth?: { usar: boolean; de: string[] }
@@ -174,7 +174,7 @@ export interface Licencia {
   email?: string
   /**
    * `mensual`, `anual` (pagado de una vez, por `meses`) o `unico` (de una vez, vale un mes): un apoyo; `gratis`: uno de
-   * los lugares gratis de por vida (de cuando Sloth se vendía); `cuenta`: una cuenta gratis.
+   * los lugares gratis de por vida (de cuando La Fábrica se vendía); `cuenta`: una cuenta gratis.
    */
   plan?: 'mensual' | 'anual' | 'unico' | 'gratis' | 'cuenta'
   /**
@@ -204,7 +204,7 @@ export interface ActualizacionSloth {
   nueva?: string
   /** Lo que trae la nueva, en un renglón: se ve al pasar el cursor sobre «Actualizar». */
   novedad?: string
-  /** De 0 a 1 mientras baja; 1, ya bajó y Sloth se cierra para ponerla. */
+  /** De 0 a 1 mientras baja; 1, ya bajó y La Fábrica se cierra para ponerla. */
   avance?: number
   /** Bajando, se fue el internet: sigue sola cuando vuelva. */
   sinRed?: boolean
@@ -213,18 +213,18 @@ export interface ActualizacionSloth {
   aMano?: boolean
 }
 
-/** Lo que la ventana de Sloth (electron/preload.ts) le da a la interfaz como `window.sloth`. En un navegador no está. */
+/** Lo que la ventana de La Fábrica (electron/preload.ts) le da a la interfaz como `window.sloth`. En un navegador no está. */
 export interface PuenteSloth {
   /** La de Mac con macOS 12 (Electron 43): al abrirla, el aviso de lo que puede no andar ahí (`AvisoMacViejo`). */
   macViejo?: boolean
   actualizacion(): Promise<ActualizacionSloth>
-  /** Baja la versión nueva y la pone: Sloth se cierra y se vuelve a abrir. */
+  /** Baja la versión nueva y la pone: La Fábrica se cierra y se vuelve a abrir. */
   actualizar(): Promise<ActualizacionSloth>
   /** La ventana al frente (al pulsar un aviso). */
   traer(): void
   /** La barra de título y el fondo de la ventana, del color del tema (`web/src/temas.ts`). No está en una ventana de antes. */
   pintar?(fondo: string, claro: boolean): void
-  /** Si Sloth está anclada a la barra de tareas; `null` donde no se puede ofrecer (fuera de la app instalada en Windows). */
+  /** Si La Fábrica está anclada a la barra de tareas; `null` donde no se puede ofrecer (fuera de la app instalada en Windows). */
   anclada(): Promise<boolean | null>
   /** Pide a Windows anclarla, que pregunta en su ventana. `windows`: Windows no dejó pedirlo. */
   anclar(): Promise<'anclada' | 'no' | 'windows'>
@@ -234,19 +234,19 @@ export interface PuenteSloth {
   disco?: {
     /** La carpeta de tus videos; `null` fuera de la app instalada. */
     donde(): Promise<string | null>
-    /** Pregunta dónde, lo lleva y vuelve a abrir Sloth. Devuelve por qué no se pudo, si fue antes de empezar. */
+    /** Pregunta dónde, lo lleva y vuelve a abrir La Fábrica. Devuelve por qué no se pudo, si fue antes de empezar. */
     llevar(): Promise<{ error?: string }>
   }
 }
 
 /**
- * La página del navegador integrado donde Sloth publica en TikTok (`server/redes/navegador.ts`), como si fuera otro
+ * La página del navegador integrado donde La Fábrica publica en TikTok (`server/redes/navegador.ts`), como si fuera otro
  * hilo. Tiene su propio perfil: la sesión de las redes no la tienen los agentes.
  */
 export const NAVEGADOR_REDES = 'redes'
 
 /**
- * La página del navegador integrado donde Sloth genera las voces en Google AI Studio (`server/voz/`), con la sesión de
+ * La página del navegador integrado donde La Fábrica genera las voces en Google AI Studio (`server/voz/`), con la sesión de
  * Google del usuario en su propio perfil: tampoco la tienen los agentes.
  */
 export const NAVEGADOR_VOZ = 'voz'
@@ -320,7 +320,7 @@ export interface GrupoEspacio {
   detalle: string
   bytes: number
   cuantos: number
-  /** Si Sloth lo borra solo (cada 6 horas) y entra en «Liberar»: lo demás se borra uno por uno, con su botón. */
+  /** Si La Fábrica lo borra solo (cada 6 horas) y entra en «Liberar»: lo demás se borra uno por uno, con su botón. */
   seguro: boolean
 }
 
@@ -347,9 +347,9 @@ export interface Equipo {
   memoria: number
   /** La tarjeta de video, si se supo cuál. */
   tarjeta?: string
-  /** Con qué transcribe hoy la voz; null si aún no está el Python de Sloth. */
+  /** Con qué transcribe hoy la voz; null si aún no está el Python de La Fábrica. */
   motor: MotorVoz | null
-  /** Si su Python de Sloth es el de CUDA: Whisper va en la tarjeta (si no, en el procesador, hasta bajar Parakeet). */
+  /** Si su Python de La Fábrica es el de CUDA: Whisper va en la tarjeta (si no, en el procesador, hasta bajar Parakeet). */
   nvidia: boolean
   /** Lo medido de la voz: segundos de trabajo por segundo de voz (`veces`) y de cargar el motor (`carga`). */
   voz?: { motor: MotorVoz; veces: number; carga: number; fecha: string }

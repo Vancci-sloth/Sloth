@@ -23,7 +23,7 @@ import './Fondo.css'
  * sus puntos, lo que lleva y sus partes de antes. «Cómo se cuentan los puntos» enseña las reglas del reparto, con lo que
  * vale cada cosa (lo dice la tienda, `reglas`). Abajo, apoyar, que es lo que hace crecer el fondo.
  */
-const PAGINA = 'https://sloth.vancci.org'
+const PAGINA = 'https://lafabrica.invalid'
 const dia = (iso: string) => new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'America/Mexico_City' }).format(new Date(iso))
 /** «15 nov», para los extremos de la raya. */
 const diaCorto = (iso: string) => new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' }).format(new Date(iso)).replace('.', '')
@@ -172,7 +172,7 @@ export function Fondo({ onEstilos }: { onEstilos?(): void }) {
           </li>
           <li>
             <strong>Compártelo en Estilos</strong>
-            <p>En su card, «Compartir». Lo reviso y, en cuanto lo apruebo, lo ven y lo instalan quienes apoyan a Sloth.</p>
+            <p>En su card, «Compartir». Lo reviso y, en cuanto lo apruebo, lo ven y lo instalan quienes apoyan a La Fábrica.</p>
           </li>
           <li>
             <strong>Que la gente lo use</strong>
@@ -200,7 +200,7 @@ export function Fondo({ onEstilos }: { onEstilos?(): void }) {
       <p className="fondo-apoyo">
         <Icono de="estrella" /> ¿Quieres que crezca? La mitad de tu apoyo con tarjeta va directo aquí.{' '}
         <button className="fondo-enlace" onClick={() => window.open(`${PAGINA}/#pago`, '_blank')}>
-          Apoyar a Sloth
+          Apoyar a La Fábrica
         </button>
       </p>
     </section>
@@ -231,7 +231,7 @@ function Reglas() {
       </p>
       <p>
         Para que sea justo con todos: lo que haces con tu propio estilo no cuenta, ni desde tus otras cuentas; varias computadoras en la misma conexión son una persona; una
-        cuenta suma videos si apoya a Sloth y después de sus primeros {r.dias} días, y cada video manda su portada como prueba, que solo ve el creador de Sloth y revisa antes
+        cuenta suma videos si apoya a La Fábrica y después de sus primeros {r.dias} días, y cada video manda su portada como prueba, que solo ve el creador de La Fábrica y revisa antes
         de pagar. Del video no sale nada más. Las descargas y los me gusta se ven, pero no dan puntos.
       </p>
     </div>
@@ -297,7 +297,7 @@ function Mio({ mio, onCambio }: { mio: MiFondo; onCambio(m: MiFondo): void }) {
   )
 }
 
-/** Poner o cambiar tu Binance ID: adonde se te paga tu parte. Solo lo ven tú y el creador de Sloth. */
+/** Poner o cambiar tu Binance ID: adonde se te paga tu parte. Solo lo ven tú y el creador de La Fábrica. */
 function Binance({ onListo, onCancelar }: { onListo(m: MiFondo): void; onCancelar?(): void }) {
   const [valor, setValor] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -335,7 +335,7 @@ function Binance({ onListo, onCancelar }: { onListo(m: MiFondo): void; onCancela
           Cancelar
         </button>
       )}
-      <p>Está en Binance, en tu perfil. Solo lo ven tú y el creador de Sloth, y cada cambio te llega por correo.</p>
+      <p>Está en Binance, en tu perfil. Solo lo ven tú y el creador de La Fábrica, y cada cambio te llega por correo.</p>
       {error && <p className="fondo-error">{error}</p>}
     </div>
   )

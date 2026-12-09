@@ -21,7 +21,7 @@ export function rutaReal(ruta: string) {
 export function carpetasDelHilo(meta: SessionMeta, hilos: SessionMeta[], primero?: string): string[] {
   const raiz = rutaReal(meta.cwd)
   if (!raiz) return []
-  // Los hilos anteriores conservan el nombre original en la línea que agregó Sloth al primer mensaje.
+  // Los hilos anteriores conservan el nombre original en la línea que agregó La Fábrica al primer mensaje.
   const original = primero?.match(/(?:^|\n)Carpeta: ([\p{L}\p{N}_-]+)\s*$/u)?.[1]
   const propias = new Set([...(meta.carpetasGeneradas ?? []), meta.lote?.carpeta, !meta.carpetasGeneradas && original === meta.carpeta ? original : undefined])
   const compartidas = hilos.filter((h) => h.id !== meta.id).flatMap((h) =>

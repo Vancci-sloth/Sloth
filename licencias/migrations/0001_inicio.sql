@@ -1,6 +1,6 @@
--- Una fila por suscripción de Mercado Pago. `id` es su external_reference; `clave`, lo que guarda Sloth; `preapproval`,
+-- Una fila por suscripción de Mercado Pago. `id` es su external_reference; `clave`, lo que guarda La Fábrica; `preapproval`,
 -- el id de la suscripción en Mercado Pago. `pagado_hasta` es su próximo cobro la última vez que estuvo autorizada:
--- cancelada, Sloth sigue abierta hasta ahí. `autorizada`, la primera vez que se pagó (cuenta los lugares de fundador).
+-- cancelada, La Fábrica sigue abierta hasta ahí. `autorizada`, la primera vez que se pagó (cuenta los lugares de fundador).
 CREATE TABLE licencias (
   id TEXT PRIMARY KEY,
   clave TEXT NOT NULL UNIQUE,

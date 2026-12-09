@@ -4,7 +4,7 @@ import { Picker } from './Composer'
 /**
  * El desplegable de la app: va donde iría un `<select>`. El del sistema no se deja pintar (su lista sale blanca, con
  * otra letra y otros colores) y cada pantalla lo disfrazaba a su manera; este es el mismo menú en todas, el de `Picker`
- * (`Composer.tsx`): la lista de Sloth, con la opción elegida marcada, teclado y Escape. `server/reglas-repo.test.ts`
+ * (`Composer.tsx`): la lista de La Fábrica, con la opción elegida marcada, teclado y Escape. `server/reglas-repo.test.ts`
  * no deja entrar un `<select>` nuevo.
  *
  * El botón dice la opción elegida, con la letra y el color de donde está. Con `campo`, tiene la cara de un campo de

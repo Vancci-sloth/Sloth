@@ -33,7 +33,7 @@ test.after(() => rmSync(appdata, { recursive: true, force: true }))
 // Grok no viene en la app: solo se busca en lo bajado.
 const plataforma = `${process.platform}-${process.arch}`
 const arm = process.platform === 'darwin' && process.arch === 'arm64'
-const raiz = join(appdata, 'sloth', 'piezas', arm ? 'agentes-arm64' : 'agentes', 'grok')
+const raiz = join(appdata, 'lafabrica', 'piezas', arm ? 'agentes-arm64' : 'agentes', 'grok')
 const carpeta = join(raiz, '1.0.70')
 const exe = join(carpeta, 'node_modules', '@xai-official', `grok-${plataforma}`, 'bin', process.platform === 'win32' ? 'grok.exe' : 'grok')
 
@@ -59,7 +59,7 @@ test('un programa que no arranca por no ser programa se borra; otro error, no', 
   assert.equal(rutaAgente('grok'), null)
 })
 
-test('«Actualizar los agentes» solo sube dentro de las cifras que fija Sloth', () => {
+test('«Actualizar los agentes» solo sube dentro de las cifras que fija La Fábrica', () => {
   assert.equal(cabe('0.3.317', '0.3.311', 2), true)
   assert.equal(cabe('0.4.0', '0.3.311', 2), false)
   assert.equal(cabe('0.166.0', '0.164.0', 1), true)
@@ -70,7 +70,7 @@ test('«Actualizar los agentes» solo sube dentro de las cifras que fija Sloth',
 })
 
 test('de Claude Code va el más nuevo: el de la app o el que se actualizó', () => {
-  const versiones = join(appdata, 'sloth', 'piezas', arm ? 'agentes-arm64' : 'agentes', 'claude', 'versiones')
+  const versiones = join(appdata, 'lafabrica', 'piezas', arm ? 'agentes-arm64' : 'agentes', 'claude', 'versiones')
   const bajar = (v: string) => {
     const dir = join(versiones, v)
     const paquete = join(dir, 'node_modules', '@anthropic-ai', `claude-agent-sdk-${plataforma}`)
@@ -90,7 +90,7 @@ test('de Claude Code va el más nuevo: el de la app o el que se actualizó', () 
   rmSync(versiones, { recursive: true, force: true })
 })
 
-test('omp: el que se instala con Sloth abierta se ve sin reiniciar, y manda sobre el que bajaría Sloth', async () => {
+test('omp: el que se instala con La Fábrica abierta se ve sin reiniciar, y manda sobre el que bajaría La Fábrica', async () => {
   const { buscarOmpDelSistema } = await import('./agentes.ts')
   const bin = join(appdata, 'bin-omp')
   mkdirSync(bin, { recursive: true })

@@ -1,7 +1,7 @@
 /**
  * Con qué computadora habla el celular: su dirección y la llave del QR, guardadas en el llavero del celular (en la web,
  * que solo sirve para probar, en `localStorage`). `conectar` prueba las direcciones del QR una por una y se queda con la
- * primera que contesta que es Sloth.
+ * primera que contesta que es La Fábrica.
  */
 import { useSyncExternalStore } from 'react'
 import { Platform } from 'react-native'
@@ -61,7 +61,7 @@ async function conTiempo(url: string, init: RequestInit, ms: number): Promise<Re
   }
 }
 
-/** Prueba cada dirección del QR y guarda la primera que es Sloth y acepta la llave. Si ninguna, dice por qué. */
+/** Prueba cada dirección del QR y guarda la primera que es La Fábrica y acepta la llave. Si ninguna, dice por qué. */
 export async function conectar(destino: Destino): Promise<Conexion> {
   let llaveMala = false
   let mensaje = ''
@@ -85,9 +85,9 @@ export async function conectar(destino: Destino): Promise<Conexion> {
       /* Esa dirección no contesta: la siguiente. */
     }
   }
-  if (llaveMala) throw new Error(mensaje || 'La llave ya no es la de tu Sloth: vuelve a escanear el código de Opciones → Tu celular.')
+  if (llaveMala) throw new Error(mensaje || 'La llave ya no es la de tu Fábrica: vuelve a escanear el código de Opciones → Tu celular.')
   throw new Error(
-    'No se pudo llegar a tu computadora. Revisa que Sloth esté abierta con «Dejar entrar al celular» encendido, y que el celular esté en el mismo Wi-Fi (o los dos en Tailscale).'
+    'No se pudo llegar a tu computadora. Revisa que La Fábrica esté abierta con «Dejar entrar al celular» encendido, y que el celular esté en el mismo Wi-Fi (o los dos en Tailscale).'
   )
 }
 

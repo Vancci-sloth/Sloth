@@ -22,7 +22,7 @@ def sin_errores(que, errores):
         fallos.append(f"{que}: {errores}")
 
 
-BASE = {"formato": "vertical", "marca": "Sloth",
+BASE = {"formato": "vertical", "marca": "La Fábrica",
         "momentos": [{"plano": "destello"}, {"plano": "titular", "texto": "Hola"},
                      {"plano": "formas", "figuras": ["circulo", "play"]}, {"plano": "cierre"}]}
 

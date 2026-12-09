@@ -36,7 +36,7 @@ export interface Otro {
   /** Con varias cuentas conectadas (Antigravity): trabajar con otra, o quitar una. */
   usar?(id: string): CuentaClaude
   quitar?(id: string): CuentaClaude
-  /** Usar las llaves guardadas en Sloth, o no (Pi). */
+  /** Usar las llaves guardadas en La Fábrica, o no (Pi). */
   llaves?(usar: boolean): Promise<CuentaClaude>
   modelos(): Promise<Model[]>
 }
@@ -55,7 +55,7 @@ export const OTROS: Partial<Record<Proveedor, Otro>> = {
   omp: { como: 'ventana', start: startOmp, ...cuentaOmp, modelos: modelosOmp }
 }
 
-/** Ninguno de estos informa los límites de un plan a Sloth: se paga por uso o se ve en su página. */
+/** Ninguno de estos informa los límites de un plan a La Fábrica: se paga por uso o se ve en su página. */
 export const sinLimites = (): LimitesClaude => ({ ventanas: [] })
 
 /** Qué se está conectando: reiniciar el servidor cortaría el inicio de sesión. */

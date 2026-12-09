@@ -1,14 +1,14 @@
 # Referencias para el editor 3D
 
 Este documento resume ideas revisadas para ampliar el editor de `Modelos 3D`. Son referencias de diseño y de flujo, no
-dependencias copiadas en Sloth.
+dependencias copiadas en La Fábrica.
 
 ## Qué aprovechamos
 
 - **AssetFurnace / image-to-3dlab** propone un flujo por pasos para crear, limpiar, hacer rig, animar y terminar un
   modelo. También separa arreglos locales, texturas, LOD y comparación de resultados.
 - **img2threejs** usa una reconstrucción por etapas con inventario de detalles, materiales por región, jerarquía de
-  pivotes y revisiones visuales con controles de calidad. La idea útil para Sloth es que cada operación sea concreta y
+  pivotes y revisiones visuales con controles de calidad. La idea útil para La Fábrica es que cada operación sea concreta y
   que el agente revise el resultado antes de cerrar.
 - **prompt2rig** separa una previsualización rápida de una pasada de mayor calidad y convierte una indicación de movimiento
   en animación retargeteada. Sus restricciones de licencia para GVHMR, SMPL-X, WiLoR y MANO impiden incorporarlas sin una
@@ -16,7 +16,7 @@ dependencias copiadas en Sloth.
 - **RGB MoCap** organiza la revisión alrededor del visor, la línea de tiempo, correcciones de contactos, retargeting y
   exportación. La selección de persona y los ajustes aplicados antes de exportar son patrones útiles para futuras fases.
 
-## Decisiones para Sloth
+## Decisiones para La Fábrica
 
 El editor agrupa las operaciones en creación, selección y marcado, geometría, materiales y UV, rig y animación, y salida.
 La selección visual se comunica al agente como una zona marcada sobre el visor, junto con el pedido escrito. Así se puede

@@ -14,7 +14,7 @@ const POR_TANDA = 24
 /**
  * Los modelos 3D de la comunidad en «Modelos 3D» (`server/modelos3d-comunidad.ts`, ADR 0031). Debajo de tu biblioteca,
  * los que comparte la comunidad, con el mismo buscador y el mismo tipo elegido: «Instalar» uno, o «Instalar todos». Lo
- * instalado pasa a tu biblioteca (vive en la memoria de Sloth mientras apoyas) y tu agente lo usa como los tuyos. A
+ * instalado pasa a tu biblioteca (vive en la memoria de La Fábrica mientras apoyas) y tu agente lo usa como los tuyos. A
  * quien no apoya, «Instalar» le abre la invitación a apoyar; los que ya instaló vuelven solos en cuanto apoya.
  * `CompartirModelo` es el diálogo de «Compartir», en la ficha de uno tuyo, y `CompartirTodos`, el botón que comparte de
  * una vez los tuyos que aún no están. Los dos mandan el modelo para girarlo en su publicación (`exportarGlb.ts`).
@@ -84,7 +84,7 @@ export function SeccionComunidad3D({ busca, tipo, tipoDe, version, onCambio }: {
             <Icono de="candadoCerrado" />
             {datos.cerrados
               ? `${datos.cerrados === 1 ? 'Tu modelo de la comunidad se cerró' : `Tus ${datos.cerrados} modelos de la comunidad se cerraron`} al acabarse tu apoyo: vuelven a tu biblioteca en cuanto apoyes.`
-              : 'Instalarlos es para quienes apoyan a Sloth.'}
+              : 'Instalarlos es para quienes apoyan a La Fábrica.'}
           </p>
         )
       )}
@@ -191,12 +191,12 @@ export function CompartirModelo({ modelo, onCerrar }: { modelo: Modelo3D; onCerr
           {hecha ? (
             <p>
               {hecha.porAprobar
-                ? 'Está en revisión: la ve el creador de Sloth y, cuando la apruebe, toda la comunidad. Te llega un aviso a la campana.'
+                ? 'Está en revisión: la ve el creador de La Fábrica y, cuando la apruebe, toda la comunidad. Te llega un aviso a la campana.'
                 : 'Ya la ve toda la comunidad.'}
             </p>
           ) : (
             <>
-              <p>Va a la sección Modelos 3D de la comunidad, donde se gira como aquí. Cuando la apruebe el creador de Sloth, quien apoya lo instala y su agente lo usa en sus videos.</p>
+              <p>Va a la sección Modelos 3D de la comunidad, donde se gira como aquí. Cuando la apruebe el creador de La Fábrica, quien apoya lo instala y su agente lo usa en sus videos.</p>
               <label className="m3d-compartir-texto">
                 <span>Lo que dice su publicación</span>
                 <textarea value={texto} rows={5} maxLength={2000} autoFocus onChange={(e) => setTexto(e.target.value)} />

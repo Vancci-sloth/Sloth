@@ -35,7 +35,7 @@ export function DictadoAdmin({ activa }: { activa: boolean }) {
   const enUso = p.llaves.find((l) => !l.agotada)
   const cifras: [string, ReactNode, string?][] = [
     ['Hoy', minutos(hoy?.segundos ?? 0), `${num(hoy?.personas ?? 0)} ${hoy?.personas === 1 ? 'persona' : 'personas'}, hora UTC`],
-    ['30 días', minutos(total), 'Lo que anota Sloth'],
+    ['30 días', minutos(total), 'Lo que anota La Fábrica'],
     ['Quién dicta', num(p.personas.length), 'Las personas que dictaron en 30 días'],
     ['Dictando ahora', num(p.enCurso)],
     ['Saldo en Deepgram', leidas.length ? usd(leidas.reduce((t, l) => t + l.saldo!, 0)) : '—', 'De todas las llaves que dejan leerlo']
@@ -52,8 +52,8 @@ export function DictadoAdmin({ activa }: { activa: boolean }) {
         ))}
       </div>
       <p className="admin-nota">
-        Del {diaCorto(p.desde)} a hoy (UTC). Cada quien dicta hasta {num(p.tope)} minutos al día; tú, sin tope. Sloth cuenta cada dictado de que se abre a que se cierra; Deepgram, el audio
-        que le llega, también el que se mande con la llave fuera de Sloth.
+        Del {diaCorto(p.desde)} a hoy (UTC). Cada quien dicta hasta {num(p.tope)} minutos al día; tú, sin tope. La Fábrica cuenta cada dictado de que se abre a que se cierra; Deepgram, el audio
+        que le llega, también el que se mande con la llave fuera de La Fábrica.
         {cargando && ' Leyendo lo nuevo…'}
       </p>
 

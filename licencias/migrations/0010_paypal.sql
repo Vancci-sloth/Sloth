@@ -17,7 +17,7 @@ CREATE TABLE paypal_pagos (
 );
 CREATE INDEX paypal_pagos_licencia ON paypal_pagos (licencia);
 
--- Los ids que PayPal da una vez y se reusan: el producto «Sloth» y el plan mensual de cada monto, por modo.
+-- Los ids que PayPal da una vez y se reusan: el producto «La Fábrica» y el plan mensual de cada monto, por modo.
 CREATE TABLE paypal_ids (
   llave TEXT PRIMARY KEY,
   id TEXT NOT NULL

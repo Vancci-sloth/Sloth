@@ -1,5 +1,5 @@
 /**
- * La primera vez: dónde trabaja Sloth (`modo.ts`). Solo en el celular, con tu llave de Claude, o pidiéndole el trabajo a
+ * La primera vez: dónde trabaja La Fábrica (`modo.ts`). Solo en el celular, con tu llave de Claude, o pidiéndole el trabajo a
  * tu computadora. Las dos se cambian después en Más.
  */
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
@@ -14,7 +14,7 @@ export function Bienvenida() {
     <SafeAreaView style={s.raiz}>
       <ScrollView contentContainerStyle={s.contenido}>
         <Image source={require('../../assets/splash-icon.png')} style={s.logo} />
-        <Text style={s.titulo}>Sloth en tu celular</Text>
+        <Text style={s.titulo}>La Fábrica en tu celular</Text>
         <Gamma />
         <Text style={s.texto}>¿Dónde quieres que trabaje? Puedes cambiarlo cuando quieras en Más.</Text>
         <Opcion
@@ -26,7 +26,7 @@ export function Bienvenida() {
         <Opcion
           icono="globo"
           titulo="Con mi computadora"
-          texto="Tu computadora con Sloth hace el video completo (voz, render, todo) y aquí lo pides, lo sigues en vivo y lo guardas o lo compartes. Necesita el mismo Wi-Fi o Tailscale."
+          texto="Tu computadora con La Fábrica hace el video completo (voz, render, todo) y aquí lo pides, lo sigues en vivo y lo guardas o lo compartes. Necesita el mismo Wi-Fi o Tailscale."
           onPress={() => elegirModo('computadora')}
         />
       </ScrollView>

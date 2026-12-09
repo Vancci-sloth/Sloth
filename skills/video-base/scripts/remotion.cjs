@@ -22,7 +22,7 @@ function borrar(dir) {
   vivas.delete(dir);
 }
 
-// Al salir (bien o con error) se borra lo que quedó; con Ctrl+C o al cerrarlo Sloth, también.
+// Al salir (bien o con error) se borra lo que quedó; con Ctrl+C o al cerrarlo La Fábrica, también.
 process.on("exit", () => [...vivas].forEach(borrar));
 for (const senal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.once(senal, () => {

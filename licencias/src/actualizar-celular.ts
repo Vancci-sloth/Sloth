@@ -1,6 +1,6 @@
 /**
  * Las actualizaciones de la app del celular sin bajar otra app (`expo-updates`, protocolo Expo Updates v1:
- * https://docs.expo.dev/technical-specs/expo-updates-1/). GitHub las arma y las firma con la llave de Sloth
+ * https://docs.expo.dev/technical-specs/expo-updates-1/). GitHub las arma y las firma con la llave de La Fábrica
  * (`movil/scripts/publicar-actualizacion.mjs`) y las sube con la llave de publicar; aquí solo se guardan y se sirven tal
  * cual, así que este Worker nunca tiene la llave que firma. La app no acepta nada que no venga firmado con ella.
  * - `GET /celular/actualizacion`: la última para la plataforma (`expo-platform`) y la versión nativa del celular

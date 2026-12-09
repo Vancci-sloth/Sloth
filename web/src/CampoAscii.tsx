@@ -5,7 +5,7 @@ import { useDelTema } from './temas'
  * El fondo de signos de los temas que lo piden (`temas.ts`, Cristal): una trama de caracteres en un lienzo que llena a su
  * padre, que se aparta del puntero al pasar. No es una animación sin fin: se pinta al cambiar de tamaño y al mover el
  * puntero dentro de su tarjeta, a 30 cuadros por segundo como mucho, y se detiene escondido o fuera de la vista. Con
- * movimiento reducido, queda quieto. En el tema Sloth no se dibuja nada. El color es el `color` de su CSS.
+ * movimiento reducido, queda quieto. En el tema La Fábrica no se dibuja nada. El color es el `color` de su CSS.
  */
 
 const SIGNOS = '.:~-+=>*$%#'

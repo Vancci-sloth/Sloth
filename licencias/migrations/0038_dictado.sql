@@ -1,4 +1,4 @@
--- El dictado con las llaves de Deepgram de Sloth (src/dictado.ts). `dictado_uso`: cuántos segundos dictó cada quien
+-- El dictado con las llaves de Deepgram de La Fábrica (src/dictado.ts). `dictado_uso`: cuántos segundos dictó cada quien
 -- cada día (UTC), para su tope, y si tiene uno abierto (`abierto`, en ms; 0 si no). No se guarda el audio ni lo dicho.
 CREATE TABLE dictado_uso (
   externo TEXT NOT NULL,

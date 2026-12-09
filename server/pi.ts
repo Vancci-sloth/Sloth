@@ -16,9 +16,9 @@ import { matarArbol } from './rpc-lineas.ts'
  * Pi (`@earendil-works/pi-coding-agent`), en modo RPC (`pi --mode rpc`), como en T3 Code: un proceso por hilo que habla
  * JSON por líneas. Pi trabaja con el proveedor que cada quien conecte en él (`/login`: Claude, ChatGPT, Gemini, Copilot…,
  * o una llave de API como la de DeepSeek), y guarda las cuentas en `~/.pi/agent`, el mismo Pi de la terminal. Las llaves que
- * guardaste en Sloth las usa solo si se lo eliges en Opciones (`entornoAgente`).
+ * guardaste en La Fábrica las usa solo si se lo eliges en Opciones (`entornoAgente`).
  *
- * Los MCP de Sloth (el navegador y la voz) y sus instrucciones entran con una extensión que Sloth escribe en
+ * Los MCP de La Fábrica (el navegador y la voz) y sus instrucciones entran con una extensión que La Fábrica escribe en
  * `data/pi` (`pi.registerMcpServer`): Pi conecta solo sus MCP, como los de `mcp.json`.
  */
 
@@ -29,7 +29,7 @@ const LOGIN = join(APP, 'data', 'pi', 'sloth-login.ts')
 const ARGS_LOGIN = ['--no-session', '--no-skills', '--no-context-files', '--no-prompt-templates', '--no-extensions', '--extension']
 
 /** La extensión: registra los MCP del hilo, que le llegan en `SLOTH_MCP`, con sus herramientas a la vista del modelo. */
-const FUENTE = `// La escribe Sloth (server/pi.ts) cada vez que abre Pi: no la edites.
+const FUENTE = `// La escribe La Fábrica (server/pi.ts) cada vez que abre Pi: no la edites.
 export default function (pi: any) {
   const servidores = JSON.parse(process.env.SLOTH_MCP || '{}')
   for (const [nombre, s] of Object.entries(servidores)) pi.registerMcpServer(nombre, { ...(s as object), exposure: 'direct' })
@@ -41,7 +41,7 @@ export default function (pi: any) {
  * da Enter, y cierra la ventana en cuanto se guarda una cuenta. El Enter usa `focusedComponent`, que no es API pública:
  * si un Pi nuevo lo cambia, queda `/login` escrito y basta con pulsar Enter.
  */
-const FUENTE_LOGIN = `// La escribe Sloth (server/pi.ts) cada vez que abre Pi para conectar una cuenta: no la edites.
+const FUENTE_LOGIN = `// La escribe La Fábrica (server/pi.ts) cada vez que abre Pi para conectar una cuenta: no la edites.
 import { statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -410,7 +410,7 @@ export const cuentaPi = cuentaConVentana('pi', {
   }
 })
 
-/** Darle a Pi las llaves de Sloth, o dejar de dárselas: cambia los modelos que tiene. Los hilos abiertos siguen como estaban. */
+/** Darle a Pi las llaves de La Fábrica, o dejar de dárselas: cambia los modelos que tiene. Los hilos abiertos siguen como estaban. */
 export function llavesPi(usar: boolean) {
   prestarLlaves('pi', usar)
   return cuentaPi.cuenta(true)
@@ -418,7 +418,7 @@ export function llavesPi(usar: boolean) {
 
 /**
  * Cierra todas las cuentas de Pi, como su `/logout` con cada proveedor: vacía `auth.json`, donde las guarda, y deja de
- * darle las llaves de Sloth. Las llaves de API de tus variables las sigue usando: con ellas, sigue conectado.
+ * darle las llaves de La Fábrica. Las llaves de API de tus variables las sigue usando: con ellas, sigue conectado.
  */
 export function salirPi() {
   const cuentas = join(process.env.PI_CODING_AGENT_DIR || join(homedir(), '.pi', 'agent'), 'auth.json')

@@ -144,7 +144,7 @@ function Adjunto({ a }: { a: AdjuntoComunidad }) {
     <View style={s.estilo}>
       <Icono de="claqueta" color={c.amber} tam={18} />
       <Text style={s.nombreChico}>{a.nombre ?? 'Un estilo'}</Text>
-      <Text style={s.detalle}>Se instala desde Sloth en tu computadora.</Text>
+      <Text style={s.detalle}>Se instala desde La Fábrica en tu computadora.</Text>
     </View>
   )
 }

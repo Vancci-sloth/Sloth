@@ -1,4 +1,4 @@
-"""Contrato público: modelos sin iconos no requieren Phosphor; pedir un icono sí. Los de la comunidad llegan de Sloth."""
+"""Contrato público: modelos sin iconos no requieren Phosphor; pedir un icono sí. Los de la comunidad llegan de La Fábrica."""
 import base64
 import http.server
 import json
@@ -48,7 +48,7 @@ class ModelosCLI(unittest.TestCase):
 
     def sloth(self, modelos, cerrados=(), dentro=None):
         """
-        Un Sloth de mentira con esos modelos de la comunidad instalados: {id: (ficha, {ruta: texto})}. `dentro`: los que
+        Un La Fábrica de mentira con esos modelos de la comunidad instalados: {id: (ficha, {ruta: texto})}. `dentro`: los que
         vienen en el paquete de otro (no se listan, pero se dan).
         """
         todos = {**modelos, **(dentro or {})}
@@ -108,7 +108,7 @@ class ModelosCLI(unittest.TestCase):
         r = self.ejecutar("usar", "cerrada", sloth=url)
         self.assertEqual(r.returncode, 1)
         self.assertIn("se cerró al acabarse el apoyo", r.stderr)
-        # Sin Sloth, no hay comunidad: solo la biblioteca.
+        # Sin La Fábrica, no hay comunidad: solo la biblioteca.
         r = self.ejecutar("usar", "caja-ana")
         self.assertEqual(r.returncode, 1)
         self.assertIn("No hay «caja-ana» en la biblioteca", r.stderr)

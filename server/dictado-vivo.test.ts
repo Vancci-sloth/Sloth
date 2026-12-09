@@ -44,9 +44,9 @@ test('lo que dice el cobro (antes de abrir o ya abierto) llega tal cual a la vis
   const res = new EventEmitter() as EventEmitter & { statusCode: number }
   res.statusCode = 403
   remoto.emit('unexpected-response', {}, res)
-  res.emit('data', Buffer.from(JSON.stringify({ error: 'El dictado es para quien apoya a Sloth.' })))
+  res.emit('data', Buffer.from(JSON.stringify({ error: 'El dictado es para quien apoya a La Fábrica.' })))
   res.emit('end')
-  assert.deepEqual(JSON.parse(cliente.enviados[0] as string), { error: 'El dictado es para quien apoya a Sloth.' })
+  assert.deepEqual(JSON.parse(cliente.enviados[0] as string), { error: 'El dictado es para quien apoya a La Fábrica.' })
   assert.equal(cliente.readyState, WebSocket.CLOSED)
 
   const otro = new Canal(), remoto2 = new Canal()

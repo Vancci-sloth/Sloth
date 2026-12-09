@@ -1,5 +1,5 @@
 /**
- * Lo que el celular sabe de Sloth: las cards, los hilos, los modelos y cómo va cada video (`/api/state`), al día por el
+ * Lo que el celular sabe de La Fábrica: las cards, los hilos, los modelos y cómo va cada video (`/api/state`), al día por el
  * WebSocket (`ServerPush`). Los eventos del hilo abierto se guardan aparte, como en `web/src/eventos.ts`: llegan hasta
  * veinte veces por segundo y solo los pinta el hilo.
  *

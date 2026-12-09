@@ -2,7 +2,7 @@ import type { CuentaClaude, Model } from '../shared/types.ts'
 import { entornoClaudeCon, llaveDe, llaveGuardada } from './acceso.ts'
 
 /**
- * OpenRouter con el mismo Claude Code de Sloth, como DeepSeek (`server/deepseek.ts`): OpenRouter habla la API de
+ * OpenRouter con el mismo Claude Code de La Fábrica, como DeepSeek (`server/deepseek.ts`): OpenRouter habla la API de
  * Anthropic (`https://openrouter.ai/api`, la de su guía de Claude Code) y lleva cada hilo al modelo que elijas de su
  * catálogo, de la marca que sea. Se paga con la llave de cada quien (openrouter.ai/settings/keys), de sus créditos; los
  * modelos gratis (`:free`) no gastan, con los límites que les pone OpenRouter.
@@ -36,7 +36,7 @@ const VENTANA_MINIMA = 200_000
 const ESFUERZOS = ['low', 'medium', 'high', 'xhigh', 'max']
 
 /**
- * Los que pueden llevar un hilo de Sloth: usan herramientas, se sirven por la API de Anthropic, escriben texto y les cabe
+ * Los que pueden llevar un hilo de La Fábrica: usan herramientas, se sirven por la API de Anthropic, escriben texto y les cabe
  * la ventana que supone Claude Code. Fuera los `~marca/…-latest`, que repiten a otro, y los `:batch`, que contestan con
  * horas de espera.
  */
@@ -60,7 +60,7 @@ export function precioOpenRouter(m: ModeloOpenRouter) {
   return entrada || salida ? `$${cifra(entrada)} / $${cifra(salida)}` : undefined
 }
 
-/** El catálogo de OpenRouter como modelos de Sloth, en su orden (lo más nuevo primero). */
+/** El catálogo de OpenRouter como modelos de La Fábrica, en su orden (lo más nuevo primero). */
 export function modelosDe(catalogo: ModeloOpenRouter[]): Model[] {
   return catalogo.filter(sirve).map((m) => {
     const efforts = ESFUERZOS.filter((e) => m.reasoning?.supported_efforts?.includes(e))

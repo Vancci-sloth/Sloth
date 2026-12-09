@@ -15,7 +15,7 @@
  *   conexión son una, y la misma computadora en otra red sigue siendo una. La conexión se guarda cifrada (`redDe`).
  * - Una cuenta de menos de `ANTIGUEDAD` no suma videos: así no sirve abrir cuentas para inflar un estilo.
  * - El creador ve las pruebas de cada estilo y descarta lo que no es de verdad (`/pruebas`, `/descartar`) antes de pagar.
- * - Solo cuentan los estilos aprobados, y los del creador de Sloth no se llevan del fondo. Tampoco los de quien no
+ * - Solo cuentan los estilos aprobados, y los del creador de La Fábrica no se llevan del fondo. Tampoco los de quien no
  *   quiso participar (sin Binance ID, `reparto.ts`): sus puntos se ven, pero el fondo se reparte entre los demás.
  * - La tienda la ve cualquiera, pero instalar un estilo y sumarle videos es de quien apoya (`apoya` en
  *   `comunidad.ts`): así cada persona falsa cuesta un apoyo de verdad. A quien no apoya la tienda se lo dice
@@ -149,7 +149,7 @@ export async function redDe(req: Request, env: Env): Promise<string> {
   return [...firma.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-/** Un estilo aprobado, con de quién es y si se lleva del fondo: ni los del creador de Sloth ni los de quien no participa. */
+/** Un estilo aprobado, con de quién es y si se lleva del fondo: ni los del creador de La Fábrica ni los de quien no participa. */
 export interface EstiloDelFondo {
   id: string
   titulo: string
@@ -294,7 +294,7 @@ export async function tienda(env: Env, yo: Miembro, url: URL): Promise<TiendaEst
     const y = clave(b)
     return x === y ? b.publicacion.creada.localeCompare(a.publicacion.creada) : x < y ? 1 : -1
   })
-  return { estilos, fondo: f, puntos: n.total, reglas: { ...PUNTOS, dias: ANTIGUEDAD / 86_400_000 }, ...(apoya(yo) ? {} : { sinApoyo: { estilos: n.estilos.size } }) }
+  return { estilos, fondo: f, puntos: n.total, reglas: { ...PUNTOS, dias: ANTIGUEDAD / 86_400_000 }, ...(apoya(yo, env) ? {} : { sinApoyo: { estilos: n.estilos.size } }) }
 }
 
 /** `POST /comunidad/estilos/uso`: lo que se hizo con estilos de la comunidad en la computadora de `yo`. */
@@ -306,7 +306,7 @@ export async function usos(req: Request, env: Env, yo: Miembro): Promise<{ ok: t
   const ahora = new Date()
   // Una cuenta nueva no suma videos todavía, ni la de quien no apoya (los estilos son de quien apoya); sus descargas sí se ven.
   const desde = (await env.DB.prepare('SELECT MIN(creada) AS desde FROM licencias WHERE email = (SELECT email FROM licencias WHERE clave = ?)').bind(yo.clave).first<{ desde: string | null }>())?.desde
-  const conVideos = apoya(yo) && !!desde && ahora.getTime() - Date.parse(desde) >= ANTIGUEDAD
+  const conVideos = apoya(yo, env) && !!desde && ahora.getTime() - Date.parse(desde) >= ANTIGUEDAD
   const lista: { publicacion: string; tipo: 'descarga' | 'video'; huella: string; prueba: string | null }[] = []
   for (const u of (Array.isArray(c.usos) ? c.usos : []).slice(0, POR_ENVIO)) {
     const { publicacion, tipo, huella, prueba } = (u ?? {}) as Record<string, unknown>
@@ -346,7 +346,7 @@ export async function usos(req: Request, env: Env, yo: Miembro): Promise<{ ok: t
 
 /** Solo el creador: las pruebas de los videos de un estilo en un mes, con quién y de qué persona es cada una. */
 export async function pruebas(env: Env, yo: Miembro, url: URL): Promise<PruebasEstilo> {
-  if (!esCreador(yo)) throw new Rechazo(403, 'Eso solo lo ve el creador de Sloth.')
+  if (!esCreador(yo)) throw new Rechazo(403, 'Eso solo lo ve el creador de La Fábrica.')
   const publicacion = url.searchParams.get('publicacion') ?? ''
   const periodo = url.searchParams.get('periodo') || periodoFondo()
   if (!ID.test(publicacion) || !esPeriodo(periodo)) throw new Rechazo(400, 'Falta el estilo o el mes.')
@@ -379,7 +379,7 @@ export async function pruebas(env: Env, yo: Miembro, url: URL): Promise<PruebasE
 
 /** Solo el creador: que unos videos (o todos los de un miembro en ese mes) cuenten o no. */
 export async function descartar(req: Request, env: Env, yo: Miembro): Promise<{ ok: true; cambiados: number }> {
-  if (!esCreador(yo)) throw new Rechazo(403, 'Eso solo lo hace el creador de Sloth.')
+  if (!esCreador(yo)) throw new Rechazo(403, 'Eso solo lo hace el creador de La Fábrica.')
   const c = await cuerpo(req)
   const publicacion = String(c.publicacion ?? '')
   const periodo = String(c.periodo || periodoFondo())
