@@ -1,4 +1,4 @@
-/** Inicio del modo celular: los estilos de Sloth que viajan dentro de la app (`local/estilos.json`). */
+/** Inicio del modo celular: los estilos de La Fábrica que viajan dentro de la app (`local/estilos.json`). */
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'

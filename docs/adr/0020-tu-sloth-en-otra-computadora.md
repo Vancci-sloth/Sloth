@@ -1,4 +1,4 @@
-# Tu Sloth en otra computadora: una copia en la nube del cobro, con la clave
+# Tu Fábrica en otra computadora: una copia en la nube del cobro, con la clave
 
 Fecha: 2026-11-15
 
@@ -6,7 +6,7 @@ Fecha: 2026-11-15
 
 En la comunidad preguntaron cómo pasar a su computadora de escritorio los estilos que hicieron en su portátil. Ya se
 podía, uno por uno, con «Compartir» → archivo `.sloth-estilo` e «Importar» (ADR 0017), pero no se encontraba y deja fuera
-lo personal y los chats. El creador pidió otra cosa: que al poner la misma clave en la otra computadora, Sloth pregunte
+lo personal y los chats. El creador pidió otra cosa: que al poner la misma clave en la otra computadora, La Fábrica pregunte
 si se trae todo (estilos, chats, su información), que a él no le cueste nada y que para ellos sea lo más sencillo
 posible, para todos los que tienen cuenta.
 
@@ -15,7 +15,7 @@ que lo pidan. La clave ya identifica a cada quien en el cobro, que ya tiene R2 y
 
 ## Decisión
 
-- **Cada Sloth con clave guarda sola una copia de lo suyo en el cobro** (`server/respaldo.ts`,
+- **Cada Fábrica con clave guarda sola una copia de lo suyo en el cobro** (`server/respaldo.ts`,
   `licencias/src/respaldo.ts`): a los dos minutos de abrir y cada tres horas, solo si algo cambió y pasó una hora desde
   la última. Una copia por clave y computadora, encima de la anterior: el paquete en R2 (`respaldos/`) y su ficha en D1
   (migración 0031). Se puede apagar en Opciones, y apagada se borra de la nube.
@@ -36,13 +36,13 @@ que lo pidan. La clave ya identifica a cada quien en el cobro, que ya tiene R2 y
 
 ## Consecuencias
 
-- Los chats y los estilos de quien tiene clave quedan guardados en la nube de Sloth, con el nombre de su computadora.
+- Los chats y los estilos de quien tiene clave quedan guardados en la nube de La Fábrica, con el nombre de su computadora.
   Solo los baja una clave del mismo correo, activa, desde una computadora que la usa (dos a la vez). El aviso de
   privacidad de la página tiene que decirlo.
-- La copia tiene hasta tres horas de atraso: lo hecho justo antes de cerrar Sloth viaja la siguiente vez que se abra.
+- La copia tiene hasta tres horas de atraso: lo hecho justo antes de cerrar La Fábrica viaja la siguiente vez que se abra.
 - No es sincronizar: cada computadora sigue con lo suyo y trae lo de la otra cuando se le pide. Borrar algo en una no
   lo borra en la otra.
 - Los videos no viajan. Un chat traído enseña lo hablado, pero su carpeta de video se quedó en la otra computadora.
 - Si se llena el tope de 5 GB, las copias nuevas no suben hasta que caduquen otras: se sube `TOTAL` solo si R2 pasa a
   ser de pago.
-- Quien usa una Sloth anterior no tiene copia: la portátil tiene que actualizarse y abrirse una vez.
+- Quien usa una Fábrica anterior no tiene copia: la portátil tiene que actualizarse y abrirse una vez.

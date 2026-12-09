@@ -17,9 +17,9 @@ import { DESCRIPCION_YOUTUBE, PLAN_YOUTUBE, RECOMENDACION_YOUTUBE } from './yout
 /**
  * Investiga el tema del video con su guion y fotogramas, reúne Ideas y datos públicos de YouTube, y adjunta miniaturas
  * reales al agente. Guarda propuestas y evidencia sin cambiar el título elegido ni aprobar una publicación. El mismo
- * análisis sirve para ambos botones; procesa dos videos a la vez y guarda la cola para retomarla al abrir Sloth.
+ * análisis sirve para ambos botones; procesa dos videos a la vez y guarda la cola para retomarla al abrir La Fábrica.
  * Una solicitud conserva el modelo, esfuerzo y contenido recibidos; no se duplica mientras ese video ya espera o trabaja.
- * La descripción lleva al final sus capítulos: Sloth escucha el video terminado con Whisper (una vez por versión), el
+ * La descripción lleva al final sus capítulos: La Fábrica escucha el video terminado con Whisper (una vez por versión), el
  * agente elige los cambios de tema y `capitulosYoutube` los deja como YouTube los acepta, con los tiempos de ese montaje.
  */
 const execFileP = promisify(execFile)
@@ -37,7 +37,7 @@ export function recomendacionesYoutube(app: string, api: ApiPublicaYoutube, reda
     if (existsSync(archivo)) Object.assign(trabajos, JSON.parse(readFileSync(archivo, 'utf8')))
     for (const r of Object.values(trabajos)) if (r.estado === 'trabajando' || r.estado === 'cola') {
       if (r.pendiente) { r.estado = 'cola'; r.fase = 'En cola para continuar'; delete r.error }
-      else { r.estado = 'error'; r.fase = 'Interrumpido'; r.error = 'Sloth se cerró durante el análisis. Puedes reintentar.' }
+      else { r.estado = 'error'; r.fase = 'Interrumpido'; r.error = 'La Fábrica se cerró durante el análisis. Puedes reintentar.' }
     }
   } catch { roto = true }
   /**
@@ -148,7 +148,7 @@ export function recomendacionesYoutube(app: string, api: ApiPublicaYoutube, reda
       'Redacta una descripción de YouTube lista para publicar para este video, en español de México. Usa el guion como fuente del contenido y el estilo del canal.',
       `Título elegido por el usuario: ${JSON.stringify(titulo)}. Es contexto editorial, no prueba de hechos.`,
       'Abre con dos líneas claras sobre lo que encontrará el espectador; sigue con un resumen breve y natural. Atribuye las pruebas de otros creadores cuando el guion las relate. No copies descripciones ajenas.',
-      'Puedes incluir las fuentes pertinentes del guion y hasta tres hashtags relevantes. Usa solo enlaces de la lista permitida. No inventes descuentos, enlaces del canal, patrocinios, pruebas propias ni afirmaciones que el contenido no respalde. No pongas capítulos ni marcas de tiempo en el texto: van aparte, en "capitulos", y Sloth los añade al final.',
+      'Puedes incluir las fuentes pertinentes del guion y hasta tres hashtags relevantes. Usa solo enlaces de la lista permitida. No inventes descuentos, enlaces del canal, patrocinios, pruebas propias ni afirmaciones que el contenido no respalde. No pongas capítulos ni marcas de tiempo en el texto: van aparte, en "capitulos", y La Fábrica los añade al final.',
       oido.segmentos.length
         ? `Capítulos: marca cada cambio de tema real del video con la transcripción del video terminado de abajo, que dice en qué segundo empieza cada frase. El primero empieza en 0. Cada uno dura al menos 10 s, y el último empieza 10 s o más antes del final (${Math.floor(oido.duracion)} s). Usa como "inicio" el segundo de una frase de la transcripción; según la duración, de 3 a 15 capítulos, uno cada uno a tres minutos suele bastar. Títulos cortos (hasta 50 caracteres) que digan lo que pasa en ese tramo, sin numerarlos ni ponerles hora.`
         : 'Este video no tiene voz transcrita: responde "capitulos": [].',

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Sloth en la nube (docs/adr/0026-sloth-en-la-nube.md): arranca la Sloth de Linux, la misma que se instala en una
+# La Fábrica en la nube (docs/adr/0026-sloth-en-la-nube.md): arranca La Fábrica de Linux, la misma que se instala en una
 # computadora, dentro de este Codespace. Lo corre `postStartCommand` (devcontainer.json) cada vez que el Codespace se
-# enciende, y vuelve enseguida: Sloth queda de fondo, cuidada por un vigilante que la vuelve a abrir si se cierra.
+# enciende, y vuelve enseguida: La Fábrica queda de fondo, cuidada por un vigilante que la vuelve a abrir si se cierra.
 #
-# - La primera vez baja Sloth del cobro (`/descargar?so=linux`); después se pone al día sola, con «Actualizar».
+# - La primera vez baja La Fábrica del cobro (`/descargar?so=linux`); después se pone al día sola, con «Actualizar».
 # - Lo tuyo (hilos, videos, estilos, las cuentas de los agentes) va a /workspaces/.sloth-nube, que GitHub conserva
 #   aunque el Codespace se reconstruya; en su sitio de siempre quedan enlaces.
 # - Su ventana va a una pantalla virtual (Xvfb) que nadie ve: se usa por la web, en la dirección que GitHub da al puerto
@@ -12,7 +12,7 @@ set -u
 
 NUBE_DIR=/workspaces/.sloth-nube
 REGISTRO="$NUBE_DIR/sloth-nube.log"
-APPIMAGE_SLOTH="$NUBE_DIR/Sloth.AppImage"
+APPIMAGE_SLOTH="$NUBE_DIR/LaFabrica.AppImage"
 PUERTO=4848
 # /workspaces es de root en el Codespace: la carpeta se crea una vez para este usuario.
 [ -w "$NUBE_DIR" ] || { sudo mkdir -p "$NUBE_DIR" && sudo chown "$(id -u):$(id -g)" "$NUBE_DIR"; }
@@ -29,7 +29,7 @@ persistir() {
   [ -e "$guardado" ] || { [ "$2" = archivo ] && : >"$guardado" || mkdir -p "$guardado"; }
   ln -s "$guardado" "$en"
 }
-for d in .local/share/sloth .config/sloth .claude .codex .agents .config/opencode .local/share/opencode .gemini .grok .pi; do persistir "$d" carpeta; done
+for d in .local/share/lafabrica .config/lafabrica .claude .codex .agents .config/opencode .local/share/opencode .gemini .grok .pi; do persistir "$d" carpeta; done
 persistir .claude.json archivo
 
 export DISPLAY=:99
@@ -38,28 +38,28 @@ if ! pgrep -x Xvfb >/dev/null; then
   sleep 1
 fi
 
-# La dirección pública del puerto de Sloth. Fuera de un Codespace (para probar con Docker), la que traiga SLOTH_NUBE.
+# La dirección pública del puerto de La Fábrica. Fuera de un Codespace (para probar con Docker), la que traiga SLOTH_NUBE.
 if [ -n "${CODESPACE_NAME:-}" ]; then
   export SLOTH_NUBE="${CODESPACE_NAME}-${PUERTO}.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}"
 fi
 : "${SLOTH_NUBE:?Falta SLOTH_NUBE: la dirección pública del puerto ${PUERTO}}"
 export PORT=$PUERTO
-# El latido (server/nube.ts): lo que Sloth escribe aquí mientras la usas, y que la terminal de la pestaña muestra.
+# El latido (server/nube.ts): lo que La Fábrica escribe aquí mientras la usas, y que la terminal de la pestaña muestra.
 export SLOTH_LATIDO="$NUBE_DIR/latido.log"
 
 if [ ! -s "$APPIMAGE_SLOTH" ]; then
-  anotar "Bajando Sloth"
-  curl -fsSL --retry 5 --retry-delay 3 -o "$APPIMAGE_SLOTH.part" "${SLOTH_DESCARGA:-https://api.sloth.vancci.org/descargar?so=linux}" >>"$REGISTRO" 2>&1 \
+  anotar "Bajando La Fábrica"
+  curl -fsSL --retry 5 --retry-delay 3 -o "$APPIMAGE_SLOTH.part" "${SLOTH_DESCARGA:-https://api.lafabrica.invalid/descargar?so=linux}" >>"$REGISTRO" 2>&1 \
     && mv "$APPIMAGE_SLOTH.part" "$APPIMAGE_SLOTH" \
-    || { anotar "No se pudo bajar Sloth"; exit 1; }
+    || { anotar "No se pudo bajar La Fábrica"; exit 1; }
   chmod +x "$APPIMAGE_SLOTH"
 fi
 
-# La ventana de Sloth (Electron), viva: sin ella no hay navegador del hilo ni «Actualizar». Los procesos que ya
+# La ventana de La Fábrica (Electron), viva: sin ella no hay navegador del hilo ni «Actualizar». Los procesos que ya
 # terminaron (zombis) no cuentan.
 ventana() { ps -eo stat=,comm= | awk '$2 == "sloth.bin" && $1 !~ /^Z/ { f = 1 } END { exit !f }'; }
 
-# Un servidor que se quedó sin su ventana (la cerraron a la fuerza) se cierra con todo lo que lanzó: si no, la Sloth
+# Un servidor que se quedó sin su ventana (la cerraron a la fuerza) se cierra con todo lo que lanzó: si no, La Fábrica
 # nueva no podría escuchar en su puerto.
 huerfano() {
   local pid grupo
@@ -71,7 +71,7 @@ huerfano() {
 }
 
 # El vigilante, uno solo aunque el Codespace se encienda dos veces. Al actualizarse, la versión nueva la abre la propia
-# Sloth (electron-updater pone el AppImage nuevo en su lugar): se le da tiempo antes de abrir otra.
+# La Fábrica (electron-updater pone el AppImage nuevo en su lugar): se le da tiempo antes de abrir otra.
 vigilar() {
   # El candado no lo hereda nada de lo que se abre (`9>&-`): si no, un servidor huérfano lo retendría.
   exec 9>"$NUBE_DIR/vigilante.lock"
@@ -85,11 +85,11 @@ vigilar() {
       if [ "$(stat -c %s "$REGISTRO" 2>/dev/null || echo 0)" -gt 5000000 ]; then
         tail -c 500000 "$REGISTRO" >"$REGISTRO.corto" && mv "$REGISTRO.corto" "$REGISTRO"
       fi
-      anotar "Abriendo Sloth"
-      # Lo que dice Sloth queda en su registro (data/sloth.log); aquí, solo sus errores. Su salida normal es la lista de
+      anotar "Abriendo La Fábrica"
+      # Lo que dice La Fábrica queda en su registro (data/sloth.log); aquí, solo sus errores. Su salida normal es la lista de
       # archivos que nombra el AppImage al desempacarse.
       APPIMAGE_EXTRACT_AND_RUN=1 NO_CLEANUP=1 "$APPIMAGE_SLOTH" --no-sandbox >/dev/null 2>>"$REGISTRO" < /dev/null 9>&-
-      anotar "Sloth se cerró ($?)"
+      anotar "La Fábrica se cerró ($?)"
       for _ in $(seq 1 45); do ventana && break; sleep 2 9>&-; done
     fi
     sleep 10 9>&-

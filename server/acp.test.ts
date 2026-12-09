@@ -23,7 +23,7 @@ process.stdin.on('data', (d) => {
   while ((i = resto.indexOf('\\n')) >= 0) {
     const m = JSON.parse(resto.slice(0, i))
     resto = resto.slice(i + 1)
-    // La respuesta de Sloth al permiso: con ella acaba el turno.
+    // La respuesta de La Fábrica al permiso: con ella acaba el turno.
     if (m.id === 900 && !m.method) {
       pedidos.push('permiso ' + m.result.outcome.optionId)
       const u = (update) => decir({ method: 'session/update', params: { sessionId: 's1', update } })
@@ -321,7 +321,7 @@ test('ACP como Gemini: el modo va con set_mode sin abrir un turno, y cuenta como
   assert.equal(run.compact, undefined)
 })
 
-test('ACP como Gemini: una llave que Google rechaza acaba el turno en palabras de Sloth', async () => {
+test('ACP como Gemini: una llave que Google rechaza acaba el turno en palabras de La Fábrica', async () => {
   const { run, events, listo } = correrGemini({ LLAVE_MALA: '1' })
   run.send('hola')
   await listo
@@ -330,7 +330,7 @@ test('ACP como Gemini: una llave que Google rechaza acaba el turno en palabras d
   assert.deepEqual(fin && fin.t === 'turn_end' && { ok: fin.ok, error: fin.error }, { ok: false, error: 'Google no aceptó tu llave de Gemini. Cámbiala en Opciones.' })
 })
 
-test('Gemini: el límite de la llave se dice en palabras de Sloth, y lo demás no se toca', () => {
+test('Gemini: el límite de la llave se dice en palabras de La Fábrica, y lo demás no se toca', () => {
   assert.match(errorGemini('{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}') ?? '', /límite de tu llave/)
   assert.equal(errorGemini('otro fallo'), undefined)
 })

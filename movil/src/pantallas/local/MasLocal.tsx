@@ -33,7 +33,7 @@ export function MasLocal() {
           onPress={() => elegirModo('computadora')}
         />
       </View>
-      <Text style={s.version}>{`Sloth para celular ${versionDeLaApp()} · versión GAMMA`}</Text>
+      <Text style={s.version}>{`La Fábrica para celular ${versionDeLaApp()} · versión GAMMA`}</Text>
     </ScrollView>
   )
 }

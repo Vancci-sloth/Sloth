@@ -308,7 +308,7 @@ const nombreDeModelo = (m: string) => {
 }
 
 /**
- * Las preguntas cerradas del agente: Sloth le pide (`server/claude.ts`) que las cierre con un bloque `<opciones>`, una
+ * Las preguntas cerradas del agente: La Fábrica le pide (`server/claude.ts`) que las cierre con un bloque `<opciones>`, una
  * respuesta por línea, y aquí se separa del texto para dibujarlo como botones. Cuenta el bloque que empieza en su propia
  * línea, fuera de un bloque de código; sin cerrar (aún se escribe), llega hasta el final. Ninguno se queda en el texto,
  * que markdown.ts enseñaría con las etiquetas escritas: el último son los botones, y uno de antes queda como lista.
@@ -388,7 +388,7 @@ export function errorLlano(error = '', caida = false, agente: Proveedor = 'claud
   const nombre = NOMBRE_AGENTE[agente]
   // La caída la marca el servidor. Los hilos de antes de la marca traen la frase con que sessions.ts cierra el turno.
   if (caida || /^el servidor se cerró a mitad del turno/.test(error)) {
-    return { titulo: 'Se cortó a mitad del trabajo', ayuda: 'Lo que ya hizo sigue en su carpeta, y Sloth lo retoma sola desde ahí. Si no arranca, pulsa «Reintentar».', reintentar: true }
+    return { titulo: 'Se cortó a mitad del trabajo', ayuda: 'Lo que ya hizo sigue en su carpeta, y La Fábrica lo retoma sola desde ahí. Si no arranca, pulsa «Reintentar».', reintentar: true }
   }
   if (/^lo detuviste/i.test(error)) return { titulo: 'Lo detuviste', ayuda: 'Dile qué cambiar, o pulsa «Reintentar» para que siga.', reintentar: true, tuyo: true }
   if (agente === 'opencode' && /^Conecta tu cuenta de OpenCode/.test(error)) {
@@ -415,7 +415,7 @@ export function errorLlano(error = '', caida = false, agente: Proveedor = 'claud
   if (/insufficient_quota|exceeded your current quota|insufficient (balance|credits?|funds)|payment required|\b402\b|RESOURCE_EXHAUSTED|quota (exceeded|exhausted)|exceeded.{0,20}quota/i.test(error)) {
     return {
       titulo: `Se acabó el saldo o la cuota de ${nombre}`,
-      ayuda: `No es Sloth: la cuenta o la llave con que usas ${nombre} se quedó sin saldo o llegó a su cuota. Recárgala en la página de ${nombre} (o espera a que se renueve, si es gratis) y pulsa «Reintentar», o sigue ya abajo con otra IA: le pasa lo hablado y retoma donde se quedó.`,
+      ayuda: `No es La Fábrica: la cuenta o la llave con que usas ${nombre} se quedó sin saldo o llegó a su cuota. Recárgala en la página de ${nombre} (o espera a que se renueve, si es gratis) y pulsa «Reintentar», o sigue ya abajo con otra IA: le pasa lo hablado y retoma donde se quedó.`,
       reintentar: true,
       limite: true
     }
@@ -432,12 +432,12 @@ export function errorLlano(error = '', caida = false, agente: Proveedor = 'claud
   if (sinConexion(error)) {
     return {
       titulo: `No se pudo conectar con ${nombre}`,
-      ayuda: `Tu computadora no llegó a ${nombre}. Revisa que tengas internet. Si lo tienes, algo bloquea a Sloth: el firewall o el antivirus (déjalo pasar), una VPN o el proxy de una red de trabajo o escuela. Tu pedido no se pierde: pulsa «Reintentar» cuando se arregle.`,
+      ayuda: `Tu computadora no llegó a ${nombre}. Revisa que tengas internet. Si lo tienes, algo bloquea a La Fábrica: el firewall o el antivirus (déjalo pasar), una VPN o el proxy de una red de trabajo o escuela. Tu pedido no se pierde: pulsa «Reintentar» cuando se arregle.`,
       reintentar: true
     }
   }
   if (/overload|API Error:? 5\d\d|internal error|ETIMEDOUT|timed? ?out|service unavailable|internal server error|bad gateway/i.test(error)) {
-    return { titulo: `${nombre} no respondió`, ayuda: 'Suele ser pasajero: Sloth lo reintenta sola en un momento, dos veces. Si sigue igual, pulsa «Reintentar».', reintentar: true }
+    return { titulo: `${nombre} no respondió`, ayuda: 'Suele ser pasajero: La Fábrica lo reintenta sola en un momento, dos veces. Si sigue igual, pulsa «Reintentar».', reintentar: true }
   }
   if (/prompt is too long|too many tokens|context (window|length)/i.test(error)) {
     return { titulo: 'La conversación ya es demasiado larga', ayuda: 'Abre un hilo nuevo y cuéntale dónde se quedó este.', reintentar: false }

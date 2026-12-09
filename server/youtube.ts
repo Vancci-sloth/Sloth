@@ -24,21 +24,21 @@ import { modeloYoutube } from './youtube-modelo.ts'
 /**
  * YouTube para videos largos, separado del calendario de verticales: autorización OAuth de escritorio con PKCE,
  * elección explícita de privacidad y subida reanudable. Las credenciales viven en el entorno del usuario, como las
- * llaves de Opciones; el avance y las sesiones de subida, en data/youtube.json. Solo acepta videos terminados de Sloth.
+ * llaves de Opciones; el avance y las sesiones de subida, en data/youtube.json. Solo acepta videos terminados de La Fábrica.
  *
- * El canal se conecta con una de dos apps de Google: la de Sloth, para quien apoya (`AppSloth`: el cobro guarda su
+ * El canal se conecta con una de dos apps de Google: la de La Fábrica, para quien apoya (`AppSloth`: el cobro guarda su
  * secreto y canjea cada permiso, `licencias/src/youtube.ts`), o la propia de cada quien, con el JSON que importa.
  */
 const CLIENTE = 'YOUTUBE_CLIENT_ID'
 const SECRETO = 'YOUTUBE_CLIENT_SECRET'
 const REFRESH = 'YOUTUBE_REFRESH_TOKEN'
 const PERMISOS = 'YOUTUBE_SCOPES'
-/** `1` si el canal se conectó con la app de Sloth: su permiso se renueva en el cobro, no directo con Google. */
+/** `1` si el canal se conectó con la app de La Fábrica: su permiso se renueva en el cobro, no directo con Google. */
 const CON_SLOTH = 'YOUTUBE_CON_SLOTH'
 /**
  * El permiso más chico que deja subir (`videos.insert`), poner la miniatura, ver si ya se procesó y programar o mover la
  * fecha (`videos.update`, que no acepta `youtube.upload` ni `youtube.readonly`). Es el único que pide la app de Google de
- * Sloth, la que verifica Google: lo que pide tiene que ser idéntico a lo registrado en su consola, y uno de más la deja
+ * La Fábrica, la que verifica Google: lo que pide tiene que ser idéntico a lo registrado en su consola, y uno de más la deja
  * «sin verificar». `youtube.readonly` solo lo pide el repo con tu propia app, para leer YouTube Analytics en Ideas →
  * «Tus videos», que no va en la venta.
  */
@@ -50,10 +50,10 @@ type Credenciales = { leer(nombre: string): string; escribir(nombre: string, val
 type Datos = { cuenta: CuentaYoutube | null; revisado?: number; subidas: Record<string, SubidaYoutube>; borradores: Partial<Record<string, BorradorYoutube>>; ritmo?: Ritmo }
 /** Lo más pronto que «Pasar al ritmo nuevo» pone o mueve una fecha: YouTube pide que falten al menos dos minutos. */
 const MARGEN = 10 * 60_000
-/** Cada cuánto se vuelve a preguntar al cobro si la app de Sloth está lista y si esta computadora apoya. */
+/** Cada cuánto se vuelve a preguntar al cobro si la app de La Fábrica está lista y si esta computadora apoya. */
 const MIRAR_SLOTH = 5 * 60_000
 
-/** La app de Google de Sloth, en el cobro (`licencias/src/youtube.ts`), con la clave de esta computadora. */
+/** La app de Google de La Fábrica, en el cobro (`licencias/src/youtube.ts`), con la clave de esta computadora. */
 export interface AppSloth {
   /** Su id y si quien pregunta apoya; `{}` si aún no está lista. */
   info(): Promise<{ cliente?: string; apoya?: boolean }>
@@ -95,7 +95,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
       datos.borradores ??= {}
       for (const subida of Object.values(datos.subidas)) if (subida.estado === 'subiendo' || subida.estado === 'preparando') {
         subida.estado = subida.datos.cuando ? 'cola' : 'error'
-        subida.error = 'Sloth se cerró durante la subida. Pulsa «Reintentar» para retomarla.'
+        subida.error = 'La Fábrica se cerró durante la subida. Pulsa «Reintentar» para retomarla.'
       }
     }
   } catch { roto = true }
@@ -140,7 +140,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
   const puedeProgramar = () => conectado() && credenciales.leer(PERMISOS).split(' ').includes(FORCE_SSL)
   /** Quien guarda algo del canal fuera de aquí (los Shorts de la cola de redes) y lo borra al perder el permiso. */
   const olvidos: ((canal: string) => void)[] = []
-  /** Lo último que dijo el cobro de la app de Sloth (`AppSloth.info`). Sin conexión, lo de antes. */
+  /** Lo último que dijo el cobro de la app de La Fábrica (`AppSloth.info`). Sin conexión, lo de antes. */
   let infoSloth: { cliente?: string; apoya?: boolean; leida: number } = { leida: 0 }
   async function mirarSloth(ya = false) {
     if (!sloth || (!ya && Date.now() - infoSloth.leida < MIRAR_SLOTH)) return infoSloth
@@ -152,7 +152,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
     return { cliente: !!credenciales.leer(CLIENTE), cuenta: conectado() ? datos.cuenta : null, conectando: !!permiso || autorizando, error, programar: puedeProgramar(),
       ...(infoSloth.cliente ? { sloth: { apoya: !!infoSloth.apoya } } : {}), ...(conectado() && conSloth() ? { conSloth: true } : {}) }
   }
-  /** Pide el permiso a Google: con la app propia, directo; con la de Sloth, por el cobro, que guarda su secreto. */
+  /** Pide el permiso a Google: con la app propia, directo; con la de La Fábrica, por el cobro, que guarda su secreto. */
   async function canjear(body: Record<string, string>, viaSloth: boolean) {
     const res = viaSloth
       ? await sloth!.token(body)
@@ -160,8 +160,8 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
     const j = await res.json().catch(() => ({})) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string; scope?: string }
     if (!res.ok || !j.access_token) {
       // El cobro dice que ya no apoya: el permiso queda, y vuelve a servir al apoyar otra vez.
-      if (viaSloth && res.status === 402) { infoSloth = { ...infoSloth, apoya: false }; throw new Error(j.error ?? 'Conectar YouTube con la app de Sloth es para quienes apoyan a Sloth.') }
-      if (viaSloth && res.status !== 400) throw new Error(j.error && res.status < 500 ? j.error : 'No hay conexión con el cobro de Sloth, que renueva el permiso de YouTube. Reintenta en un momento.')
+      if (viaSloth && res.status === 402) { infoSloth = { ...infoSloth, apoya: false }; throw new Error(j.error ?? 'Conectar YouTube con la app de La Fábrica es para quienes apoyan a La Fábrica.') }
+      if (viaSloth && res.status !== 400) throw new Error(j.error && res.status < 500 ? j.error : 'No hay conexión con el cobro de La Fábrica, que renueva el permiso de YouTube. Reintenta en un momento.')
       // Retirado en la cuenta de Google: `revisar` lo olvida aquí, con lo leído del canal, en cuanto nada lo usa.
       if (j.error === 'invalid_grant') { retirado = true; error = 'Google retiró el permiso o caducó. Vuelve a conectar el canal.'; setTimeout(() => void revisar(), 0).unref() }
       throw new Error(error ?? (viaSloth ? 'Google no pudo autorizar el canal. Vuelve a conectarlo.' : 'Google no pudo autorizar el canal. Revisa las credenciales OAuth de escritorio y vuelve a conectarlo.'))
@@ -191,7 +191,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
     if (refresh) await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', body: new URLSearchParams({ token: refresh }), signal: AbortSignal.timeout(10_000) }).catch(() => undefined)
   }
   /**
-   * Sin permiso (al desconectar, al cambiar el JSON de tu app o si se retiró en la cuenta de Google), Sloth retira el
+   * Sin permiso (al desconectar, al cambiar el JSON de tu app o si se retiró en la cuenta de Google), La Fábrica retira el
    * permiso y borra en ese momento lo que leyó de YouTube: el canal y el registro de lo subido (ids y estados), aquí y en
    * los Shorts (`olvidos`). Las políticas de la API (III.D.2.3 y III.E.4.g) dan 7 días como máximo. Tus títulos y
    * descripciones (`borradores`) son tuyos y se quedan.
@@ -209,7 +209,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
     }
   }
   /**
-   * Vuelve a leer de YouTube los videos que Sloth subió al canal y borra el registro de los que ya no están (se borraron
+   * Vuelve a leer de YouTube los videos que La Fábrica subió al canal y borra el registro de los que ya no están (se borraron
    * en YouTube Studio). Lo de otro canal, que ya no se puede leer, se borra. Las políticas (III.E.4.c) piden actualizar o
    * borrar a los 30 días lo que se guarda de la API.
    */
@@ -267,7 +267,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
   function buscar(cardId: unknown, ruta: unknown): VideoHecho {
     const card = cards().find((c) => c.id === cardId)
     const v = card?.etapas?.length && typeof ruta === 'string' && videosDe(card, sessions).find((v) => v.ruta.toLowerCase() === resolve(ruta).toLowerCase())
-    if (!v) throw new Error('Este archivo no es un video terminado de Sloth.')
+    if (!v) throw new Error('Este archivo no es un video terminado de La Fábrica.')
     return v
   }
   const claveDe = (v: VideoHecho) => `${datos.cuenta!.id}:${huella(v.ruta)}`
@@ -385,7 +385,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
     if (roto) return json(res, 500, { error: 'data/youtube.json no se pudo leer. Recupéralo antes de subir, para no repetir videos.' })
     const post = req.method === 'POST'
     if (post && req.headers.origin && ![new URL(retorno).origin, new URL(retorno).origin.replace('127.0.0.1', 'localhost')].includes(req.headers.origin))
-      return json(res, 403, { error: 'La petición tiene que venir de Sloth.' })
+      return json(res, 403, { error: 'La petición tiene que venir de La Fábrica.' })
     if (post && eliminando) return json(res, 409, { error: 'Espera a que termine de enviar los videos a la Papelera.' })
     try {
       if (url.pathname === '/api/youtube' && req.method === 'GET') {
@@ -523,20 +523,20 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
         const cliente = clienteYoutube((await body(req)).cliente)
         credenciales.escribir(CLIENTE, cliente.id)
         credenciales.escribir(SECRETO, cliente.secreto)
-        // Conectado con la app de Sloth, se queda así: tu app queda lista para cuando la elijas.
+        // Conectado con la app de La Fábrica, se queda así: tu app queda lista para cuando la elijas.
         if (conSloth() && conectado()) return json(res, 200, estado())
         await olvidarCanal()
         permiso = null
         error = undefined
         return json(res, 200, estado())
       }
-      // `sloth`: con la app de Google de Sloth, si apoyas; si no, con la tuya.
+      // `sloth`: con la app de Google de La Fábrica, si apoyas; si no, con la tuya.
       if (url.pathname === '/api/youtube/conectar' && post) {
         if (activa || autorizando || recomendar.ocupado()) return json(res, 409, { error: 'Espera a que termine la subida, el análisis o la conexión.' })
         const conLaDeSloth = (await body(req)).sloth === true
         const info = conLaDeSloth ? await mirarSloth(true) : undefined
-        if (info && !info.cliente) return json(res, 400, { error: 'La app de YouTube de Sloth todavía no está lista. Conecta tu propia app de Google.' })
-        if (info && !info.apoya) return json(res, 402, { error: 'Conectar YouTube con la app de Sloth es para quienes apoyan a Sloth. Apoya, o conecta tu propia app de Google.' })
+        if (info && !info.cliente) return json(res, 400, { error: 'La app de YouTube de La Fábrica todavía no está lista. Conecta tu propia app de Google.' })
+        if (info && !info.apoya) return json(res, 402, { error: 'Conectar YouTube con la app de La Fábrica es para quienes apoyan a La Fábrica. Apoya, o conecta tu propia app de Google.' })
         const id = info ? info.cliente! : credenciales.leer(CLIENTE)
         if (!id) return json(res, 400, { error: 'Importa primero el JSON de las credenciales OAuth de escritorio de Google Cloud.' })
         permiso = { state: randomBytes(32).toString('base64url'), verifier: randomBytes(32).toString('base64url'), hasta: Date.now() + 10 * 60_000, ...(info ? { sloth: true } : {}) }
@@ -550,11 +550,11 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
       }
       if (url.pathname === '/api/youtube/oauth' && req.method === 'GET') {
         const p = permiso
-        if (!p || p.hasta < Date.now() || url.searchParams.get('state') !== p.state) return json(res, 400, { error: 'La conexión no es válida o venció. Vuelve a iniciarla desde Sloth.' })
+        if (!p || p.hasta < Date.now() || url.searchParams.get('state') !== p.state) return json(res, 400, { error: 'La conexión no es válida o venció. Vuelve a iniciarla desde La Fábrica.' })
         permiso = null
         autorizando = true
         try {
-          if (url.searchParams.has('error')) throw new Error('No se concedió el permiso a Sloth. Puedes conectar el canal de nuevo.')
+          if (url.searchParams.has('error')) throw new Error('No se concedió el permiso a La Fábrica. Puedes conectar el canal de nuevo.')
           const code = url.searchParams.get('code')
           if (!code) throw new Error('Google no devolvió la autorización del canal.')
           const j = p.sloth
@@ -562,7 +562,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
             : await canjear({ code, code_verifier: p.verifier, redirect_uri: retorno, grant_type: 'authorization_code' }, false)
           if (!j.refresh_token) throw new Error('Google no devolvió el permiso para futuras subidas. Vuelve a conectar el canal.')
           const canal = await cuenta()
-          // El permiso de antes no se retira: las variables las comparten la Sloth instalada y la de desarrollo, y la otra
+          // El permiso de antes no se retira: las variables las comparten La Fábrica instalada y la de desarrollo, y la otra
           // seguiría usándolo. Se retira al pulsar «Desconectar canal».
           credenciales.escribir(REFRESH, j.refresh_token)
           credenciales.escribir(CON_SLOTH, p.sloth ? '1' : null)
@@ -574,7 +574,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
           error = undefined
           void seguir()
           res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
-          res.end('Canal de YouTube conectado. Puedes cerrar esta pestaña y volver a Sloth.')
+          res.end('Canal de YouTube conectado. Puedes cerrar esta pestaña y volver a La Fábrica.')
           return true
         } catch (e) {
           acceso = null
@@ -593,7 +593,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
         const b = post ? await body(req) : Object.fromEntries(url.searchParams)
         const card = cards().find((c) => c.id === b.cardId)
         const video = card?.etapas?.length && typeof b.ruta === 'string' && videosDe(card, sessions).find((v) => v.ruta.toLowerCase() === resolve(b.ruta).toLowerCase())
-        if (!video) return json(res, 404, { error: 'Este archivo no es un video terminado de Sloth.' })
+        if (!video) return json(res, 404, { error: 'Este archivo no es un video terminado de La Fábrica.' })
         if (!conectado() || !datos.cuenta) return post ? json(res, 400, { error: 'Conecta tu canal de YouTube en Opciones antes de subir.' }) : json(res, 200, null)
         const clave = `${datos.cuenta.id}:${huella(video.ruta)}`
         let s = datos.subidas[clave]
@@ -622,7 +622,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
   }
   /**
    * Cada 30 días se confirma con Google que el permiso sigue, y se vuelven a leer el nombre del canal y los videos que
-   * Sloth subió (`refrescarSubidas`), como piden las políticas de la API de YouTube (III.E.4). Si el permiso se retiró
+   * La Fábrica subió (`refrescarSubidas`), como piden las políticas de la API de YouTube (III.E.4). Si el permiso se retiró
    * desde la cuenta de Google (`retirado`, al renovarlo en cualquier momento), se olvida aquí también, con lo leído del
    * canal (`olvidarCanal`): en cuanto nada lo usa, o en la vuelta diaria.
    */
@@ -652,7 +652,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
   setInterval(() => { void revisar() }, 24 * 3600_000).unref()
   /**
    * El canal conectado y un token para leer sus números (Ideas → «Tus videos») o subir los Shorts. `alOlvidar`: quien
-   * guarde algo del canal lo borra cuando Sloth pierde el permiso (`olvidarCanal`).
+   * guarde algo del canal lo borra cuando La Fábrica pierde el permiso (`olvidarCanal`).
    */
   const lectura = { canal: () => (conectado() ? datos.cuenta?.id : undefined), cuenta: () => (conectado() ? datos.cuenta : null), token,
     alOlvidar: (olvidar: (canal: string) => void) => { olvidos.push(olvidar) } }

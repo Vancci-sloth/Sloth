@@ -38,31 +38,31 @@ function finApoyo(l: Licencia | undefined, corta: boolean): string {
   return !l.activa ? `tu apoyo terminó el ${dia}` : l.estado === 'authorized' ? `tu apoyo se renueva el ${dia}` : `tu apoyo termina el ${dia}`
 }
 
-/** La versión de Sloth que tienes y hasta cuándo vale tu apoyo: bajo el título de Opciones y abajo de la barra lateral (`corta`). */
+/** La versión de La Fábrica que tienes y hasta cuándo vale tu apoyo: bajo el título de Opciones y abajo de la barra lateral (`corta`). */
 export function VersionYApoyo({ corta = false, className }: { corta?: boolean; className: string }) {
   const fin = finApoyo(useLicencia().l, corta)
   return (
     <span className={className}>
-      Sloth {version}
+      La Fábrica {version}
       {fin && ` · ${fin}`}
     </span>
   )
 }
-/** La página de Sloth: ahí se apoya, y tiene los términos y el aviso de privacidad. */
-const PAGINA = 'https://sloth.vancci.org'
+/** La página de La Fábrica: ahí se apoya, y tiene los términos y el aviso de privacidad. */
+const PAGINA = 'https://lafabrica.invalid'
 /** La versión de los términos que acepta quien crea su cuenta: la de `TERMINOS` en la página. */
 const TERMINOS = '2026-11-28'
 /** Cada cuántos inicios sale el recordatorio a quien no apoya. */
 const CADA = 10
 const INICIOS = 'sloth:inicios'
 
-/** Si la clave quita el recordatorio: un apoyo vigente o un lugar gratis de por vida (de cuando Sloth se vendía). */
+/** Si la clave quita el recordatorio: un apoyo vigente o un lugar gratis de por vida (de cuando La Fábrica se vendía). */
 const apoya = (l?: Licencia) => !!l?.activa && l.plan !== 'cuenta'
 /** Abre la página ya en el formulario del pago (`#pago`), no en la tabla de lo que trae el apoyo. */
 const apoyar = () => window.open(`${PAGINA}/#pago`, '_blank')
 
 /**
- * Sloth es gratis (`server/licencia.ts`). Cada `CADA` inicios, a quien no apoya le recuerda que puede hacerlo, sin
+ * La Fábrica es gratis (`server/licencia.ts`). Cada `CADA` inicios, a quien no apoya le recuerda que puede hacerlo, sin
  * bloquear nada: «Recordarme más tarde» vuelve a contar desde cero. Un inicio es una ventana nueva (`sessionStorage`).
  */
 export function Recordatorio() {
@@ -88,14 +88,14 @@ export function Recordatorio() {
   if (!abierto || !licencia) return null
   return createPortal(
     <div className="modal-backdrop" onClick={luego}>
-      <div className="modal licencia-caja" role="dialog" aria-modal aria-label="Apoya a Sloth" onClick={(e) => e.stopPropagation()}>
+      <div className="modal licencia-caja" role="dialog" aria-modal aria-label="Apoya a La Fábrica" onClick={(e) => e.stopPropagation()}>
         {clave ? (
           <Clave licencia={licencia} onCambio={(l) => (setLicencia(l), apoya(l) && setAbierto(false))} onVolver={() => setClave(false)} />
         ) : (
           <>
-            <Cabeza titulo="Sloth es gratis">
+            <Cabeza titulo="La Fábrica es gratis">
               La hace una sola persona. Si te sirve, <b>apóyala al mes</b>: quien apoya recibe lo nuevo antes y decide qué sale
-              primero. Mira lo que viene en sloth.vancci.org.
+              primero. Mira lo que viene en lafabrica.invalid.
             </Cabeza>
             <div className="licencia-pie">
               <button className="primary" autoFocus onClick={() => (apoyar(), luego())}>
@@ -129,9 +129,9 @@ function Clave({ licencia, aviso, onCambio, onVolver }: { licencia: Licencia; av
     setError('')
     try {
       const l = saber(await api<Licencia>('/api/licencia/clave', { clave }))
-      // Si esa clave ya se usa en otra computadora, Sloth ofrece traer lo de allá.
+      // Si esa clave ya se usa en otra computadora, La Fábrica ofrece traer lo de allá.
       if (l.activa) claveEscrita()
-      if (!l.activa) setError(l.estado === 'pending' ? 'Todavía no se confirma el pago de esa clave.' : 'Ese apoyo ya terminó. Puedes renovarlo en sloth.vancci.org.')
+      if (!l.activa) setError(l.estado === 'pending' ? 'Todavía no se confirma el pago de esa clave.' : 'Ese apoyo ya terminó. Puedes renovarlo en lafabrica.invalid.')
       onCambio(l)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -145,7 +145,7 @@ function Clave({ licencia, aviso, onCambio, onVolver }: { licencia: Licencia; av
       <Cabeza titulo="Escribe tu clave">
         {aviso ?? (
           <>
-            <b>Te llegó a tu correo</b> al apoyar en sloth.vancci.org, en «Tu clave de Sloth» (si no lo ves, revisa spam o promociones).
+            <b>Te llegó a tu correo</b> al apoyar en lafabrica.invalid, en «Tu clave de La Fábrica» (si no lo ves, revisa spam o promociones).
             {licencia.plan === 'cuenta' && ' Tu cuenta de la comunidad se queda: es la misma con tu correo.'}
           </>
         )}
@@ -203,7 +203,7 @@ export function Unirse({ onListo }: { onListo(): void }) {
           aviso={
             enviada.yaTiene ?? (
               <>
-                <b>Te la mandamos a {email.trim()}</b>, en «Tu cuenta de Sloth» (si no lo ves, revisa spam o promociones).
+                <b>Te la mandamos a {email.trim()}</b>, en «Tu cuenta de La Fábrica» (si no lo ves, revisa spam o promociones).
               </>
             )
           }
@@ -216,7 +216,7 @@ export function Unirse({ onListo }: { onListo(): void }) {
   return (
     <div className="licencia-caja licencia-unirse">
       <Cabeza titulo="Entra a la comunidad">
-        Mira qué hace la gente con Sloth y cómo, y enseña lo tuyo. Crea tu cuenta gratis con tu correo: ahí te llega tu clave.
+        Mira qué hace la gente con La Fábrica y cómo, y enseña lo tuyo. Crea tu cuenta gratis con tu correo: ahí te llega tu clave.
       </Cabeza>
       <form onSubmit={unirse}>
         <label>
@@ -301,7 +301,7 @@ export function SuscripcionOpciones() {
       : !pagado
         ? l.plan === 'cuenta'
           ? 'Tienes tu cuenta gratis de la comunidad'
-          : 'Sloth es gratis: si te sirve, apóyala'
+          : 'La Fábrica es gratis: si te sirve, apóyala'
         : l.estado === 'authorized'
           ? `${l.monto ? `${dinero(l.monto)} ${cada}` : 'Activo'}${l.pagadaHasta ? ` · próximo cobro el ${fecha(l.pagadaHasta)}` : ''}`
           : l.estado === 'pagado' && l.activa
@@ -409,7 +409,7 @@ export function SuscripcionOpciones() {
           onConfirm={() => api<Licencia>('/api/licencia/cancelar', {}).then(saber)}
           onClose={() => setCancelando(false)}
         >
-          Dejamos de cobrarte desde ahora, sin penalización. Sloth sigue siendo gratis; lo que ya pagaste vale hasta el{' '}
+          Dejamos de cobrarte desde ahora, sin penalización. La Fábrica sigue siendo gratis; lo que ya pagaste vale hasta el{' '}
           {fecha(l.pagadaHasta)}. Te damos un folio de la cancelación.
           {!!hoy?.paso && ` Tu precio se queda contigo solo mientras sigas: si después vuelves, entras con el precio de ese día (hoy, ${dinero(hoy.mensual)} USD el primer mes).`}
         </Confirm>

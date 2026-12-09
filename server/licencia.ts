@@ -1,6 +1,6 @@
 /**
  * La clave de la app que se vende (`VENTA`): la de una cuenta gratis, con la que se entra a la comunidad, o la de un
- * apoyo, que quita el recordatorio (`web/src/Licencia.tsx`). Sloth abre sin ella. El apoyo se paga en la página de Sloth,
+ * apoyo, que quita el recordatorio (`web/src/Licencia.tsx`). La Fábrica abre sin ella. El apoyo se paga en la página de La Fábrica,
  * que da la clave, o con tarjeta desde la tienda de estilos (`/api/licencia/apoyar`); la cuenta se crea aquí
  * (`/api/licencia/unirse`). El cobro es `licencias/`, un Worker de Cloudflare con
  * Stripe, Mercado Pago y cripto: aquí solo se le pregunta. Su respuesta llega firmada y se guarda en `data/licencia.json`. Sin
@@ -26,7 +26,7 @@ export { COBRO }
 /** La llave con la que se comprueba lo que firma el cobro (la privada es su secreto `FIRMA`). */
 const PUBLICA = createPublicKey({ key: Buffer.from('MCowBQYDK2VwAyEAlo09wigax6NbF1/ar4az15Aa70NhzL77nRXoqYH6p5M=', 'base64'), format: 'der', type: 'spki' })
 const CADA = 6 * 3600_000
-const SIN_CONEXION = 'No hay conexión con el cobro de Sloth. Revisa tu internet e intenta otra vez.'
+const SIN_CONEXION = 'No hay conexión con el cobro de La Fábrica. Revisa tu internet e intenta otra vez.'
 
 /** `data/licencia.json`. `datos` es lo que firmó el cobro, en texto, tal cual. */
 interface Archivo {
@@ -65,7 +65,7 @@ class Rechazo extends Error {
  */
 export const sinApoyoCon = (d: { hasta: string; apoya?: boolean } | undefined, ahora = Date.now()) => !d || ahora >= Date.parse(d.hasta) || d.apoya === false
 
-/** `alCambiar`: cuando esta computadora deja de apoyar a Sloth o vuelve a hacerlo (`sinApoyo`). */
+/** `alCambiar`: cuando esta computadora deja de apoyar a La Fábrica o vuelve a hacerlo (`sinApoyo`). */
 export function licencia(app: string, alCambiar?: (sinApoyo: boolean) => void) {
   const archivo = join(app, 'data', 'licencia.json')
   let a: Archivo = leer()
@@ -143,7 +143,7 @@ export function licencia(app: string, alCambiar?: (sinApoyo: boolean) => void) {
       signal: AbortSignal.timeout(20_000)
     })
     const j = (await r.json().catch(() => ({}))) as T & { error?: string }
-    if (!r.ok) throw new Rechazo(r.status, j.error ?? `El cobro de Sloth respondió ${r.status}.`)
+    if (!r.ok) throw new Rechazo(r.status, j.error ?? `El cobro de La Fábrica respondió ${r.status}.`)
     return j
   }
 
@@ -225,7 +225,7 @@ export function licencia(app: string, alCambiar?: (sinApoyo: boolean) => void) {
       // (no pudo leer el precio), el cobro cobra el de hoy, que se ve en la página de pago.
       if (ruta === '/api/licencia/apoyar' && metodo === 'POST') {
         const email = estado().email
-        if (!email) throw new Rechazo(400, 'Primero crea tu cuenta de Sloth, con tu correo.')
+        if (!email) throw new Rechazo(400, 'Primero crea tu cuenta de La Fábrica, con tu correo.')
         const { terminos, monto } = await cuerpo<{ terminos?: string; monto?: number }>(req)
         const elegido = Number.isInteger(monto) ? { monto, sugerido: true } : {}
         return enviar(res, 200, await cobro<{ enlace: string }>('/suscribir', { email, plan: 'mensual', pasarela: 'tarjeta', acepto: true, terminos, ...elegido }))
@@ -253,7 +253,7 @@ export function licencia(app: string, alCambiar?: (sinApoyo: boolean) => void) {
 
   /**
    * Con qué entra a la comunidad (`server/comunidad.ts`): la clave y esta computadora, mientras esté activa. Lo guardado
-   * vale una semana: al abrir Sloth después de más días ya venció, y se espera a lo que diga el cobro. Sin esperar, la
+   * vale una semana: al abrir La Fábrica después de más días ya venció, y se espera a lo que diga el cobro. Sin esperar, la
    * ventana preguntaba por la versión nueva sin la clave y quien apoya no la veía hasta 6 horas después.
    */
   const credencial = async () => {
@@ -267,7 +267,7 @@ export function licencia(app: string, alCambiar?: (sinApoyo: boolean) => void) {
 }
 
 /**
- * El id del sistema de esta computadora, resumido: no cambia al reinstalar Sloth. En Windows, MachineGuid; en Mac, el
+ * El id del sistema de esta computadora, resumido: no cambia al reinstalar La Fábrica. En Windows, MachineGuid; en Mac, el
  * IOPlatformUUID; en Linux, /etc/machine-id.
  */
 export async function equipoDeEstaComputadora(): Promise<string | undefined> {

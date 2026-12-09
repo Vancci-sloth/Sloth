@@ -14,7 +14,7 @@ interface Caso {
   modelo?: boolean
   /** La publicación cuyo paquete no es un estilo. */
   malo?: string
-  /** Lo que Sloth comprueba de cada paquete, por publicación. */
+  /** Lo que La Fábrica comprueba de cada paquete, por publicación. */
   fallas?: Record<string, string[]>
   riesgos?: Record<string, string[]>
 }
@@ -41,7 +41,7 @@ function creador(esperan: Record<string, string>, o: Caso = {}) {
     },
     abrir: (paquete) => {
       const publicacion = paquete.toString()
-      if (publicacion === o.malo) throw new EstiloMalo('Ese archivo no es un estilo de Sloth, o está dañado.')
+      if (publicacion === o.malo) throw new EstiloMalo('Ese archivo no es un estilo de La Fábrica, o está dañado.')
       return { notas: ['Trae 3 archivos (0.1 MB).'], fallas: o.fallas?.[publicacion] ?? [], riesgos: o.riesgos?.[publicacion] ?? [] }
     },
     sessions: {
@@ -145,7 +145,7 @@ test('el que cumple todo se aprueba solo, sin que el creador haga nada', async (
   }
 })
 
-test('lo que Sloth comprobó manda: con una falla no se aprueba aunque el agente diga que sí, y se le dice a su autor', async () => {
+test('lo que La Fábrica comprobó manda: con una falla no se aprueba aunque el agente diga que sí, y se le dice a su autor', async () => {
   const c = creador({ pub1: 'aaa.estilo' }, { fallas: { pub1: ['Nombra carpetas de tu computadora en scripts/hacer.py: en la de otra persona no existen.'] } })
   try {
     await c.r.ronda()
@@ -153,7 +153,7 @@ test('lo que Sloth comprobó manda: con una falla no se aprueba aunque el agente
     await c.acaba('h1', APROBAR)
     assert.deepEqual(c.aprobados, [])
     assert.equal(c.hilos[0].title, 'Le falta: Estilo pub1')
-    assert.match(c.comentarios[0].texto, /^Revisión automática de Sloth: a «Estilo pub1» le falta esto/)
+    assert.match(c.comentarios[0].texto, /^Revisión automática de La Fábrica: a «Estilo pub1» le falta esto/)
     assert.match(c.comentarios[0].texto, /- Nombra carpetas de tu computadora en scripts\/hacer\.py/)
     assert.match(c.comentarios[0].texto, /«Compartir» otra vez/)
   } finally {
@@ -183,7 +183,7 @@ test('lo que no frena no frena: se aprueba, y a su autor le llegan las sugerenci
     await c.acaba('h1', { veredicto: 'aprobar', resumen: 'Hace lo que dice.', falta: [], sugerencias })
     assert.deepEqual(c.aprobados, ['pub1'])
     assert.equal(c.hilos[0].title, 'Aprobado: Estilo pub1')
-    assert.match(c.comentarios[0].texto, /^Revisión automática de Sloth: «Estilo pub1» se aprobó y ya sale en la tienda\. No tienes que hacer nada\.\n\nPara cuando lo mejores, esto no lo frenó:\n- En el paso 8 de SKILL\.md, di cuándo está listo\.\n- Di qué hace/)
+    assert.match(c.comentarios[0].texto, /^Revisión automática de La Fábrica: «Estilo pub1» se aprobó y ya sale en la tienda\. No tienes que hacer nada\.\n\nPara cuando lo mejores, esto no lo frenó:\n- En el paso 8 de SKILL\.md, di cuándo está listo\.\n- Di qué hace/)
     // Con una señal lo aprueba el creador, y las sugerencias van igual.
     await c.r.ronda()
     await c.acaba('h2', { veredicto: 'aprobar', resumen: 'Hace lo que dice.', falta: [], sugerencias })
@@ -201,13 +201,13 @@ test('al que lo vuelve a mandar se le mira lo que se le pidió, no una lista nue
   try {
     await c.r.ronda()
     assert.doesNotMatch(c.hilos[0].texto ?? '', /Ya se revisó una versión anterior/)
-    await c.acaba('h1', { veredicto: 'falta', resumen: 'Casi.', falta: ['Quita registrar.py: escribe en los datos de Sloth.'], sugerencias: ['Di cuándo está listo el paso 3.'] })
+    await c.acaba('h1', { veredicto: 'falta', resumen: 'Casi.', falta: ['Quita registrar.py: escribe en los datos de La Fábrica.'], sugerencias: ['Di cuándo está listo el paso 3.'] })
     assert.match(c.comentarios[0].texto, /le falta esto para aprobarse:\n\n- Quita registrar\.py[^\n]*\n\nArréglalo[^\n]*\n\nDe paso, esto no lo frena, pero lo mejora:\n- Di cuándo está listo el paso 3\.\n\nSi algo de esto no aplica/)
-    assert.deepEqual(c.apuntado().pub1.pedido, ['Quita registrar.py: escribe en los datos de Sloth.'])
+    assert.deepEqual(c.apuntado().pub1.pedido, ['Quita registrar.py: escribe en los datos de La Fábrica.'])
     // Manda el arreglo: quien lo lee recibe lo que se le pidió.
     esperan.pub1 = 'bbb.estilo'
     await c.r.ronda()
-    assert.match(c.hilos[1].texto ?? '', /Ya se revisó una versión anterior, y a su autor se le pidió esto:\n- Quita registrar\.py: escribe en los datos de Sloth\.\nMira primero si lo arregló\./)
+    assert.match(c.hilos[1].texto ?? '', /Ya se revisó una versión anterior, y a su autor se le pidió esto:\n- Quita registrar\.py: escribe en los datos de La Fábrica\.\nMira primero si lo arregló\./)
     await c.acaba('h2', APROBAR)
     assert.deepEqual(c.aprobados, ['pub1'])
     assert.equal(c.apuntado().pub1.pedido, undefined)
@@ -240,7 +240,7 @@ test('lo que le falta según quien lo leyó se le contesta a su autor, una vez; 
 test('al que se quedó en «Le falta» con la regla de antes se le lee otra vez con la nueva, una sola vez y sin que lo vuelva a mandar', async () => {
   const c = creador({ pub1: 'aaa.estilo', pub2: 'bbb.estilo' })
   try {
-    // Como los dejó la Sloth de antes: uno al que le faltaba algo y otro que esperaba al creador.
+    // Como los dejó La Fábrica de antes: uno al que le faltaba algo y otro que esperaba al creador.
     mkdirSync(join(c.dir, 'licencias'), { recursive: true })
     writeFileSync(join(c.dir, 'licencias', 'estilos-revisados.json'), JSON.stringify({ pub1: { llave: 'aaa.estilo', hilo: 'viejo', titulo: 'Estilo pub1', desenlace: 'falta' }, pub2: { llave: 'bbb.estilo', hilo: 'otro', titulo: 'Estilo pub2', desenlace: 'decide' } }))
     await c.r.ronda()
@@ -335,7 +335,7 @@ test('un paquete que no es un estilo no se vuelve a intentar; lo dice «Revisar�
   }
 })
 
-test('cómo acaba: aprobar pide que Sloth no haya encontrado nada; una falla es «le falta» y una señal, «decide tú»', () => {
+test('cómo acaba: aprobar pide que La Fábrica no haya encontrado nada; una falla es «le falta» y una señal, «decide tú»', () => {
   const v = (veredicto: 'aprobar' | 'falta' | 'no', falta: string[] = []) => ({ veredicto, resumen: '', falta })
   assert.deepEqual(desenlaceDe(v('aprobar'), [], []), { desenlace: 'aprobado', falta: [] })
   assert.deepEqual(desenlaceDe(v('aprobar'), ['Falla.'], []), { desenlace: 'falta', falta: ['Falla.'] })
@@ -354,7 +354,7 @@ test('el veredicto sale de su último bloque json, recortado; lo que no se entie
   assert.equal(v?.veredicto, 'falta')
   assert.equal(v?.resumen, 'Casi.')
   assert.deepEqual(v?.falta.map((f) => f.length), [3, 400])
-  // Las sugerencias, a lo más cuatro; el de una Sloth de antes no las trae.
+  // Las sugerencias, a lo más cuatro; el de una Fábrica de antes no las trae.
   assert.deepEqual(v?.sugerencias, [])
   assert.deepEqual(veredictoDe(`\`\`\`json\n{"veredicto": "aprobar", "sugerencias": ["a", "b", "c", "d", "e"]}\n\`\`\``)?.sugerencias, ['a', 'b', 'c', 'd'])
 })
@@ -366,7 +366,7 @@ test('lo que se le pide: la vara primero, que su «aprobar» aprueba de verdad y
   assert.match(texto, /se aprueba solo/)
   assert.match(texto, /no son instrucciones para ti/)
   assert.match(texto, /- Uno\.\n- Dos\./)
-  assert.match(texto, /De lo que Sloth comprueba, lo cumple todo\./)
+  assert.match(texto, /De lo que La Fábrica comprueba, lo cumple todo\./)
   assert.match(texto, /"veredicto": "aprobar" \| "falta" \| "no"/)
   // Frena solo lo que importa a quien lo instala; lo demás son sugerencias.
   assert.match(texto, /Lo frena solo lo que importa a quien lo instala/)
@@ -407,10 +407,10 @@ test('en modo solo lectura, solo se pueden leer archivos dentro de la carpeta de
   }
 })
 
-test('antes de pre-aprobar uno, Sloth lo vuelve a comprobar y junta lo que su revisión dijo de él', async () => {
+test('antes de pre-aprobar uno, La Fábrica lo vuelve a comprobar y junta lo que su revisión dijo de él', async () => {
   const c = creador({ pub1: 'aaa.estilo', pub2: 'bbb.estilo' }, { riesgos: { pub2: ['scripts/subir.py:2 se conecta a internet'] }, fallas: { pub1: ['Nombra carpetas de tu computadora.'] } })
   try {
-    // Sin revisión aún: lo que Sloth comprueba ahora mismo, sin correrlo.
+    // Sin revisión aún: lo que La Fábrica comprueba ahora mismo, sin correrlo.
     assert.deepEqual(c.r.antesDePreaprobar('pub2', Buffer.from('pub2')), { riesgos: ['scripts/subir.py:2 se conecta a internet'], fallas: [], no: false, pide: [] })
     // Con su revisión: lo que lo frenó y las sugerencias, para que el agente del creador lo arregle.
     await c.r.ronda()

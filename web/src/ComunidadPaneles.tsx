@@ -9,7 +9,7 @@ export function Bienvenida({ yo, onNombre, onPresentarse, onComentar }: { yo: Yo
   const [oculta, setOculta] = useState(() => localStorage.getItem('comunidad:bienvenida') === 'no')
   const pasos = [
     { hecho: !!yo.nombre, texto: 'Ponte tu nombre y tu foto', accion: onNombre },
-    { hecho: yo.publicaciones > 0, texto: 'Preséntate: quién eres y qué quieres hacer con Sloth', accion: onPresentarse },
+    { hecho: yo.publicaciones > 0, texto: 'Preséntate: quién eres y qué quieres hacer con La Fábrica', accion: onPresentarse },
     { hecho: yo.comentarios > 0, texto: 'Comenta un video que hizo alguien', accion: onComentar }
   ]
   const hechos = pasos.filter((p) => p.hecho).length
@@ -253,12 +253,12 @@ function fraseDe(a: AvisoComunidad) {
   if (a.tipo === 'estilo') return a.texto === 'modelo' ? <>{quien} compartió un modelo 3D por aprobar: {sobre}</> : <>{quien} compartió un estilo por aprobar: {sobre}</>
   if (a.tipo === 'aprobado')
     return a.texto === 'modelo' ? <>{quien} aprobó tu modelo 3D {sobre}: ya lo puede instalar quien apoya</> : <>{quien} aprobó tu estilo {sobre}: ya todos lo pueden instalar</>
-  if (a.tipo === 'preaprobado') return <>Sloth pre-aprobó tu estilo {sobre}: le hizo la prueba, lo arregló y ya lo ve toda la comunidad. Ábrelo para ver qué le cambió</>
+  if (a.tipo === 'preaprobado') return <>La Fábrica pre-aprobó tu estilo {sobre}: le hizo la prueba, lo arregló y ya lo ve toda la comunidad. Ábrelo para ver qué le cambió</>
   if (a.tipo === 'incompleto') return <span className="com-falta">A tu estilo {sobre} le falta completar su guía, su video o su prueba: mientras tanto no sale en la tienda</span>
   return <>{quien} publicó un anuncio: {sobre}</>
 }
 
-/** Qué sigue en el roadmap de sloth.vancci.org: un voto por persona, que se puede cambiar; el de un Fundador vale dos. */
+/** Qué sigue en el roadmap de lafabrica.invalid: un voto por persona, que se puede cambiar; el de un Fundador vale dos. */
 export function Votar({ roadmap, fundador, onVoto }: { roadmap: RoadmapComunidad; fundador: boolean; onVoto(r: RoadmapComunidad): void }) {
   const [enviando, setEnviando] = useState('')
   const [error, setError] = useState('')
@@ -384,7 +384,7 @@ export function Perfil({ yo, onListo, onCerrar }: { yo: Yo; onListo(a: Autor): v
         {yo.insignia === 'fundador' && (
           <label className="com-creditos">
             <input type="checkbox" checked={creditos} onChange={(e) => setCreditos(e.target.checked)} />
-            <span>Salir con este nombre en los créditos de los Fundadores, en sloth.vancci.org</span>
+            <span>Salir con este nombre en los créditos de los Fundadores, en lafabrica.invalid</span>
           </label>
         )}
         {error && <p className="bad small">{error}</p>}

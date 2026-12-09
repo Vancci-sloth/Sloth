@@ -40,7 +40,7 @@ export async function notarizar(ctx) {
   rmSync(sinTicket, { force: true })
   const carpeta = mkdtempSync(join(tmpdir(), 'notarizar-'))
   try {
-    const zip = join(carpeta, 'Sloth.zip')
+    const zip = join(carpeta, 'LaFabrica.zip')
     correr('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, zip])
     const { id } = JSON.parse(correr('xcrun', ['notarytool', 'submit', zip, ...cuenta]))
     console.log(`Notarización: enviada a Apple (${id}); se espera hasta ${MINUTOS} min.`)

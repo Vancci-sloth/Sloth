@@ -1,6 +1,6 @@
 /**
  * Los hilos del modo «Solo en el celular»: viven en el teléfono (`<documentos>/estado/`), no en una computadora. Cada uno
- * guarda los mismos `AgentEvent` que un hilo de Sloth (así se dibuja con `buildTimeline` de la computadora) y la
+ * guarda los mismos `AgentEvent` que un hilo de La Fábrica (así se dibuja con `buildTimeline` de la computadora) y la
  * conversación con la API tal cual se mandó, que se añade sin reescribir para que el razonamiento guardado siga valiendo.
  */
 import { useSyncExternalStore } from 'react'
@@ -99,7 +99,7 @@ export function cambiarHilo(id: string, parte: Partial<HiloLocal>) {
   void guardarIndice()
 }
 
-/** Añade eventos al hilo. Los trozos de un mismo bloque de texto los junta `buildTimeline`, como en Sloth. */
+/** Añade eventos al hilo. Los trozos de un mismo bloque de texto los junta `buildTimeline`, como en La Fábrica. */
 export async function agregar(id: string, ...nuevos: AgentEvent[]) {
   const e = await estadoDe(id)
   e.events = [...e.events, ...nuevos]

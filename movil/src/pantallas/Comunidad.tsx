@@ -1,5 +1,5 @@
 /**
- * La comunidad de Sloth en el celular: el mismo feed que la computadora (`web/src/Comunidad.tsx`), que pasa por tu Sloth
+ * La comunidad de La Fábrica en el celular: el mismo feed que la computadora (`web/src/Comunidad.tsx`), que pasa por tu Fábrica
  * con tu cuenta (por tu computadora o, sin ella, directo: `comunidadApi.ts`). Se lee por secciones, se abre una publicación con sus
  * comentarios y se escribe una nueva. Sin cuenta de la comunidad, dice cómo crearla en la computadora.
  */
@@ -86,7 +86,7 @@ export function Comunidad() {
 
   if (error && !feed)
     return error.sinCuenta ? (
-      <Vacio icono="personas" titulo="Entra a la comunidad" texto={`${error.texto} Si aún no tienes cuenta, créala gratis en Sloth de tu computadora (sección Comunidad).`}>
+      <Vacio icono="personas" titulo="Entra a la comunidad" texto={`${error.texto} Si aún no tienes cuenta, créala gratis en La Fábrica de tu computadora (sección Comunidad).`}>
         <Boton texto="Ya la creé" icono="recargar" onPress={() => void leer()} />
       </Vacio>
     ) : (

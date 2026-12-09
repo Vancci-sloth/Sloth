@@ -22,8 +22,8 @@ import { CuentaAgente, CuentaClaude, CuentaOpenCode } from './OpcionesOtrosAgent
 import { Herramientas, Notificaciones, Requisitos, useRequisitos } from './OpcionesRequisitos'
 import { RadarOpciones } from './RadarOpciones' // radar
 import { ConNavegadorRedes, RedesOpciones } from './Redes' // redes
-import { RespaldoOpciones } from './Respaldo' // tu Sloth en otra computadora
-import { SlothWebOpciones } from './SlothWeb' // Sloth en la web
+import { RespaldoOpciones } from './Respaldo' // tu Fábrica en otra computadora
+import { SlothWebOpciones } from './SlothWeb' // La Fábrica en la web
 import { SobreTi } from './SobreTi'
 import { useVoz, VozOpciones } from './Voz' // voz de AI Studio
 import { enLaNube, enLaWeb } from './web'
@@ -94,7 +94,7 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEsti
           {activa === 'redes' && <CampoAscii variante="malla" />}
           <div>
             <h2>Redes</h2>
-            <p>Por donde salen tus videos. Sloth los programa en cada red y te avisa si algo falla.</p>
+            <p>Por donde salen tus videos. La Fábrica los programa en cada red y te avisa si algo falla.</p>
           </div>
           <a className="boton" href="#/mis-videos" title="Revisa y programa los que faltan, de todos los estilos">
             Programar videos
@@ -104,10 +104,10 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEsti
           <RedesOpciones onIniciando={onIniciando} />
           <YoutubeOpciones />
         </div>
-        <p className="grupo-nota">Los verticales salen en TikTok, Instagram y YouTube Shorts; los largos, en YouTube. Sloth tiene que estar abierto mientras sube a TikTok y a YouTube; Instagram publica aunque la computadora esté apagada.</p>
+        <p className="grupo-nota">Los verticales salen en TikTok, Instagram y YouTube Shorts; los largos, en YouTube. La Fábrica tiene que estar abierto mientras sube a TikTok y a YouTube; Instagram publica aunque la computadora esté apagada.</p>
       </section>}
       {activa === 'apoyo' && VENTA && (
-        <Grupo titulo="Apoyo" nota="Sloth es gratis. El apoyo es opcional; cancelado, lo ya pagado sigue valiendo hasta su fecha.">
+        <Grupo titulo="Apoyo" nota="La Fábrica es gratis. El apoyo es opcional; cancelado, lo ya pagado sigue valiendo hasta su fecha.">
           <SuscripcionOpciones />
         </Grupo>
       )}
@@ -133,12 +133,12 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEsti
         <Apariencia />
       </Grupo>
       </>}
-      {/* Lo que solo tiene Sloth: usarla desde otro dispositivo, traer tu Sloth a otra computadora y el celular. */}
+      {/* Lo que solo tiene La Fábrica: usarla desde otro dispositivo, traer tu Fábrica a otra computadora y el celular. */}
       {activa === 'dispositivos' && <>
       {enLaNube ? (
         <Grupo
-          titulo="Sloth en la nube"
-          nota="Esta Sloth corre en tu Codespace de GitHub, sin tu computadora. Entra desde cualquier navegador con tu cuenta de GitHub en esta misma dirección. Deja abierta la pestaña de tu Codespace: mientras usas Sloth o algo trabaja, ahí le avisa a GitHub. Sin ella, GitHub la detiene tras un rato sin uso (en sus opciones lo subes hasta 4 horas) y la enciendes otra vez en github.com/codespaces: tus chats y tus videos se quedan."
+          titulo="La Fábrica en la nube"
+          nota="Esta Fábrica corre en tu Codespace de GitHub, sin tu computadora. Entra desde cualquier navegador con tu cuenta de GitHub en esta misma dirección. Deja abierta la pestaña de tu Codespace: mientras usas La Fábrica o algo trabaja, ahí le avisa a GitHub. Sin ella, GitHub la detiene tras un rato sin uso (en sus opciones lo subes hasta 4 horas) y la enciendes otra vez en github.com/codespaces: tus chats y tus videos se quedan."
         >
           <p className="small">
             <a href="https://github.com/settings/codespaces" target="_blank" rel="noreferrer">
@@ -148,13 +148,13 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEsti
         </Grupo>
       ) : (
         <Grupo
-          titulo="Sloth en la web"
-          nota="Usa tu Sloth desde el navegador del celular o de otra computadora, con tus mismos chats, agentes y videos. Todo sigue trabajando en esta computadora: tiene que estar encendida, con internet y con Sloth abierto. La conexión va cifrada por un túnel de Cloudflare, y solo entran los dispositivos que conectes aquí. ¿Sin computadora? Sloth también corre en la nube, en web.sloth.vancci.org."
+          titulo="La Fábrica en la web"
+          nota="Usa tu Fábrica desde el navegador del celular o de otra computadora, con tus mismos chats, agentes y videos. Todo sigue trabajando en esta computadora: tiene que estar encendida, con internet y con La Fábrica abierto. La conexión va cifrada por un túnel de Cloudflare, y solo entran los dispositivos que conectes aquí. ¿Sin computadora? La Fábrica también corre en la nube, en web.lafabrica.invalid."
         >
           <SlothWebOpciones />
         </Grupo>
       )}
-      <Grupo titulo="Tu Sloth en otra computadora" nota="Con tu clave, Sloth guarda sola una copia de tus estilos, tus chats, «Sobre ti» y tus marcas. Escribe esa clave en otra computadora y te ofrece traerlo todo. Los videos y las cuentas conectadas no viajan.">
+      <Grupo titulo="Tu Fábrica en otra computadora" nota="Con tu clave, La Fábrica guarda sola una copia de tus estilos, tus chats, «Sobre ti» y tus marcas. Escribe esa clave en otra computadora y te ofrece traerlo todo. Los videos y las cuentas conectadas no viajan.">
         <RespaldoOpciones />
       </Grupo>
       <TuCelular />
@@ -194,7 +194,7 @@ function OpcionesAgentes() {
 type Apartado = readonly [id: string, titulo: string, icono: NombreIcono]
 
 const CREACION = [
-  ['google', 'Google AI Studio', 'microfono'], ['sloth', 'Voces de Sloth', 'sonido'], ['externos', 'Proveedores externos', 'globo'],
+  ['google', 'Google AI Studio', 'microfono'], ['sloth', 'Voces de La Fábrica', 'sonido'], ['externos', 'Proveedores externos', 'globo'],
   ['flow', 'Google Flow y Vids', 'imagen'], ['privacidad', 'Privacidad de Flow', 'escudo'], ['meta', 'Meta Muse', 'imagen']
 ] as const satisfies readonly Apartado[]
 
@@ -225,7 +225,7 @@ function OpcionesCreacion({ apartado }: { apartado?: string }) {
       {activa === 'externos' && <p>Conecta un proveedor con su llave de API para añadir sus voces al selector.</p>}
       {activa === 'flow' && <p>Gestiona las cuentas y los créditos para generar imágenes con Nano Banana y clips con Veo. Google Vids hace clips con estas mismas cuentas, con su propio cupo y sin gastar créditos.</p>}
       {activa === 'privacidad' && <p>Decide si Flow puede usar tus generaciones para mejorar sus productos y si puedes enviar imágenes de referencia.</p>}
-      {activa === 'meta' && <p>Agrega tus cuentas de Meta para generar imágenes y videos con Muse; Sloth reparte los pedidos entre ellas.</p>}
+      {activa === 'meta' && <p>Agrega tus cuentas de Meta para generar imágenes y videos con Muse; La Fábrica reparte los pedidos entre ellas.</p>}
     </header>
     <div className={`panel${activa === 'externos' ? ' opciones-proveedores' : ''}`}>
       {activa === 'meta' ? <MetaOpciones /> : esFlow ? <FlowOpciones voz={voz} privacidad={activa === 'privacidad'} /> : <VozOpciones voz={voz} vista={activa} />}

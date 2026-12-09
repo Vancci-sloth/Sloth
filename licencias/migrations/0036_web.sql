@@ -1,4 +1,4 @@
--- Sloth en la web (src/web.ts, ADR 0025): dónde está ahora el túnel de cada computadora que encendió la web. `llave` es
+-- La Fábrica en la web (src/web.ts, ADR 0025): dónde está ahora el túnel de cada computadora que encendió la web. `llave` es
 -- el resumen (SHA-256) de la llave que solo esa computadora tiene: sin ella no se cambia su dirección. `url` es NULL con
 -- la web apagada. Las que no avisan en 90 días se borran (`olvidarWeb`).
 CREATE TABLE web_equipos (

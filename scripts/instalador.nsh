@@ -1,21 +1,21 @@
-; Lo propio del instalador de Sloth, que arma electron-builder (scripts/compilar.mjs) con NSIS. Instala para tu usuario,
-; sin permisos de administrador, en %LOCALAPPDATA%\Programs\Sloth, donde estaba la 0.2, o en la carpeta que elijas (otro
+; Lo propio del instalador de La Fábrica, que arma electron-builder (scripts/compilar.mjs) con NSIS. Instala para tu usuario,
+; sin permisos de administrador, en %LOCALAPPDATA%\Programs\LaFabrica, donde estaba la 0.2, o en la carpeta que elijas (otro
 ; disco): tus videos (app\trabajo), tus hilos (app\data) y tus skills (app\skills) viven ahí y ninguna versión nueva los
 ; toca. En otro disco, la IA local, los agentes y las dependencias de los videos nacen también ahí (app\ia, app\piezas y
-; app\modulos, `junto` en electron/mudanza.ts). Para mover lo de una Sloth ya instalada: Opciones → Espacio en disco.
+; app\modulos, `junto` en electron/mudanza.ts). Para mover lo de una Fábrica ya instalada: Opciones → Espacio en disco.
 
 !ifndef BUILD_UNINSTALLER
-  !define MUI_DIRECTORYPAGE_TEXT_TOP "Tus videos y la IA local (unos 5 a 10 GB) van con Sloth: si tu disco está lleno, elige otro. Si ya la tienes, se queda en su carpeta; para moverla, usa Opciones → Espacio en disco."
+  !define MUI_DIRECTORYPAGE_TEXT_TOP "Tus videos y la IA local (unos 5 a 10 GB) van con La Fábrica: si tu disco está lleno, elige otro. Si ya la tienes, se queda en su carpeta; para moverla, usa Opciones → Espacio en disco."
 !endif
 
-; Siempre solo para tu usuario, sin preguntar: para todos iría a Archivos de programa, donde Sloth no puede guardar tus
+; Siempre solo para tu usuario, sin preguntar: para todos iría a Archivos de programa, donde La Fábrica no puede guardar tus
 ; videos ni tus hilos.
 !macro customInstallMode
   StrCpy $isForceCurrentInstall "1"
 !macroend
 
-; Después de elegir la carpeta. Siempre una que se llame Sloth: al desinstalar se borra lo que hay en ella, y eligiendo
-; D:\ se borraría todo el disco. Si Sloth ya estaba instalada, no se deja cambiar: sus videos se quedarían allá.
+; Después de elegir la carpeta. Siempre una que se llame La Fábrica: al desinstalar se borra lo que hay en ella, y eligiendo
+; D:\ se borraría todo el disco. Si La Fábrica ya estaba instalada, no se deja cambiar: sus videos se quedarían allá.
 !macro customPageAfterChangeDir
   Page custom carpetaSloth
 
@@ -23,8 +23,8 @@
     Push $0
     Push $1
     ${GetFileName} $INSTDIR $0
-    ${If} $0 != "Sloth"
-      StrCpy $0 "Sloth"
+    ${If} $0 != "LaFabrica"
+      StrCpy $0 "LaFabrica"
       StrCpy $1 $INSTDIR "" -1
       ${If} $1 == "\"
         StrCpy $INSTDIR "$INSTDIR$0"
@@ -43,7 +43,7 @@
       Return
     ${EndIf}
     Push $R9
-    StrCpy $R9 "Sloth"
+    StrCpy $R9 "LaFabrica"
     ${If} "$INSTDIR\$R9" == $perUserInstallationFolder
     ${OrIf} "$INSTDIR$R9" == $perUserInstallationFolder
       Pop $R9
@@ -55,10 +55,10 @@
 !macroend
 
 ; Después de poner los archivos: lo que dejaba el instalador de antes de Electron (hasta la 0.2), su desinstalador, su
-; entrada en «Aplicaciones instaladas» y la ventana WebView2. Anclar Sloth a la barra de tareas no se ofrece aquí: Windows
-; solo deja pedirlo a la app que está al frente, y lo ofrece la bienvenida de Sloth.
+; entrada en «Aplicaciones instaladas» y la ventana WebView2. Anclar La Fábrica a la barra de tareas no se ofrece aquí: Windows
+; solo deja pedirlo a la app que está al frente, y lo ofrece la bienvenida de La Fábrica.
 !macro customInstall
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Sloth"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\La Fábrica"
   Delete "$INSTDIR\Desinstalar.exe"
   Delete "$INSTDIR\LEEME.txt"
   Delete "$INSTDIR\Microsoft.Web.WebView2.Core.dll"
@@ -66,7 +66,7 @@
   Delete "$INSTDIR\WebView2Loader.dll"
 !macroend
 
-; Al desinstalar de verdad (no para poner otra versión), el ancla se va con Sloth: si no, quedaría rota.
+; Al desinstalar de verdad (no para poner otra versión), el ancla se va con La Fábrica: si no, quedaría rota.
 !macro customUnInstall
   ${IfNot} ${isUpdated}
     ExecWait '"$INSTDIR\resources\ayudante.exe" --desanclar "$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
@@ -76,7 +76,7 @@
 ; Quitar la versión instalada. Al actualizar (`--updated`) se va todo menos app\data, app\trabajo y app\skills (y app\ia,
 ; app\piezas y app\modulos, lo pesado de una instalada en otro disco); al
 ; desinstalar también se van las skills y los node_modules que comparten los videos (se rehacen solos), tus videos y tus
-; hilos solo si dices que sí, y la IA local que bajó Sloth (el Python con torch y Whisper, 5 a 10 GB) si dices que sí.
+; hilos solo si dices que sí, y la IA local que bajó La Fábrica (el Python con torch y Whisper, 5 a 10 GB) si dices que sí.
 !macro customRemoveFiles
   SetOutPath $TEMP
   FindFirst $0 $1 "$INSTDIR\*.*"
@@ -123,9 +123,9 @@
         RMDir /r "$INSTDIR\app\trabajo"
         RMDir /r "$INSTDIR\app\data"
       quedan:
-      ; La IA local: el Python que instaló Sloth (`*-sloth`, server/requisitos.ts) y sus modelos. Se vuelve a bajar.
+      ; La IA local: el Python que instaló La Fábrica (`*-sloth`, server/requisitos.ts) y sus modelos. Se vuelve a bajar.
       IfFileExists "$APPDATA\youtube\piezas\python\*.*" 0 sinIA
-      MessageBox MB_YESNO|MB_ICONQUESTION "¿Borrar también la IA local que bajó Sloth (unos 5 a 10 GB)?$\n$\nSi vuelves a instalar Sloth, se baja otra vez." IDNO sinIA
+      MessageBox MB_YESNO|MB_ICONQUESTION "¿Borrar también la IA local que bajó La Fábrica (unos 5 a 10 GB)?$\n$\nSi vuelves a instalar La Fábrica, se baja otra vez." IDNO sinIA
         FindFirst $0 $1 "$APPDATA\youtube\piezas\python\*-sloth"
         ${DoWhile} $1 != ""
           RMDir /r "$APPDATA\youtube\piezas\python\$1"

@@ -1,6 +1,6 @@
 // Las mejoras que pidió la comunidad y que aún no están hechas, y avisarle a quien la pidió que ya salió. Lo usa el agente
 // que publica una versión (docs/agents/publicacion.md, paso 5), con la llave del creador
-// (%APPDATA%\sloth\licencias\admin.txt): el comentario va a nombre de Vancci y la mejora queda «hecha», y a quien la
+// (%APPDATA%\lafabrica\licencias\admin.txt): el comentario va a nombre de Vancci y la mejora queda «hecha», y a quien la
 // pidió le llegan los dos avisos.
 // Lo que alguien pidió fuera de Mejoras (en un comentario de General, por ejemplo) va en `pedidos.json`, con el commit
 // que lo resuelve: sale aquí con las mejoras y, al avisarle, se quita de la lista.
@@ -10,7 +10,7 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const COBRO = 'https://api.sloth.vancci.org'
+const COBRO = 'https://api.lafabrica.invalid'
 const PEDIDOS = join(dirname(fileURLToPath(import.meta.url)), 'pedidos.json')
 const pedidos = JSON.parse(readFileSync(PEDIDOS, 'utf8'))
 const [id, archivo] = process.argv.slice(2).filter((a) => !a.startsWith('--'))
@@ -20,9 +20,9 @@ function llaveDelCreador() {
   const env = (process.env.SLOTH_ADMIN || '').trim()
   if (env) return env
   try {
-    return readFileSync(join(process.env.APPDATA ?? '', 'sloth', 'licencias', 'admin.txt'), 'utf8').trim()
+    return readFileSync(join(process.env.APPDATA ?? '', 'lafabrica', 'licencias', 'admin.txt'), 'utf8').trim()
   } catch {
-    console.error('Falta la llave del creador: %APPDATA%\\sloth\\licencias\\admin.txt.')
+    console.error('Falta la llave del creador: %APPDATA%\\lafabrica\\licencias\\admin.txt.')
     process.exit(1)
   }
 }

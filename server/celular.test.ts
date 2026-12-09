@@ -9,7 +9,7 @@ import { WebSocket, WebSocketServer } from 'ws'
 import type { Celular } from '../shared/types.ts'
 import { cabecerasParaSloth, celular, direcciones, enlaceDe, llaveDe, mismaLlave } from './celular.ts'
 
-test('a Sloth le llega como un script de esta computadora: sin origen, sin llave y con su host', () => {
+test('a La Fábrica le llega como un script de esta computadora: sin origen, sin llave y con su host', () => {
   const h = cabecerasParaSloth(
     { host: '192.168.1.5:4849', origin: 'http://x', referer: 'http://x/', authorization: 'Bearer abc', 'sec-fetch-site': 'cross-site', range: 'bytes=0-', connection: 'keep-alive', 'x-a': ['1', '2'] },
     4848
@@ -48,7 +48,7 @@ test('el QR lleva todas las direcciones y la llave', () => {
   assert.equal(e.searchParams.get('llave'), 'a-b_c')
 })
 
-// De punta a punta: un Sloth de mentira que dice qué le llegó, y la puerta del celular delante.
+// De punta a punta: un La Fábrica de mentira que dice qué le llegó, y la puerta del celular delante.
 const app = mkdtempSync(join(tmpdir(), 'sloth-celular-'))
 const visto: { url?: string; headers?: IncomingMessage['headers']; cuerpo?: string } = {}
 const sloth = createServer(async (req: IncomingMessage, res: ServerResponse) => {
@@ -63,7 +63,7 @@ sloth.on('upgrade', (req, socket, head) => {
   else socket.destroy()
 })
 /**
- * La puerta escucha en el puerto de Sloth más uno, en todas las direcciones: se busca uno libre cuyo siguiente también
+ * La puerta escucha en el puerto de La Fábrica más uno, en todas las direcciones: se busca uno libre cuyo siguiente también
  * lo esté. Si no, cuando el siguiente lo usa otro programa, fallan las pruebas de la puerta encendida.
  */
 async function conSiguienteLibre(): Promise<number> {
@@ -87,7 +87,7 @@ after(async () => {
   rmSync(app, { recursive: true, force: true })
 })
 
-/** Lo que pide la ventana de Sloth: va directo a `api`, como desde `server/index.ts`. */
+/** Lo que pide la ventana de La Fábrica: va directo a `api`, como desde `server/index.ts`. */
 async function pedirLocal(path: string, body?: unknown): Promise<Celular> {
   const srv = createServer((req, res: ServerResponse) => void puerta.api(req, res, path))
   await new Promise<void>((ok) => srv.listen(0, '127.0.0.1', ok))
@@ -100,7 +100,7 @@ async function pedirLocal(path: string, body?: unknown): Promise<Celular> {
   }
 }
 
-test('encendida, solo deja pasar con la llave y reenvía /api a Sloth', async () => {
+test('encendida, solo deja pasar con la llave y reenvía /api a La Fábrica', async () => {
   const e = await pedirLocal('/api/celular', { activo: true })
   assert.ok(e.activo && e.escuchando, e.error ?? '')
   assert.equal(e.puerto, puerto + 1)
@@ -115,7 +115,7 @@ test('encendida, solo deja pasar con la llave y reenvía /api a Sloth', async ()
   assert.equal(hola.sloth, true)
   assert.equal(hola.version, '9.9.9')
 
-  // La ventana de Sloth es la única que la apaga o cambia la llave.
+  // La ventana de La Fábrica es la única que la apaga o cambia la llave.
   assert.equal((await fetch(`${base}/api/celular`, { method: 'POST', headers: { authorization: `Bearer ${e.llave}` }, body: '{}' })).status, 404)
   // Y lo que no es de la API (la interfaz de escritorio) no pasa.
   assert.equal((await fetch(`${base}/`, { headers: { authorization: `Bearer ${e.llave}` } })).status, 404)

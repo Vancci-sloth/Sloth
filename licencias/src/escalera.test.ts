@@ -108,7 +108,7 @@ function preparar(t: { after(fn: () => void): void }) {
     STRIPE_SECRET_KEY: 'sk_live_prueba',
     STRIPE_WEBHOOK_SECRET: 'whsec_prueba',
     RESEND_API_KEY: 're_prueba',
-    CORREO_DE: 'Sloth <avisos@example.com>',
+    CORREO_DE: 'La Fábrica <avisos@example.com>',
     CORREO_RESPUESTA: 'soporte@example.com'
   } as unknown as Env
   /** La suscripción de Stripe: hasta cuándo va pagada y lo que cobra cada mes, en centavos. */
@@ -203,7 +203,7 @@ test('si empieza en $20, baja a $15 y luego a $10, una vez por cada mes pagado',
   // El primer pago: el segundo mes ya es de $15.
   let f = await refrescar(env, fila('beto@example.com'))
   assert.deepEqual([f.monto, sub.cobra], [15, 1500])
-  // Otra lectura en el mismo mes (un aviso repetido, su Sloth preguntando): sigue en $15.
+  // Otra lectura en el mismo mes (un aviso repetido, su Fábrica preguntando): sigue en $15.
   f = await refrescar(env, f)
   assert.deepEqual([f.monto, cambios().length], [15, 1])
   // Paga el segundo mes: el tercero es de $10, y ahí se queda.
@@ -248,7 +248,7 @@ test('los 6 y los 12 meses son un solo pago a su precio aunque suba el de cada m
   const seis = pedidos.at(-1)!.cuerpo
   assert.deepEqual(
     [seis.mode, seis['line_items[0][price_data][unit_amount]'], seis['line_items[0][price_data][product_data][name]'], seis['line_items[0][price_data][recurring][interval]']],
-    ['payment', '6000', 'Sloth - plan de 6 meses', undefined]
+    ['payment', '6000', 'La Fabrica - plan de 6 meses', undefined]
   )
   assert.deepEqual([fila('hugo@example.com').plan, fila('hugo@example.com').monto, fila('hugo@example.com').piso, fila('hugo@example.com').fundador], ['semestral', 60, null, 0])
   await suscribir('ivan@example.com', { plan: 'anual' })
@@ -266,6 +266,6 @@ test('los 6 y los 12 meses son un solo pago a su precio aunque suba el de cada m
   assert.match(((await vigente.json()) as { error: string }).error, /El apoyo de \$1 USD ya no se ofrece/)
   db.prepare("UPDATE licencias SET pagado_hasta = '2026-11-01T00:00:00.000Z' WHERE id = '00000000-0000-4000-8000-000000000001'").run()
   const acabado = await renovar()
-  assert.deepEqual([acabado.status, acabado.headers.get('location')], [303, 'https://sloth.vancci.org/#pago'])
+  assert.deepEqual([acabado.status, acabado.headers.get('location')], [303, 'https://lafabrica.invalid/#pago'])
   assert.equal(pedidos.length, antes)
 })

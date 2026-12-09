@@ -21,7 +21,7 @@ const TOPE_PEDIDO = 4000
 const MAX_HUECOS = 3
 const MAX_OPCIONES = 5
 
-const INSTRUCCION = `Eres el ayudante de Sloth, una app que hace videos con agentes de IA. Quien la usa escribió rápido lo que quiere de un estilo de video, y tú lo reescribes como el pedido que el agente de ese estilo necesita para hacer el mejor video posible.
+const INSTRUCCION = `Eres el ayudante de La Fábrica, una app que hace videos con agentes de IA. Quien la usa escribió rápido lo que quiere de un estilo de video, y tú lo reescribes como el pedido que el agente de ese estilo necesita para hacer el mejor video posible.
 
 Cómo escribirlo:
 - En su idioma y como lo diría él, en primera persona o describiendo el video. Corto: de una a cuatro frases, sin listas ni títulos.

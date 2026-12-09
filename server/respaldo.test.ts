@@ -8,7 +8,7 @@ import { gzipSync } from 'node:zlib'
 import type { Card, SessionMeta } from '../shared/types.ts'
 import { armar, type Destino, type Fuentes, huellaDe, leer, RespaldoMalo, traer } from './respaldo.ts'
 
-/** Una Sloth de prueba, con un estilo de Sloth y su carpeta de trabajo. */
+/** Una Fábrica de prueba, con un estilo de La Fábrica y su carpeta de trabajo. */
 function sloth(nombre: string) {
   const app = mkdtempSync(join(tmpdir(), 'sloth-respaldo-'))
   const poner = (ruta: string, texto: string | Buffer) => {
@@ -18,7 +18,7 @@ function sloth(nombre: string) {
   const leerDe = (ruta: string) => readFileSync(join(app, ruta), 'utf8')
   poner('skills/video-explicativo/SKILL.md', '# Explicativo\n')
   const deSloth: Card = { id: 'video-explicativo', title: 'Explicativo', description: '', skill: 'video-explicativo', cwd: join(app, 'trabajo', 'video-explicativo'), etapas: [{ nombre: 'Video', listo: 'out/*.mp4' }] }
-  /** Las cards como las lee el servidor: las de Sloth y las de `data/tus-cards.json`, con su carpeta de trabajo. */
+  /** Las cards como las lee el servidor: las de La Fábrica y las de `data/tus-cards.json`, con su carpeta de trabajo. */
   const cards = (): Card[] => {
     let tuyas: Partial<Card>[] = []
     try {
@@ -62,14 +62,14 @@ function portatil() {
   return s
 }
 
-test('la copia lleva tus estilos con lo que juntaste, tus chats, «Sobre ti» y tus marcas, y entra en otra Sloth', async () => {
+test('la copia lleva tus estilos con lo que juntaste, tus chats, «Sobre ti» y tus marcas, y entra en otra Fábrica', async () => {
   const a = portatil()
   const b = sloth('ESCRITORIO')
   try {
     const { paquete, manifiesto } = await armar(a.fuentes())
     const rutas = manifiesto.archivos.map((x) => x.ruta)
     assert.ok(rutas.includes('skills/receta-rapida/huellas/mio.json'))
-    // Lo que se rehace y los videos no viajan; tampoco la skill de un estilo de Sloth.
+    // Lo que se rehace y los videos no viajan; tampoco la skill de un estilo de La Fábrica.
     assert.equal(rutas.some((r) => r.includes('node_modules') || r.includes('/out/') || r.startsWith('skills/video-explicativo/')), false)
     assert.deepEqual({ estilos: manifiesto.estilos, chats: manifiesto.chats, nombre: manifiesto.nombre }, { estilos: [{ id: 'receta-rapida', titulo: 'Receta rápida' }], chats: 2, nombre: 'PORTATIL' })
 
@@ -126,7 +126,7 @@ test('traer no pisa nada de lo que ya hay aquí, y traer dos veces no duplica', 
   }
 })
 
-test('una card tuya que usa la skill de un estilo de Sloth viaja sin la skill, y entra donde esa skill está', async () => {
+test('una card tuya que usa la skill de un estilo de La Fábrica viaja sin la skill, y entra donde esa skill está', async () => {
   const a = sloth('PORTATIL')
   const b = sloth('ESCRITORIO')
   try {

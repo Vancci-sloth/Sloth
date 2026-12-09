@@ -8,7 +8,7 @@ import { Icono } from './Iconos'
 const TIPO = { casa: 'Tu red de casa', tailscale: 'Tailscale, también fuera de casa', otra: 'Otra red' } as const
 
 /**
- * Opciones → Tu celular (`server/celular.ts`, ADR 0034): deja entrar a la app de Sloth del celular. Encendido, enseña el
+ * Opciones → Tu celular (`server/celular.ts`, ADR 0034): deja entrar a la app de La Fábrica del celular. Encendido, enseña el
  * QR que la conecta (sus direcciones y la llave) y deja cambiar la llave, que desconecta a los que tenían la de antes.
  */
 export function TuCelular() {
@@ -51,8 +51,8 @@ export function TuCelular() {
                 <Icono de="movil" />
               </span>
               <div className="fila-nombre">
-                <strong>Sloth en tu celular</strong>
-                <span>{c ? 'Pide videos, sigue a los agentes y guarda lo terminado desde el celular, con la app de Sloth para iPhone y Android.' : error || 'Mirando…'}</span>
+                <strong>La Fábrica en tu celular</strong>
+                <span>{c ? 'Pide videos, sigue a los agentes y guarda lo terminado desde el celular, con la app de La Fábrica para iPhone y Android.' : error || 'Mirando…'}</span>
               </div>
             </div>
           </div>
@@ -60,9 +60,9 @@ export function TuCelular() {
           <div className="item celular">
             <Qr texto={c.enlace} />
             <div className="celular-texto">
-              <strong>Escanea el código con la app de Sloth</strong>
+              <strong>Escanea el código con la app de La Fábrica</strong>
               <ol>
-                <li>Abre Sloth en tu celular y toca «Escanear el código».</li>
+                <li>Abre La Fábrica en tu celular y toca «Escanear el código».</li>
                 <li>Apunta la cámara aquí. Si abres la cámara del celular, el enlace también abre la app.</li>
               </ol>
               {c.error && <p className="bad small">{c.error}</p>}
@@ -91,8 +91,8 @@ export function TuCelular() {
       </div>
       {c?.activo && error && <p className="bad small fila-extra">{error}</p>}
       <p className="grupo-nota">
-        El celular le pide el trabajo a esta computadora, que tiene que estar prendida con Sloth abierta, y los dos en la misma red Wi-Fi (o los dos en Tailscale, para usarlo fuera de casa). Si tu sistema
-        pregunta si Sloth puede recibir conexiones, di que sí: en Windows, en redes privadas.
+        El celular le pide el trabajo a esta computadora, que tiene que estar prendida con La Fábrica abierta, y los dos en la misma red Wi-Fi (o los dos en Tailscale, para usarlo fuera de casa). Si tu sistema
+        pregunta si La Fábrica puede recibir conexiones, di que sí: en Windows, en redes privadas.
       </p>
       {cambiar && (
         <Confirm title="¿Cambiar la llave?" action="Cambiar" onConfirm={() => pedir('/api/celular/llave', {})} onClose={() => setCambiar(false)}>
@@ -103,7 +103,7 @@ export function TuCelular() {
   )
 }
 
-/** El QR, dibujado como un solo trazo: oscuro sobre crema, los colores de Sloth que cualquier cámara lee. */
+/** El QR, dibujado como un solo trazo: oscuro sobre crema, los colores de La Fábrica que cualquier cámara lee. */
 function Qr({ texto }: { texto: string }) {
   const { d, n } = useMemo(() => {
     const qr = encode(texto, { ecc: 'M', border: 2 })

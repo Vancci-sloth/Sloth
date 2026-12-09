@@ -17,7 +17,7 @@ hablan (`sidechaincompress`, con la voz de llave): mientras hablan queda unos 16
 del sistema, no junto al video.
 
 Siempre se mezcla desde el audio del render, nunca encima del resultado: el MP4 con música lleva la marca
-`Sloth: con música` en su pista de audio, y con ella `--poner` no hace nada. Correrlo dos veces da lo mismo; para otra
+`La Fábrica: con música` en su pista de audio, y con ella `--poner` no hace nada. Correrlo dos veces da lo mismo; para otra
 música, se renderiza otra vez.
 
 La segunda forma solo escribe la música: un WAV de 48 kHz, estéreo y 16 bits, del largo pedido, con entrada y salida
@@ -35,7 +35,7 @@ import tempfile
 from pathlib import Path
 
 SR = 48000
-MARCA = "Sloth: con música"
+MARCA = "La Fábrica: con música"
 AQUI = Path(__file__).resolve().parent
 
 
@@ -155,7 +155,7 @@ def reemplazar(tmp: Path, video: Path) -> None:
     try:
         tmp.replace(video)
     except PermissionError:
-        # Sloth tiene el video abierto (lo sirve al panel): en Windows no deja reemplazarlo, pero sí copiar encima.
+        # La Fábrica tiene el video abierto (lo sirve al panel): en Windows no deja reemplazarlo, pero sí copiar encima.
         shutil.copyfile(tmp, video)
         tmp.unlink()
 

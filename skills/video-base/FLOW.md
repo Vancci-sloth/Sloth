@@ -1,12 +1,12 @@
 # Google Flow: imágenes y clips generados
 
-Sloth genera en Google Flow con las cuentas de Google del usuario (la de la voz y las que agregó en Opciones), con el MCP
+La Fábrica genera en Google Flow con las cuentas de Google del usuario (la de la voz y las que agregó en Opciones), con el MCP
 `flow` (en Claude, `mcp__flow__generar_video` y `mcp__flow__generar_imagen`). Reparte los pedidos entre ellas: si una se
 queda sin créditos, el pedido pasa solo a otra sin gastar.
 
 ## La línea `Imágenes:`
 
-El usuario elige en el compositor de Sloth con qué se hacen las imágenes del video. Lo elegido llega en el primer
+El usuario elige en el compositor de La Fábrica con qué se hacen las imágenes del video. Lo elegido llega en el primer
 mensaje y manda sobre lo que diga tu skill:
 
 - `Imágenes: genéralas en Google Flow con <modelo> …`: toda imagen nueva (texturas, portada, ilustraciones) va con
@@ -59,13 +59,13 @@ Lo que se dice en el clip va en el prompt, entre comillas y con quién lo dice: 
 la boca. Que quepa en 8 s: unas 20 palabras por clip.
 
 Tarda cerca de un minuto. Si no acabó en 40 s, la herramienta te da un id: sigue con lo que no lo necesita y espéralo con
-`estado_flow`. Lo que no depende de lo anterior pídelo seguido: Sloth lo pone en fila y lo genera con calma (con
+`estado_flow`. Lo que no depende de lo anterior pídelo seguido: La Fábrica lo pone en fila y lo genera con calma (con
 varias cuentas, hasta dos a la vez, con unos segundos entre pedidos), para que Google no lo vea como actividad rara.
 
 ## Si falla
 
 - **Sin cuenta conectada, o se fue la sesión:** dile al usuario que conecte la de la voz en Opciones → Voz o agregue una
-  en Opciones → Google Flow, y que te avise. Al avisarte, vuelve a pedirlo en este mismo hilo: Sloth toma la cuenta al
+  en Opciones → Google Flow, y que te avise. Al avisarte, vuelve a pedirlo en este mismo hilo: La Fábrica toma la cuenta al
   momento, no hace falta abrir otro chat.
 - **Ninguna cuenta puede ahora** (sin créditos o frenadas): el error dice cuándo vuelven a probar. No gastó nada. Dile al
   usuario cuántos clips faltan, y que puede esperar o agregar cuentas en Opciones → Google Flow.
@@ -74,7 +74,7 @@ varias cuentas, hasta dos a la vez, con unos segundos entre pedidos), para que G
   (referencias o fotogramas) sigue.
 - **Es su primera vez con una cuenta, o no dejó crear un proyecto:** que abra Flow con esa cuenta en Opciones → Google
   Flow y acepte su aviso.
-- **Flow lo rechazó por «actividad inusual»:** si no gastó, Sloth ya lo pasó a otra cuenta, y solo te llega el error si
+- **Flow lo rechazó por «actividad inusual»:** si no gastó, La Fábrica ya lo pasó a otra cuenta, y solo te llega el error si
   ninguna pudo. Si el error dice que cobró o que no se supo, no lo repitas: dile al usuario qué clips faltan y cuánto
   se gastó. Con una sola cuenta, que espere a que se le quite (el error dice cuándo) o agregue otra.
 - **Google Vids sin cupo:** el error dice qué cuentas no tienen y cuándo vuelven (el día 1). No gastó: puedes pasar a un
@@ -97,7 +97,7 @@ Donde tu skill dice `estado_flow`, usa `estado_meta`, y en vez de créditos dile
 - `generar_video`: 10 s con sonido, unos 700×1250 en 9:16. Lo dicho va entre comillas, unas 25 palabras. Con
   `primerCuadro`, anima esa imagen: lo fiable para que el personaje salga igual.
 - No cobra por pedido: gasta el uso **semanal** de su plan (en el gratis, cerca del 1 % una imagen y del 9 % un video:
-  unos 10 videos a la semana por cuenta). Sloth reparte entre sus cuentas y, si una gastó su semana, pasa sola a otra
+  unos 10 videos a la semana por cuenta). La Fábrica reparte entre sus cuentas y, si una gastó su semana, pasa sola a otra
   sin gastar. Antes de varios videos, `estado_meta` sin `id` dice cuánto lleva cada una; díselo al usuario.
 - Tarda de 20 s (imagen) a un minuto (video). Con varias cuentas, hasta dos a la vez; lo que no depende de lo anterior
   pídelo seguido.

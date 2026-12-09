@@ -8,8 +8,8 @@ test('lee el QR que hace la computadora, con todas sus direcciones', () => {
   assert.deepEqual(leerEnlace(qr), { direcciones: ['http://192.168.1.20:4849', 'http://100.64.0.7:4849'], llave: 'a+b/c' })
 })
 
-test('un QR que no es de Sloth, o sin llave, no conecta', () => {
-  assert.equal(leerEnlace('https://sloth.vancci.org'), null)
+test('un QR que no es de La Fábrica, o sin llave, no conecta', () => {
+  assert.equal(leerEnlace('https://lafabrica.invalid'), null)
   assert.equal(leerEnlace('slothmovil://conectar?d=192.168.1.2:4849'), null)
   assert.equal(leerEnlace('slothmovil://conectar?llave=x'), null)
 })

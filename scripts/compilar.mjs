@@ -1,6 +1,6 @@
-// Compila Sloth para venderla. `npm run compilar` arma en dist/Sloth la app que se instala en otra computadora y la
-// mete en su instalador, en dist/instalador: Sloth-Setup-<versión>.exe en Windows, Sloth-<versión>-mac-x64.dmg (y su
-// .zip, con el que se actualiza; con SLOTH_MAC12=1, la de macOS 12, -mac12-x64) en Mac y Sloth-<versión>-linux-x86_64.AppImage en Linux. Cada sistema se compila en el
+// Compila La Fábrica para venderla. `npm run compilar` arma en dist/La Fábrica la app que se instala en otra computadora y la
+// mete en su instalador, en dist/instalador: LaFabrica-Setup-<versión>.exe en Windows, La Fábrica-<versión>-mac-x64.dmg (y su
+// .zip, con el que se actualiza; con SLOTH_MAC12=1, la de macOS 12, -mac12-x64) en Mac y La Fábrica-<versión>-linux-x86_64.AppImage en Linux. Cada sistema se compila en el
 // suyo: lleva su Node y los paquetes de ese sistema (en GitHub, .github/workflows/venta.yml). Es una app de Electron
 // (electron/main.ts) y la empaqueta electron-builder; junto al instalador deja lo que usan las actualizaciones, sus mapas
 // de bloques (.blockmap) y latest.yml (latest-mac.yml, latest-linux.yml), y `npm run publicar` lo sube. Con
@@ -22,7 +22,7 @@ import { compresionInstalador } from './instalador-config.ts'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = join(REPO, 'dist')
-const SALIDA = join(DIST, 'Sloth')
+const SALIDA = join(DIST, 'LaFabrica')
 const APP = join(SALIDA, 'app')
 /** La ventana (main.cjs y preload.cjs), que electron-builder empaqueta como la app de Electron, y ayudante.exe. */
 const VENTANA = join(DIST, 'ventana')
@@ -49,9 +49,9 @@ const MAC12 = MAC && process.env.SLOTH_MAC12 === '1'
 const ELECTRON_MAC12 = '43.8.7'
 if (MAC12 && (process.arch !== 'x64' || process.versions.node.split('.')[0] !== '22')) throw new Error('La de macOS 12 se compila en un Mac con Intel y con Node 22 (su Node viaja dentro de la app).')
 /** El nombre de sus archivos, `-mac12-` en la de macOS 12: el cobro los tiene juntos. */
-const NOMBRE_MAC = MAC12 ? 'Sloth-${version}-mac12-${arch}.${ext}' : 'Sloth-${version}-mac-${arch}.${ext}'
-/** El cobro de Sloth (`licencias/`): de ahí bajan el instalador y las actualizaciones. */
-const COBRO = 'https://api.sloth.vancci.org'
+const NOMBRE_MAC = MAC12 ? 'LaFabrica-${version}-mac12-${arch}.${ext}' : 'LaFabrica-${version}-mac-${arch}.${ext}'
+/** El cobro de La Fábrica (`licencias/`): de ahí bajan el instalador y las actualizaciones. */
+const COBRO = 'https://api.lafabrica.invalid'
 const VERSION = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')).version
 const SIN_INSTALADOR = process.argv.includes('--sin-instalador')
 /** Lo que trae esta versión, en un renglón (`novedad.txt`): va en latest.yml y la app lo enseña sobre «Actualizar». */
@@ -87,7 +87,7 @@ const IDEAS = /[\\/](server[\\/]ideas[\\/](index|mcp)\.ts|web[\\/]src[\\/]Ideas\
 const SIN_IDEAS = 'export const Ideas = null, ideas = null, herramientasIdeas = () => ({})'
 
 const paso = (texto) => console.log(`\n· ${texto}`)
-// Compilada desde un hilo de Sloth, heredaría el `development` de su Vite, y React saldría en modo desarrollo.
+// Compilada desde un hilo de La Fábrica, heredaría el `development` de su Vite, y React saldría en modo desarrollo.
 process.env.NODE_ENV = 'production'
 
 paso('Comprobando los tipos')
@@ -96,7 +96,7 @@ execSync('npm run typecheck', { cwd: REPO, stdio: 'inherit' })
 try {
   rmSync(SALIDA, { recursive: true, force: true })
 } catch (error) {
-  throw new Error(`No se pudo borrar ${SALIDA}: cierra la Sloth compilada si está abierta. (${error.message})`)
+  throw new Error(`No se pudo borrar ${SALIDA}: cierra La Fábrica compilada si está abierta. (${error.message})`)
 }
 mkdirSync(APP, { recursive: true })
 
@@ -144,19 +144,19 @@ const faltan = new Set(
 if (faltan.size) throw new Error(`El servidor importa paquetes que no van en la app: ${[...faltan].join(', ')}. Añádelos a PAQUETES.`)
 // La página del motor en vivo no va dentro del servidor: la arma cada proyecto de video con sus propios paquetes.
 cpSync(join(REPO, 'server', 'motor-pagina.jsx'), join(APP, 'server', 'motor-pagina.jsx'))
-// Los MCP de la voz, de Flow y de Meta los lanza cada agente con el Node de Sloth: van tal cual, sin paquetes.
+// Los MCP de la voz, de Flow y de Meta los lanza cada agente con el Node de La Fábrica: van tal cual, sin paquetes.
 cpSync(join(REPO, 'server', 'voz', 'mcp.mjs'), join(APP, 'server', 'voz', 'mcp.mjs'))
 cpSync(join(REPO, 'server', 'flow', 'mcp.mjs'), join(APP, 'server', 'flow', 'mcp.mjs'))
 cpSync(join(REPO, 'server', 'meta', 'mcp.mjs'), join(APP, 'server', 'meta', 'mcp.mjs'))
 // El que lanza Playwright MCP a demanda, igual.
 cpSync(join(REPO, 'server', 'navegador-mcp.mjs'), join(APP, 'server', 'navegador-mcp.mjs'))
-// El puente con el SDK de Cursor: server/cursor.ts lo copia junto al SDK que se baja y lo corre con el Node de Sloth.
+// El puente con el SDK de Cursor: server/cursor.ts lo copia junto al SDK que se baja y lo corre con el Node de La Fábrica.
 cpSync(join(REPO, 'server', 'cursor-puente.mjs'), join(APP, 'server', 'cursor-puente.mjs'))
 
 paso('Instalando los paquetes')
 const instalada = (p) => JSON.parse(readFileSync(join(REPO, 'node_modules', p, 'package.json'), 'utf8')).version
 const dependencias = Object.fromEntries(PAQUETES.map((p) => [p, instalada(p)]))
-writeFileSync(join(APP, 'package.json'), `${JSON.stringify({ name: 'sloth', version: VERSION, private: true, type: 'module', dependencies: dependencias }, null, 2)}\n`)
+writeFileSync(join(APP, 'package.json'), `${JSON.stringify({ name: 'lafabrica', version: VERSION, private: true, type: 'module', dependencies: dependencias }, null, 2)}\n`)
 // Sin los opcionales: son los programas de Claude y Codex para cada sistema, que se bajan al elegirlos.
 execSync('npm install --omit=dev --omit=optional --no-audit --no-fund --prefer-offline', { cwd: APP, stdio: 'inherit' })
 // Lo que corre es el .js: los tipos, las fuentes y sus mapas son la mitad de node_modules.
@@ -253,7 +253,7 @@ paso('Armando la ventana')
 rmSync(VENTANA, { recursive: true, force: true })
 await armarVentana(VENTANA, { macFirmada: MAC_FIRMADA, mac12: MAC12 })
 if (WINDOWS) {
-  // ayudante.exe, que ancla Sloth a la barra de tareas en los Windows de antes y la desancla al desinstalarla
+  // ayudante.exe, que ancla La Fábrica a la barra de tareas en los Windows de antes y la desancla al desinstalarla
   // (electron/barra.ts): C# con el csc de .NET Framework 4, que trae Windows.
   const AYUDANTE = join(REPO, 'scripts', 'ayudante')
   execFileSync(
@@ -262,18 +262,18 @@ if (WINDOWS) {
     { stdio: 'inherit' }
   )
 }
-// Su nombre (`sloth`) es la carpeta donde se instala: %LOCALAPPDATA%\Programs\Sloth, la de siempre. La descripción es el
-// nombre que enseña Windows (el Administrador de tareas). En Windows lleva koffi, con el que Sloth.exe le pide anclarla.
+// Su nombre (`sloth`) es la carpeta donde se instala: %LOCALAPPDATA%\Programs\LaFabrica, la de siempre. La descripción es el
+// nombre que enseña Windows (el Administrador de tareas). En Windows lleva koffi, con el que LaFabrica.exe le pide anclarla.
 // Linux pide además una página de la app.
 const ventana = {
-  name: 'sloth',
-  productName: 'Sloth',
+  name: 'lafabrica',
+  productName: 'LaFabrica',
   version: VERSION,
-  description: 'Sloth',
-  author: 'Sloth',
-  homepage: 'https://sloth.vancci.org',
+  description: 'La Fábrica',
+  author: 'La Fábrica',
+  homepage: 'https://lafabrica.invalid',
   // En Linux, el nombre con que el escritorio junta la ventana con su icono.
-  desktopName: 'sloth.desktop',
+  desktopName: 'lafabrica.desktop',
   main: 'main.cjs',
   dependencies: WINDOWS ? { koffi: instalada('koffi') } : {}
 }
@@ -281,7 +281,7 @@ writeFileSync(join(VENTANA, 'package.json'), `${JSON.stringify(ventana, null, 2)
 execSync('npm install --omit=dev --no-audit --no-fund --prefer-offline', { cwd: VENTANA, stdio: 'inherit' })
 
 /**
- * Lo que va fuera de app.asar. En Windows, junto a Sloth.exe, como hasta la 0.2: tus videos y tus hilos se quedan en app
+ * Lo que va fuera de app.asar. En Windows, junto a LaFabrica.exe, como hasta la 0.2: tus videos y tus hilos se quedan en app
  * (scripts/instalador.nsh). En Mac y Linux, en resources: la app lo copia a tu carpeta al estrenar cada versión
  * (`prepararApp` en electron/main.ts). electron-builder nunca copia la carpeta node_modules de lo que copia: va aparte.
  */
@@ -298,12 +298,12 @@ const fuera = WINDOWS
       { from: join(SALIDA, 'node'), to: 'node' },
       { from: join(SALIDA, 'node', 'lib', 'node_modules'), to: 'node/lib/node_modules' }
     ]
-/** Sloth.exe es siempre la app: ni un Node (ELECTRON_RUN_AS_NODE) ni otro código fuera de su app.asar. */
+/** LaFabrica.exe es siempre la app: ni un Node (ELECTRON_RUN_AS_NODE) ni otro código fuera de su app.asar. */
 const FUSIBLES = { runAsNode: false, enableNodeOptionsEnvironmentVariable: false, enableNodeCliInspectArguments: false, onlyLoadAppFromAsar: true }
 
 /**
  * Ubuntu 24.04 (y los que le siguen) no deja a un programa cualquiera crear el espacio aislado de Chromium, y un AppImage
- * no puede traer el otro (chrome-sandbox con setuid): Sloth no abriría. Ahí, y solo ahí, sale sin él: el ejecutable pasa a
+ * no puede traer el otro (chrome-sandbox con setuid): La Fábrica no abriría. Ahí, y solo ahí, sale sin él: el ejecutable pasa a
  * sloth.bin y en su lugar queda un guion que lo mira antes de abrirlo. Los fusibles se ponen aquí, antes de cambiarle el
  * nombre: electron-builder los pondría después, en el guion.
  */
@@ -337,11 +337,11 @@ const hechos = await empaquetar({
   targets: objetivo,
   publish: 'never',
   config: {
-    // El mismo nombre ante Windows que la 0.2: lo ya anclado y los avisos siguen siendo de Sloth.
-    appId: 'Sloth.App',
+    // El mismo nombre ante Windows que la 0.2: lo ya anclado y los avisos siguen siendo de La Fábrica.
+    appId: 'LaFabrica.App',
     electronVersion: MAC12 ? ELECTRON_MAC12 : JSON.parse(readFileSync(join(REPO, 'node_modules', 'electron', 'package.json'), 'utf8')).version,
-    productName: 'Sloth',
-    copyright: 'Sloth',
+    productName: 'LaFabrica',
+    copyright: 'La Fábrica',
     directories: { app: VENTANA, output: join(DIST, 'instalador') },
     files: ['**/*', '!ayudante.exe'],
     extraFiles: WINDOWS ? fuera : [],
@@ -359,9 +359,9 @@ const hechos = await empaquetar({
       perMachine: false,
       runAfterFinish: true,
       createDesktopShortcut: true,
-      shortcutName: 'Sloth',
-      uninstallDisplayName: 'Sloth',
-      artifactName: 'Sloth-Setup-${version}.${ext}',
+      shortcutName: 'La Fábrica',
+      uninstallDisplayName: 'La Fábrica',
+      artifactName: 'LaFabrica-Setup-${version}.${ext}',
       installerIcon: ICONO,
       uninstallerIcon: ICONO,
       include: join(REPO, 'scripts', 'instalador.nsh'),
@@ -373,7 +373,7 @@ const hechos = await empaquetar({
       category: 'public.app-category.video',
       artifactName: NOMBRE_MAC,
       ...(MAC12 ? { minimumSystemVersion: '12.0' } : {}),
-      // Sin certificado, firma ad hoc: sin ninguna, macOS dice que Sloth «está dañada». Con ella, se
+      // Sin certificado, firma ad hoc: sin ninguna, macOS dice que La Fábrica «está dañada». Con ella, se
       // abre una vez desde Configuración → Privacidad y seguridad → «Abrir de todos modos».
       identity: MAC_FIRMADA ? undefined : '-',
       hardenedRuntime: MAC_FIRMADA,
@@ -382,14 +382,14 @@ const hechos = await empaquetar({
       entitlements: join(REPO, 'scripts', 'mac.entitlements'),
       entitlementsInherit: join(REPO, 'scripts', 'mac.entitlements'),
       // La voz se graba en la interfaz: sin esto, macOS ni siquiera pregunta por el micrófono.
-      extendInfo: { NSMicrophoneUsageDescription: 'Sloth graba tu voz para los videos.' }
+      extendInfo: { NSMicrophoneUsageDescription: 'La Fábrica graba tu voz para los videos.' }
     },
     dmg: { artifactName: NOMBRE_MAC },
     linux: {
       icon: ICONO_PNG,
       category: 'AudioVideo',
       synopsis: 'Cada skill es una card: describes el trabajo y el agente lo hace a la vista.',
-      artifactName: 'Sloth-${version}-linux-${arch}.${ext}',
+      artifactName: 'LaFabrica-${version}-linux-${arch}.${ext}',
       syncDesktopName: true
     },
     // La app va en español: de los 55 idiomas de Chromium solo hacen falta el suyo y el inglés, al que recurre.

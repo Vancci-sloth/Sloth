@@ -1,8 +1,8 @@
 /*
  * El tema Cristal (`web/src/temas.ts`): la escala de grises Cod Gray, el acento en gris claro, el color de cada agente,
  * función y red en sus controles, y los controles de cristal (el desenfoque, solo en el compositor). Todo va anidado bajo
- * `:root[data-tema='cristal']`: sin el atributo (tema Sloth) nada de aquí aplica, y el diseño común sale con la paleta de
- * Sloth. Los fondos de signos y el movimiento los enciende `temas.ts`.
+ * `:root[data-tema='cristal']`: sin el atributo (tema La Fábrica) nada de aquí aplica, y el diseño común sale con la paleta de
+ * La Fábrica. Los fondos de signos y el movimiento los enciende `temas.ts`.
  */
 :root[data-tema='cristal'] {
   --gris-50: #fafafa;

@@ -1,5 +1,5 @@
 // Saca la vista de cada modelo con un solo empaquetado y con la tarjeta de video (ANGLE): la foto (vista.webp) y el
-// vaivén de la cámara (vista.webm, que Sloth reproduce al pasar el ratón) y la vuelta entera (vuelta.webm, que se recorre
+// vaivén de la cámara (vista.webm, que La Fábrica reproduce al pasar el ratón) y la vuelta entera (vuelta.webm, que se recorre
 // arrastrando sobre la ficha), las tres con fondo transparente. Lo copia al
 // proyecto y lo corre `modelos.py vista`, desde la carpeta del proyecto, para usar su node_modules:
 //

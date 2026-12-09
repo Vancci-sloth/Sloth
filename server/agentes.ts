@@ -19,20 +19,20 @@ import { correr } from './version.ts'
  * el primer mensaje de un hilo suyo) a `PIEZAS/<agente>`, y queda para las siguientes versiones mientras no cambie la
  * suya. Lo mismo para los proveedores que vengan: una entrada más en `AGENTES`.
  *
- * Casi todos salen de npm, con el npm que trae Sloth. Muse Code, con el instalador de Meta; Antigravity, del zip que
+ * Casi todos salen de npm, con el npm que trae La Fábrica. Muse Code, con el instalador de Meta; Antigravity, del zip que
  * publica Google (como los baja T3 Code), y omp, de su release de GitHub, si no hay ya uno instalado. DeepSeek,
  * OpenRouter, FreeLLMAPI y Ollama no tienen programa: usan el de Claude Code (`programaDe`).
  *
- * En el repo (y en las versiones de Sloth que aún lo traían dentro) el programa de Claude, Codex y OpenCode ya está en
+ * En el repo (y en las versiones de La Fábrica que aún lo traían dentro) el programa de Claude, Codex y OpenCode ya está en
  * node_modules de la app, y se usa ese.
  */
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 /**
- * En un Mac con Apple Silicon, la Sloth de Intel (con Rosetta) dejó aquí programas de Intel con la misma versión: la de
+ * En un Mac con Apple Silicon, La Fábrica de Intel (con Rosetta) dejó aquí programas de Intel con la misma versión: la de
  * ARM baja los suyos aparte, o usaría esos.
  */
-const PIEZAS = join(process.env.APPDATA ?? '', 'sloth', 'piezas', process.platform === 'darwin' && process.arch === 'arm64' ? 'agentes-arm64' : 'agentes')
+const PIEZAS = join(process.env.APPDATA ?? '', 'lafabrica', 'piezas', process.platform === 'darwin' && process.arch === 'arm64' ? 'agentes-arm64' : 'agentes')
 const WINDOWS = process.platform === 'win32'
 const plataforma = `${process.platform}-${process.arch}`
 
@@ -45,7 +45,7 @@ const versionDe = (paquete: string): string => JSON.parse(readFileSync(join(APP,
 interface Agente {
   nombre: string
   /**
-   * La versión, para los que no trae la app: va en el nombre de su carpeta, así otra versión de Sloth que pida otra la
+   * La versión, para los que no trae la app: va en el nombre de su carpeta, así otra versión de La Fábrica que pida otra la
    * baja aparte.
    */
   version?: string
@@ -84,7 +84,7 @@ const ANTIGRAVITY: Record<string, { url: string; sha256: string }> = {
 
 /**
  * El programa de omp de cada sistema, como lo publica su release de GitHub, con su huella (la de su `SHA256SUMS.txt`) y
- * lo que pesa. En Linux, el de glibc: el de musl es para Alpine, donde Sloth no corre.
+ * lo que pesa. En Linux, el de glibc: el de musl es para Alpine, donde La Fábrica no corre.
  */
 const OMP: Record<string, { archivo: string; sha256: string; mb: number }> = {
   'win32-x64': { archivo: 'omp-windows-x64.exe', sha256: '4e18f472975bb87f9b1992f1d5981b9a1403fd559cdb3eb96f1f1a7d709096ef', mb: 260 },
@@ -138,7 +138,7 @@ const AGENTES: Record<Programa, Agente> = {
   pi: {
     nombre: 'Pi',
     version: '1.4.0',
-    // Es de Node: corre con el de Sloth (`comandoAgente`).
+    // Es de Node: corre con el de La Fábrica (`comandoAgente`).
     paquete() {
       return `@earendil-works/pi-coding-agent@${this.version}`
     },
@@ -158,7 +158,7 @@ const AGENTES: Record<Programa, Agente> = {
   cursor: {
     nombre: 'Cursor',
     version: '1.2.0',
-    // Corre dentro de Sloth (`server/cursor.ts` lo importa de aquí), con sus ayudantes de cada sistema al lado.
+    // Corre dentro de La Fábrica (`server/cursor.ts` lo importa de aquí), con sus ayudantes de cada sistema al lado.
     paquete() {
       return `@cursor/sdk@${this.version}`
     },
@@ -235,10 +235,10 @@ const AGENTES: Record<Programa, Agente> = {
   }
 }
 
-/** Donde queda lo que se bajó de cada agente; con su versión, si la fija Sloth. */
+/** Donde queda lo que se bajó de cada agente; con su versión, si la fija La Fábrica. */
 const carpeta = (p: Programa) => join(PIEZAS, p, ...(AGENTES[p].version ? [AGENTES[p].version!] : []))
 /**
- * Va en la carpeta del agente mientras se baja. Si Sloth se cierra a media descarga, el programa queda a medias y no
+ * Va en la carpeta del agente mientras se baja. Si La Fábrica se cierra a media descarga, el programa queda a medias y no
  * arranca (en Windows, `spawn EFTYPE`): con la marca, no cuenta como bajado y se baja otra vez.
  */
 const BAJANDO = '.bajando'
@@ -249,14 +249,14 @@ const BAJANDO = '.bajando'
  */
 export const rutaAgente = (p: Proveedor): string | null => (instalando.has(programaDe(p)) ? null : buscar(programaDe(p)))
 
-/** El omp que ya está instalado manda sobre el que bajó Sloth: es el de la terminal, y así no se bajan cientos de MB. */
+/** El omp que ya está instalado manda sobre el que bajó La Fábrica: es el de la terminal, y así no se bajan cientos de MB. */
 const buscar = (p: Programa): string | null => (p === 'omp' ? ompDelSistema() : null) ?? elegido(p)?.exe ?? null
 
 /**
  * El omp que ya está en la computadora (su instalador, Homebrew, bun, mise), con su versión. Se busca en el PATH y donde lo
  * dejan sus instaladores, porque las apps abiertas desde el Finder no heredan el PATH de la terminal. Sin `where` ni
  * `which`, que detendrían el servidor: se mira cada archivo sin esperar, y otra vez cada `CADA_OMP`, así uno que se instale
- * con Sloth abierta se ve sin reiniciar. En Windows, solo `omp.exe`: el `omp.cmd` de npm es para Bun, y Node no lanza un
+ * con La Fábrica abierta se ve sin reiniciar. En Windows, solo `omp.exe`: el `omp.cmd` de npm es para Bun, y Node no lanza un
  * `.cmd` sin consola.
  */
 let ompSistema: { exe: string | null; version?: string; fecha?: number; t: number } = { exe: null, t: 0 }
@@ -288,7 +288,7 @@ export function buscarOmpDelSistema(): Promise<string | null> {
         continue
       }
       // Solo cuenta si arranca y dice su versión (`omp/19.1.1` → `19.1.1`), una vez por programa (otra vez si se
-      // actualizó), y si no es de antes de `OMP_MINIMA`: uno roto o viejo no tapa al que bajaría Sloth.
+      // actualizó), y si no es de antes de `OMP_MINIMA`: uno roto o viejo no tapa al que bajaría La Fábrica.
       version = ruta === ompSistema.exe && fecha === ompSistema.fecha ? ompSistema.version : await versionQueDice(ruta)
       if (version && !masNueva(OMP_MINIMA, version)) {
         exe = ruta
@@ -326,7 +326,7 @@ const APARTE = '.borrando'
 
 /**
  * Dónde está el programa de un agente: en la app (repo), en su carpeta o, si se actualizó, en la de cada versión que
- * bajó. Va el más nuevo; así una Sloth que trae uno más nuevo que el bajado usa el suyo. `bajados`: sin el de la app.
+ * bajó. Va el más nuevo; así una Fábrica que trae uno más nuevo que el bajado usa el suyo. `bajados`: sin el de la app.
  */
 function elegido(p: Programa, bajados = false): { raiz: string; exe: string; version: string } | null {
   // Muse se instala en `muse/` dentro de su carpeta (su instalador no deja elegir el nombre del lanzador).
@@ -382,10 +382,10 @@ export function cabe(v: string, base: string, fijas: number): boolean {
   return !!x && !!y && x.slice(0, fijas).every((c, i) => c === y[i]) && masNueva(v, base)
 }
 
-/** La versión de un agente que no trae la app: la que fija Sloth o, la de Muse, la que dejó su instalador. */
+/** La versión de un agente que no trae la app: la que fija La Fábrica o, la de Muse, la que dejó su instalador. */
 export function versionFija(p: Proveedor): string | undefined {
   const g = programaDe(p)
-  // El omp del sistema dice la suya, no la que Sloth bajaría.
+  // El omp del sistema dice la suya, no la que La Fábrica bajaría.
   if (g === 'omp' && ompDelSistema()) return ompSistema.version
   if (g !== 'muse') return AGENTES[g].version
   try {
@@ -396,7 +396,7 @@ export function versionFija(p: Proveedor): string | undefined {
 }
 
 /**
- * Cómo se lanza un agente: su programa, o el Node de Sloth con él si es de Node (Pi). `null` si no se ha bajado.
+ * Cómo se lanza un agente: su programa, o el Node de La Fábrica con él si es de Node (Pi). `null` si no se ha bajado.
  */
 export function comandoAgente(p: Proveedor): { command: string; args: string[] } | null {
   const exe = rutaAgente(p)
@@ -496,11 +496,11 @@ export function asegurarAgente(proveedor: Proveedor): Promise<string> {
 }
 
 /**
- * Claude Code, Codex y OpenCode llegan con cada versión de Sloth (su paquete en package.json), pero sacan otra casi a
+ * Claude Code, Codex y OpenCode llegan con cada versión de La Fábrica (su paquete en package.json), pero sacan otra casi a
  * diario, con los modelos nuevos. «Actualizar los agentes», arriba del hilo nuevo, baja la más nueva de los que ya están,
- * sin esperar a la siguiente Sloth. Cada versión va en su carpeta (`versiones`): los hilos abiertos siguen con la de antes
- * y los nuevos van con la nueva. Solo dentro de las cifras que fija Sloth (`fijas`): el SDK de Claude cambia su API en la
- * 0.4 y el cliente de OpenCode es de la 2.2; Codex pasa a cualquier 0.x, porque Sloth solo le habla a su app-server.
+ * sin esperar a la siguiente La Fábrica. Cada versión va en su carpeta (`versiones`): los hilos abiertos siguen con la de antes
+ * y los nuevos van con la nueva. Solo dentro de las cifras que fija La Fábrica (`fijas`): el SDK de Claude cambia su API en la
+ * 0.4 y el cliente de OpenCode es de la 2.2; Codex pasa a cualquier 0.x, porque La Fábrica solo le habla a su app-server.
  * `registro` es el paquete que se pregunta a npm; `base`, el que trae la app.
  */
 const AL_DIA: Partial<Record<Programa, { registro: string; base: string; fijas: number }>> = {
@@ -619,7 +619,7 @@ async function bajarVersion(p: Programa, n: Publicada) {
  * corre) se queda para la próxima: primero se mueve aparte, para no borrar a medias la que sigue en uso.
  */
 function soltarViejas(p: Programa) {
-  // La que queda es la más nueva de las bajadas, no la de la app: en el repo, la Sloth instalada usa estas mismas.
+  // La que queda es la más nueva de las bajadas, no la de la app: en el repo, La Fábrica instalada usa estas mismas.
   const queda = elegido(p, true)?.raiz
   const viejas = queda === carpeta(p) ? [] : [join(carpeta(p), 'node_modules')]
   try {
@@ -691,7 +691,7 @@ export function conAgente(p: Proveedor, opts: AgentOptions, arrancar: (opts: Age
   }
 }
 
-/** Instala `paquete` en `dir` con el npm de Sloth, sin package.json propio ni scripts de instalación. */
+/** Instala `paquete` en `dir` con el npm de La Fábrica, sin package.json propio ni scripts de instalación. */
 export function entornoInstalacionNpm(env: NodeJS.ProcessEnv): Record<string, undefined> {
   // npm start exporta la política del .npmrc como variable de entorno. npm 11 la interpreta como un flag de CLI.
   return Object.fromEntries(Object.keys(env).filter((nombre) => /^npm_config_allow[-_]scripts$/i.test(nombre)).map((nombre) => [nombre, undefined]))
@@ -707,7 +707,7 @@ function npm(dir: string, paquete: string) {
  */
 async function arranca(exe: string): Promise<boolean> {
   for (let i = 0; i < 30; i++) {
-    // Pi es de Node: corre con el de Sloth.
+    // Pi es de Node: corre con el de La Fábrica.
     const [comando, args] = exe.endsWith('.js') ? [process.execPath, [exe, '--version']] : [exe, ['--version']]
     // EFTYPE sale de golpe, no por el callback.
     const error = await new Promise<ExecFileException | null>((ok) => execFile(comando, args, { timeout: 30000, windowsHide: true }, ok)).catch((e: ExecFileException) => e)
@@ -720,7 +720,7 @@ async function arranca(exe: string): Promise<boolean> {
 
 /**
  * Si el programa bajado de un agente no arranca porque no es un programa (Windows: EFTYPE; Linux: ENOEXEC), quedó a
- * medias de una descarga cortada en una Sloth que aún no ponía `BAJANDO`: se borra, y la próxima vez que se pida se baja
+ * medias de una descarga cortada en una Fábrica que aún no ponía `BAJANDO`: se borra, y la próxima vez que se pida se baja
  * otra vez. Dice si lo borró. El de la app (repo) no se toca.
  */
 export function descartarRoto(p: Proveedor, e: unknown): boolean {

@@ -12,17 +12,17 @@ import { compresionInstalador } from '../scripts/instalador-config.ts'
 
 const require = createRequire(import.meta.url)
 
-test('el instalador escribe en Sloth aunque Nsis7z no se pueda cargar, y actualizar conserva los datos', { skip: process.platform !== 'win32' }, async (t) => {
+test('el instalador escribe en La Fábrica aunque Nsis7z no se pueda cargar, y actualizar conserva los datos', { skip: process.platform !== 'win32' }, async (t) => {
   const base = mkdtempSync(join(tmpdir(), 'sloth-instalador-'))
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const payload = join(base, 'contenido')
   mkdirSync(payload)
-  writeFileSync(join(payload, 'prueba.txt'), 'Sloth')
+  writeFileSync(join(payload, 'prueba.txt'), 'LaFabrica')
   // En electron-builder 26.15 useZip solo cambia el archivo si differentialPackage es false (NsisTarget).
   assert.equal(compresionInstalador.differentialPackage, false)
   const formato = compresionInstalador.useZip ? 'zip' : '7z'
   const [nsis, plugins] = await Promise.all([getMakeNsisPath(undefined), getNsisPluginsPath(undefined)])
-  copyFileSync(nsis.path, join(payload, 'Sloth.exe'))
+  copyFileSync(nsis.path, join(payload, 'LaFabrica.exe'))
   const videos = ['app/web/novedades/baile.webm', 'app/web/cambios/antes.mp4']
   for (const video of videos) {
     mkdirSync(dirname(join(payload, video)), { recursive: true })
@@ -35,7 +35,7 @@ test('el instalador escribe en Sloth aunque Nsis7z no se pueda cargar, y actuali
   }, base, 'nsis', { refCount: 0 }])
   const { path: archivo } = await target.buildAppPackage(payload, Arch.x64)
   const plantillas = join(dirname(require.resolve('app-builder-lib/package.json')), 'templates', 'nsis', 'include')
-  const salida = join(base, 'Sloth')
+  const salida = join(base, 'LaFabrica')
   const registro = join(base, 'destino.txt')
   const instalador = join(base, 'prueba.exe')
   const guion = join(base, 'prueba.nsi')
@@ -49,13 +49,13 @@ OutFile "${instalador}"
 !include "FileFunc.nsh"
 !addincludedir "${plantillas}"
 !addplugindir /x86-unicode "${join(plugins, 'x86-unicode')}"
-!define PRODUCT_NAME "Sloth"
+!define PRODUCT_NAME "LaFabrica"
 !define APP_64 "${archivo}"
 !define COMPRESSION_METHOD "${formato}"
 ${compresionInstalador.useZip ? '!define ZIP_COMPRESSION' : ''}
 !define isUpdated '"1" == "1"'
-LangString appCannotBeClosed 1033 "No se pudo copiar Sloth"
-LangString decompressionFailed 1033 "No se pudo extraer Sloth"
+LangString appCannotBeClosed 1033 "No se pudo copiar La Fábrica"
+LangString decompressionFailed 1033 "No se pudo extraer La Fábrica"
 !include "${join(import.meta.dirname, '..', 'scripts', 'instalador.nsh')}"
 !include "extractAppPackage.nsh"
 Section
@@ -69,7 +69,7 @@ Section
   FileOpen $0 "${registro}" w
   FileWrite $0 "$OUTDIR"
   FileClose $0
-  File "/oname=Uninstall Sloth.exe" "${join(payload, 'prueba.txt')}"
+  File "/oname=Uninstall LaFabrica.exe" "${join(payload, 'prueba.txt')}"
 SectionEnd
 `)
   execFileSync(nsis.path, ['-V2', guion], { env: { ...process.env, ...nsis.env }, stdio: 'pipe' })
@@ -80,11 +80,11 @@ SectionEnd
   }
   for (let intento = 0; intento < 2; intento++) {
     const resultado = spawnSync(instalador, ['/S'], { timeout: 15_000 })
-    assert.equal(readFileSync(registro, 'utf8'), salida, 'El descompresor dejó $OUTDIR apuntando a app-64.7z: Windows no puede escribir app-64.7z\\Uninstall Sloth.exe')
+    assert.equal(readFileSync(registro, 'utf8'), salida, 'El descompresor dejó $OUTDIR apuntando a app-64.7z: Windows no puede escribir app-64.7z\\Uninstall LaFabrica.exe')
     assert.equal(resultado.status, 0, resultado.error?.message ?? 'El instalador debe terminar correctamente')
-    assert.equal(readFileSync(join(salida, 'prueba.txt'), 'utf8'), 'Sloth')
-    assert.deepEqual(readFileSync(join(salida, 'Sloth.exe')), readFileSync(join(payload, 'Sloth.exe')))
-    assert.equal(readFileSync(join(salida, 'Uninstall Sloth.exe'), 'utf8'), 'Sloth')
+    assert.equal(readFileSync(join(salida, 'prueba.txt'), 'utf8'), 'LaFabrica')
+    assert.deepEqual(readFileSync(join(salida, 'LaFabrica.exe')), readFileSync(join(payload, 'LaFabrica.exe')))
+    assert.equal(readFileSync(join(salida, 'Uninstall LaFabrica.exe'), 'utf8'), 'LaFabrica')
     for (const video of videos) assert.equal(readFileSync(join(salida, video), 'utf8'), `Contenido de ${video}`)
     for (const carpeta of personales) assert.equal(readFileSync(join(salida, 'app', carpeta, 'del-cliente.txt'), 'utf8'), carpeta)
   }

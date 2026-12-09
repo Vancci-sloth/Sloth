@@ -1,5 +1,5 @@
 // Renderiza la composición de un proyecto de Remotion (el directorio actual) con un solo Chrome, diciendo cuánto falta, y
-// pone el resultado en su sitio aunque el estudio de Sloth tenga abierto el de antes. Es el render de los estilos del
+// pone el resultado en su sitio aunque el estudio de La Fábrica tenga abierto el de antes. Es el render de los estilos del
 // motor (MOTOR.md): lo que cambia de uno a otro es el nombre de su composición.
 //
 //   node <base>/scripts/render.cjs <salida.mp4> --id=Documental [--muted] [--crf=18] [--x264-preset=veryfast]
@@ -32,7 +32,7 @@ const { openBrowser, renderMedia, selectComposition } = desde("@remotion/rendere
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Pone `nuevo` en lugar de `destino`. Si el destino está abierto, lo aparta (`_viejo-…`, que Sloth no enseña). */
+/** Pone `nuevo` en lugar de `destino`. Si el destino está abierto, lo aparta (`_viejo-…`, que La Fábrica no enseña). */
 async function reemplaza(nuevo, destino) {
   const carpeta = path.dirname(destino);
   for (let vuelta = 0; ; vuelta++) {

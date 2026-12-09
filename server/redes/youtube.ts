@@ -8,14 +8,14 @@ import { SinSesion } from './navegador.ts'
 
 /**
  * YouTube Shorts: los verticales de la cola de redes suben a tu canal, privados y con su hora (`publishAt`), y YouTube
- * los publica solo, aunque Sloth esté cerrado. Va por la API, con el canal que conectas en Opciones → YouTube (el de los
+ * los publica solo, aunque La Fábrica esté cerrado. Va por la API, con el canal que conectas en Opciones → YouTube (el de los
  * videos largos, `server/youtube.ts`); aquí solo se enciende o se apaga (`interruptor`), para que conectar el canal de
  * los largos no mande también los verticales. Un vertical de hasta 3 minutos es Short para YouTube; uno más largo sale
  * como video normal. Lo de cada subida vive en `data/redes/youtube.json`, por `ref`: un reintento sigue donde se quedó y
  * nunca sube el mismo video dos veces.
  */
 
-/** El canal conectado en Opciones → YouTube. `alOlvidar`: avisa cuando Sloth pierde su permiso y borra lo leído de él. */
+/** El canal conectado en Opciones → YouTube. `alOlvidar`: avisa cuando La Fábrica pierde su permiso y borra lo leído de él. */
 export interface CanalYoutube {
   cuenta(): { id: string; nombre: string } | null
   token(): Promise<string>
@@ -62,7 +62,7 @@ export function youtubeShorts(app: string, canal: CanalYoutube): ModuloRed {
     guardar(archivo, JSON.stringify(datos, null, 1))
   }
   /**
-   * Lo subido a un canal (su id y estado en YouTube) se borra cuando Sloth pierde su permiso, en ese momento (políticas de
+   * Lo subido a un canal (su id y estado en YouTube) se borra cuando La Fábrica pierde su permiso, en ese momento (políticas de
    * la API, III.D.2.3), o en cuanto otro canal es el conectado, porque ya no se puede volver a leer (III.E.4.c).
    */
   function olvidar(fuera: (s: Subida) => boolean) {

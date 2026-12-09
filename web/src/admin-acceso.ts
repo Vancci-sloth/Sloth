@@ -10,7 +10,7 @@ export type PestanaAdmin = (typeof PESTANAS_ADMIN)[number]
 export const esPestanaAdmin = (x: string | undefined): x is PestanaAdmin => PESTANAS_ADMIN.includes(x as PestanaAdmin)
 
 /**
- * Si esta Sloth es la del creador: la barra enseña Administrador solo entonces. Arranca con lo último que se supo en
+ * Si esta Fábrica es la del creador: la barra enseña Administrador solo entonces. Arranca con lo último que se supo en
  * esta computadora (si no, «Administrador» salía un momento después y empujaba la lista de hilos) y el servidor lo confirma.
  */
 export function useEsCreador(): boolean {

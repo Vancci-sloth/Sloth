@@ -37,7 +37,7 @@ export function Fallo({ error, className = '' }: { error?: string; className?: s
   )
 }
 
-/** Las llaves de API que usa Sloth: para qué es cada una y dónde se saca. `logo`, si no es el de su id. */
+/** Las llaves de API que usa La Fábrica: para qué es cada una y dónde se saca. `logo`, si no es el de su id. */
 const LLAVES: Record<'youtube' | 'meta', { nombre: string; para: string; url: string; logo?: string; ayuda: ReactNode }> = {
   youtube: {
     nombre: 'YouTube',
@@ -182,7 +182,7 @@ export function Llave({ id }: { id: keyof typeof LLAVES }) {
 }
 
 /**
- * Los avisos de cuando un hilo termina o te necesita mientras miras otra cosa (`avisos.ts`). En la ventana de Sloth ya
+ * Los avisos de cuando un hilo termina o te necesita mientras miras otra cosa (`avisos.ts`). En la ventana de La Fábrica ya
  * tienen permiso; en Edge, encenderlas se lo pide, y si lo niega se dice dónde dárselo.
  */
 export function Avisos() {
@@ -202,7 +202,7 @@ export function Avisos() {
     const p = permiso === 'default' ? await Notification.requestPermission() : permiso
     setPermiso(p)
     if (p !== 'granted') return setAyuda('permiso')
-    void notificar({ titulo: 'Así avisa Sloth', cuerpo: 'Cuando un hilo termine mientras miras otra cosa.', ids: [] })
+    void notificar({ titulo: 'Así avisa La Fábrica', cuerpo: 'Cuando un hilo termine mientras miras otra cosa.', ids: [] })
     setAyuda('windows')
   }
 
@@ -222,13 +222,13 @@ export function Avisos() {
       </div>
       {ayuda === 'permiso' && (
         <p className="small fila-extra">
-          Edge no deja avisar a Sloth. Para permitirlo, escribe <span className="mono">edge://settings/content/notifications</span> en una ventana de Edge,
+          Edge no deja avisar a La Fábrica. Para permitirlo, escribe <span className="mono">edge://settings/content/notifications</span> en una ventana de Edge,
           añade <span className="mono">{location.origin}</span> en «Permitir» (o quítalo de «No permitir») y vuelve aquí.
         </p>
       )}
       {ayuda === 'windows' && (
         <p className="muted small fila-extra">
-          ¿No salió? Mira que Windows deje avisar a {window.sloth ? 'Sloth' : 'Microsoft Edge'} (Configuración → Sistema → Notificaciones) y que «No molestar» esté apagado.
+          ¿No salió? Mira que Windows deje avisar a {window.sloth ? 'La Fábrica' : 'Microsoft Edge'} (Configuración → Sistema → Notificaciones) y que «No molestar» esté apagado.
         </p>
       )}
     </div>
@@ -236,7 +236,7 @@ export function Avisos() {
 }
 
 /**
- * En qué navegador de tu computadora se entra con Google (`server/chromium.ts`): el que toma Sloth o el que elijas. Solo
+ * En qué navegador de tu computadora se entra con Google (`server/chromium.ts`): el que toma La Fábrica o el que elijas. Solo
  * sale si hay más de uno entre los que elegir.
  */
 export function NavegadorDeGoogle() {
@@ -254,7 +254,7 @@ export function NavegadorDeGoogle() {
   return (
     <Grupo
       titulo="Navegador"
-      nota="Google no deja iniciar sesión dentro de una app: ese paso se da en un navegador de tu computadora, con un perfil aparte del tuyo, y la sesión pasa a Sloth. Si lo cambias, puede que Google te pida entrar otra vez en Voz y en Flow."
+      nota="Google no deja iniciar sesión dentro de una app: ese paso se da en un navegador de tu computadora, con un perfil aparte del tuyo, y la sesión pasa a La Fábrica. Si lo cambias, puede que Google te pida entrar otra vez en Voz y en Flow."
     >
       <div className="item">
         <div className="fila">
@@ -263,7 +263,7 @@ export function NavegadorDeGoogle() {
           </span>
           <div className="fila-nombre">
             <strong>Para entrar con Google</strong>
-            <span>{elegido ? `Siempre en ${elegido.nombre}.` : `Lo elige Sloth: ahora, ${datos.automatico}.`}</span>
+            <span>{elegido ? `Siempre en ${elegido.nombre}.` : `Lo elige La Fábrica: ahora, ${datos.automatico}.`}</span>
           </div>
           <Picker
             className="acciones"
@@ -303,7 +303,7 @@ export function VueltaWeb() {
     setAviso('')
     try {
       const r = await api<{ ok: boolean }>('/api/web/vuelta', { url: url.trim() })
-      setAviso(r.ok ? `Listo: ${ALLA} terminó el inicio de sesión.` : 'Sloth la abrió, pero no terminó: vuelve a conectar.')
+      setAviso(r.ok ? `Listo: ${ALLA} terminó el inicio de sesión.` : 'La Fábrica la abrió, pero no terminó: vuelve a conectar.')
       setUrl('')
     } catch (e) {
       setAviso(e instanceof Error ? e.message : String(e))
@@ -311,7 +311,7 @@ export function VueltaWeb() {
   }
   return (
     <div className="grupo-nota vuelta-web">
-      <p>Estás usando Sloth desde la web. Lo que conectar una cuenta abre en {ALLA} (su terminal o su navegador para Google) sale aquí, en el panel «En {ALLA}», abajo a la derecha.</p>
+      <p>Estás usando La Fábrica desde la web. Lo que conectar una cuenta abre en {ALLA} (su terminal o su navegador para Google) sale aquí, en el panel «En {ALLA}», abajo a la derecha.</p>
       <form onSubmit={(ev) => void mandar(ev)}>
         <input value={url} placeholder="¿Terminó en una página que no carga (localhost o 127.0.0.1)? Pega aquí su dirección" aria-label="Dirección de vuelta" onChange={(ev) => setUrl(ev.target.value)} />
         <button className="ghost small" type="submit" disabled={!url.trim()}>

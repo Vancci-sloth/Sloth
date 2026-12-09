@@ -1,8 +1,8 @@
-# La app que se vende sale de la rama `venta`: cada push compila Sloth en Windows, Mac (Intel, Apple Silicon y la de
+# La app que se vende sale de la rama `venta`: cada push compila La Fábrica en Windows, Mac (Intel, Apple Silicon y la de
 # macOS 12) y Linux,
-# y publica sus instaladores en el cobro (`npm run compilar` y `npm run publicar` en cada sistema), los que da sloth.vancci.org.
+# y publica sus instaladores en el cobro (`npm run compilar` y `npm run publicar` en cada sistema), los que da lafabrica.invalid.
 # Cada push sale como versión nueva (scripts/version-venta.mjs, una sola vez para todos), y la app instalada ofrece
-# «Actualizar a Sloth X» y la baja (entera en Windows, por diferencias en Mac y Linux; electron/main.ts).
+# «Actualizar a La Fábrica X» y la baja (entera en Windows, por diferencias en Mac y Linux; electron/main.ts).
 # Para publicar lo de main: `git push origin main:venta`. La llave para publicar es el secreto PUBLICAR del repo. La firma
 # de Apple, si está, va en los secretos CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD y APPLE_TEAM_ID
 # (docs/adr/0006-mac-y-linux.md): las de Mac salen firmadas y notarizadas, sin esperar a Apple más de 10 min
@@ -10,7 +10,7 @@
 # equipo de Apple que la instalada. Quien apoya recibe cada versión 7 días
 # antes; un arreglo urgente sale para todos de inmediato con `[para todos]` en el mensaje del commit, o con esa opción a
 # mano.
-name: Publicar Sloth
+name: Publicar La Fábrica
 
 on:
   push:
@@ -98,7 +98,7 @@ jobs:
           APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
       - name: Comprobar Node empaquetado en Mac y Linux
         if: runner.os != 'Windows'
-        run: ./dist/Sloth/node/bin/node --version
+        run: ./dist/La Fábrica/node/bin/node --version
       - name: Comprobar instalación y actualización antes de publicar Windows
         if: runner.os == 'Windows'
         run: node scripts/comprobar-instalacion.mjs
@@ -122,7 +122,7 @@ jobs:
       - run: node scripts/release-github.mjs > notas.md
         env:
           PARA_TODOS: ${{ (inputs.para_todos || contains(github.event.head_commit.message, '[para todos]')) && '1' || '' }}
-      - run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Sloth $VERSION" --notes-file notas.md --latest
+      - run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "La Fábrica $VERSION" --notes-file notas.md --latest
         env:
           VERSION: ${{ needs.version.outputs.version }}
           GH_TOKEN: ${{ github.token }}

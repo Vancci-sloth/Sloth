@@ -1,5 +1,5 @@
 // Mira y mueve la cola de las redes sin escribir otro script cada vez (ver docs/agents/redes.md). Lee `data/redes/redes.json` y
-// la nube de Instagram con las mismas variables que el servidor; lo que cambia algo pasa por la API de Sloth, que es la
+// la nube de Instagram con las mismas variables que el servidor; lo que cambia algo pasa por la API de La Fábrica, que es la
 // que sabe quitarlo también de la red.
 //   npm run redes                                  la cola de cada red, de hoy en adelante, y lo que falló
 //   npm run redes -- estado --todo                 también lo ya publicado y lo descartado
@@ -52,7 +52,7 @@ if (orden === 'estado') {
 } else if (['quitar', 'reintentar', 'deshacer'].includes(orden)) {
   const [red, ref] = resto
   if (!red || !ref) fallar(`Uso: npm run redes -- ${orden} <tiktok|instagram> <ref>`)
-  const res = await fetch(`http://127.0.0.1:${PORT}/api/redes/${orden}`, { method: 'POST', body: JSON.stringify({ red, ref, ruta: '' }) }).catch(() => fallar(`Sloth no responde en el puerto ${PORT} (el de este servidor está en $PORT).`))
+  const res = await fetch(`http://127.0.0.1:${PORT}/api/redes/${orden}`, { method: 'POST', body: JSON.stringify({ red, ref, ruta: '' }) }).catch(() => fallar(`La Fábrica no responde en el puerto ${PORT} (el de este servidor está en $PORT).`))
   console.log(res.status, await res.text())
   if (!res.ok) process.exitCode = 1
 } else {

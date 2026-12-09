@@ -9,7 +9,7 @@ import { APERTURA_VOZ } from './voz-mensual.ts'
  * el .zip con que se actualiza la de Mac, sus mapas de bloques y `latest.yml` (`latest-mac.yml`, `latest-linux.yml`), el
  * que lee electron-updater. `tipo` es lo que va tras la versión: el de cada archivo que se poda.
  */
-const BINARIO = /^Sloth-(?:Setup-)?\d+\.\d+\.\d+(?<tipo>\.exe|-mac-(?:arm64|x64)\.(?:dmg|zip)|-mac12-x64\.(?:dmg|zip)|-linux-(?:arm64|x86_64)\.AppImage)$/
+const BINARIO = /^LaFabrica-(?:Setup-)?\d+\.\d+\.\d+(?<tipo>\.exe|-mac-(?:arm64|x64)\.(?:dmg|zip)|-mac12-x64\.(?:dmg|zip)|-linux-(?:arm64|x86_64)\.AppImage)$/
 const AL_DIA = /^latest(-mac|-arm64-mac|-mac12-mac|-linux)?\.yml$/
 const publicable = (archivo: string) => AL_DIA.test(archivo) || BINARIO.test(archivo.replace(/\.blockmap$/, ''))
 
@@ -69,7 +69,7 @@ export function sobran(objetos: { key: string; uploaded: Date }[], guardar: stri
 
 async function ultima(env: Env, so: Sistema = 'windows'): Promise<Ultima> {
   const u = await env.DESCARGAS.get(ULTIMAS[so])
-  if (!u) throw new Rechazo(404, so === 'windows' ? 'Todavía no hay una versión de Sloth para descargar.' : `Todavía no hay una versión de Sloth para ${NOMBRES[so]}.`)
+  if (!u) throw new Rechazo(404, so === 'windows' ? 'Todavía no hay una versión de La Fábrica para descargar.' : `Todavía no hay una versión de La Fábrica para ${NOMBRES[so]}.`)
   return u.json<Ultima>()
 }
 
@@ -114,7 +114,7 @@ export async function ultimaLigera(req: Request, env: Env, ctx: ExecutionContext
 
 /**
  * La versión que le toca a quien pregunta: la última, o la anterior si la última todavía es solo de quien apoya; entonces
- * `nueva` dice cuál es esa, para que sloth.vancci.org la enseñe.
+ * `nueva` dice cuál es esa, para que lafabrica.invalid la enseñe.
  */
 export async function ultimaPara(req: Request, env: Env, so: Sistema): Promise<Ultima & { nueva?: string }> {
   const u = await ultima(env, so)
@@ -208,7 +208,7 @@ export function rangoDe(cabecera: string | null, bytes: number): { offset: numbe
 export async function publicar(req: Request, env: Env, url: URL): Promise<Response> {
   if (!conLlave(req, env)) throw new Rechazo(401, 'No autorizado.')
   const archivo = url.searchParams.get('archivo') ?? ''
-  if (!publicable(archivo)) throw new Rechazo(400, 'El archivo debe ser un instalador de Sloth (.exe, .dmg, .zip de Mac o .AppImage), su .blockmap o latest.yml.')
+  if (!publicable(archivo)) throw new Rechazo(400, 'El archivo debe ser un instalador de La Fábrica (.exe, .dmg, .zip de Mac o .AppImage), su .blockmap o latest.yml.')
   if (req.method === 'POST' && url.pathname === '/publicar/inicio')
     return json({ upload: (await env.DESCARGAS.createMultipartUpload(archivo, { httpMetadata: { contentType: 'application/octet-stream' } })).uploadId })
   const subida = env.DESCARGAS.resumeMultipartUpload(archivo, url.searchParams.get('upload') ?? '')
@@ -234,7 +234,7 @@ export async function publicar(req: Request, env: Env, url: URL): Promise<Respon
     const obj = await subida.complete(partes)
     const tipo = BINARIO.exec(archivo)?.groups?.tipo
     if (tipo) {
-      const iguales = (await env.DESCARGAS.list({ prefix: 'Sloth-' })).objects.filter((o) => BINARIO.exec(o.key)?.groups?.tipo === tipo)
+      const iguales = (await env.DESCARGAS.list({ prefix: 'La Fábrica-' })).objects.filter((o) => BINARIO.exec(o.key)?.groups?.tipo === tipo)
       const anteriores = await Promise.all(Object.values(ULTIMAS).map(async (n) => (await (await env.DESCARGAS.get(`anterior/${n}`))?.json<Ultima>())?.version))
       const viejos = sobran(iguales, anteriores.filter((v) => v !== undefined))
       if (viejos.length) await env.DESCARGAS.delete(viejos)

@@ -10,7 +10,7 @@ export { CON_CHATGPT, conOpenCode, conPrimero, elegirModelos, lineaSubagentes, s
 /**
  * El modelo de un hilo nuevo. «Optimizado» (lo normal) usa lo que medimos como mejor para el hilo (`modelos` de la
  * card); en una skill sin medir, lo último que elegiste a mano. «Avanzado» deja elegirlo, con su esfuerzo. Los
- * subagentes van siempre en ese mismo modelo y esfuerzo: Sloth se lo pasa al agente en la línea `Subagentes:`, que la
+ * subagentes van siempre en ese mismo modelo y esfuerzo: La Fábrica se lo pasa al agente en la línea `Subagentes:`, que la
  * skill respeta (antes iban en lo medido por tarea, y en un hilo de Haiku los de las escenas salían en Opus).
  */
 

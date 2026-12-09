@@ -9,8 +9,8 @@ import type { Card, FuenteVoz, VozStudio } from './types.ts'
 /** La guía que siguen las skills con la línea `Voz:` (en `SLOTH_SKILLS`). */
 const GUIA = 'video-base/VOZ.md'
 
-/** El nombre de cada motor que no es AI Studio, como se ve en Sloth. */
-export const MOTORES: Record<FuenteVoz, string> = { fish: 'Fish Audio', elevenlabs: 'ElevenLabs', vibi: 'Vibi', groq: 'Groq Orpheus', vc: 'Sloth' }
+/** El nombre de cada motor que no es AI Studio, como se ve en La Fábrica. */
+export const MOTORES: Record<FuenteVoz, string> = { fish: 'Fish Audio', elevenlabs: 'ElevenLabs', vibi: 'Vibi', groq: 'Groq Orpheus', vc: 'La Fábrica' }
 
 /**
  * De qué motor es una voz: las de Fish Audio, ElevenLabs y Voices Cloning van con su prefijo (`fish:<id>`,
@@ -328,7 +328,7 @@ export function motivoDeStudio(cuerpo: string, avisos: string[]): string {
  */
 export function vozNegada(status: number, motivo: string, intentos: number): { agente: string; usuario?: string } {
   const de = `${status}${motivo ? `: ${motivo}` : ''}`
-  const veces = intentos > 1 ? ` Sloth ya la pidió ${intentos} veces.` : ''
+  const veces = intentos > 1 ? ` La Fábrica ya la pidió ${intentos} veces.` : ''
   if (status === 403 || /verif/i.test(motivo))
     return {
       agente: `AI Studio no generó la voz (${de}): Google le niega la voz a esta cuenta, y no es la cuota del día.${veces} Pídela una vez más; si se repite, dile al usuario que verifique su cuenta en Opciones → Voz («Verificar tu cuenta en Google»), conecte otra cuenta de Google o elija otra voz, y mientras pídele la voz.`,
@@ -341,7 +341,7 @@ export function vozNegada(status: number, motivo: string, intentos: number): { a
 }
 
 /**
- * Lo que se narra de un guion en Markdown, lo mismo que copia «Copiar» de Sloth: sin títulos, encabezados, comentarios
+ * Lo que se narra de un guion en Markdown, lo mismo que copia «Copiar» de La Fábrica: sin títulos, encabezados, comentarios
  * ni la línea del corte de datos del video explicativo (la que se salta su `subtitulos.py`), y cada párrafo en un
  * renglón. La voz la leía en alto cuando no se quitaba aquí (el de estafas del 3 de noviembre).
  */

@@ -1,7 +1,7 @@
-// El cobro de Sloth (ver src/index.ts), en la cuenta de Cloudflare de Sloth, como la nube. Se
+// El cobro de La Fábrica (ver src/index.ts), en la cuenta de Cloudflare de La Fábrica, como la nube. Se
 // despliega con `npm run licencias -- deploy` desde la raíz. Los secretos van con `npm run licencias -- secret put X`:
-// MP_ACCESS_TOKEN (producción de «Sloth pruebas», la app de la vendedora de prueba), MP_ACCESS_TOKEN_PRODUCCION
-// (producción de la aplicación «Sloth» real), MP_WEBHOOK_SECRET (la clave secreta de los webhooks de la real),
+// MP_ACCESS_TOKEN (producción de «La Fábrica pruebas», la app de la vendedora de prueba), MP_ACCESS_TOKEN_PRODUCCION
+// (producción de la aplicación «La Fábrica» real), MP_WEBHOOK_SECRET (la clave secreta de los webhooks de la real),
 // NOWPAYMENTS_API_KEY y NOWPAYMENTS_IPN_SECRET (la llave de la API y la clave de los avisos IPN, en Settings del panel de
 // NOWPayments, del modo `NOWPAYMENTS_MODO`; sin ellas no se ofrece pagar con cripto), STRIPE_SECRET_KEY y
 // STRIPE_WEBHOOK_SECRET (la tarjeta, con Stripe: `npm run stripe` pone las dos con la llave secreta; sin ellas no se ofrece),
@@ -10,22 +10,22 @@
 // DEEPGRAM_API_KEY, DEEPGRAM_API_KEY_2, DEEPGRAM_API_KEY_3… (las llaves de Deepgram del dictado de quien apoya,
 // src/dictado.ts, con rol Admin u Owner para que se lea su saldo: se usan en orden y se salta la que se acaba; una
 // nueva va en el siguiente número libre),
-// YOUTUBE_CLIENT_ID y YOUTUBE_CLIENT_SECRET (el cliente OAuth «App de escritorio» del proyecto de Google de Sloth: con
-// ellos, quien apoya conecta su canal de YouTube con la app de Sloth, src/youtube.ts; sin ellos, no se ofrece),
+// YOUTUBE_CLIENT_ID y YOUTUBE_CLIENT_SECRET (el cliente OAuth «App de escritorio» del proyecto de Google de La Fábrica: con
+// ellos, quien apoya conecta su canal de YouTube con la app de La Fábrica, src/youtube.ts; sin ellos, no se ofrece),
 // FIRMA (la llave privada Ed25519 en PKCS8 y base64; la pública va en server/licencia.ts), PUBLICAR (la llave de
 // `npm run publicar`, solo en los secretos de GitHub: sube versiones) y ADMIN (la del creador, en
-// %APPDATA%\sloth\licencias\admin.txt: administra la comunidad, las voces y los apoyos a mano, no publica). La base de datos se crea con
+// %APPDATA%\lafabrica\licencias\admin.txt: administra la comunidad, las voces y los apoyos a mano, no publica). La base de datos se crea con
 // `npm run licencias -- d1 migrations apply sloth-licencias --remote`. El instalador vive en el bucket DESCARGAS.
 {
   "name": "sloth-licencias",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
-  // workers.dev sigue para las apps de antes, que llaman ahí; las nuevas, a api.sloth.vancci.org (zona vancci.org de esta cuenta).
+  // workers.dev sigue para las apps de antes, que llaman ahí; las nuevas, a api.lafabrica.invalid (zona vancci.org de esta cuenta).
   "workers_dev": true,
-  // web.sloth.vancci.org: la entrada de Sloth en la web (src/web.ts), sola en su dominio.
+  // web.lafabrica.invalid: la entrada de La Fábrica en la web (src/web.ts), sola en su dominio.
   "routes": [
-    { "pattern": "api.sloth.vancci.org", "custom_domain": true },
-    { "pattern": "web.sloth.vancci.org", "custom_domain": true }
+    { "pattern": "api.lafabrica.invalid", "custom_domain": true },
+    { "pattern": "web.lafabrica.invalid", "custom_domain": true }
   ],
   "observability": { "enabled": true },
   // Cada mañana (9:00 de la Ciudad de México): el aviso de los cobros que vienen. Cada 10 minutos: las claves que no
@@ -38,8 +38,8 @@
     "MP_MODO": "produccion",
     // `prueba` cobra en el sandbox de NOWPayments (account-sandbox.nowpayments.io, con sus propias llaves); `produccion`, de verdad.
     "NOWPAYMENTS_MODO": "produccion",
-    "ORIGEN": "https://api.sloth.vancci.org",
-    // GRATIS: los lugares gratis de por vida que se dieron cuando Sloth se vendía (ya no se dan). El apoyo cuesta lo mismo
+    "ORIGEN": "https://api.lafabrica.invalid",
+    // GRATIS: los lugares gratis de por vida que se dieron cuando La Fábrica se vendía (ya no se dan). El apoyo cuesta lo mismo
     // para todos, en MONEDA e IVA incluido; las FUNDADORES primeras personas que apoyan (hasta FUNDADORES_HASTA si se pone,
     // una fecha ISO) son fundadoras. Cada suscripción conserva su monto y su moneda aunque estos cambien. Solo cuentan las
     // pagadas de verdad (modo produccion), no las de prueba. Desde el 13 de noviembre de 2026 el apoyo es uno solo, de $10
@@ -77,17 +77,17 @@
     // usada en Binance (BTC pide unos $21). El sugerido y el anual no cambian.
     "APOYO_MINIMO_CRIPTO": 12,
     "MONEDA": "USD",
-    // Los correos salen de un dominio verificado en Resend (con su RESEND_API_KEY como secreto) y se responden en soporte@vancci.org.
+    // Los correos salen de un dominio verificado en Resend (con su RESEND_API_KEY como secreto) y se responden en soporte@lafabrica.invalid.
     // Los créditos de voz de Voices Cloning con que se da de alta a cada quien la primera vez que abre sus voces. En 0, solo
-    // las ve quien recibió créditos del creador (Administrador, en su Sloth).
+    // las ve quien recibió créditos del creador (Administrador, en su Fábrica).
     "VOZ_CREDITOS": 0,
     // "1": Voices Cloning es solo del creador, aunque alguien más tenga créditos (desde el 6 de noviembre de 2026, mientras
     // se prueba). La actualización que trae las voces lo abre al terminar de publicarse (`voz-mensual.json` en R2).
     "VOZ_SOLO_CREADOR": "1",
-    // "1": la app del celular solo abre a quien apoya hoy, con su clave de Sloth (src/celular.ts); "0", para todos.
+    // "1": la app del celular solo abre a quien apoya hoy, con su clave de La Fábrica (src/celular.ts); "0", para todos.
     // Cambia sin sacar otra versión de la app: basta con desplegar. Desde el 21 de noviembre de 2026, "0" (versión GAMMA).
     "CELULAR_SOLO_APOYO": "0",
-    "CORREO_DE": "Sloth <avisos@vancci.org>",
-    "CORREO_RESPUESTA": "soporte@vancci.org"
+    "CORREO_DE": "La Fábrica <avisos@lafabrica.invalid>",
+    "CORREO_RESPUESTA": "soporte@lafabrica.invalid"
   }
 }

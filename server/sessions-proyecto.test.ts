@@ -18,7 +18,7 @@ test('un hilo entra y sale de su carpeta de «Proyectos», se avisa a la interfa
     assert.equal(sesiones.meta(meta.id)?.updatedAt, antes)
     sesiones.aProyecto(meta.id, '')
     assert.equal(avisados.at(-1)?.proyecto, undefined)
-    // Se guarda en disco aparte del resto del hilo (sin esperar): al volver a abrir Sloth sigue en su carpeta.
+    // Se guarda en disco aparte del resto del hilo (sin esperar): al volver a abrir La Fábrica sigue en su carpeta.
     sesiones.aProyecto(meta.id, 'Frutinovela')
     await new Promise((listo) => setTimeout(listo, 50))
     assert.equal(JSON.parse(readFileSync(join(dir, `${meta.id}.json`), 'utf8')).proyecto, 'Frutinovela')

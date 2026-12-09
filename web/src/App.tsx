@@ -178,7 +178,7 @@ export function App() {
   })
   useEffect(() => localStorage.setItem('drafts', JSON.stringify(drafts)), [drafts])
   // El hilo nuevo en blanco también escribe en un borrador, que solo sale en la lista cuando lo dejas a medias. Se
-  // recuerda también al cerrar Sloth: al volver, lo que escribías sigue en el campo, no en «Borradores».
+  // recuerda también al cerrar La Fábrica: al volver, lo que escribías sigue en el campo, no en «Borradores».
   const [freshId, setFreshId] = useState(() => sessionStorage.getItem('fresh') || localStorage.getItem('fresh') || newId())
   useEffect(() => (sessionStorage.setItem('fresh', freshId), localStorage.setItem('fresh', freshId)), [freshId])
   const draftId = view.kind === 'draft' ? view.id : view.kind === 'new' ? freshId : null
@@ -217,7 +217,7 @@ export function App() {
           dispatchEvent(new CustomEvent('sloth-etapas')) // panel de etapas
         } catch (e) {
           // Sin el estado la app se queda vacía: se dice abajo en la barra y se vuelve a intentar al reconectar.
-          setFalloEstado(`No se pudo leer el estado de Sloth: ${e instanceof Error ? e.message : String(e)}`)
+          setFalloEstado(`No se pudo leer el estado de La Fábrica: ${e instanceof Error ? e.message : String(e)}`)
           socket.close()
         }
       }
@@ -304,7 +304,7 @@ export function App() {
   useAvisos({ sessions, cards, openId, sinVer: sessions.filter((s) => !s.archived && finished(s)).length, abrir: (id) => go({ kind: 'session', id }) })
 
   // Archivado automático: lo que hacías a mano con casi todos los hilos. Vive aquí y no en el servidor porque «ya lo
-  // viste» es de este navegador (`seen`). Un hilo se archiva solo si cumple todo: su card no tiene estudio (Sloth, Ideas:
+  // viste» es de este navegador (`seen`). Un hilo se archiva solo si cumple todo: su card no tiene estudio (La Fábrica, Ideas:
   // los videos se siguen en su estudio), ya lo viste (sin el punto verde), no trabaja ni espera nada, su último turno
   // acabó bien (`acaboBien`, del servidor) y lleva 12 h quieto. Tampoco el que miras ni uno con una respuesta a medio
   // escribir. Se desarchiva como siempre y entonces se queda: `archivadosSolos` guarda el `updatedAt` con el que se
@@ -427,7 +427,7 @@ export function App() {
   // se filtra: no se ve qué se busca.
   const [busca, setBusca] = useState('')
   const campoBusca = useRef<HTMLInputElement>(null)
-  // comunidad: tus avisos sin leer, junto a «Comunidad». Se piden cada 2 minutos mientras se ve Sloth, cada 10 con la
+  // comunidad: tus avisos sin leer, junto a «Comunidad». Se piden cada 2 minutos mientras se ve La Fábrica, cada 10 con la
   // ventana oculta (un anuncio avisa aunque no la estés mirando), y al leerlos. Si subieron, se mira si hay un anuncio.
   // Con ellos llega lo que ganaste en la rifa, que sale a toda la pantalla (`GanasteRifa`).
   const [avisosComunidad, setAvisosComunidad] = useState(0)
@@ -473,8 +473,8 @@ export function App() {
   }, [])
   const buscar = () => (plegar(false), setTimeout(() => campoBusca.current?.focus()))
   // Un chat nuevo desde cualquier parte, con el cursor ya en su campo: Alt+N en Windows y Linux (también en un navegador,
-  // que no lo usa); en Mac, Cmd+N (en la ventana de Sloth: Opción+N escribe la ñ). Y Ctrl+Mayús+O, el de ChatGPT y
-  // Gemini. Ctrl+N también, en la ventana de Sloth (un navegador lo guarda para abrir otra ventana).
+  // que no lo usa); en Mac, Cmd+N (en la ventana de La Fábrica: Opción+N escribe la ñ). Y Ctrl+Mayús+O, el de ChatGPT y
+  // Gemini. Ctrl+N también, en la ventana de La Fábrica (un navegador lo guarda para abrir otra ventana).
   const alNuevo = useRef(newChat)
   alNuevo.current = newChat
   /** «Nuevo chat» ya se abrió al apretar el ratón: el clic de cuando suelta no abre otro. */
@@ -587,7 +587,7 @@ export function App() {
         {/* Plegada, cada botón es su icono y dice qué es al pasar el ratón; los textos se esconden en Barra.css. */}
         <div className="brand-fila">
           <button className="brand" onClick={newChat} title={plegada ? 'Nuevo chat' : undefined}>
-            <img src="/icon.svg" alt="" /> Sloth
+            <img src="/icon.svg" alt="" /> La Fábrica
           </button>
           <Notificaciones key={skillNotificaciones ?? ''} skill={skillNotificaciones} />
           <button className="plegar" title={plegada ? 'Desplegar la barra (Ctrl+B)' : 'Plegar la barra (Ctrl+B)'} aria-expanded={!plegada} onClick={() => plegar(!plegada)}>

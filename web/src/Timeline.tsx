@@ -23,7 +23,7 @@ const abrirEnDisco = (path: string, sessionId?: string) => abrirRuta(path, sessi
 
 /**
  * Un enlace del agente: la web y el correo, fuera (en la app, al navegador); un archivo, señalado en el Explorador o el
- * Finder: `C:\…`, `file:///…` o relativo a la carpeta del hilo (`out/video.mp4`). Nunca cambia la página de Sloth.
+ * Finder: `C:\…`, `file:///…` o relativo a la carpeta del hilo (`out/video.mp4`). Nunca cambia la página de La Fábrica.
  */
 function onEnlace(e: React.MouseEvent, a: HTMLAnchorElement, sessionId?: string) {
   const href = a.getAttribute('href') ?? ''
@@ -342,7 +342,7 @@ export function Timeline({ running, background, sessionId, proveedor = 'claude',
             {sessionId && (
               <button
                 className="cite-btn"
-                title={`Pide una mejora a Sloth sobre esto; ${NOMBRE_AGENTE[proveedorDe(proveedor === 'claude' ? '' : `${proveedor}:`)]} te ayuda a decirla`}
+                title={`Pide una mejora a La Fábrica sobre esto; ${NOMBRE_AGENTE[proveedorDe(proveedor === 'claude' ? '' : `${proveedor}:`)]} te ayuda a decirla`}
                 onClick={() => {
                   getSelection()?.removeAllRanges()
                   setCita(null)
@@ -678,7 +678,7 @@ export function Thinking({ text, nested = '' }: { text: string; nested?: string 
   )
 }
 
-/** Las herramientas que de verdad llegan (14.959 llamadas en los hilos de Sloth). Las demás llevan el engranaje. */
+/** Las herramientas que de verdad llegan (14.959 llamadas en los hilos de La Fábrica). Las demás llevan el engranaje. */
 const ICONS: Record<string, string> = {
   Bash: '›_',
   PowerShell: '›_',

@@ -66,7 +66,7 @@ function Importar({ tipos, onCerrar, onHecho }: { tipos: string[]; onCerrar(): v
       if (licencia.trim()) q.set('licencia', licencia.trim())
       const res = await fetch(`/api/modelos3d/importar?${q}`, { method: 'POST', body: archivo })
       const datos = (await res.json().catch(() => ({}))) as { id?: string; error?: string }
-      if (!res.ok || !datos.id) throw new Error(datos.error ?? `Sloth respondió ${res.status}.`)
+      if (!res.ok || !datos.id) throw new Error(datos.error ?? `La Fábrica respondió ${res.status}.`)
       onHecho(datos.id)
     } catch (e) {
       setError(mensaje(e))
@@ -74,7 +74,7 @@ function Importar({ tipos, onCerrar, onHecho }: { tipos: string[]; onCerrar(): v
     }
   }
   return (
-    <Ventana titulo="Importar un modelo .glb" texto="Un modelo hecho fuera de Sloth (Sketchfab, Blender…). Se guarda en la biblioteca con su vista; tarda un minuto." onCerrar={trabajando ? undefined : onCerrar}>
+    <Ventana titulo="Importar un modelo .glb" texto="Un modelo hecho fuera de La Fábrica (Sketchfab, Blender…). Se guarda en la biblioteca con su vista; tarda un minuto." onCerrar={trabajando ? undefined : onCerrar}>
       <label className="m3d-campo">
         <span>Archivo .glb</span>
         <input

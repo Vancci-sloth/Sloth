@@ -19,10 +19,10 @@ export const REVISION_CARD: Card = {
  * (`web/src/EstiloRevisado.tsx`). Así empieza desde que hay revisión (19 de noviembre de 2026): cambiar estas frases
  * deja sin aviso a quien ya tiene su respuesta.
  */
-export const DE_LA_REVISION = 'Revisión automática de Sloth:'
+export const DE_LA_REVISION = 'Revisión automática de La Fábrica:'
 export const cabezaDeFalta = (titulo: string) => `${DE_LA_REVISION} a «${titulo}» le falta esto para aprobarse:`
 export const CABEZA_SUGERENCIAS = 'De paso, esto no lo frena, pero lo mejora:'
-const ES_FALTA = /^Revisión automática de Sloth: a «.*» le falta esto para aprobarse:$/
+const ES_FALTA = /^Revisión automática de La Fábrica: a «.*» le falta esto para aprobarse:$/
 
 /**
  * Lo que pide una respuesta de la revisión: lo que frena (`falta`) y lo que solo lo mejora (`sugerencias`), cada cosa

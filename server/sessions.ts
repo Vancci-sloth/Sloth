@@ -30,7 +30,7 @@ const LIBRE = 2e9
 /** Cuánto espera el hilo, con el segundo plano recién vacío, antes de decir que ya no queda nada (`avisarFondo`). */
 const CALMA = 4000
 /**
- * Cuántas veces seguidas, sin que escribas, Sloth le pide a un agente que siga: uno de Codex u OpenCode que acabó su turno
+ * Cuántas veces seguidas, sin que escribas, La Fábrica le pide a un agente que siga: uno de Codex u OpenCode que acabó su turno
  * con algo en segundo plano (`avisarFondo`) o cualquiera que lo cerró con el video a medias (`sinAcabar`).
  */
 const DESPERTARES = 3
@@ -49,7 +49,7 @@ const RETOMAS = 2
  */
 const PASAJERO = /overload|API Error:? 5\d\d|\b(500|502|503|504|529)\b|ETIMEDOUT|timed? ?out|service unavailable|internal server error|internal error|bad gateway/i
 const LIMITE = /hit your .*limit|usage limit|rate.?limit|out of usage|spend limit|credit balance|quota|\b429\b|\b402\b/i
-/** Lo que espera Sloth antes de cada reintento de un error pasajero: 30 s el primero, 60 s el segundo. */
+/** Lo que espera La Fábrica antes de cada reintento de un error pasajero: 30 s el primero, 60 s el segundo. */
 const ESPERA_REINTENTO = 30_000
 /** Lo que se le manda al agente al retomar, igual que «Reintentar» (`REINTENTAR` de web/src/items.ts). */
 const SIGUE = 'Sigue donde te quedaste.'
@@ -97,7 +97,7 @@ type Mensaje = Extract<AgentEvent, { t: 'user' }>
 
 /**
  * Si el mensaje acaba preguntándole algo al usuario: con «?» o con el bloque `<opciones>` de sus botones, que las
- * instrucciones de Sloth (`OPCIONES`, claude.ts) ponen al final de toda pregunta cerrada, en todos los agentes.
+ * instrucciones de La Fábrica (`OPCIONES`, claude.ts) ponen al final de toda pregunta cerrada, en todos los agentes.
  */
 function preguntaAlFinal(texto: string): boolean {
   return /<opciones>[\s\S]*<\/opciones>\s*$/.test(texto) || /\?[\s*_`)"»]*$/.test(texto)
@@ -232,7 +232,7 @@ export class Sessions {
   }
 
   /**
-   * Panel de etapas: la carpeta del hilo, que el usuario cambia por otra (`server/etapas.ts`). Con `nueva`, la creó Sloth
+   * Panel de etapas: la carpeta del hilo, que el usuario cambia por otra (`server/etapas.ts`). Con `nueva`, la creó La Fábrica
    * para este hilo y queda en `carpetasGeneradas`: al eliminar el hilo con sus archivos, son las que se borran.
    */
   setCarpeta(id: string, carpeta: string, nueva = false) {
@@ -333,7 +333,7 @@ export class Sessions {
     this.emit(meta.id, { t: 'turn_start', at: Date.now() })
     // Mientras el hilo tenga su nombre de partida, su agente le pone uno corto como parte del mismo trabajo.
     const titulo = meta.tituloPendiente === meta.title
-      ? `\n\nPara Sloth: como parte de este mismo trabajo, al principio, escribe en ${JSON.stringify(this.archivoTitulo(meta))} un título de 2 a 7 palabras en español para esta conversación (solo el título, 80 letras como mucho). Que diga qué se hace y para qué, sin rutas, nombres de archivos ni la voz elegida. Luego sigue con lo que se te pide.`
+      ? `\n\nPara La Fábrica: como parte de este mismo trabajo, al principio, escribe en ${JSON.stringify(this.archivoTitulo(meta))} un título de 2 a 7 palabras en español para esta conversación (solo el título, 80 letras como mucho). Que diga qué se hace y para qué, sin rutas, nombres de archivos ni la voz elegida. Luego sigue con lo que se te pide.`
       : ''
     this.runFor(meta).send(antes + conRutas(text, images) + titulo, pide, images)
   }
@@ -439,10 +439,10 @@ export class Sessions {
     let text = ''
     if (mensajes.length) {
       const varios = mensajes.length > 1
-      text = `(Sloth se cerró antes de que leyeras ${varios ? 'estos mensajes' : 'este mensaje'}. Te ${varios ? 'los' : 'lo'} vuelvo a mandar.)\n\n${mensajes.map((m) => m.text).join('\n\n')}`
+      text = `(La Fábrica se cerró antes de que leyeras ${varios ? 'estos mensajes' : 'este mensaje'}. Te ${varios ? 'los' : 'lo'} vuelvo a mandar.)\n\n${mensajes.map((m) => m.text).join('\n\n')}`
     } else if (cortado || (meta.lote && tareas.length)) {
       const muerto = tareas.length ? `, y se cortó lo que corría en segundo plano (${tareas.join('; ')})` : ''
-      text = `(Sloth se cerró a mitad de tu trabajo${muerto}.) Continúa donde te quedaste. Antes, mira en tu carpeta qué quedó a medias: un render o un subagente cortado no terminó.`
+      text = `(La Fábrica se cerró a mitad de tu trabajo${muerto}.) Continúa donde te quedaste. Antes, mira en tu carpeta qué quedó a medias: un render o un subagente cortado no terminó.`
     }
     if (!text) return
     const images = mensajes.flatMap((m) => m.images ?? [])
@@ -453,7 +453,7 @@ export class Sessions {
   }
 
   /**
-   * Tras un error pasajero del proveedor, Sloth le pide que siga, como «Reintentar», tras un rato que crece con cada
+   * Tras un error pasajero del proveedor, La Fábrica le pide que siga, como «Reintentar», tras un rato que crece con cada
    * intento. No si mientras tanto le escribiste o ya volvió a trabajar: ya siguió con eso.
    */
   private reintentar(meta: SessionMeta, cierre: number) {
@@ -461,7 +461,7 @@ export class Sessions {
     const espera = ESPERA_REINTENTO * n
     meta.retomas = n
     this.save(meta)
-    this.emit(meta.id, { t: 'info', text: `Suele ser pasajero: Sloth lo reintenta sola en ${espera / 1000} segundos (intento ${n} de ${RETOMAS}).` })
+    this.emit(meta.id, { t: 'info', text: `Suele ser pasajero: La Fábrica lo reintenta sola en ${espera / 1000} segundos (intento ${n} de ${RETOMAS}).` })
     clearTimeout(this.reintentos.get(meta.id))
     const reloj = setTimeout(() => {
       this.reintentos.delete(meta.id)
@@ -491,7 +491,7 @@ export class Sessions {
       meta.pendiente = { text: 'Sigue con lo que estabas haciendo, sin preguntar si no hace falta.' }
     }
     this.save(meta)
-    this.emit(meta.id, { t: 'info', text: sola ? 'Sloth abrió una sesión nueva con un resumen de lo hablado, y sigue desde ahí.' : 'Tu próximo mensaje abre una sesión nueva con un resumen de lo hablado.' })
+    this.emit(meta.id, { t: 'info', text: sola ? 'La Fábrica abrió una sesión nueva con un resumen de lo hablado, y sigue desde ahí.' : 'Tu próximo mensaje abre una sesión nueva con un resumen de lo hablado.' })
     if (sola) setTimeout(() => this.repartir())
   }
 
@@ -701,7 +701,7 @@ export class Sessions {
    * Cuando lo de segundo plano (subagentes, comandos, un Monitor) termina con el turno ya acabado, el hilo lo dice: el
    * agente suele cerrar su turno con «todo listo» mientras algo sigue, y sin esto había que preguntarle si ya acabó. Espera
    * `CALMA`: al terminar una tarea, Claude Code abre él solo un turno para leerla, y eso no es quedarse quieto. Solo con el
-   * proceso del agente vivo: si se cerró o se reinició Sloth, lo de fondo se cortó, no terminó.
+   * proceso del agente vivo: si se cerró o se reinició La Fábrica, lo de fondo se cortó, no terminó.
    *
    * Codex y OpenCode no abren ese turno: un video de Codex cerraba el suyo con sus subagentes trabajando y se quedaba
    * parado cuando acababan (29 de octubre). A ellos se les despierta para que sigan (`DESPERTARES`).
@@ -721,7 +721,7 @@ export class Sessions {
       const veces = this.despertados.get(id) ?? 0
       if (programaDe(proveedorDe(meta.model)) !== 'claude' && meta.acaboBien && veces < DESPERTARES && this.runs.has(id)) {
         this.despertados.set(id, veces + 1)
-        this.emit(id, { t: 'info', text: 'Terminó lo que seguía en segundo plano: Sloth le pide al agente que siga.' })
+        this.emit(id, { t: 'info', text: 'Terminó lo que seguía en segundo plano: La Fábrica le pide al agente que siga.' })
         return this.turno(meta, 'Terminó lo que tenías en segundo plano (tus subagentes o comandos). Si lo que pidió el usuario aún no está acabado, sigue con lo que falta sin preguntar; si ya lo está, no hagas nada más.')
       }
       this.emit(id, { t: 'info', text: 'Terminó lo que seguía en segundo plano: ya no queda nada trabajando en este hilo.' })
@@ -738,7 +738,7 @@ export class Sessions {
    * borrador sin pasar la comprobación de movimiento, dijo «el video aún no está terminado» y acabó (29 de octubre).
    * Pasados `CALMA`, si el turno acabó bien, trabajó (usó alguna herramienta), no acaba preguntándote algo, no deja nada
    * en segundo plano (de eso se ocupa `avisarFondo`) y a la carpeta le falta algo que no tienes que dar tú (`faltaDe`),
-   * Sloth le pide que siga. Vale para todos los estilos, también los tuyos: lo que falta sale de las etapas de su card.
+   * La Fábrica le pide que siga. Vale para todos los estilos, también los tuyos: lo que falta sale de las etapas de su card.
    */
   private sinAcabar(id: string, meta: SessionMeta, event: AgentEvent) {
     if (event.t === 'turn_start' || event.t === 'user') {
@@ -763,10 +763,10 @@ export class Sessions {
       if (!falta.length) return
       const veces = this.despertados.get(id) ?? 0
       if (veces >= DESPERTARES) {
-        return this.emit(id, { t: 'info', text: `El video sigue sin acabar (falta: ${falta.join(', ')}) y Sloth ya le pidió ${veces} veces seguidas que siguiera. Dile tú cómo seguir.` })
+        return this.emit(id, { t: 'info', text: `El video sigue sin acabar (falta: ${falta.join(', ')}) y La Fábrica ya le pidió ${veces} veces seguidas que siguiera. Dile tú cómo seguir.` })
       }
       this.despertados.set(id, veces + 1)
-      this.emit(id, { t: 'info', text: `El agente cerró su turno con el video sin acabar (falta: ${falta.join(', ')}): Sloth le pide que siga.` })
+      this.emit(id, { t: 'info', text: `El agente cerró su turno con el video sin acabar (falta: ${falta.join(', ')}): La Fábrica le pide que siga.` })
       this.turno(
         meta,
         `Cerraste tu turno, pero el video aún no está terminado: en su carpeta falta ${falta.join(', ')}. Sigue sin preguntar hasta terminarlo. Si una comprobación falla, arregla lo que dice y vuelve a probar; no cierres el turno con un borrador. Para solo si necesitas algo que únicamente puede darte el usuario, y entonces pídeselo con una pregunta.`
@@ -807,7 +807,7 @@ export class Sessions {
     this.despertadores.clear()
     this.cerrarRegistros(true)
     for (const id of [...this.runs.keys()]) this.cerrar(id)
-    // Si Sloth no se reinicia después (una actualización que falló), el siguiente mensaje retoma la sesión.
+    // Si La Fábrica no se reinicia después (una actualización que falló), el siguiente mensaje retoma la sesión.
     this.runs.clear()
   }
 
@@ -1025,7 +1025,7 @@ export class Sessions {
     }
   }
 
-  /** Los registros que llevan un rato sin eventos se cierran. Con `todos`, todos (al cerrar Sloth). */
+  /** Los registros que llevan un rato sin eventos se cierran. Con `todos`, todos (al cerrar La Fábrica). */
   cerrarRegistros(todos = false) {
     const antes = Date.now() - QUIETO_REGISTRO
     for (const [id, r] of this.registros) if (todos || r.ultimo < antes) this.cerrarRegistro(id)

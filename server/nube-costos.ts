@@ -9,11 +9,11 @@ import { cuerpo, json as enviar } from './http.ts'
  * Administrador → Nube (`web/src/NubeAdmin.tsx`): cómo va Cloudflare, donde viven el cobro y la comunidad, y cuánto sale
  * al mes. Solo en la computadora del creador. Lee la analítica de Cloudflare (su API de GraphQL) con un token de solo
  * lectura («Account Analytics: Read»), que se pega una vez en el panel y se guarda junto a `admin.txt`
- * (`%APPDATA%\sloth\licencias\cloudflare.json`): de esta computadora solo sale hacia api.cloudflare.com. Qué ocupa R2,
+ * (`%APPDATA%\lafabrica\licencias\cloudflare.json`): de esta computadora solo sale hacia api.cloudflare.com. Qué ocupa R2,
  * por tipo, lo cuenta el cobro (`/comunidad/almacen`, `licencias/src/almacen.ts`).
  *
  * El costo se calcula aquí con los precios de Cloudflare (`PRECIOS`, los de noviembre de 2026). En el plan gratis de
- * Workers (el de Sloth, según `docs/agents/publicacion.md`) no se cobran las peticiones ni D1: tienen tope al día, y al
+ * Workers (el de La Fábrica, según `docs/agents/publicacion.md`) no se cobran las peticiones ni D1: tienen tope al día, y al
  * pasarlo se caen el cobro y la comunidad hasta las 18:00 de México. Lo que sí se cobra es R2 por encima de lo gratis. En
  * el de pago, $5 al mes y lo que pase de lo incluido. El cierre del mes se estima al ritmo de lo que va, y lo incluido se
  * cuenta por mes de calendario (Cloudflare lo cuenta desde el día en que se pagó el plan).
@@ -113,7 +113,7 @@ export function nubeCostos(o: {
   ahora?(): Date
 }) {
   const pedir = o.pedir ?? fetch
-  const archivo = o.archivo ?? join(process.env.APPDATA ?? '', 'sloth', 'licencias', 'cloudflare.json')
+  const archivo = o.archivo ?? join(process.env.APPDATA ?? '', 'lafabrica', 'licencias', 'cloudflare.json')
   const leer = (): Config => {
     try {
       return JSON.parse(readFileSync(archivo, 'utf8')) as Config

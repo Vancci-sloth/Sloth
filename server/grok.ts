@@ -10,10 +10,10 @@ import { RpcLineas } from './rpc-lineas.ts'
 /**
  * Grok, el agente de xAI (`@xai-official/grok`), por ACP (`server/acp.ts`), como en T3 Code. Trabaja con la cuenta de
  * Grok de cada quien (`grok login`, que la guarda en `~/.grok`, la misma que usa en la terminal). Sin permisos
- * (`--always-approve`), como los demás agentes de Sloth.
+ * (`--always-approve`), como los demás agentes de La Fábrica.
  */
 
-/** Sin el actualizador: abre consolas en Windows, y la versión la fija Sloth (`server/agentes.ts`). */
+/** Sin el actualizador: abre consolas en Windows, y la versión la fija La Fábrica (`server/agentes.ts`). */
 const entorno = () => ({ ...entornoSinLlaves(), GROK_DISABLE_AUTOUPDATER: '1', GROK_OAUTH2_REFERRER: 'sloth' })
 
 const SABOR: SaborAcp = {

@@ -400,7 +400,7 @@ export function ideas(app: string, sessions: Sessions, avisar: (push: ServerPush
     const vertical = esVertical(canal)
     if (!canal.semillas.length && !canal.referencias.length && !canal.handle && !canal.instagram)
       throw new Error(vertical ? 'Pon al menos un término de búsqueda o una cuenta que conozcas.' : 'Pon al menos un término de búsqueda o un canal de referencia.')
-    if (!ytdlp()) throw new Error('Falta yt-dlp: instala el Python de Sloth, o corre «python -m pip install yt-dlp».')
+    if (!ytdlp()) throw new Error('Falta yt-dlp: instala el Python de La Fábrica, o corre «python -m pip install yt-dlp».')
     const t: TrabajoYT = { canalId: id, estado: 'trabajando', fase: 'Empezando', hecho: 0, total: 1, pasos: [], empezo: Date.now(), ...(luego ? { proponer: true } : {}) }
     trabajos.set(id, t)
     const parar = new AbortController()
@@ -533,8 +533,8 @@ export function ideas(app: string, sessions: Sessions, avisar: (push: ServerPush
       `Propón ideas de ${vertical ? 'video vertical (TikTok e Instagram)' : 'video largo'} para el canal «${c.canal.nombre}» con lo que hay en esta carpeta: canal.json y resumen.json (lo ya contado de investigacion.json). Sigue «Proponer ideas» de la skill.`,
       c.ideas &&
         [
-          'Ya hay ideas de una vuelta anterior (ideas.json). Sloth ya la guardó en anteriores/, así que puedes reescribir el archivo: mejora las que sigan valiendo, quita las que la investigación nueva desmienta y no repitas las descartadas de estado.json.',
-          elegidas.length && `Las que el usuario eligió (${elegidas.join(', ')}) se quedan con su mismo id: puedes mejorarlas. Si alguna falta al terminar, Sloth la vuelve a poner como estaba.`
+          'Ya hay ideas de una vuelta anterior (ideas.json). La Fábrica ya la guardó en anteriores/, así que puedes reescribir el archivo: mejora las que sigan valiendo, quita las que la investigación nueva desmienta y no repitas las descartadas de estado.json.',
+          elegidas.length && `Las que el usuario eligió (${elegidas.join(', ')}) se quedan con su mismo id: puedes mejorarlas. Si alguna falta al terminar, La Fábrica la vuelve a poner como estaba.`
         ]
           .filter(Boolean)
           .join(' '),
@@ -560,7 +560,7 @@ export function ideas(app: string, sessions: Sessions, avisar: (push: ServerPush
     if (!eleccion.model) throw new Error('Falta elegir el modelo.')
     await medir(id)
     const canal = leer<Canal>(id, 'canal.json')!
-    const meta = hilo(id, `Tus videos · ${canal.nombre}`, `Diagnostica cómo le fue a mis videos de «${canal.nombre}»: sigue «Diagnosticar tus videos» de la skill. Sloth acaba de dejar los números en rendimiento.json.`, eleccion)
+    const meta = hilo(id, `Tus videos · ${canal.nombre}`, `Diagnostica cómo le fue a mis videos de «${canal.nombre}»: sigue «Diagnosticar tus videos» de la skill. La Fábrica acaba de dejar los números en rendimiento.json.`, eleccion)
     const ahora = estado(id)
     ahora.diagnostico = meta.id
     escribir(id, 'estado.json', ahora)

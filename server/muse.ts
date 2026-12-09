@@ -12,11 +12,11 @@ import { RpcLineas } from './rpc-lineas.ts'
 
 /**
  * Muse Code, el agente de Meta, por su protocolo (MSP: JSON-RPC por líneas, `muse serve`), como en T3 Code. Lo instala
- * el instalador de Meta en la carpeta de Sloth (`server/agentes.ts`) y trabaja con la cuenta de Meta de cada quien
+ * el instalador de Meta en la carpeta de La Fábrica (`server/agentes.ts`) y trabaja con la cuenta de Meta de cada quien
  * (`muse login`, que la guarda donde la guarda siempre Muse). Un proceso por hilo, sin permisos (`allowAll`), como los
- * demás agentes de Sloth.
+ * demás agentes de La Fábrica.
  *
- * Muse no admite instrucciones de sistema: las de Sloth van al principio del primer mensaje.
+ * Muse no admite instrucciones de sistema: las de La Fábrica van al principio del primer mensaje.
  */
 
 /** El id de cada orden y de cada sesión: un UUIDv7, como los pide Muse. */
@@ -43,7 +43,7 @@ async function abrir(args: string[], cwd: string, eventos: Partial<ConstructorPa
   const exe = rutaAgente('muse')
   if (!exe) throw new Error('Muse Code aún no está descargado.')
   const r = new RpcLineas('Muse Code', exe, ['serve', ...args], { cwd, env: entorno() }, { alAvisar() {}, alPedir: () => ({}), alCerrar() {}, ...eventos })
-  const ini = await r.request('initialize', { clientInfo: { name: 'sloth', title: 'Sloth', version: '1' }, capabilities: { requestedCapabilities: ['sessionMcp'] } }, 60_000)
+  const ini = await r.request('initialize', { clientInfo: { name: 'sloth', title: 'La Fábrica', version: '1' }, capabilities: { requestedCapabilities: ['sessionMcp'] } }, 60_000)
   r.notify('initialized', {})
   return { r, ini }
 }
@@ -158,7 +158,7 @@ export function startMuse(opts: AgentOptions): AgentRun {
         return
       }
       case 'userInput/requested':
-        void rpc?.request('userInput/cancel', { commandId: uuid7(), userInputId: p.userInputId, reason: 'Sloth no puede contestar formularios. Pregunta al usuario en un mensaje normal.' }).catch(() => {})
+        void rpc?.request('userInput/cancel', { commandId: uuid7(), userInputId: p.userInputId, reason: 'La Fábrica no puede contestar formularios. Pregunta al usuario en un mensaje normal.' }).catch(() => {})
         return
     }
   }
@@ -254,7 +254,7 @@ export function startMuse(opts: AgentOptions): AgentRun {
   }
 }
 
-/** Los errores de Muse, en palabras de Sloth. */
+/** Los errores de Muse, en palabras de La Fábrica. */
 function errorDe(error = '', tipo?: string): string {
   if (tipo === 'authRequired' || /not logged in|login required|unauthenticated/i.test(error))
     return 'Muse Code no tiene sesión en esta computadora: conéctala en Opciones → Agentes → Muse Code. Es aparte de las cuentas de Meta Muse que hacen imágenes y videos.'

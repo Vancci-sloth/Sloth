@@ -372,7 +372,7 @@ export function Escribir(props: {
         />
         {props.conVideo && (
           <span className="esc-video">
-            <button className={`esc-adjuntar${eligiendo ? ' on' : ''}`} title={props.conEstilo ? 'Un video que hiciste con este estilo: sube entero' : 'Los primeros 5 segundos de un video que hiciste con Sloth'} onClick={() => setEligiendo(!eligiendo)}>
+            <button className={`esc-adjuntar${eligiendo ? ' on' : ''}`} title={props.conEstilo ? 'Un video que hiciste con este estilo: sube entero' : 'Los primeros 5 segundos de un video que hiciste con La Fábrica'} onClick={() => setEligiendo(!eligiendo)}>
               <Icono de="video" />
               <span>Video</span>
             </button>
@@ -476,7 +476,7 @@ function MisVideosParaElegir({ entero, onElegir, onCerrar }: { entero?: boolean;
           <p className="esc-elegir-nota">{entero ? 'Se sube entero: es el que se ve en la tienda.' : 'Se suben sus primeros 5 segundos. Para enseñarlo entero, pega su enlace en el texto.'}</p>
           {error && <p className="esc-elegir-nada">{error}</p>}
           {videos === null && !error && <p className="esc-elegir-nada">Cargando…</p>}
-          {videos?.length === 0 && <p className="esc-elegir-nada">Aún no terminas ningún video con Sloth.</p>}
+          {videos?.length === 0 && <p className="esc-elegir-nada">Aún no terminas ningún video con La Fábrica.</p>}
           {!!videos?.length && (
             <div className="esc-elegir-lista">
               {videos.map((v) => (

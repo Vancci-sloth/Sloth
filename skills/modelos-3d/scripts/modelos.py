@@ -10,21 +10,21 @@ La biblioteca de modelos 3D: buscar uno antes de hacerlo, traerlo al proyecto y 
     python -B -X utf8 modelos.py vista <id> [<id>…]        vuelve a sacar su miniatura (y arma el visor)
     python -B -X utf8 modelos.py revisar <id>              renderiza frente, tres cuartos y perfil del proyecto antes de guardar
     python -B -X utf8 modelos.py reparar-vistas [<id>…]   repara miniaturas que faltan, sin tocar un proyecto de video
-    python -B -X utf8 modelos.py visor                     arma el visor 3D de toda la biblioteca (lo que Sloth gira)
+    python -B -X utf8 modelos.py visor                     arma el visor 3D de toda la biblioteca (lo que La Fábrica gira)
     python -B -X utf8 modelos.py nuevo <id> [--nombre "…"] [--descripcion "…"]
                                           un modelo sin video: arma aquí un proyecto de prueba y el andamio
     python -B -X utf8 modelos.py importar <archivo.glb> --nombre "…" --proyecto <carpeta nueva> [--categoria "…"]
-                                          [--licencia "…"]   mete un .glb hecho fuera (lo usa Sloth, sin agente)
+                                          [--licencia "…"]   mete un .glb hecho fuera (lo usa La Fábrica, sin agente)
 
 Todo menos `buscar` e `importar` se corre en la carpeta del proyecto (la que tiene package.json). Un modelo vive en el proyecto en
 src/modelos/<id>.tsx (con src/modelos/comun.tsx) y sus archivos en public/modelos/<id>/; en la biblioteca, en
 modelos/<id>/ con su modelo.json y su vista (vista.webp, la foto; vista.webm, la cámara que se mece; y vuelta.webm, la vuelta entera). Cada proyecto lleva su copia: guardar una versión nueva no rompe
 los videos ya hechos. La biblioteca de cada quien empieza vacía: los que trae la plantilla del explicativo (la moneda, con
-lo que usa) están en plantilla/<id>/, que `usar` encuentra y `buscar` y Sloth no enseñan.
+lo que usa) están en plantilla/<id>/, que `usar` encuentra y `buscar` y La Fábrica no enseñan.
 
-Los que el usuario instaló de la comunidad no están en esta carpeta: viven en la memoria de Sloth mientras apoya, y se
+Los que el usuario instaló de la comunidad no están en esta carpeta: viven en la memoria de La Fábrica mientras apoya, y se
 le piden por su API (SLOTH_URL). `buscar`, `lista` y `usar` los encuentran como a los tuyos; `guardar` no los mete en la
-biblioteca. Sin Sloth abierta, o sin apoyo, no hay.
+biblioteca. Sin La Fábrica abierta, o sin apoyo, no hay.
 """
 
 import argparse
@@ -51,7 +51,7 @@ PLANTILLA = BIBLIOTECA / "plantilla"
 # Lo único que un modelo puede importar, además de comun y otros modelos: lo demás le llega por props.
 PERMITIDOS = re.compile(r"^(react|react-dom|three|three/.+|@react-three/fiber|remotion|@remotion/.+)$")
 ORDEN = ["nombre", "resumen", "categoria", "descripcion", "hace", "etiquetas", "exporta", "usa", "iconos", "cuadro", "caja", "frente", "actua", "origen", "creado", "actualizado"]
-# Los tipos de modelo, en el orden en que Sloth los enseña. Uno nuevo se suma ahí, con su «para».
+# Los tipos de modelo, en el orden en que La Fábrica los enseña. Uno nuevo se suma ahí, con su «para».
 CATEGORIAS = [c["nombre"] for c in json.loads((BIBLIOTECA / "categorias.json").read_text("utf-8"))]
 # Lo que la ficha tiene que traer cuando el modelo es nuevo.
 PIDE = {
@@ -71,7 +71,7 @@ def carpeta(id_: str) -> Path:
             return base / id_
     comunidad()
     if id_ in _cerrados:
-        sys.exit(f"«{id_}» es un modelo de la comunidad y se cerró al acabarse el apoyo a Sloth: elige otro o haz uno nuevo.")
+        sys.exit(f"«{id_}» es un modelo de la comunidad y se cerró al acabarse el apoyo a La Fábrica: elige otro o haz uno nuevo.")
     sys.exit(f"No hay «{id_}» en la biblioteca. Mira lo que hay: python -B -X utf8 {Path(__file__).name} buscar")
 
 
@@ -93,7 +93,7 @@ def todos() -> list[str]:
     return sorted(p.parent.name for p in MODELOS.glob("*/modelo.json"))
 
 
-# ── Los de la comunidad: en la memoria de Sloth, no aquí ──────────────────────────────────────────────────────────────
+# ── Los de la comunidad: en la memoria de La Fábrica, no aquí ──────────────────────────────────────────────────────────────
 
 SLOTH = os.environ.get("SLOTH_URL", "").rstrip("/")
 _comunidad: dict[str, dict] | None = None
@@ -105,7 +105,7 @@ _extra: set[str] = set()
 
 
 def comunidad() -> dict[str, dict]:
-    """Los que el usuario instaló de la comunidad, por id ({ficha, principal, autor, vista}). Sin Sloth o sin apoyo, ninguno."""
+    """Los que el usuario instaló de la comunidad, por id ({ficha, principal, autor, vista}). Sin La Fábrica o sin apoyo, ninguno."""
     global _comunidad, _cerrados
     if _comunidad is None:
         _comunidad = {}
@@ -135,15 +135,15 @@ def con_comunidad() -> list[str]:
 
 
 def archivos_de_comunidad(id_: str) -> dict[str, bytes]:
-    """Los archivos de uno de la comunidad, que da Sloth: «<id>.tsx» y «archivos/…»."""
+    """Los archivos de uno de la comunidad, que da La Fábrica: «<id>.tsx» y «archivos/…»."""
     if id_ not in _archivos:
         try:
             with urllib.request.urlopen(f"{SLOTH}/api/modelos3d/comunidad/modelo/{id_}", timeout=60) as r:
                 datos = json.load(r)
         except urllib.error.HTTPError as e:
-            sys.exit(json.loads(e.read() or b"{}").get("error") or f"Sloth no dio «{id_}».")
+            sys.exit(json.loads(e.read() or b"{}").get("error") or f"La Fábrica no dio «{id_}».")
         except (OSError, ValueError):
-            sys.exit(f"No pude pedirle a Sloth «{id_}», que es de la comunidad: ¿sigue abierta?")
+            sys.exit(f"No pude pedirle a La Fábrica «{id_}», que es de la comunidad: ¿sigue abierta?")
         _archivos[id_] = {ruta: base64.b64decode(b) for ruta, b in datos["archivos"].items()}
         _completas[id_] = datos["ficha"]
         _extra.update(u for u in datos["ficha"].get("usa", []) if not local(u))
@@ -346,9 +346,9 @@ def leer_glb(ruta: Path) -> dict:
         sys.exit(f"El .glb busca archivos que no vienen dentro ({', '.join(fuera[:3])}): expórtalo como .glb con las texturas incluidas.")
     pide = [e for e in datos.get("extensionsRequired", []) if e not in ABRE and not e.startswith("KHR_materials_")]
     if "KHR_texture_basisu" in pide:
-        sys.exit("El .glb trae texturas KTX2 (KHR_texture_basisu), que Sloth todavía no abre: expórtalo con texturas PNG, JPG o WebP.")
+        sys.exit("El .glb trae texturas KTX2 (KHR_texture_basisu), que La Fábrica todavía no abre: expórtalo con texturas PNG, JPG o WebP.")
     if pide:
-        sys.exit(f"El .glb pide {', '.join(pide)}, que Sloth todavía no abre: expórtalo sin esa extensión.")
+        sys.exit(f"El .glb pide {', '.join(pide)}, que La Fábrica todavía no abre: expórtalo sin esa extensión.")
     return datos
 
 
@@ -461,7 +461,7 @@ def importar(ruta: str, nombre: str, categoria: str, licencia: str | None, proye
         m.write_text(json.dumps(ficha_, ensure_ascii=False, indent=2) + "\n", "utf-8", newline="\n")
         print(f"importado: {id_}", flush=True)
     except BaseException:
-        # A medias no se queda en la biblioteca: sin vista, Sloth lo enseñaría roto. Antes no estaba (se miró arriba).
+        # A medias no se queda en la biblioteca: sin vista, La Fábrica lo enseñaría roto. Antes no estaba (se miró arriba).
         shutil.rmtree(MODELOS / id_, ignore_errors=True)
         raise
     finally:
@@ -524,7 +524,7 @@ def usar(ids: list[str], pisa: bool = False, callado: bool = False) -> None:
     for id_ in orden:
         m = ficha(id_)
         if de_comunidad(id_):
-            # Uno de la comunidad llega de la memoria de Sloth. Su copia en el proyecto se queda, como la de cualquiera.
+            # Uno de la comunidad llega de la memoria de La Fábrica. Su copia en el proyecto se queda, como la de cualquiera.
             for ruta, datos in archivos_de_comunidad(id_).items():
                 partes = Path(ruta).parts
                 if ruta == f"{id_}.tsx":
@@ -627,7 +627,7 @@ def reparar_vistas(ids: list[str]) -> None:
 
 def visor() -> None:
     """
-    Arma el visor 3D de toda la biblioteca (`visor.tsx`, `scripts/visor.mjs`) en <biblioteca>/visor: el que Sloth abre en
+    Arma el visor 3D de toda la biblioteca (`visor.tsx`, `scripts/visor.mjs`) en <biblioteca>/visor: el que La Fábrica abre en
     la ficha de cada modelo para girarlo, acercarlo y moverlo, con el mismo código de los videos. Se arma en un proyecto
     de prueba aparte (en la carpeta temporal) con todos los modelos, que se borra al terminar: así no llena de modelos el
     proyecto del video. Lo llama `vista` al final; si no sale, la ficha sigue con la vuelta en video.
@@ -635,7 +635,7 @@ def visor() -> None:
     ids = todos()
     if not ids:
         return
-    # Solo con los módulos de los videos ya bajados: armar el visor no baja ~1 GB por su cuenta (lo pide Sloth al abrir la
+    # Solo con los módulos de los videos ya bajados: armar el visor no baja ~1 GB por su cuenta (lo pide La Fábrica al abrir la
     # sección, sin avisar). Los baja el primer video explicativo.
     sys.path.insert(0, str(BIBLIOTECA.parent / "video-base" / "scripts"))
     from espacio import casa_de  # noqa: PLC0415
@@ -703,7 +703,7 @@ def guardar(id_: str, dados: dict[str, str | None], cuadro: int | None, sin_vist
     if dados.get("categoria") and dados["categoria"] not in CATEGORIAS:
         sys.exit(f"«{dados['categoria']}» no es un tipo: {', '.join(CATEGORIAS)}. Si de verdad hace falta otro, súmalo a categorias.json.")
     if len(dados.get("resumen") or "") > 45:
-        sys.exit("El resumen es para leerse de un vistazo en Sloth: 45 letras como mucho.")
+        sys.exit("El resumen es para leerse de un vistazo en La Fábrica: 45 letras como mucho.")
     lista = lambda texto, sep: [x.strip() for x in texto.split(sep) if x.strip()]  # noqa: E731
     hoy = date.today().isoformat()
     m = {

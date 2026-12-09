@@ -11,22 +11,22 @@ import { cambiosDe, nombreCopia, respaldar, restaurar } from './originales.ts'
 
 /**
  * Donde los agentes buscan las skills. En la app que se vende, ~/.claude/skills, donde las enlaza `enlazarSkills`. Desde
- * el repo, las del repo: su Claude tiene su propia configuración (`configClaudeDev`) y no toca ~/.claude, que es de la
- * Sloth instalada en esta computadora; así esa funciona igual que en la de cualquier cliente. `SLOTH_SKILLS`, si ya viene
+ * el repo, las del repo: su Claude tiene su propia configuración (`configClaudeDev`) y no toca ~/.claude, que es de
+ * La Fábrica instalada en esta computadora; así esa funciona igual que en la de cualquier cliente. `SLOTH_SKILLS`, si ya viene
  * puesta, manda (las pruebas imitan así la app que se vende).
  */
 /** Donde la app que se vende enlaza sus skills (`enlazarSkills`, `enlazarSkillsCodex`): la carpeta de Claude del usuario. */
 const CASA = join(homedir(), '.claude', 'skills')
 /**
  * `<app>/skills`, donde están de verdad. En la app que se vende guarda también las de los estilos instalados de la
- * comunidad, que no se enlazan donde las buscan los agentes (ADR 0030): Sloth les da su ruta (`skillRef`).
+ * comunidad, que no se enlazan donde las buscan los agentes (ADR 0030): La Fábrica les da su ruta (`skillRef`).
  */
 const DE_LA_APP = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'skills')
 export const SKILLS = process.env.SLOTH_SKILLS || (VENTA ? CASA : DE_LA_APP)
 
 /**
  * Las skills de los estilos instalados de la comunidad (`origen.publicacion` en `data/tus-cards.json`). No se enlazan en
- * las carpetas de Claude ni de Codex: así el Claude Code de cada quien, fuera de Sloth, no las encuentra (ADR 0030).
+ * las carpetas de Claude ni de Codex: así el Claude Code de cada quien, fuera de La Fábrica, no las encuentra (ADR 0030).
  */
 export function skillsDeLaTienda(app: string): Set<string> {
   try {
@@ -48,7 +48,7 @@ function quitarEnlaceA(enlace: string, dir: string) {
 
 /**
  * La configuración de Claude de la copia del repo, en su `data/claude` (`CLAUDE_CONFIG_DIR`), con sus `skills` enlazadas
- * a las del repo. Su cuenta se conecta aparte, una vez, desde Sloth.
+ * a las del repo. Su cuenta se conecta aparte, una vez, desde La Fábrica.
  */
 export function configClaudeDev(app: string): string {
   const dir = join(app, 'data', 'claude')
@@ -65,7 +65,7 @@ export function configClaudeDev(app: string): string {
 /**
  * La app que se vende trae sus skills en `<app>/skills`, y Claude las busca en ~/.claude/skills: enlaza ahí, con una
  * unión, cada una que falte. Las que ya están no se tocan, que pueden ser del usuario; solo se rehace la unión que apunta
- * a una carpeta que ya no existe (Sloth se movió de sitio). Las de la tienda no se enlazan, y se quita la unión que les
+ * a una carpeta que ya no existe (La Fábrica se movió de sitio). Las de la tienda no se enlazan, y se quita la unión que les
  * puso una versión de antes (`skillsDeLaTienda`).
  */
 export function enlazarSkills(app: string) {
@@ -92,9 +92,9 @@ export function enlazarSkills(app: string) {
 
 /**
  * Codex no mira ~/.claude/skills: busca en las suyas (`$CODEX_HOME/skills` y `~/.agents/skills`), y si dos skills se
- * llaman igual no gana ninguna. Cada skill de Sloth se enlaza en las dos a la misma de Claude, para que los dos agentes
+ * llaman igual no gana ninguna. Cada skill de La Fábrica se enlaza en las dos a la misma de Claude, para que los dos agentes
  * lean los mismos archivos y un cambio valga para ambos; Codex cuenta una sola vez lo que lleva al mismo sitio. Una copia
- * suelta con el nombre de una skill de Sloth (la de una versión de antes) sale a `skills-viejas`, donde Codex ya no la ve.
+ * suelta con el nombre de una skill de La Fábrica (la de una versión de antes) sale a `skills-viejas`, donde Codex ya no la ve.
  * Las de la tienda tampoco se enlazan aquí.
  */
 export function enlazarSkillsCodex(app: string, bases = basesCodex()) {
@@ -170,7 +170,7 @@ export function borrarSkill(app: string, skill: string, enlaces = carpetasDeEnla
 
 /**
  * Al borrar un estilo tuyo, su skill sale de `<app>/skills` a una copia en `data/skills-tuyas`, por si te arrepientes, y
- * se quitan los enlaces de Claude y Codex que se quedaron sin ella. Una que trae Sloth no se toca. Devuelve la copia.
+ * se quitan los enlaces de Claude y Codex que se quedaron sin ella. Una que trae La Fábrica no se toca. Devuelve la copia.
  */
 export function guardarSkillTuya(app: string, skill: string, datos: string, enlaces = carpetasDeEnlaces()) {
   const dir = join(app, 'skills', skill)
@@ -209,7 +209,7 @@ export const porSuNombre = (name: string) => existsSync(join(SKILLS, name, 'SKIL
 export const rutaSkill = (skill: SkillRef) => skill.path ?? skillRef(skill.name)?.path ?? join(SKILLS, skill.name, 'SKILL.md')
 
 /**
- * El mensaje con la skill que invoca, por su ruta: los agentes que no conocen las skills de Sloth la leen de ahí, los que
+ * El mensaje con la skill que invoca, por su ruta: los agentes que no conocen las skills de La Fábrica la leen de ahí, los que
  * las conocen no usan otra copia con ese nombre, y así llega también la de un estilo de la tienda, que ninguno encuentra
  * por su nombre. Falla si la skill no está.
  */
@@ -217,7 +217,7 @@ export function conSkill(text: string, skill?: SkillRef): string {
   if (!skill) return text
   const path = rutaSkill(skill)
   if (!existsSync(path)) throw new Error(`No se encontró la skill ${skill.name}.`)
-  return `Usa la skill ${skill.name} de Sloth, la de ${path} (no otra copia con ese nombre).\n\n${text}`
+  return `Usa la skill ${skill.name} de La Fábrica, la de ${path} (no otra copia con ese nombre).\n\n${text}`
 }
 
 /** En la app que se vende, las skills como las trae esta versión (`server/originales.ts`). En el repo no hay. */

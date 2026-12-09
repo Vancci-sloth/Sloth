@@ -8,7 +8,7 @@ export interface Env {
   /** La llave de `npm run publicar`, que solo vive en GitHub (el secreto PUBLICAR): sube versiones y lo puede todo. */
   PUBLICAR?: string
   /**
-   * La llave del creador en su computadora (%APPDATA%\sloth\licencias\admin.txt): la comunidad, las voces y los apoyos a
+   * La llave del creador en su computadora (%APPDATA%\lafabrica\licencias\admin.txt): la comunidad, las voces y los apoyos a
    * mano, pero no publicar. Ahí la leen sus agentes, y con ella no se reparte una versión a todos.
    */
   ADMIN?: string
@@ -28,7 +28,7 @@ export interface Env {
   NOWPAYMENTS_IPN_SECRET?: string
   /** La llave privada Ed25519 en PKCS8 y base64. */
   FIRMA: string
-  /** La app de Google de Sloth para YouTube (`src/youtube.ts`), solo para quien apoya. Sin las dos, no se ofrece. */
+  /** La app de Google de La Fábrica para YouTube (`src/youtube.ts`), solo para quien apoya. Sin las dos, no se ofrece. */
   YOUTUBE_CLIENT_ID?: string
   YOUTUBE_CLIENT_SECRET?: string
   /** La dirección de este Worker, para la página a la que vuelve el cliente tras pagar. */
@@ -56,14 +56,14 @@ export interface Env {
   APOYO_GRANDE_MXN: number
   /** Con cripto, lo menos que se apoya con el monto elegido: NOWPayments no acepta menos en las redes más usadas. */
   APOYO_MINIMO_CRIPTO: number
-  /** Los lugares gratis de por vida que se dieron cuando Sloth se vendía: ya no se dan. */
+  /** Los lugares gratis de por vida que se dieron cuando La Fábrica se vendía: ya no se dan. */
   GRATIS: number
   /** Las primeras personas que apoyan, fundadoras (hasta `FUNDADORES_HASTA` si se pone, una fecha ISO). */
   FUNDADORES: number
   FUNDADORES_HASTA?: string
   /** Para los correos (avisos de cobro y folios). Sin ella, no se mandan: se anotan en el registro. */
   RESEND_API_KEY?: string
-  /** De quién salen (`Sloth <avisos@vancci.org>`, dominio verificado en Resend) y adónde se responden. */
+  /** De quién salen (`La Fábrica <avisos@lafabrica.invalid>`, dominio verificado en Resend) y adónde se responden. */
   CORREO_DE: string
   CORREO_RESPUESTA: string
   /**
@@ -79,7 +79,7 @@ export interface Env {
   /** Con `"1"`, la app del celular solo abre a quien apoya hoy (`celular.ts`). */
   CELULAR_SOLO_APOYO?: string
   /**
-   * Las llaves de Deepgram de Sloth para el dictado de quien apoya (`dictado.ts`): `DEEPGRAM_API_KEY` y, si hay más,
+   * Las llaves de Deepgram de La Fábrica para el dictado de quien apoya (`dictado.ts`): `DEEPGRAM_API_KEY` y, si hay más,
    * `DEEPGRAM_API_KEY_2`, `_3`…, que se usan en orden y se saltan al acabarse. Sin ninguna, no se ofrece.
    */
   DEEPGRAM_API_KEY?: string
@@ -92,7 +92,7 @@ export interface Env {
 
 /**
  * `anual` y `semestral`: 12 y 6 meses pagados de una vez; `unico`: un apoyo de una vez, que vale un mes; `gratis`: un
- * lugar gratis de por vida, de cuando Sloth se vendía; `cuenta`: una cuenta gratis, sin apoyo.
+ * lugar gratis de por vida, de cuando La Fábrica se vendía; `cuenta`: una cuenta gratis, sin apoyo.
  */
 export type Plan = 'mensual' | 'anual' | 'semestral' | 'unico' | 'gratis' | 'cuenta'
 /**
@@ -236,7 +236,7 @@ export interface PagoCripto {
 const MP = 'https://api.mercadopago.com'
 const NOWPAYMENTS = { produccion: 'https://api.nowpayments.io', prueba: 'https://api-sandbox.nowpayments.io' }
 export const DIA = 24 * 3600_000
-/** Sin internet, Sloth sigue abierta hasta una semana desde la última respuesta. */
+/** Sin internet, La Fábrica sigue abierta hasta una semana desde la última respuesta. */
 const SIN_CONEXION = 7 * DIA
 /** Las computadoras que pueden usar una clave a la vez: las que preguntaron en los últimos `VISTO`. */
 export const EQUIPOS = 2
@@ -247,7 +247,7 @@ export const CLAVE = /^SLOTH(-[2-9A-HJ-NP-Z]{4}){4}$/
 export const EQUIPO = /^[\w-]{8,64}$/
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /** Quién vende, al pie de cada correo (art. 76 Bis III de la LFPC): su nombre, domicilio y contacto están en los términos de la página, no aquí. */
-const PROVEEDOR = 'Sloth, de Vancci · Quién vende, su domicilio y su contacto: https://sloth.vancci.org/terminos'
+const PROVEEDOR = 'La Fábrica, de Vancci · Quién vende, su domicilio y su contacto: https://lafabrica.invalid/terminos'
 
 export class Rechazo extends Error {
   status: number
@@ -307,7 +307,7 @@ export function masDias(iso: string, dias: number): string {
 }
 
 /**
- * Si abre Sloth y hasta cuándo, sin volver a preguntar. Autorizada, abre mientras Stripe o Mercado Pago la mantengan así
+ * Si abre La Fábrica y hasta cuándo, sin volver a preguntar. Autorizada, abre mientras Stripe o Mercado Pago la mantengan así
  * (reintentan los cobros que fallan y la cancela si no puede); cancelada, en pausa o pagada de una vez, hasta el fin de
  * lo pagado. Un lugar gratis abre siempre.
  */
@@ -386,7 +386,7 @@ export async function vigilar(env: Env, email: string, motivo: string, bloqueada
     ? [`${BLOQUEADA} Ya no entra a la comunidad, y con este correo no se abre otra.`]
     : [`Detectamos actividad sospechosa en tu cuenta: ${motivo}.`, 'Desde ahora tu cuenta queda vigilada. Si sigue, la bloqueamos y ya no entras a la comunidad.']
   await Promise.all([
-    correo(env, email, 'Actividad sospechosa en tu cuenta de Sloth', ['Hola:', ...suyo, 'Si crees que es un error, responde a este correo.']),
+    correo(env, email, 'Actividad sospechosa en tu cuenta de La Fábrica', ['Hola:', ...suyo, 'Si crees que es un error, responde a este correo.']),
     correo(env, env.CORREO_RESPUESTA, `Cuenta ${tipo}: ${email}`, [`${email}: ${motivo}.`, bloqueada ? 'Ya estaba bloqueada; se le avisó.' : 'Se le avisó que queda vigilada.'])
   ]).catch((e) => console.error('Correo de vigilancia', e instanceof Error ? e.message : e))
 }
@@ -489,7 +489,7 @@ export async function correo(env: Env, para: string, asunto: string, parrafos: s
     return false
   }
   const pie = `${PROVEEDOR} · ${env.CORREO_RESPUESTA}`
-  // El texto se viste solo, con los colores de Sloth (`plantilla-correo.ts`); `text` queda para quien no lee HTML.
+  // El texto se viste solo, con los colores de La Fábrica (`plantilla-correo.ts`); `text` queda para quien no lee HTML.
   const html = htmlDeCorreo(asunto, parrafos, { origen: env.ORIGEN, pie: PROVEEDOR, respuesta: env.CORREO_RESPUESTA, interno: para === env.CORREO_RESPUESTA })
   const cuerpo = JSON.stringify({ from: env.CORREO_DE, to: [para], reply_to: env.CORREO_RESPUESTA, subject: asunto, text: [...parrafos, '', pie].join('\n\n'), html })
   const llave = idempotencia ?? crypto.randomUUID()

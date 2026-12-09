@@ -14,7 +14,7 @@ export interface Card {
    * segundo número si se nota en los videos (2.0 → 2.1), y el primero si cambia a fondo, con su `cambio` (2.1 → 3.0).
    */
   version?: string
-  /** Carpeta donde trabaja el agente. `{app}` es la carpeta de Sloth. Si falta, es `<trabajo>/<id>` (`carpetaTrabajo`). */
+  /** Carpeta donde trabaja el agente. `{app}` es la carpeta de La Fábrica. Si falta, es `<trabajo>/<id>` (`carpetaTrabajo`). */
   cwd: string
   icon?: string
   /** Con varios enlaces, un video por enlace, cada uno en su hilo. */
@@ -42,14 +42,14 @@ export interface Card {
    */
   musica?: true
   /**
-   * El estilo de Sloth del que partió uno tuyo (lo copió «Nuevo estilo»): pide los paquetes de Python de ese
+   * El estilo de La Fábrica del que partió uno tuyo (lo copió «Nuevo estilo»): pide los paquetes de Python de ese
    * (`server/requisitos.ts`) y es con el que se compara al compartirlo (`server/estilos.ts`).
    */
   basadoEn?: string
   /** Un estilo que instalaste de otro: de dónde vino. Al volver a instalarlo de ahí, se pone al día. */
   origen?: OrigenEstilo
   /**
-   * Un estilo instalado de la comunidad (`origen.publicacion`) en una computadora que ya no apoya a Sloth: lo pone el
+   * Un estilo instalado de la comunidad (`origen.publicacion`) en una computadora que ya no apoya a La Fábrica: lo pone el
    * servidor. Lleva su candado y no hace videos hasta volver a apoyar (`web/src/SinApoyo.tsx`); los ya hechos se quedan.
    */
   bloqueada?: true
@@ -70,13 +70,13 @@ export interface Card {
    */
   sinHerramientas?: string[]
   /**
-   * Una versión de Sloth cambió este estilo a fondo: quien ya lo usaba puede quedarse también con el de antes
+   * Una versión de La Fábrica cambió este estilo a fondo: quien ya lo usaba puede quedarse también con el de antes
    * (`server/anteriores.ts`).
    */
   cambio?: CambioEstilo
 }
 
-/** Lo que dice la card de un estilo de Sloth que cambió a fondo (`Card.cambio`). */
+/** Lo que dice la card de un estilo de La Fábrica que cambió a fondo (`Card.cambio`). */
 export interface CambioEstilo {
   /** El día del cambio, `AAAA-MM-DD`: lo distingue de otro y nombra el de antes («hasta el 7 nov 2026»). */
   fecha: string
@@ -84,7 +84,7 @@ export interface CambioEstilo {
   texto: string
   /** El titular del aviso, en una línea («Sale en 5 minutos y gasta 46 veces menos»). Si falta, «Pasó a la versión N». */
   titulo?: string
-  /** Dónde ver los dos lado a lado, fuera de Sloth. */
+  /** Dónde ver los dos lado a lado, fuera de La Fábrica. */
   compara?: string
   /** El mismo video hecho con el de antes y con el nuevo, que el aviso enseña lado a lado. */
   comparacion?: Comparacion
@@ -134,9 +134,9 @@ export interface GuiaEstilo {
   entrega: string
   /** Un mensaje de ejemplo, listo para mandar. */
   ejemplo: string
-  /** Lo que hace falta aparte de Sloth (cuentas, material propio), si algo. */
+  /** Lo que hace falta aparte de La Fábrica (cuentas, material propio), si algo. */
   necesita?: string
-  /** Con qué de Sloth hace el video (`HERRAMIENTAS` en `shared/guia.ts`): solo código, Google Flow, voz generada… */
+  /** Con qué de La Fábrica hace el video (`HERRAMIENTAS` en `shared/guia.ts`): solo código, Google Flow, voz generada… */
   herramientas?: string[]
   /** Los agentes con que se probó y da buen resultado. */
   agentes?: Proveedor[]
@@ -156,14 +156,14 @@ export interface PruebaEstilo {
   segundos: number
   /** Cuánto dura el video. */
   video?: number
-  /** El hilo, resumido: lo que se le pidió, cada turno con lo que tardó y costó, y lo que usó de Sloth. Sin sus archivos. */
+  /** El hilo, resumido: lo que se le pidió, cada turno con lo que tardó y costó, y lo que usó de La Fábrica. Sin sus archivos. */
   hilo?: { pedido: string; turnos: { segundos: number; costo: number; herramientas: number }[]; usa: string[] }
   /** La llave del hilo completo (`EvidenciaEstilo`), un archivo de la comunidad que solo bajan su autor y el creador. */
   evidencia?: string
 }
 
 /**
- * El hilo completo donde se hizo el video de una prueba, como lo guardó Sloth: lo que se le pidió al agente, lo que
+ * El hilo completo donde se hizo el video de una prueba, como lo guardó La Fábrica: lo que se le pidió al agente, lo que
  * contestó y lo que hizo en cada turno, hasta el video terminado. Es la evidencia de la prueba: «Ver la evidencia», en
  * la publicación del estilo, la enseña a su autor y al creador (`web/src/Evidencia.tsx`).
  */
@@ -181,14 +181,14 @@ export type PasoEvidencia =
   | { t: 'herramienta'; nombre: string; entrada: string; salida?: string; error?: true }
   | { t: 'turno'; segundos: number; costo: number; ok: boolean; error?: string }
 
-/** De dónde vino un estilo instalado: de un archivo (sin `publicacion`) o de la comunidad, y de qué versión de Sloth. */
+/** De dónde vino un estilo instalado: de un archivo (sin `publicacion`) o de la comunidad, y de qué versión de La Fábrica. */
 export interface OrigenEstilo {
   /** La publicación de la sección Estilos y la llave de su paquete. */
   publicacion?: string
   llave?: string
   /** Quién lo compartió, como se llama en la comunidad. */
   autor?: string
-  /** La versión de Sloth donde se hizo. */
+  /** La versión de La Fábrica donde se hizo. */
   sloth: string
 }
 
@@ -201,7 +201,7 @@ export interface ModeloTarea {
 
 /**
  * `principal` es el del hilo (un id del catálogo, como `claude-opus-5-5`). `tareas` son sus subagentes, con el nombre
- * con que la skill los conoce y el modelo como lo pide la herramienta Agent (`opus`, `sonnet`, `haiku`): Sloth se los
+ * con que la skill los conoce y el modelo como lo pide la herramienta Agent (`opus`, `sonnet`, `haiku`): La Fábrica se los
  * pasa en la línea `Subagentes:` del primer mensaje.
  */
 export interface ModelosConf {
@@ -313,7 +313,7 @@ export interface Marcas {
   otras: string[]
 }
 
-/** Un archivo de una skill que ya no es como lo trae Sloth (`server/originales.ts`): cambiado o, con `borrado`, quitado. */
+/** Un archivo de una skill que ya no es como lo trae La Fábrica (`server/originales.ts`): cambiado o, con `borrado`, quitado. */
 export interface CambioSkill {
   skill: string
   archivo: string
@@ -377,7 +377,7 @@ export interface Avance {
   /** Los archivos de la línea de tiempo del editor de escenas que ya existen; `cuadros` va por id de escena. */
   editor?: { guion?: Archivo; linea?: Archivo; cuadros: Record<string, Archivo> }
   /**
-   * El monitor de la fase Video, el mismo para todos los estilos. `motor`: el motor en vivo de Sloth (`server/motor.ts`),
+   * El monitor de la fase Video, el mismo para todos los estilos. `motor`: el motor en vivo de La Fábrica (`server/motor.ts`),
    * el video sin renderizar de cualquier proyecto de Remotion; `v` sube con cada versión y `armando` dice que viene otra.
    * `vivo`: la página en vivo que arma la propia skill (la de El Diff), para cuando el motor no puede (sin `node_modules`);
    * `t` es el de su entrada más nueva. Las dos hablan con el monitor por `postMessage` (`listo`, `tiempo`, `ir`, `play`,
@@ -491,14 +491,14 @@ export interface SessionMeta {
   /** Si es un video de un lote: cuál es, de cuántos, y la carpeta que le tocó dentro de `cwd`. */
   lote?: Lote
   /**
-   * Panel de etapas: la carpeta de un hilo suelto dentro de `cwd`. La de un video nuevo la nombra Sloth al crearlo, y la
+   * Panel de etapas: la carpeta de un hilo suelto dentro de `cwd`. La de un video nuevo la nombra La Fábrica al crearlo, y la
    * skill la lee en la línea `Carpeta:` del primer mensaje; la de un video que sigue, la elige el usuario. La de un video
-   * de un lote va en `lote`. Si el usuario la cambia desde el panel, manda sobre las dos. Los hilos de antes de que Sloth
+   * de un lote va en `lote`. Si el usuario la cambia desde el panel, manda sobre las dos. Los hilos de antes de que La Fábrica
    * la nombrara no tienen.
    */
   carpeta?: string
   /**
-   * Las carpetas que Sloth creó para este hilo (la de su video, la de cada «Otra versión»): al eliminarlo con sus
+   * Las carpetas que La Fábrica creó para este hilo (la de su video, la de cada «Otra versión»): al eliminarlo con sus
    * archivos, son las únicas que se borran (`server/borrar-hilo.ts`). Un hilo de antes no las tiene.
    */
   carpetasGeneradas?: string[]

@@ -1,5 +1,5 @@
 /**
- * Los agentes con que trabaja Sloth. Claude va sin prefijo; los demás llevan el suyo en el id del modelo
+ * Los agentes con que trabaja La Fábrica. Claude va sin prefijo; los demás llevan el suyo en el id del modelo
  * (`codex:gpt-5.6`, `grok:grok-build`) para no mezclar catálogos ni sesiones de proveedores.
  */
 export const PROVEEDORES = ['claude', 'codex', 'opencode', 'deepseek', 'openrouter', 'freellmapi', 'ollama', 'grok', 'antigravity', 'gemini', 'cursor', 'muse', 'pi', 'omp'] as const
@@ -31,7 +31,7 @@ export const NOMBRE_AGENTE: Record<Proveedor, string> = {
   omp: 'omp'
 }
 
-/** Los que no traen programa: trabajan en el Claude Code de Sloth, con otra API (`server/otra-api.ts`). */
+/** Los que no traen programa: trabajan en el Claude Code de La Fábrica, con otra API (`server/otra-api.ts`). */
 const EN_CLAUDE = ['deepseek', 'openrouter', 'freellmapi', 'ollama'] as const
 export type Programa = Exclude<Proveedor, (typeof EN_CLAUDE)[number]>
 

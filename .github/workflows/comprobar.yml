@@ -1,7 +1,7 @@
 # Comprueba lo que llegaría a la app instalada antes de publicar desde venta.
 # Usa el empaquetado real en cada sistema (las tres de Mac: Intel, Apple Silicon y la de macOS 12, que prueba también
 # con Node 22); deja los archivos en el runner.
-name: Comprobar Sloth
+name: Comprobar La Fábrica
 
 on:
   push:
@@ -74,7 +74,7 @@ jobs:
           APPLE_TEAM_ID: ''
       - name: Comprobar Node empaquetado en Mac y Linux
         if: runner.os != 'Windows'
-        run: ./dist/Sloth/node/bin/node --version
-      - name: Instalar y actualizar en Windows sin abrir Sloth
+        run: ./dist/La Fábrica/node/bin/node --version
+      - name: Instalar y actualizar en Windows sin abrir La Fábrica
         if: runner.os == 'Windows'
         run: node scripts/comprobar-instalacion.mjs

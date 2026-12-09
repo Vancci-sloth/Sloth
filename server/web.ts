@@ -1,10 +1,10 @@
 /**
- * Sloth en la web (ADR 0025): la misma interfaz de esta computadora, abierta desde el navegador de otro dispositivo (el
- * celular, otra computadora), con los mismos hilos, agentes y videos. Sloth sigue trabajando aquí; la web solo la enseña.
+ * La Fábrica en la web (ADR 0025): la misma interfaz de esta computadora, abierta desde el navegador de otro dispositivo (el
+ * celular, otra computadora), con los mismos hilos, agentes y videos. La Fábrica sigue trabajando aquí; la web solo la enseña.
  *
  * - El túnel: un túnel rápido de Cloudflare (`cloudflared tunnel --url`, sin cuenta) lleva `https://<algo>.trycloudflare.com`
  *   a este servidor. cloudflared no viene en el instalador: se baja la primera vez que se enciende, a
- *   `%APPDATA%\sloth\piezas\cloudflared\<versión>`, comprobado con su SHA-256 (`CLOUDFLARED`). Su dirección cambia cada
+ *   `%APPDATA%\lafabrica\piezas\cloudflared\<versión>`, comprobado con su SHA-256 (`CLOUDFLARED`). Su dirección cambia cada
  *   vez que arranca: se la dice al cobro (`PUT /web/<equipo>`, con la llave de esta computadora), que da la entrada fija
  *   (`enlaceEntrada`) y manda ahí a cada dispositivo.
  * - Quién entra: solo un dispositivo conectado desde aquí, con un código que da Opciones (`crearCodigo`: un enlace, o un
@@ -86,7 +86,7 @@ const PESO_ENTRAR = 8 * 1024
 /** Cada cuánto se anota a lo más que un dispositivo entró. */
 const ANOTAR_VISTO = 10 * 60_000
 
-/** Lo que guarda la ventana de Sloth en esta computadora: cada dispositivo nuevo arranca con eso. */
+/** Lo que guarda la ventana de La Fábrica en esta computadora: cada dispositivo nuevo arranca con eso. */
 const ESCRITORIO = 'escritorio'
 /** Las rutas del túnel que se atienden sin sesión: la página de entrada, su petición y el saludo de la entrada del cobro. */
 const PUBLICAS = new Set(['/web/entrar', '/api/web/entrar', '/api/web/hola', '/api/web/reto'])
@@ -340,7 +340,7 @@ export function slothWeb(o: OpcionesWeb) {
       if (url) avisado = url
     } catch (e) {
       // El túnel sirve igual con el enlace de un código; lo fijo espera a que el cobro conteste.
-      console.error('Sloth en la web: no se pudo avisar al cobro.', e instanceof Error ? e.message : e)
+      console.error('La Fábrica en la web: no se pudo avisar al cobro.', e instanceof Error ? e.message : e)
     }
   }
 
@@ -435,7 +435,7 @@ export function slothWeb(o: OpcionesWeb) {
       res.writeHead(302, { location: destino, 'cache-control': 'no-store' })
       return void res.end()
     }
-    json(res, 401, { error: 'Vuelve a entrar a tu Sloth desde la web.', entrar: destino })
+    json(res, 401, { error: 'Vuelve a entrar a tu Fábrica desde la web.', entrar: destino })
   }
 
   /** Las rutas públicas del túnel. */
@@ -474,7 +474,7 @@ export function slothWeb(o: OpcionesWeb) {
       const vence = retos.get(reto)
       // El reto vale una vez, con o sin acierto.
       retos.delete(reto)
-      if (!id || !vence || vence < ahora) return void json(res, 400, { error: 'La entrada llegó incompleta o tardó demasiado. Vuelve a abrir tu Sloth desde la entrada.' })
+      if (!id || !vence || vence < ahora) return void json(res, 400, { error: 'La entrada llegó incompleta o tardó demasiado. Vuelve a abrir tu Fábrica desde la entrada.' })
       const texto = aFirmar(host!, reto)
       let d = dispositivos().find((x) => x.id === id)
       if (typeof c.codigo === 'string' && c.codigo) {
@@ -495,7 +495,7 @@ export function slothWeb(o: OpcionesWeb) {
         const publica = llavePublica(c.publica)
         if (i < 0 || !publica || !firmaValida(publica, texto, c.firma)) {
           if (i < 0) fallos.set(quien, [...(fallos.get(quien) ?? []), ahora])
-          return void json(res, 403, { error: 'Ese código ya no vale: se usa una sola vez y dura 10 minutos. Pide otro en Opciones de Sloth, en tu computadora.' })
+          return void json(res, 403, { error: 'Ese código ya no vale: se usa una sola vez y dura 10 minutos. Pide otro en Opciones de La Fábrica, en tu computadora.' })
         }
         codigos.splice(i, 1)
         const cuando = new Date(ahora).toISOString()
@@ -503,7 +503,7 @@ export function slothWeb(o: OpcionesWeb) {
         a.dispositivos = [...dispositivos().filter((x) => x.id !== id), (d = { id, nombre, publica: c.publica as string, creado: cuando, visto: cuando })]
         escribir()
       } else if (!d || !firmaValida(llavePublica(d.publica), texto, c.firma)) {
-        return void json(res, 403, { error: 'Este dispositivo ya no está conectado a tu Sloth. Conéctalo otra vez desde Opciones, en tu computadora.' })
+        return void json(res, 403, { error: 'Este dispositivo ya no está conectado a tu Fábrica. Conéctalo otra vez desde Opciones, en tu computadora.' })
       }
       const token = aleatorio(32)
       sesiones.set(token, { dispositivo: d.id, vence: ahora + VIDA_SESION })
@@ -555,7 +555,7 @@ export function slothWeb(o: OpcionesWeb) {
       return json(res, 200, estadoPara(req))
     }
     if (ruta === '/api/web/codigo' && metodo === 'POST') {
-      if (!a.encendida) return json(res, 409, { error: 'Enciende primero Sloth en la web.' })
+      if (!a.encendida) return json(res, 409, { error: 'Enciende primero La Fábrica en la web.' })
       return json(res, 200, await crearCodigo())
     }
     if (ruta === '/api/web/quitar' && metodo === 'POST') {
@@ -632,9 +632,9 @@ async function cerrarSiEsCloudflared(pid: number) {
   } catch {}
 }
 
-/** Dónde va cloudflared: junto a los agentes, en las piezas de Sloth. */
+/** Dónde va cloudflared: junto a los agentes, en las piezas de La Fábrica. */
 function carpetaCloudflared() {
-  return join(process.env.APPDATA ?? '', 'sloth', 'piezas', 'cloudflared', CLOUDFLARED.version)
+  return join(process.env.APPDATA ?? '', 'lafabrica', 'piezas', 'cloudflared', CLOUDFLARED.version)
 }
 
 /** El programa de cloudflared, bajado y comprobado la primera vez. */
@@ -643,7 +643,7 @@ export async function asegurarCloudflared(alBajar?: () => void): Promise<string>
   const exe = join(dir, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared')
   if (existsSync(exe)) return exe
   const pieza = CLOUDFLARED.archivos[`${process.platform}-${process.arch}`]
-  if (!pieza) throw new Error(`Sloth en la web aún no funciona en esta computadora (${process.platform} ${process.arch}).`)
+  if (!pieza) throw new Error(`La Fábrica en la web aún no funciona en esta computadora (${process.platform} ${process.arch}).`)
   alBajar?.()
   const r = await fetch(`https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED.version}/${pieza.nombre}`, { signal: AbortSignal.timeout(10 * 60_000) })
   if (!r.ok) throw new Error(`No se pudo bajar el programa del túnel (GitHub respondió ${r.status}).`)
@@ -711,7 +711,7 @@ export const tunelDeCloudflare: AbrirTunel = async (puerto, avisar) => {
 function paginaEntrar(volver: string): string {
   return `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sloth</title>
+<title>La Fábrica</title>
 <style>
 :root{color-scheme:dark}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f0e0c;color:#ede6d6;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -719,14 +719,14 @@ main{max-width:420px;padding:24px;text-align:center}
 p{color:#9a907f}
 a{color:#e8a33d}
 </style></head>
-<body><main><p id="m">Entrando a tu Sloth…</p></main>
+<body><main><p id="m">Entrando a tu Fábrica…</p></main>
 <script>
 (async () => {
   const m = document.getElementById('m')
   const p = new URLSearchParams(location.hash.slice(1))
   history.replaceState(null, '', location.pathname)
   const fallo = (t) => { m.textContent = t + ' '; const a = document.createElement('a'); a.href = ${JSON.stringify(volver)}; a.textContent = 'Volver a la entrada'; m.append(a) }
-  if (!p.get('d') || !p.get('r') || !p.get('f')) return fallo('Abre tu Sloth desde su entrada.')
+  if (!p.get('d') || !p.get('r') || !p.get('f')) return fallo('Abre tu Fábrica desde su entrada.')
   try {
     const r = await fetch('/api/web/entrar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ codigo: p.get('c') || undefined, dispositivo: p.get('d'), reto: p.get('r'), firma: p.get('f'), publica: p.get('p') || undefined, nombre: p.get('n') || undefined }) })
     const j = await r.json().catch(() => ({}))
@@ -734,7 +734,7 @@ a{color:#e8a33d}
     try { for (const [k, v] of Object.entries(j.guardado || {})) localStorage.setItem(k, v) } catch {}
     const h = p.get('h') || ''
     location.replace('/' + (h.startsWith('#/') ? h : ''))
-  } catch { fallo('No se pudo hablar con tu Sloth.') }
+  } catch { fallo('No se pudo hablar con tu Fábrica.') }
 })()
 </script></body></html>`
 }

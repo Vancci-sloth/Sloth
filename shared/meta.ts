@@ -22,7 +22,7 @@ export interface PedidoMeta {
 }
 
 /**
- * El mensaje que se le manda a Muse. Lo que pide el agente va al final, tal cual; antes, lo que Sloth necesita: uno
+ * El mensaje que se le manda a Muse. Lo que pide el agente va al final, tal cual; antes, lo que La Fábrica necesita: uno
  * solo, en esa proporción y sin preguntas, porque nadie va a contestarlas.
  */
 export function mensajeMeta(p: PedidoMeta): string {

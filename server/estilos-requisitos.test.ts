@@ -9,31 +9,31 @@ import { COMPRUEBA, comprobar, FUERA_DE_AQUI } from './estilos-requisitos.ts'
 
 const REPO = join(import.meta.dirname, '..')
 
-test('la vara y lo que Sloth comprueba de ella son lo mismo: 30 requisitos, y cada (Sloth) tiene su comprobación', () => {
+test('la vara y lo que La Fábrica comprueba de ella son lo mismo: 30 requisitos, y cada (La Fábrica) tiene su comprobación', () => {
   const vara = readFileSync(join(REPO, 'skills', 'video-base', 'ESTILO.md'), 'utf8')
-  const requisitos = [...vara.matchAll(/^(\d+)\. (\*\*\(Sloth\)\*\* )?/gm)].map((m) => ({ n: Number(m[1]), sloth: !!m[2] }))
+  const requisitos = [...vara.matchAll(/^(\d+)\. (\*\*\(La Fábrica\)\*\* )?/gm)].map((m) => ({ n: Number(m[1]), sloth: !!m[2] }))
   assert.deepEqual(requisitos.map((r) => r.n), Array.from({ length: 30 }, (_, i) => i + 1), 'los requisitos van del 1 al 30, sin saltos')
-  assert.deepEqual(requisitos.filter((r) => r.sloth).map((r) => r.n), COMPRUEBA, 'los marcados (Sloth) en ESTILO.md son los de COMPRUEBA')
+  assert.deepEqual(requisitos.filter((r) => r.sloth).map((r) => r.n), COMPRUEBA, 'los marcados (La Fábrica) en ESTILO.md son los de COMPRUEBA')
   const codigo = readFileSync(join(REPO, 'server', 'estilos-requisitos.ts'), 'utf8')
-  for (const n of COMPRUEBA.filter((n) => !FUERA_DE_AQUI.includes(n))) assert.ok(codigo.includes(`falla(${n},`), `el requisito ${n} dice (Sloth) y nada lo comprueba`)
-  for (const [, n] of codigo.matchAll(/falla\((\d+),/g)) assert.ok(COMPRUEBA.includes(Number(n)), `se comprueba el ${n}, que en ESTILO.md no dice (Sloth)`)
+  for (const n of COMPRUEBA.filter((n) => !FUERA_DE_AQUI.includes(n))) assert.ok(codigo.includes(`falla(${n},`), `el requisito ${n} dice (La Fábrica) y nada lo comprueba`)
+  for (const [, n] of codigo.matchAll(/falla\((\d+),/g)) assert.ok(COMPRUEBA.includes(Number(n)), `se comprueba el ${n}, que en ESTILO.md no dice (La Fábrica)`)
 })
 
-test('los estilos de Sloth, que son la referencia, cumplen lo que Sloth comprueba', () => {
+test('los estilos de La Fábrica, que son la referencia, cumplen lo que La Fábrica comprueba', () => {
   const cards = (JSON.parse(readFileSync(join(REPO, 'cards.json'), 'utf8')) as Card[]).filter((c) => c.etapas && c.skill)
   assert.ok(cards.length >= 6)
   const deSloth = cards.map((c) => ({ skill: c.skill!, carpeta: join(REPO, 'skills', c.skill!) }))
   for (const card of cards) {
     const carpeta = join(REPO, 'skills', card.skill!)
     const archivos = new Map(archivosDe(carpeta, PERSONALES).map((r) => [r, readFileSync(join(carpeta, ...r.split('/')))]))
-    // Parte de sí mismo: lo que trae es de Sloth, así que solo se mira cómo está hecho.
+    // Parte de sí mismo: lo que trae es de La Fábrica, así que solo se mira cómo está hecho.
     const c = comprobar({ id: card.skill!, card, basadoEn: card.skill, archivos, base: join(REPO, 'skills', 'video-base'), deSloth })
     assert.deepEqual(c.fallas, [], card.skill!)
     assert.deepEqual(c.riesgos, [], card.skill!)
   }
 })
 
-/** Una Sloth de prueba con un estilo suyo, y otro de alguien que partió de él. */
+/** Una Fábrica de prueba con un estilo suyo, y otro de alguien que partió de él. */
 function sloth() {
   const app = mkdtempSync(join(tmpdir(), 'sloth-requisitos-'))
   const poner = (ruta: string, texto: string) => {
@@ -70,7 +70,7 @@ function sloth() {
   return { card, suyos, mirar, numeros, skill, fin: () => rmSync(app, { recursive: true, force: true }) }
 }
 
-test('uno bien hecho no tiene fallas ni señales: lo que heredó del estilo de Sloth no cuenta, tampoco con su nombre cambiado', () => {
+test('uno bien hecho no tiene fallas ni señales: lo que heredó del estilo de La Fábrica no cuenta, tampoco con su nombre cambiado', () => {
   const s = sloth()
   try {
     const r = s.mirar()

@@ -13,10 +13,10 @@ import { URL_FLOW } from './pagina.ts'
 /**
  * Las cuentas de Google que se agregan a Flow además de la de la voz, para tener más créditos: cada una con su perfil de
  * Edge (Chrome en Mac), `data/flow/cuentas/<id>/`, donde se entró una vez, y su Edge sin ventana para generar. Cada Edge
- * abre su CDP en un puerto libre (`puertoLibre`), que Sloth deja escrito en su perfil: así varios generan a la vez sin
+ * abre su CDP en un puerto libre (`puertoLibre`), que La Fábrica deja escrito en su perfil: así varios generan a la vez sin
  * pisarse.
  *
- * Para entrar se abre ese Edge con ventana en el inicio de sesión de Google, y Sloth solo mira por CDP qué página tiene y
+ * Para entrar se abre ese Edge con ventana en el inicio de sesión de Google, y La Fábrica solo mira por CDP qué página tiene y
  * si ya hay sesión, sin Playwright (que toca cada pestaña y Google lo nota), como al conectar la voz. Al llegar a Flow,
  * cada quien acepta su aviso y cierra la ventana; entonces se lee el correo y la cuenta queda. Agregar una que ya estaba
  * es volver a conectarla: se queda el perfil nuevo.

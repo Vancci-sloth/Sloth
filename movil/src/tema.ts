@@ -1,4 +1,4 @@
-/** La paleta de Sloth (`web/src/styles.css`): oscuro cálido con acento ámbar. Aquí no se inventan colores. */
+/** La paleta de La Fábrica (`web/src/styles.css`): oscuro cálido con acento ámbar. Aquí no se inventan colores. */
 export const c = {
   bg: '#0f0e0c',
   panel: '#171512',

@@ -195,12 +195,12 @@ export function MiPerfil() {
                   </span>
                   <div>
                     <h2>Los créditos</h2>
-                    <p>Eres Fundador: tu nombre puede salir en la página de Sloth.</p>
+                    <p>Eres Fundador: tu nombre puede salir en la página de La Fábrica.</p>
                   </div>
                 </div>
                 <label className="com-creditos">
                   <input type="checkbox" checked={creditos} onChange={(e) => (tocado.current = true, setGuardado(false), setCreditos(e.target.checked))} />
-                  <span>Salir con este nombre en los créditos de los Fundadores, en sloth.vancci.org</span>
+                  <span>Salir con este nombre en los créditos de los Fundadores, en lafabrica.invalid</span>
                 </label>
               </section>
             )}

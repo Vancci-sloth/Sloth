@@ -10,8 +10,8 @@ import { cuentaConVentana } from './cuenta-ventana.ts'
  * omp (oh-my-pi, `can1357/oh-my-pi`: Pi con más herramientas), por ACP (`omp acp`, `server/acp.ts`), como Grok y Gemini.
  * Trabaja con lo que cada quien conecte en él con `omp login` (su plan de Claude, ChatGPT o Copilot, o una llave de API
  * como la de DeepSeek u OpenRouter) y con las llaves de las variables de su usuario. Lo guarda en `~/.omp`: es el mismo omp
- * de la terminal, y si ya está instalado se usa ese (`server/agentes.ts`). No ve las llaves que guardaste en Sloth
- * (`entornoSinLlaves`). Sloth acepta cada herramienta que pide, como con los demás de ACP.
+ * de la terminal, y si ya está instalado se usa ese (`server/agentes.ts`). No ve las llaves que guardaste en La Fábrica
+ * (`entornoSinLlaves`). La Fábrica acepta cada herramienta que pide, como con los demás de ACP.
  *
  * Idea y primera versión: Ancordss (PR #32).
  */

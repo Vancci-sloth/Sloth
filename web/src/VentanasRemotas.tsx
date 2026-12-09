@@ -46,7 +46,7 @@ export function VentanasRemotas() {
       <header>
         <Icono de="pantalla" className="icon-trazo" />
         <div>
-          <strong>{enLaNube ? 'En tu Sloth en la nube' : 'En tu computadora'}</strong>
+          <strong>{enLaNube ? 'En tu Fábrica en la nube' : 'En tu computadora'}</strong>
           <span className="muted small">{v.tipo === 'terminal' ? 'Un inicio de sesión espera' : 'Una ventana de Edge está abierta'}</span>
         </div>
         <button className="ghost small" title="Esconder" onClick={() => setEscondidas((s) => new Set(s).add(v.id))}>

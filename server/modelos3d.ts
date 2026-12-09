@@ -8,7 +8,7 @@ import { servir } from './etapas.ts'
 import { ejecutar } from './modelos3d-acciones.ts'
 
 /**
- * La biblioteca de modelos 3D (`skills/modelos-3d`), para verla en Sloth: cada modelo (`modelos/<id>`) con su foto, su
+ * La biblioteca de modelos 3D (`skills/modelos-3d`), para verla en La Fábrica: cada modelo (`modelos/<id>`) con su foto, su
  * giro, qué es y qué puede hacer, sus etiquetas y de qué video salió, y los tipos en que se agrupan (`categorias.json`); y
  * el visor 3D de todos (`visor/`, que arma `modelos.py visor`), donde la ficha gira el modelo de verdad. Solo se lee:
  * los videos la llenan con `modelos.py guardar` y el agente busca en ella antes de hacer uno. Quitarlo es borrar este archivo, sus líneas en `server/index.ts` y las marcadas

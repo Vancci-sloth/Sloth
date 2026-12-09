@@ -1,6 +1,6 @@
 /**
  * Lo que hay en la carpeta de un hilo del celular: el guion y lo demás que escribió el agente, y lo que adjuntaste. Se lee
- * aquí, se comparte, y «Seguir en la computadora» se lo pasa todo a tu Sloth para que arme el video.
+ * aquí, se comparte, y «Seguir en la computadora» se lo pasa todo a tu Fábrica para que arme el video.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
@@ -41,7 +41,7 @@ export function ArchivosLocal({ route }: NativeStackScreenProps<RutasCelular, 'A
       setPasando(undefined)
       const ir = () => (pedirAbrir(meta.id), elegirModo('computadora'))
       if (Platform.OS === 'web') return ir()
-      Alert.alert('Ya sigue en tu computadora', `Tu Sloth abrió «${meta.title}» con lo de este hilo y lo está trabajando.`, [
+      Alert.alert('Ya sigue en tu computadora', `Tu Fábrica abrió «${meta.title}» con lo de este hilo y lo está trabajando.`, [
         { text: 'Quedarme aquí', style: 'cancel' },
         { text: 'Verlo', onPress: ir }
       ])
@@ -57,8 +57,8 @@ export function ArchivosLocal({ route }: NativeStackScreenProps<RutasCelular, 'A
         <Text style={s.seguirTitulo}>Seguir en la computadora</Text>
         <Text style={s.seguirTexto}>
           {conexion
-            ? `Pasa este hilo a ${conexion.equipo}: sube estos archivos y su Sloth sigue la skill desde donde quedó (la voz, el render, el video final).`
-            : 'Para el video final hace falta tu computadora con Sloth. Conéctala en Más → Tu computadora, y vuelve aquí.'}
+            ? `Pasa este hilo a ${conexion.equipo}: sube estos archivos y su Fábrica sigue la skill desde donde quedó (la voz, el render, el video final).`
+            : 'Para el video final hace falta tu computadora con La Fábrica. Conéctala en Más → Tu computadora, y vuelve aquí.'}
         </Text>
         <Boton texto={pasando ?? 'Seguir en la computadora'} icono="flechaArriba" tipo="primario" ocupado={!!pasando} disabled={!conexion || hilo?.running} onPress={() => void seguir()} />
         {hilo?.running && <Text style={s.nota}>Espera a que el agente termine su turno.</Text>}

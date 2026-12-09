@@ -1,13 +1,13 @@
 /**
- * Sloth en la web (ADR 0025): la entrada fija a la Sloth de cada computadora desde otro navegador. La Sloth de la
+ * La Fábrica en la web (ADR 0025): la entrada fija a La Fábrica de cada computadora desde otro navegador. La Fábrica de la
  * computadora abre un túnel rápido de Cloudflare (`server/web.ts`), cuya dirección cambia cada vez, y la deja aquí con
- * la llave que solo ella tiene. Aquí no se entra a ninguna Sloth: solo se dice adónde ir. Quien entra lo decide la
+ * la llave que solo ella tiene. Aquí no se entra a ninguna La Fábrica: solo se dice adónde ir. Quien entra lo decide la
  * computadora: cada dispositivo tiene una llave ECDSA que crea esta página en su navegador y que no se puede sacar de él
  * (WebCrypto, no exportable, en IndexedDB), y firma con ella un reto de un solo uso de la computadora, atado al host de su
  * túnel. La firma no sirve en otro túnel ni dos veces; la llave nunca pasa por aquí.
  *
- * La página vive en su propio dominio, `web.sloth.vancci.org` (`ENTRADA`, el mismo Worker): ninguna otra página del
- * cobro comparte su origen, así que nada de ellas puede usar esas llaves. En `api.sloth.vancci.org/web` redirige allá.
+ * La página vive en su propio dominio, `web.lafabrica.invalid` (`ENTRADA`, el mismo Worker): ninguna otra página del
+ * cobro comparte su origen, así que nada de ellas puede usar esas llaves. En `api.lafabrica.invalid/web` redirige allá.
  *
  * - `GET /` (y `/web`) y `GET /<equipo>`: la página de entrada (`pagina`). Con `#c=<código>`, conecta este navegador.
  * - `PUT /web/<equipo>` `{llave, url, nombre}`: la dirección de ahora (o `null`, apagada). La primera vez guarda el
@@ -44,12 +44,12 @@ export function red48(ip: string): string {
 const resumen = async (texto: string) =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto)))].map((b) => b.toString(16).padStart(2, '0')).join('')
 
-/** Lo que manda la Sloth de una computadora al encender o apagar la web: valida o rechaza. */
+/** Lo que manda La Fábrica de una computadora al encender o apagar la web: valida o rechaza. */
 export function aviso(c: Record<string, unknown>): { llave: string; url: string | null; nombre: string } {
   const llave = typeof c.llave === 'string' && SECRETO.test(c.llave) ? c.llave : null
   if (!llave) throw new Rechazo(400, 'Falta la llave de esta computadora.')
   const url = c.url === null ? null : typeof c.url === 'string' && TUNEL.test(c.url) ? c.url : undefined
-  if (url === undefined) throw new Rechazo(400, 'Esa dirección no es la de un túnel de Sloth.')
+  if (url === undefined) throw new Rechazo(400, 'Esa dirección no es la de un túnel de La Fábrica.')
   const nombre = typeof c.nombre === 'string' ? c.nombre.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60) : ''
   return { llave, url, nombre }
 }
@@ -69,14 +69,14 @@ export async function web(req: Request, env: Env, url: URL): Promise<Response> {
 
   if (req.method === 'GET' && (partes.length === 1 || (partes.length === 2 && ID_EQUIPO.test(equipo)))) {
     // La página solo vive en su dominio: en el del cobro, a donde viven también los pagos, se manda allá.
-    if (url.hostname === 'api.sloth.vancci.org') return Response.redirect(`${ENTRADA}${partes[1] ? `/${partes[1]}` : ''}`, 302)
+    if (url.hostname === 'api.lafabrica.invalid') return Response.redirect(`${ENTRADA}${partes[1] ? `/${partes[1]}` : ''}`, 302)
     return pagina()
   }
 
   if (req.method === 'POST' && partes.length === 2 && equipo === 'codigo') {
     const ip = req.headers.get('cf-connecting-ip') ?? ''
     if (!(await cupo(env, await conexion(req), 'web-codigo', INTENTOS_AL_DIA)) || !(await cupo(env, `web48:${red48(ip)}`, 'web-codigo48', INTENTOS_AL_DIA_48)))
-      throw new Rechazo(429, 'Ya se probaron muchos códigos desde esta conexión hoy. Usa el enlace que da Sloth.')
+      throw new Rechazo(429, 'Ya se probaron muchos códigos desde esta conexión hoy. Usa el enlace que da La Fábrica.')
     const c = await cuerpo(req)
     const corto = typeof c.corto === 'string' ? limpiarCodigo(c.corto) : ''
     if (!CODIGO_CORTO.test(corto)) throw new Rechazo(400, `El código son ${LARGO_CODIGO} letras y números, como ABCDE-FGHJK.`)
@@ -86,7 +86,7 @@ export async function web(req: Request, env: Env, url: URL): Promise<Response> {
     )
       .bind(hash, ahora)
       .first<{ equipo: string; url: string | null; nombre: string }>()
-    if (!f) throw new Rechazo(404, 'Ese código no existe o ya venció: dura 10 minutos. Pide otro en Opciones de Sloth, en tu computadora.')
+    if (!f) throw new Rechazo(404, 'Ese código no existe o ya venció: dura 10 minutos. Pide otro en Opciones de La Fábrica, en tu computadora.')
     // Aquí ya no se necesita: la computadora lo comprueba otra vez, y solo vale una vez.
     await env.DB.prepare('DELETE FROM web_codigos WHERE corto = ?').bind(hash).run()
     return json({ equipo: f.equipo, url: f.url, nombre: f.nombre }, 200, { 'cache-control': 'no-store' })
@@ -96,7 +96,7 @@ export async function web(req: Request, env: Env, url: URL): Promise<Response> {
 
   if (req.method === 'GET' && partes.length === 3 && partes[2] === 'donde') {
     const f = await env.DB.prepare('SELECT url, nombre, visto FROM web_equipos WHERE equipo = ?').bind(equipo).first<{ url: string | null; nombre: string; visto: string }>()
-    if (!f) throw new Rechazo(404, 'Esa computadora no tiene Sloth en la web.')
+    if (!f) throw new Rechazo(404, 'Esa computadora no tiene La Fábrica en la web.')
     return json(f, 200, { 'cache-control': 'no-store' })
   }
 
@@ -147,12 +147,12 @@ function pagina(): Response {
   })
 }
 
-/** El logo de Sloth, el de web/public/icon.svg. */
+/** El logo de La Fábrica, el de web/public/icon.svg. */
 const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" aria-hidden="true" viewBox="0 9 512 512"> <g fill="#f2e7cf" fill-rule="evenodd" stroke="#171719" stroke-width="10" stroke-linejoin="round" paint-order="stroke"> <path d="M 229 35.0 C 203.1 37.0, 175.6 43.3, 151.5 52.7 C 75.1 82.6, 25.4 152.6, 26.4 228.7 C 26.8 253.4, 29.9 267.6, 39.0 286.9 C 53.2 316.5, 75.6 338.7, 107.5 354.7 C 125.7 363.8, 157.2 372.5, 179.5 374.4 C 183.3 374.8, 189.6 375.5, 193.5 376.0 C 197.3 376.5, 224.8 377.4, 254.5 378.0 C 312.2 379.0, 316.5 379.4, 324.9 383.7 C 332.5 387.6, 335.9 392.6, 335.9 400.3 C 336.1 424.8, 300.0 439.2, 238.5 439.2 C 188.7 439.2, 153.8 432.4, 108.5 413.8 C 93.9 407.8, 92.1 408.1, 98.4 415.2 C 125.0 445.1, 164.7 465.4, 215 474.6 C 230.1 477.4, 282.4 477.2, 297.5 474.2 C 340.8 465.7, 366.8 448.3, 377.0 421 C 379.2 415.2, 379.5 412.8, 379.5 400.5 C 379.5 392.8, 379.2 385.0, 378.8 383.2 C 377.4 376.6, 372.0 366.8, 366.3 360.9 C 348.4 342.1, 324.6 337.0, 255 337 C 228.5 336.9, 195.5 335.4, 186.5 333.9 C 167.6 330.6, 162.5 329.5, 153.0 326.8 C 109.6 314.5, 80.0 285.3, 70.3 245.1 C 68.7 238.5, 68.8 212.8, 70.4 204.1 C 80.4 152.0, 118.7 110.7, 176 90.4 C 189.5 85.5, 208.4 81.1, 222.5 79.4 C 225.8 79.0, 229.6 78.5, 231 78.3 C 232.3 78.2, 242.7 77.7, 254 77.4 C 300.0 75.9, 339.1 84.6, 371.5 103.7 C 405.4 123.7, 433.0 160.6, 440.6 196 C 441.0 197.9, 441.5 200.1, 441.7 201 C 444.3 212.9, 444.1 234.1, 441.2 245.8 C 439.7 251.8, 439.8 254.2, 441.9 281.8 C 443.1 298.1, 444.9 315.7, 446.0 321 C 447.1 326.2, 448.0 333.5, 448.0 337.2 C 448.0 342.3, 448.3 344, 449.4 344 C 451.0 344, 460.7 328.1, 465.0 318.3 C 466.7 314.5, 468.7 310.1, 469.4 308.5 C 471.1 304.7, 477.3 286.3, 479.3 279 C 480.8 273.5, 483.0 261.8, 484.8 250.5 C 486.0 243.0, 485.5 204.4, 484.1 196.5 C 477.8 159.6, 462.9 127.6, 440.7 103.5 C 438.7 101.3, 437.0 99.2, 437.0 98.8 C 436.9 97.3, 412.3 76.7, 403.7 70.9 C 379.9 55.0, 347.3 42.7, 315 37.5 C 294.7 34.2, 255.0 33.1, 229 35.0" /> <path d="M 158 164.5 C 119.4 170.6, 91 201.5, 91 237.3 C 91 252.8, 95.3 263.3, 106.3 274.8 C 116.5 285.3, 116.3 285.3, 120.3 277.2 C 129.6 258.9, 144.3 247.6, 174.5 235.5 C 198.3 225.9, 207.0 219.5, 212.4 208 C 217.4 197.1, 215.1 182.0, 207.3 174.8 C 202.6 170.5, 193.0 166.2, 184.1 164.5 C 174.3 162.7, 169.5 162.7, 158 164.5 M 151.5 189.6 C 136.4 197.5, 138.1 214.8, 154.3 219.1 C 165.4 222.1, 177.2 212.4, 175.4 201.7 C 173.7 191.6, 160.4 184.9, 151.5 189.6" /> <path d="M 329.1 164.5 C 307.8 168.2, 297 178.7, 297 195.5 C 297 202.2, 297.4 203.9, 300.2 209.2 C 305.9 220.0, 314.5 225.3, 341 234.4 C 362.1 241.7, 372.0 245.8, 384.7 252.6 C 413.8 267.9, 433.5 286.9, 441.4 306.9 C 442.3 309.4, 443.4 311.7, 443.8 311.9 C 445.0 312.8, 447.2 325.9, 447.7 335.2 C 448.0 341.7, 448.5 344, 449.5 344 C 452.8 344, 452.8 340.4, 449.4 298.9 C 447.5 276.1, 446.0 256.7, 446.0 255.7 C 446.0 254.4, 445.1 254, 443 254 C 441.3 254, 439.9 253.4, 439.9 252.7 C 439.8 252.0, 439.3 252.7, 438.8 254.2 C 437.8 257.0, 435.6 257.8, 434.4 255.8 C 434.0 255.2, 432.6 249.7, 431.3 243.6 C 425.2 215.2, 418.3 201.0, 403.5 186.5 C 385.2 168.3, 356.1 159.7, 329.1 164.5 M 346 189.9 C 338.2 194.0, 335.0 201.0, 337.5 208.2 C 339.5 213.9, 342.3 216.6, 348.1 218.5 C 356.7 221.4, 365.4 217.9, 369.5 209.9 C 376.0 197.3, 359.1 182.9, 346 189.9" /> <path d="M 236 230.1 C 222.8 231.7, 216.2 236.5, 215.2 245.2 C 214.5 251.3, 217.2 256.0, 225.8 264.1 C 240.3 277.9, 255.6 281.5, 271.3 274.9 C 280.1 271.3, 291.1 261.6, 294.8 254.2 C 299.0 246.1, 296.8 237.0, 289.8 233.5 C 282.1 229.7, 254.1 227.9, 236 230.1" /> </g> </svg>`
 
 const PAGINA = `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sloth en la web</title>
+<title>La Fábrica en la web</title>
 <style>
 :root{color-scheme:dark;--bg:#0f0e0c;--panel:#171512;--panel-2:#221f1b;--line:#2e2a24;--text:#ede6d6;--muted:#9a907f;--amber:#e8a33d;--amber-2:#f4b04a;--sobre-ambar:#1b1408;--bad:#e06c55}
 *{box-sizing:border-box}
@@ -182,7 +182,7 @@ a.boton{display:inline-block;background:var(--panel-2);color:var(--text);border:
 a.boton:hover{border-color:var(--amber);color:var(--amber-2)}
 </style></head>
 <body><main>
-<header>${LOGO}<h1>Sloth en la web</h1></header>
+<header>${LOGO}<h1>La Fábrica en la web</h1></header>
 <div id="v"><p>Un momento…</p></div>
 </main>
 <script>
@@ -239,25 +239,25 @@ a.boton:hover{border-color:var(--amber);color:var(--amber-2)}
   let reloj
   async function entrar(equipo, conCodigo) {
     clearTimeout(reloj)
-    ver(el('p', { textContent: 'Buscando tu Sloth…' }))
+    ver(el('p', { textContent: 'Buscando tu Fábrica…' }))
     let d
     try {
       const r = await fetch(BASE + '/' + equipo + '/donde', { cache: 'no-store' })
       d = await r.json()
       if (!r.ok) throw new Error(d.error || 'No se encontró.')
     } catch (e) {
-      return ver(el('p', { className: 'bad', textContent: e.message || 'No se pudo preguntar dónde está tu Sloth.' }), botones(equipo))
+      return ver(el('p', { className: 'bad', textContent: e.message || 'No se pudo preguntar dónde está tu Fábrica.' }), botones(equipo))
     }
     const e = await dispositivo(equipo, d.nombre)
     const nombre = d.nombre ? '«' + d.nombre + '»' : 'tu computadora'
-    if (!d.url) return ver(el('p', { className: 'fuerte', textContent: 'Sloth en la web está apagada en ' + nombre + '.' }), el('p', { textContent: 'Enciéndela en esa computadora: Sloth → Opciones → Sloth en la web.' }), botones(equipo, true))
+    if (!d.url) return ver(el('p', { className: 'fuerte', textContent: 'La Fábrica en la web está apagada en ' + nombre + '.' }), el('p', { textContent: 'Enciéndela en esa computadora: La Fábrica → Opciones → La Fábrica en la web.' }), botones(equipo, true))
     let reto = ''
     try {
       const h = await fetch(d.url + '/api/web/hola', { cache: 'no-store', signal: AbortSignal.timeout(10000) })
       if (h.ok && (await h.json()).equipo === equipo) reto = (await (await fetch(d.url + '/api/web/reto', { cache: 'no-store', signal: AbortSignal.timeout(10000) })).json()).reto || ''
     } catch {}
     if (!reto) {
-      ver(el('p', { className: 'fuerte', textContent: 'Tu Sloth en ' + nombre + ' no contesta.' }), el('p', { textContent: 'Abre Sloth en esa computadora y revisa que tenga internet. Lo vuelvo a intentar solo.' }), botones(equipo, true))
+      ver(el('p', { className: 'fuerte', textContent: 'Tu Fábrica en ' + nombre + ' no contesta.' }), el('p', { textContent: 'Abre La Fábrica en esa computadora y revisa que tenga internet. Lo vuelvo a intentar solo.' }), botones(equipo, true))
       reloj = setTimeout(() => entrar(equipo, conCodigo), 6000)
       return
     }
@@ -297,17 +297,17 @@ a.boton:hover{border-color:var(--amber);color:var(--amber-2)}
       } catch (e) { msg.textContent = e.message; boton.disabled = false }
     } }, input, boton)
     setTimeout(() => input.focus(), 0)
-    return [el('p', { className: 'fuerte', textContent: 'Usa tu Sloth desde este navegador.' }), el('p', { textContent: 'En tu computadora, abre Sloth → Opciones → Sloth en la web → «Conectar», y escribe aquí el código que te da.' }), f, msg]
+    return [el('p', { className: 'fuerte', textContent: 'Usa tu Fábrica desde este navegador.' }), el('p', { textContent: 'En tu computadora, abre La Fábrica → Opciones → La Fábrica en la web → «Conectar», y escribe aquí el código que te da.' }), f, msg]
   }
 
-  // Sin computadora (docs/adr/0026): Sloth corre en un Codespace de GitHub de cada quien. «quickstart» abre el que ya
+  // Sin computadora (docs/adr/0026): La Fábrica corre en un Codespace de GitHub de cada quien. «quickstart» abre el que ya
   // tenga, o crea uno.
-  const NUBE = 'https://codespaces.new/Vancci-sloth/sloth?quickstart=1'
+  const NUBE = 'https://codespaces.new/kaffa19cod/Sloth?quickstart=1'
   const nube = () => el('section', { className: 'nube' },
-    el('p', { className: 'fuerte', textContent: '¿Sin computadora? Usa Sloth en la nube.' }),
-    el('p', { textContent: 'Corre en un Codespace de GitHub con tu cuenta: la misma Sloth, con sus agentes y sus videos, aunque no tengas computadora. GitHub regala unas 30 horas al mes; la primera vez tarda unos minutos en prepararse.' }),
-    el('a', { className: 'boton', href: NUBE, target: '_blank', rel: 'noopener', textContent: 'Abrir Sloth en la nube' }),
-    el('small', { textContent: 'Al abrir, guarda la dirección que termina en -4848.app.github.dev: es tu Sloth.' }))
+    el('p', { className: 'fuerte', textContent: '¿Sin computadora? Usa La Fábrica en la nube.' }),
+    el('p', { textContent: 'Corre en un Codespace de GitHub con tu cuenta: la misma Fábrica, con sus agentes y sus videos, aunque no tengas computadora. GitHub regala unas 30 horas al mes; la primera vez tarda unos minutos en prepararse.' }),
+    el('a', { className: 'boton', href: NUBE, target: '_blank', rel: 'noopener', textContent: 'Abrir La Fábrica en la nube' }),
+    el('small', { textContent: 'Al abrir, guarda la dirección que termina en -4848.app.github.dev: es tu Fábrica.' }))
 
   async function inicio(lista) {
     let l = []
@@ -319,7 +319,7 @@ a.boton:hover{border-color:var(--amber);color:var(--amber-2)}
     if (!l.length) return ver(...formulario(parte && ID.test(parte) ? 'Este navegador aún no está conectado a esa computadora.' : ''), nube())
     const ul = el('ul')
     for (const e of l) ul.append(el('li', {}, el('span', { textContent: e.nombre || 'Tu computadora' }), el('button', { textContent: 'Entrar', onclick: () => entrar(e.equipo) }), el('button', { className: 'otro', textContent: 'Olvidar', title: 'Este navegador deja de entrar a esa computadora', onclick: () => olvidar(e.equipo) })))
-    ver(el('p', { className: 'fuerte', textContent: 'Tus computadoras con Sloth' }), ul, el('small', { textContent: '¿Otra computadora? Escribe su código:' }), ...formulario().slice(2), nube())
+    ver(el('p', { className: 'fuerte', textContent: 'Tus computadoras con La Fábrica' }), ul, el('small', { textContent: '¿Otra computadora? Escribe su código:' }), ...formulario().slice(2), nube())
   }
   inicio()
 })()

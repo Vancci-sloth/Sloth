@@ -8,12 +8,12 @@ import { RpcLineas } from './rpc-lineas.ts'
 
 /**
  * Los agentes que hablan ACP (Agent Client Protocol) por stdio: Grok (`grok agent stdio`), Antigravity (el servidor ACP
- * de Google), Gemini CLI (`gemini --acp`) y omp (`omp acp`). Como lo hace T3 Code (`packages/provider-acp`), pero solo lo que usa Sloth:
+ * de Google), Gemini CLI (`gemini --acp`) y omp (`omp acp`). Como lo hace T3 Code (`packages/provider-acp`), pero solo lo que usa La Fábrica:
  * sin permisos (se acepta cada herramienta, como con los demás agentes), sin terminal ni escritura de archivos del lado
- * de Sloth (el agente las hace él mismo) y un proceso por hilo, salvo los `compartido`: uno para todos sus hilos, cada
+ * de La Fábrica (el agente las hace él mismo) y un proceso por hilo, salvo los `compartido`: uno para todos sus hilos, cada
  * uno en su sesión.
  *
- * ACP no tiene instrucciones de sistema: las de Sloth van al principio del primer mensaje de cada proceso. El modelo y su
+ * ACP no tiene instrucciones de sistema: las de La Fábrica van al principio del primer mensaje de cada proceso. El modelo y su
  * esfuerzo se eligen con las opciones de la sesión (`configOptions`), o con `session/set_model` si no las trae.
  */
 
@@ -29,7 +29,7 @@ export interface SaborAcp {
    * quedó sin cuota sigue con los hilos que ya llevaba.
    */
   cuenta?(opts: AgentOptions): string
-  /** Cómo se presenta Sloth: Antigravity solo ofrece los modelos que no son de Gemini a clientes que conoce (Zed). */
+  /** Cómo se presenta La Fábrica: Antigravity solo ofrece los modelos que no son de Gemini a clientes que conoce (Zed). */
   clientInfo?: { name: string; version: string }
   /** Lee él mismo los archivos que le piden (Antigravity). */
   leeArchivos?: boolean
@@ -43,9 +43,9 @@ export interface SaborAcp {
   sinCompactar?: boolean
   /** Lo que lleva `session/cancel` (Grok: `ctrl_c`, que no deja que las tareas de fondo lo despierten). */
   cancelarMeta?: Record<string, unknown>
-  /** Un error que dice que falta iniciar sesión, en palabras de Sloth. */
+  /** Un error que dice que falta iniciar sesión, en palabras de La Fábrica. */
   sinCuenta: string
-  /** El error de un turno en palabras de Sloth, si lo reconoce. */
+  /** El error de un turno en palabras de La Fábrica, si lo reconoce. */
   traducir?(mensaje: string): string | undefined
   /** Los modelos que dio la sesión, para guardarlos (Antigravity no tiene otra forma de listarlos). */
   alVerModelos?(opciones: OpcionAcp[]): void
@@ -164,7 +164,7 @@ export function soltar(sabor: SaborAcp, c: Conexion) {
   c.reloj.unref()
 }
 
-/** Lo que el agente le pide a Sloth, de cualquier sesión. */
+/** Lo que el agente le pide a La Fábrica, de cualquier sesión. */
 async function pedir(sabor: SaborAcp, method: string, params: any) {
   if (method === 'session/request_permission') {
     // Sin permisos, como con Claude y Codex: una vez (las de «siempre» se guardan en el proyecto).
@@ -179,7 +179,7 @@ async function pedir(sabor: SaborAcp, method: string, params: any) {
   }
   // Las preguntas con formulario: la interfaz no sabe contestarlas, y el turno se quedaría esperando.
   if (/ask_user_question|exit_plan_mode/.test(method)) return { outcome: 'cancelled' }
-  throw new Error('Sloth no admite esta petición. Pregunta al usuario con un mensaje normal.')
+  throw new Error('La Fábrica no admite esta petición. Pregunta al usuario con un mensaje normal.')
 }
 
 /** El nombre y la entrada de una herramienta de ACP, como las de Claude que ya dibuja la interfaz. */
@@ -296,7 +296,7 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
     if (p?.sessionId !== sesion || cargando) return
     const u = p.update ?? {}
     if (u._meta?.isReplay) return
-    // Lo que manda solo, sin un mensaje de Sloth (termina algo de fondo y sigue): es un turno suyo.
+    // Lo que manda solo, sin un mensaje de La Fábrica (termina algo de fondo y sigue): es un turno suyo.
     if (!busy && ['agent_message_chunk', 'agent_thought_chunk', 'tool_call'].includes(u.sessionUpdate)) {
       busy = true
       turno++
@@ -403,7 +403,7 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
     c.cierres.add(alCerrar)
     const r = c.rpc
     const ini = await c.ini
-    // Los MCP de Sloth, como los pide ACP 1: `env` es una lista.
+    // Los MCP de La Fábrica, como los pide ACP 1: `env` es una lista.
     const mcpServers = Object.entries(mcpSloth(opts.lote, opts.hilo)).map(([name, s]) => ({ name, command: s.command, args: s.args ?? [], env: Object.entries(s.env ?? {}).map(([n, value]) => ({ name: n, value })) }))
     let abierta: { sessionId?: string; configOptions?: OpcionAcp[]; modes?: { currentModeId?: string; availableModes?: { id: string }[] }; models?: { availableModels?: { modelId: string; _meta?: any }[] } } | undefined
     if (opts.resume) {
@@ -519,7 +519,7 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
       }
       void mandar(texto, images)
     },
-    // ACP no mete mensajes en un turno en curso: va en cuanto acabe, dentro del mismo turno de Sloth.
+    // ACP no mete mensajes en un turno en curso: va en cuanto acabe, dentro del mismo turno de La Fábrica.
     steer(text, images = []) {
       if (busy) pendiente.push({ text, images })
       else void mandar(text, images)

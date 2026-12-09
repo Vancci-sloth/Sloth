@@ -24,7 +24,7 @@ function preparar(t: { after(fn: () => void): void }) {
   const env = {
     DB: { prepare: (sql: string) => consulta(sql, []) },
     DESCARGAS: { head: async (k: string) => objetos[k] ?? null },
-    CORREO_DE: 'Sloth <avisos@example.com>', CORREO_RESPUESTA: 'soporte@example.com', RESEND_API_KEY: 're_prueba'
+    CORREO_DE: 'La Fábrica <avisos@example.com>', CORREO_RESPUESTA: 'soporte@example.com', RESEND_API_KEY: 're_prueba'
   } as unknown as Env
   const anterior = globalThis.fetch
   t.after(() => { globalThis.fetch = anterior; db.close() })
@@ -53,7 +53,7 @@ test('solo terminar el actualizador de una versión con las voces las abre a tod
   const subir = (archivo: string, vozMensual: boolean) => worker.fetch(new Request(`https://sloth.test/publicar/fin?archivo=${archivo}&upload=uno`, {
     method: 'POST', headers: { authorization: 'Bearer publicar-prueba' }, body: JSON.stringify({ partes: [], version: '0.4.1', vozMensual })
   }), p.env, { waitUntil() {} } as never)
-  assert.equal((await subir('Sloth-Setup-0.4.1.exe.blockmap', true)).status, 200)
+  assert.equal((await subir('LaFabrica-Setup-0.4.1.exe.blockmap', true)).status, 200)
   assert.equal(objetos[APERTURA_VOZ], undefined)
   assert.equal((await subir('latest.yml', false)).status, 200)
   assert.equal(objetos[APERTURA_VOZ], undefined)

@@ -88,7 +88,7 @@ test('OAuth comprueba el estado y el canal; solo sube finales y evita repetir un
   const server = createServer((req, res) => {
     const address = server.address()
     assert.ok(address && typeof address !== 'string')
-    if (!peticionDeConfianza(req, address.port)) { res.writeHead(403); res.end(JSON.stringify({ error: 'Sloth solo atiende a su propia ventana.' })); return }
+    if (!peticionDeConfianza(req, address.port)) { res.writeHead(403); res.end(JSON.stringify({ error: 'La Fábrica solo atiende a su propia ventana.' })); return }
     void servicio.api(req, res, new URL(req.url!, 'http://localhost')).catch(() => { res.writeHead(500); res.end() })
   })
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
@@ -252,7 +252,7 @@ test('OAuth comprueba el estado y el canal; solo sube finales y evita repetir un
   assert.equal(insertados, 3)
 })
 
-test('con la app de Sloth, quien apoya conecta su canal sin JSON propio; el permiso se renueva en el cobro y se retira al desconectar', async (t) => {
+test('con la app de La Fábrica, quien apoya conecta su canal sin JSON propio; el permiso se renueva en el cobro y se retira al desconectar', async (t) => {
   const base = resolve('data')
   mkdirSync(base, { recursive: true })
   const dir = mkdtempSync(join(base, 'prueba-youtube-sloth-'))
@@ -274,7 +274,7 @@ test('con la app de Sloth, quien apoya conecta su canal sin JSON propio; el perm
     token: async (cuerpo: Record<string, string>) => {
       alCobro.push(cuerpo)
       return apoya ? Response.json({ access_token: `acceso-${alCobro.length}`, refresh_token: 'refresh-sloth', expires_in: 3600, scope: 'https://www.googleapis.com/auth/youtube.force-ssl' })
-        : Response.json({ error: 'Conectar YouTube con la app de Sloth es para quienes apoyan a Sloth.' }, { status: 402 })
+        : Response.json({ error: 'Conectar YouTube con la app de La Fábrica es para quienes apoyan a La Fábrica.' }, { status: 402 })
     }
   }
   let servicio!: ReturnType<typeof youtube>
@@ -300,7 +300,7 @@ test('con la app de Sloth, quien apoya conecta su canal sin JSON propio; el perm
   assert.deepEqual((await pedir('')).j.sloth, { apoya: true })
   const auth = new URL((await pedir('/conectar', { sloth: true })).j.url)
   assert.equal(auth.searchParams.get('client_id'), 'sloth.apps.googleusercontent.com')
-  // La app de Sloth pide justo lo que Google verificó en su consola: un solo permiso, también en el repo.
+  // La app de La Fábrica pide justo lo que Google verificó en su consola: un solo permiso, también en el repo.
   assert.equal(auth.searchParams.get('scope'), 'https://www.googleapis.com/auth/youtube.force-ssl')
   assert.equal((await pedir(`/oauth?${new URLSearchParams({ state: auth.searchParams.get('state')!, code: 'codigo' })}`)).status, 200)
   // Al cobro va el código con su verificador PKCE; ningún secreto vive en esta computadora.
@@ -312,7 +312,7 @@ test('con la app de Sloth, quien apoya conecta su canal sin JSON propio; el perm
   assert.equal(conexion.conSloth, true)
   assert.equal(conexion.cuenta.nombre, 'Mi canal')
 
-  // Al abrir Sloth otra vez, el permiso se renueva en el cobro.
+  // Al abrir La Fábrica otra vez, el permiso se renueva en el cobro.
   servicio = crear()
   assert.equal(await servicio.lectura.token(), 'acceso-2')
   assert.deepEqual(alCobro[1], { refresh: 'refresh-sloth' })

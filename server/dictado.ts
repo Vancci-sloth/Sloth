@@ -1,7 +1,7 @@
 /**
  * El dictado del compositor (`web/src/Dictado.tsx`): el micrófono graba hasta un minuto y Deepgram (Nova-3, en español)
- * lo pasa a texto, que entra al campo para revisarlo antes de mandarlo. Es para quien apoya a Sloth: el audio va del
- * navegador a este servidor, de aquí al cobro (`licencias/src/dictado.ts`), que tiene las llaves de Deepgram de Sloth, y
+ * lo pasa a texto, que entra al campo para revisarlo antes de mandarlo. Es para quien apoya a La Fábrica: el audio va del
+ * navegador a este servidor, de aquí al cobro (`licencias/src/dictado.ts`), que tiene las llaves de Deepgram de La Fábrica, y
  * de ahí a Deepgram; en vivo, por el WebSocket de `dictado-vivo.ts`. No se guarda en disco ni en el cobro.
  *
  * `GET /api/dictado` le pregunta al cobro si puedes dictar (`{disponible, minutos}`, los que te quedan hoy); si no, el

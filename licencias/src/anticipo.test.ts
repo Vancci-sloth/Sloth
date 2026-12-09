@@ -41,12 +41,12 @@ const ayer = new Date(Date.now() - 864e5).toISOString()
 function cobro() {
   const { db, DB } = d1()
   const DESCARGAS = r2({
-    'ultima.json': { archivo: 'Sloth-Setup-0.4.3.exe', version: '0.4.3', bytes: 5, publicado: ayer, todos: new Date(Date.now() + 5 * 864e5).toISOString() },
-    'anterior/ultima.json': { archivo: 'Sloth-Setup-0.4.2.exe', version: '0.4.2', bytes: 5, publicado: '2026-11-09' },
+    'ultima.json': { archivo: 'LaFabrica-Setup-0.4.3.exe', version: '0.4.3', bytes: 5, publicado: ayer, todos: new Date(Date.now() + 5 * 864e5).toISOString() },
+    'anterior/ultima.json': { archivo: 'LaFabrica-Setup-0.4.2.exe', version: '0.4.2', bytes: 5, publicado: '2026-11-09' },
     'latest.yml': 'version: 0.4.3',
     'anterior/latest.yml': 'version: 0.4.2',
-    'Sloth-Setup-0.4.3.exe': 'nueva',
-    'Sloth-Setup-0.4.2.exe': 'vieja'
+    'LaFabrica-Setup-0.4.3.exe': 'nueva',
+    'LaFabrica-Setup-0.4.2.exe': 'vieja'
   })
   const env = { ...base, DB, DESCARGAS }
   const fila = (clave: string, email: string, plan: string, estado: string, pagadoHasta: string | null) =>
@@ -57,7 +57,7 @@ function cobro() {
   /** Lo que ve la app de esa clave al buscar la versión nueva, y si puede bajarla. */
   const leOfrece = async (clave?: string, equipo?: string) => ({
     yml: await (await pedir('/actualizaciones/latest.yml', clave, equipo)).text(),
-    instalador: (await pedir('/actualizaciones/Sloth-Setup-0.4.3.exe', clave, equipo)).status
+    instalador: (await pedir('/actualizaciones/LaFabrica-Setup-0.4.3.exe', clave, equipo)).status
   })
   return { fila, usa, pedir, leOfrece }
 }
@@ -85,7 +85,7 @@ test('la app de quien apoya ve la versión nueva y puede bajarla; sin apoyo, sig
 
 test('quien apoyó con el correo de su cuenta gratis recibe lo nuevo con la clave de esa cuenta, sin escribir la del apoyo', async () => {
   const c = cobro()
-  // «Desbloquea N estilos»: paga con tarjeta con el correo de su cuenta, y su Sloth se queda con la clave de la cuenta.
+  // «Desbloquea N estilos»: paga con tarjeta con el correo de su cuenta, y su Fábrica se queda con la clave de la cuenta.
   c.fila('SLOTH-GGGG-GGGG-GGGG-GGGG', 'tienda@x.com', 'cuenta', 'gratis', null)
   c.usa('SLOTH-GGGG-GGGG-GGGG-GGGG')
   assert.deepEqual(await c.leOfrece('SLOTH-GGGG-GGGG-GGGG-GGGG'), ANTERIOR, 'antes de apoyar')
@@ -111,7 +111,7 @@ test('/version y /descargar dan la nueva a quien apoya y la anterior a los demá
 
 test('el vistazo cambia otra vez cuando llega el latest.yml de la versión: quien miró antes vuelve a preguntar', async () => {
   const { DB } = d1()
-  const objetos: Record<string, unknown> = { 'ultima.json': { archivo: 'Sloth-Setup-0.4.3.exe', version: '0.4.3', bytes: 5, publicado: ayer }, 'latest.yml': 'version: 0.4.2' }
+  const objetos: Record<string, unknown> = { 'ultima.json': { archivo: 'LaFabrica-Setup-0.4.3.exe', version: '0.4.3', bytes: 5, publicado: ayer }, 'latest.yml': 'version: 0.4.2' }
   const env = { ...base, DB, DESCARGAS: r2(objetos) }
   const vistazo = () => worker.fetch(new Request('https://cobro.x/ultima?so=windows'), env as never, ctx).then((r) => r.text())
   // El instalador de la 0.4.3 ya se subió, pero su latest.yml todavía no: la app que pregunte ahora no ve nada nuevo.

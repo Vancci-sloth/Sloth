@@ -75,7 +75,7 @@ export function Escribir({ route, navigation }: NativeStackScreenProps<Rutas, 'E
         <Boton texto={subiendo ? 'Subiendo…' : 'Añadir fotos'} icono="imagen" ocupado={subiendo} onPress={() => void elegirFotos()} />
         <Aviso texto={error} />
         <Boton texto="Publicar" tipo="primario" ocupado={mandando} disabled={!titulo.trim() || !texto.trim() || subiendo} onPress={() => void publicar()} />
-        <Text style={s.nota}>Lo ve toda la comunidad de Sloth, con tu nombre.</Text>
+        <Text style={s.nota}>Lo ve toda la comunidad de La Fábrica, con tu nombre.</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   )

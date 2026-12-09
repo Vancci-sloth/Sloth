@@ -6,7 +6,7 @@ import { ventanasCodex, type LimitesCodexRpc } from './limites-codex.ts'
 import { ORIGINAL, perfilesAgente } from './perfiles-agentes.ts'
 
 /**
- * La cuenta de ChatGPT se autoriza y renueva en Codex; Sloth solo ve su correo, su plan y el enlace de inicio de sesión.
+ * La cuenta de ChatGPT se autoriza y renueva en Codex; La Fábrica solo ve su correo, su plan y el enlace de inicio de sesión.
  * Puede haber varias (`server/perfiles-agentes.ts`): un proceso de Codex por cuenta, que se cierra a los 30 segundos sin
  * uso. Todo va con la que usan los hilos nuevos (`activa`), salvo autorizar una en concreto.
  */

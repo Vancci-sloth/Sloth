@@ -3,7 +3,7 @@ import { type EntradaNavegador, type EstadoNavegador, type PuenteNavegador, TECL
 import { ALLA } from './web'
 
 /**
- * El navegador de cada hilo desde la web (ADR 0025): la página vive en la ventana de Sloth de la computadora y aquí se
+ * El navegador de cada hilo desde la web (ADR 0025): la página vive en la ventana de La Fábrica de la computadora y aquí se
  * ve en capturas que se piden seguidas mientras el panel está a la vista (`PaginaRemota`), y se usa mandando lo que se
  * hace en ella: clics, la rueda y el teclado. `puenteWeb` cumple lo mismo que el de la ventana (`window.sloth.navegador`)
  * con las rutas de `server/navegador-remoto.ts`, así el panel (`Navegador.tsx`) es el mismo.
@@ -33,7 +33,7 @@ export function puenteWeb(): PuenteNavegador {
   }
   return {
     ver() {},
-    // Sin la ventana de Sloth en la computadora no hay navegador: se dice por qué no abre.
+    // Sin la ventana de La Fábrica en la computadora no hay navegador: se dice por qué no abre.
     ir: (hilo, url) =>
       void mandar(hilo, 'ir', { url }).then(async (r) => {
         if (r?.status === 404) alert(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'No se pudo abrir la página.')

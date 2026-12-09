@@ -1,5 +1,5 @@
 /**
- * Un video de la computadora, en el celular: se reproduce por tramos desde Sloth (sin bajarlo entero) y se puede guardar
+ * Un video de la computadora, en el celular: se reproduce por tramos desde La Fábrica (sin bajarlo entero) y se puede guardar
  * en la galería o compartir directo a TikTok, Instagram o WhatsApp. Para eso se baja una vez a la caché del celular.
  */
 import { useEffect, useState } from 'react'

@@ -13,12 +13,12 @@ if (!antes || Number.isNaN(Date.parse(antes))) {
 }
 const llave = (
   process.env.SLOTH_ADMIN ||
-  ['admin.txt', 'publicar.txt'].map((a) => join(process.env.APPDATA ?? '', 'sloth', 'licencias', a)).flatMap((r) => (existsSync(r) ? [readFileSync(r, 'utf8')] : []))[0] ||
+  ['admin.txt', 'publicar.txt'].map((a) => join(process.env.APPDATA ?? '', 'lafabrica', 'licencias', a)).flatMap((r) => (existsSync(r) ? [readFileSync(r, 'utf8')] : []))[0] ||
   ''
 ).trim()
 
 async function pedir(cuerpo) {
-  const r = await fetch('https://api.sloth.vancci.org/bajar-apoyo', {
+  const r = await fetch('https://api.lafabrica.invalid/bajar-apoyo', {
     method: 'POST',
     headers: { authorization: `Bearer ${llave}`, 'content-type': 'application/json' },
     body: JSON.stringify({ antes, ...cuerpo })

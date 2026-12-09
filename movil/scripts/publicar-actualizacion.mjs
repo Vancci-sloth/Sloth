@@ -1,7 +1,7 @@
 // Publica una actualización de la app del celular sin sacar otro .apk (`licencias/src/actualizar-celular.ts`). La corre
 // GitHub (`.github/workflows/celular.yml`, «actualizacion») después de `npx expo export` y `npx expo config`:
 //   node scripts/publicar-actualizacion.mjs <dist> <config.json> [android] [--sin-subir]
-// Arma el manifiesto del protocolo Expo Updates con cada archivo de <dist>, lo firma con la llave de Sloth
+// Arma el manifiesto del protocolo Expo Updates con cada archivo de <dist>, lo firma con la llave de La Fábrica
 // (LLAVE_ACTUALIZACIONES, el secreto SLOTH_CELULAR_ACTUALIZACIONES), comprueba la firma con el certificado que trae la app
 // (certificados/certificate.pem) y sube los archivos y luego el manifiesto con la llave de publicar (PUBLICAR).
 // Con --sin-subir solo arma y comprueba.
@@ -13,7 +13,7 @@ const args = process.argv.slice(2)
 const sinSubir = args.includes('--sin-subir')
 const [dist, rutaConfig, plataforma = 'android'] = args.filter((a) => !a.startsWith('--'))
 if (!dist || !rutaConfig) throw new Error('Uso: node scripts/publicar-actualizacion.mjs <dist> <config.json> [android] [--sin-subir]')
-const ORIGEN = process.env.ORIGEN ?? 'https://api.sloth.vancci.org'
+const ORIGEN = process.env.ORIGEN ?? 'https://api.lafabrica.invalid'
 // Con trim: el secreto PUBLICAR trae un BOM al inicio, que no cabe en una cabecera.
 const PUBLICAR = process.env.PUBLICAR?.trim()
 const LLAVE_ACTUALIZACIONES = process.env.LLAVE_ACTUALIZACIONES?.trim()

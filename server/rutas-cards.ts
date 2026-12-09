@@ -66,7 +66,7 @@ export function rutasCards(ctx: CtxCards) {
       }
     }
 
-    // Un estilo de Sloth que cambió a fondo y del que se guardó el de antes al actualizar (`server/anteriores.ts`).
+    // Un estilo de La Fábrica que cambió a fondo y del que se guardó el de antes al actualizar (`server/anteriores.ts`).
     const ant = /^\/api\/cards\/([\w-]+)\/anterior$/.exec(path)
     if (ant) {
       const card = cards().find((c) => c.id === ant[1])
@@ -91,7 +91,7 @@ export function rutasCards(ctx: CtxCards) {
       const todas = cards()
       const card = todas.find((t) => t.id === id)
       if (!card) return send(res, 404, { error: 'No existe esa card' }), true
-      if (VENTA && !card.tuya) return send(res, 403, { error: 'Las cards de Sloth no se duplican ni se borran.' }), true
+      if (VENTA && !card.tuya) return send(res, 403, { error: 'Las cards de La Fábrica no se duplican ni se borran.' }), true
       const archivo = card.tuya ? cardsTuyas : cardsFile
       if (action === 'duplicate') return send(res, 200, { id: duplicateCard(archivo, id) }), true
       if (card.tuya) {

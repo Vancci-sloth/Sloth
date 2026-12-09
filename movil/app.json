@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "Sloth",
+    "name": "La Fábrica",
     "slug": "sloth",
     "version": "0.1.1",
     "runtimeVersion": {
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://api.sloth.vancci.org/celular/actualizacion",
+      "url": "https://api.lafabrica.invalid/celular/actualizacion",
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0,
       "codeSigningCertificate": "./certificados/certificate.pem",
@@ -22,18 +22,18 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0f0e0c",
     "ios": {
-      "bundleIdentifier": "org.vancci.sloth",
+      "bundleIdentifier": "org.lafabrica.app",
       "supportsTablet": true,
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
-        "NSLocalNetworkUsageDescription": "Sloth se conecta a tu computadora por el Wi-Fi para pedirle videos y seguir a los agentes.",
+        "NSLocalNetworkUsageDescription": "La Fábrica se conecta a tu computadora por el Wi-Fi para pedirle videos y seguir a los agentes.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "org.vancci.sloth",
+      "package": "org.lafabrica.app",
       "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#0f0e0c",
@@ -60,7 +60,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Sloth usa la cámara para leer el código QR que conecta con tu computadora.",
+          "cameraPermission": "La Fábrica usa la cámara para leer el código QR que conecta con tu computadora.",
           "microphonePermission": false,
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
@@ -70,15 +70,15 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Sloth graba tu voz para los videos y la manda a tu computadora.",
+          "microphonePermission": "La Fábrica graba tu voz para los videos y la manda a tu computadora.",
           "recordAudioAndroid": true
         }
       ],
       [
         "expo-media-library",
         {
-          "photosPermission": "Sloth guarda tus videos terminados en tu galería.",
-          "savePhotosPermission": "Sloth guarda tus videos terminados en tu galería.",
+          "photosPermission": "La Fábrica guarda tus videos terminados en tu galería.",
+          "savePhotosPermission": "La Fábrica guarda tus videos terminados en tu galería.",
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": [
             "photo",
@@ -89,8 +89,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Sloth adjunta fotos y videos de tu galería a lo que le pides.",
-          "cameraPermission": "Sloth usa la cámara para adjuntar una foto o un video.",
+          "photosPermission": "La Fábrica adjunta fotos y videos de tu galería a lo que le pides.",
+          "cameraPermission": "La Fábrica usa la cámara para adjuntar una foto o un video.",
           "microphonePermission": false
         }
       ],

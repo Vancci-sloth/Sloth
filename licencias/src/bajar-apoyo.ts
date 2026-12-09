@@ -72,12 +72,12 @@ export async function bajarApoyo(req: Request, env: Env): Promise<Response> {
   const antes = String(c.antes ?? '')
   if (!/^\d{4}-\d{2}-\d{2}T/.test(antes) || Number.isNaN(Date.parse(antes))) throw new Rechazo(400, 'Falta `antes`: la fecha del cambio, en ISO.')
   const limite = Math.min(10, Math.max(1, Number(c.limite) || 3))
-  // Las rifas dan apoyos con un correo de Sloth: no son de nadie que haya pagado. Las que bajan cada mes (`piso`,
+  // Las rifas dan apoyos con un correo de La Fábrica: no son de nadie que haya pagado. Las que bajan cada mes (`piso`,
   // `escalera.ts`) no pagaron de más: su primer mes cuesta eso.
   const { results } = await env.DB.prepare(
     `SELECT * FROM licencias WHERE modo = 'produccion' AND plan IN ('mensual', 'unico') AND autorizada IS NOT NULL AND autorizada < ?
        AND estado IN ('authorized', 'paused', 'cancelled', 'pagado') AND julianday(pagado_hasta) > julianday('now')
-       AND extra_avisado IS NULL AND piso IS NULL AND email NOT LIKE '%@sloth.vancci.org' ORDER BY autorizada`
+       AND extra_avisado IS NULL AND piso IS NULL AND email NOT LIKE '%@lafabrica.invalid' ORDER BY autorizada`
   )
     .bind(antes)
     .all<Fila>()
@@ -140,7 +140,7 @@ export async function cambiarMonto(env: Env, f: Pick<Fila, 'stripe' | 'preapprov
     const s = await stripe<{ items: { data: { id: string }[] } }>(env, 'GET', `/v1/subscriptions/${encodeURIComponent(f.stripe!)}`)
     const item = s.items.data[0]
     // El producto que crea Checkout queda archivado y no acepta precios nuevos: va a uno propio, activo, que se crea una vez.
-    await stripe(env, 'POST', '/v1/products', { id: PRODUCTO_STRIPE, name: 'Sloth - apoyo mensual' }).catch((e) => {
+    await stripe(env, 'POST', '/v1/products', { id: PRODUCTO_STRIPE, name: 'La Fabrica - apoyo mensual' }).catch((e) => {
       if (!(e instanceof Rechazo) || e.status !== 400 || !/already exists/i.test(e.detalle ?? '')) throw e
     })
     await stripe(env, 'POST', `/v1/subscriptions/${encodeURIComponent(f.stripe!)}`, {
@@ -173,7 +173,7 @@ function avisar(env: Env, f: Fila, accion: Accion, h: Hecho): Promise<boolean> {
   const quien = pasarela(f)
   const parrafos = [
     'Hola:',
-    `El apoyo de Sloth ahora es uno solo, de $10 USD al mes ($199 MXN con Mercado Pago). Tú pagaste ${h.monto}, más que eso, y lo que pagaste de más no se pierde: te da ${tiempo(h.dias)} más de apoyo.`
+    `El apoyo de La Fábrica ahora es uno solo, de $10 USD al mes ($199 MXN con Mercado Pago). Tú pagaste ${h.monto}, más que eso, y lo que pagaste de más no se pierde: te da ${tiempo(h.dias)} más de apoyo.`
   ]
   const hasta = `Tu apoyo ahora vale hasta el ${fecha(h.hasta)} (antes, hasta el ${fecha(h.antes)}).${f.fundador ? ' Sigues siendo Fundador.' : ''}`
   if (accion !== 'nada') {
@@ -182,17 +182,17 @@ function avisar(env: Env, f: Fila, accion: Accion, h: Hecho): Promise<boolean> {
     )
     if (accion !== 'stripe')
       parrafos.push(`Mientras tanto, en tu cuenta de ${quien} tu suscripción aparece en pausa: así no se te cobra antes. Se reanuda sola el ${fecha(h.hasta)}, no tienes que hacer nada.`)
-    parrafos.push(`Si no quieres seguir, cancélala antes en Sloth: Opciones, Apoyo, «Cancelar apoyo», o responde a este correo. Lo pagado vale hasta el ${fecha(h.hasta)}.`)
+    parrafos.push(`Si no quieres seguir, cancélala antes en La Fábrica: Opciones, Apoyo, «Cancelar apoyo», o responde a este correo. Lo pagado vale hasta el ${fecha(h.hasta)}.`)
   } else {
     const porque = f.cripto && f.plan === 'mensual'
       ? `Con cripto no hay cobro automático: antes de que se acabe te avisamos para pagar el mes siguiente, ya de ${dinero(precio, f.moneda)}.`
       : deUnaVez(f) || deAMano(f)
-        ? `Fue un apoyo de una vez: no se renueva solo y no te cobramos nada. Si después quieres seguir, el apoyo ya es de ${dinero(precio, f.moneda)} al mes, en sloth.vancci.org.`
-        : `Tu suscripción ya está cancelada: no te cobramos nada. Si después quieres volver, el apoyo ya es de ${dinero(precio, f.moneda)} al mes, en sloth.vancci.org.`
+        ? `Fue un apoyo de una vez: no se renueva solo y no te cobramos nada. Si después quieres seguir, el apoyo ya es de ${dinero(precio, f.moneda)} al mes, en lafabrica.invalid.`
+        : `Tu suscripción ya está cancelada: no te cobramos nada. Si después quieres volver, el apoyo ya es de ${dinero(precio, f.moneda)} al mes, en lafabrica.invalid.`
     parrafos.push(`${hasta} ${porque}`)
   }
-  parrafos.push('Gracias por apoyar a Sloth. Si tienes dudas, responde a este correo.')
-  return correo(env, f.email, `Sloth baja a $10 al mes: tienes ${tiempo(h.dias)} más de apoyo`, parrafos, `bajar-apoyo-${f.id}`)
+  parrafos.push('Gracias por apoyar a La Fábrica. Si tienes dudas, responde a este correo.')
+  return correo(env, f.email, `La Fábrica baja a $10 al mes: tienes ${tiempo(h.dias)} más de apoyo`, parrafos, `bajar-apoyo-${f.id}`)
 }
 
 /**

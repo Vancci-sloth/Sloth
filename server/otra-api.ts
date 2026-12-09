@@ -5,7 +5,7 @@ import { antesDeOllama, entornoOllama, modeloOllama, SIN_OLLAMA } from './ollama
 import { dolaresOpenRouter, entornoOpenRouter, paraClaudeCode, SIN_LLAVE_OPENROUTER } from './openrouter.ts'
 
 /**
- * Los agentes que no traen programa: son el Claude Code de Sloth contra otra API compatible con la de Anthropic, con la
+ * Los agentes que no traen programa: son el Claude Code de La Fábrica contra otra API compatible con la de Anthropic, con la
  * llave de cada quien. Un hilo suyo tiene todo lo de uno de Claude (las skills con `/`, los subagentes, el navegador, la
  * voz) sin nada más que bajar. Lo usan `server/claude.ts` (los hilos) y `server/redactar.ts` (las respuestas sueltas).
  * Otro así es una entrada más aquí, en `EN_CLAUDE` (`shared/providers.ts`) y en `OTROS` (`server/proveedores.ts`).

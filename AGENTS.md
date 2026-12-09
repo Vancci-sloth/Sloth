@@ -1,4 +1,4 @@
-# Sloth 2.0
+# La Fábrica
 
 Una app local donde cada skill es una card: describes el trabajo y el agente lo hace a la vista.
 
@@ -44,11 +44,11 @@ Ahí están los repos, los comandos y cómo verificar cada despliegue. Si algo v
 
 - Rápida y sencilla antes que completa. Antes de añadir algo, pregunta si se puede quitar otra cosa. Lo que se anima sin
   fin va con `steps()`: suave, gasta CPU siempre.
-- La paleta es la de Sloth (variables en `web/src/styles.css`); no inventes colores. La excepción son los logos de otras
+- La paleta es la de La Fábrica (variables en `web/src/styles.css`); no inventes colores. La excepción son los logos de otras
   marcas (`web/src/Logos.tsx`). El logo es `web/public/icon.svg`. Los iconos son de trazo (`web/src/Iconos.tsx`), nunca emojis.
 - La interfaz y los comentarios van en español.
-- Las skills viven en `skills/`. Sloth dev las lee de ahí (su Claude usa `data/claude`); `~/.claude/skills` es de la
-  Sloth instalada, como en la compu de cualquier cliente. En los scripts, las demás skills se buscan en `SLOTH_SKILLS`.
+- Las skills viven en `skills/`. La Fábrica dev las lee de ahí (su Claude usa `data/claude`); `~/.claude/skills` es de
+  La Fábrica instalada, como en la compu de cualquier cliente. En los scripts, las demás skills se buscan en `SLOTH_SKILLS`.
   Mejorar una skill es editar su carpeta y hacer commit en este repo.
 - Todo estilo de video que crees nace con su card: al terminarlo, añádelo a `cards.json` en el mismo turno, sin
   preguntar, con título, icono y descripción en español, y sus `etapas` con su `fase`. Si ya tenía card, actualízala.
@@ -57,14 +57,14 @@ Ahí están los repos, los comandos y cómo verificar cada despliegue. Si algo v
   de primer cuadro (`PORTADA.md`) y los scripts (ver su `LEEME.md`). Lo que
   se repetiría en dos estilos va a la base. Un estilo se hace con `momentos.json` y `hacer.py` (`MOTOR.md`), también
   `video-el-diff`; su plantilla la afina el usuario a mano y no se toca desde la base.
-- Este archivo entra en cada hilo que programa Sloth, y un test lo para en 1.000 palabras. Lo que entra, saca otra cosa.
+- Este archivo entra en cada hilo que programa La Fábrica, y un test lo para en 1.000 palabras. Lo que entra, saca otra cosa.
 
 ## Agent skills
 
 ### Issue tracker
 
-GitHub (`Vancci-sloth/sloth`): usar siempre la cuenta **Vancci-sloth** para `gh`, commits y push; comprobar la cuenta antes de operar.
-Para el autor de los commits, usar el correo `noreply` de esa cuenta.
+GitHub (`kaffa19cod/Sloth`): usar la cuenta **kaffa19cod** para `gh`, commits y push.
+Lo gratis y lo que se cobraría después: `docs/MONETIZACION.md`.
 Issues, sub-issues y bloqueos nativos: `docs/agents/issue-tracker.md`.
 
 ### Triage labels

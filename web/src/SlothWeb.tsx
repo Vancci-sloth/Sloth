@@ -5,7 +5,7 @@ import { Icono } from './Iconos'
 import './SlothWeb.css'
 
 /**
- * Opciones → Sloth en la web (ADR 0025, `server/web.ts`): encenderla, conectar un dispositivo (un enlace o un código corto
+ * Opciones → La Fábrica en la web (ADR 0025, `server/web.ts`): encenderla, conectar un dispositivo (un enlace o un código corto
  * para la entrada) y ver o quitar los que ya entran.
  */
 
@@ -49,7 +49,7 @@ export function SlothWebOpciones() {
     )
 
   const encender = (encendida: boolean) => {
-    if (!encendida && e.desdeLaWeb && !confirm('Estás usando Sloth desde la web: al apagarla, este dispositivo se desconecta. ¿Apagarla?')) return
+    if (!encendida && e.desdeLaWeb && !confirm('Estás usando La Fábrica desde la web: al apagarla, este dispositivo se desconecta. ¿Apagarla?')) return
     setError('')
     setCodigo(null)
     setE({ ...e, encendida, estado: encendida ? 'abriendo' : 'apagada' })
@@ -92,7 +92,7 @@ export function SlothWebOpciones() {
       <div className="item">
         <div className="fila">
           <div className="fila-nombre">
-            <strong>{e.desdeLaWeb ? 'Estás usando Sloth desde la web' : 'Usar Sloth desde otro dispositivo'}</strong>
+            <strong>{e.desdeLaWeb ? 'Estás usando La Fábrica desde la web' : 'Usar La Fábrica desde otro dispositivo'}</strong>
             <span className={e.encendida && e.estado === 'error' ? 'falta' : undefined}>{como}</span>
           </div>
           <label className="con-interruptor">
@@ -136,7 +136,7 @@ export function SlothWebOpciones() {
                   <Icono de={copiado ? 'palomita' : 'copiar'} /> {copiado ? 'Copiado' : 'Copiar'}
                 </button>
               </div>
-              <p className="small muted">Vale una sola vez y por 10 minutos. Quien lo abra entra a tu Sloth con todos sus permisos: dáselo solo a tus dispositivos.</p>
+              <p className="small muted">Vale una sola vez y por 10 minutos. Quien lo abra entra a tu Fábrica con todos sus permisos: dáselo solo a tus dispositivos.</p>
             </div>
           )}
         </div>

@@ -17,7 +17,7 @@ import { Movimiento } from './Movimiento'
 
 aplicarTema()
 
-// La app que se vende recuerda, cada tantos inicios, que se puede apoyar a Sloth.
+// La app que se vende recuerda, cada tantos inicios, que se puede apoyar a La Fábrica.
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <App />

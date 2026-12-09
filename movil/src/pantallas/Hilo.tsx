@@ -90,7 +90,7 @@ export function Hilo({ route, navigation }: NativeStackScreenProps<Rutas, 'Hilo'
             trabajando={!!meta?.running}
             onParar={() => void api(`/api/sessions/${id}/stop`, {})}
             texto={respuesta}
-            bloqueo={card?.bloqueada ? 'Este estilo es de la comunidad: vuelve a apoyar a Sloth para seguir.' : undefined}
+            bloqueo={card?.bloqueada ? 'Este estilo es de la comunidad: vuelve a apoyar a La Fábrica para seguir.' : undefined}
             onEnviar={async (texto, adjuntos) => {
               const { images, lineas } = await subirAdjuntos(adjuntos)
               await responder(conLineas(texto, lineas), images)

@@ -5,11 +5,11 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { copiar, destinoDe, junto, mudar, pesadas, porQueNo, recuperar } from './mudanza.ts'
 
-/** Una Sloth de mentira: su app, su %APPDATA% y su %LOCALAPPDATA%, con algo en cada carpeta pesada. */
+/** Una Fábrica de mentira: su app, su %APPDATA% y su %LOCALAPPDATA%, con algo en cada carpeta pesada. */
 function sloth(t: { after(f: () => void): void }) {
   const base = mkdtempSync(join(tmpdir(), 'mudanza-'))
   t.after(() => rmSync(base, { recursive: true, force: true }))
-  const app = join(base, 'Programs', 'Sloth', 'app')
+  const app = join(base, 'Programs', 'LaFabrica', 'app')
   const env = { APPDATA: join(base, 'Roaming'), LOCALAPPDATA: join(base, 'Local') }
   const lista = pesadas(app, env)
   for (const p of lista) {
@@ -21,10 +21,10 @@ function sloth(t: { after(f: () => void): void }) {
 
 const esEnlace = (ruta: string) => lstatSync(ruta).isSymbolicLink()
 
-test('lo pesado pasa a <elegida>/Sloth y en su sitio queda un enlace que lleva allí', async (t) => {
+test('lo pesado pasa a <elegida>/La Fábrica y en su sitio queda un enlace que lleva allí', async (t) => {
   const { base, lista } = sloth(t)
   const destino = destinoDe(join(base, 'D'))
-  assert.equal(destino, join(base, 'D', 'Sloth'))
+  assert.equal(destino, join(base, 'D', 'LaFabrica'))
   assert.equal(porQueNo(destino, lista, []), null)
   await mudar(destino, lista, () => {})
   for (const p of lista) {
@@ -35,7 +35,7 @@ test('lo pesado pasa a <elegida>/Sloth y en su sitio queda un enlace que lleva a
   }
 
   // Y otra vez, a otro sitio: el enlace cambia de destino y lo de antes se va.
-  const otro = destinoDe(join(base, 'E', 'Sloth'))
+  const otro = destinoDe(join(base, 'E', 'LaFabrica'))
   await mudar(otro, lista, () => {})
   for (const p of lista) assert.equal(readFileSync(join(otro, p.nombre, 'dentro', `${p.nombre}.txt`), 'utf8'), p.nombre)
   assert.ok(!existsSync(join(destino, 'trabajo')))
@@ -43,9 +43,9 @@ test('lo pesado pasa a <elegida>/Sloth y en su sitio queda un enlace que lleva a
 
 test('no se lleva dentro de lo que se mueve, ni a la instalación, ni encima de otra carpeta con cosas', (t) => {
   const { base, app, lista } = sloth(t)
-  assert.match(porQueNo(join(app, 'trabajo', 'Sloth'), lista, []) ?? '', /dentro de lo que se va a mover/)
-  assert.match(porQueNo(join(base, 'Programs', 'Sloth', 'Sloth'), lista, [join(base, 'Programs', 'Sloth')]) ?? '', /instalación/)
-  const ocupada = join(base, 'F', 'Sloth')
+  assert.match(porQueNo(join(app, 'trabajo', 'LaFabrica'), lista, []) ?? '', /dentro de lo que se va a mover/)
+  assert.match(porQueNo(join(base, 'Programs', 'LaFabrica', 'LaFabrica'), lista, [join(base, 'Programs', 'LaFabrica')]) ?? '', /instalación/)
+  const ocupada = join(base, 'F', 'LaFabrica')
   mkdirSync(join(ocupada, 'trabajo', 'otra'), { recursive: true })
   assert.match(porQueNo(ocupada, lista, []) ?? '', /Ya hay una carpeta «trabajo»/)
 })

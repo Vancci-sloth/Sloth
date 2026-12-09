@@ -1,15 +1,15 @@
 /**
- * La interfaz abierta desde la web (ADR 0025, `server/web.ts`): la misma de la ventana de Sloth, por el túnel. Se importa
+ * La interfaz abierta desde la web (ADR 0025, `server/web.ts`): la misma de la ventana de La Fábrica, por el túnel. Se importa
  * antes que todo lo demás (`main.tsx`), porque cambia lo que el navegador guarda antes de que nadie lo lea.
  *
- * - `enLaWeb`: si esta página llegó por la web y no en la ventana de Sloth ni en `localhost`.
+ * - `enLaWeb`: si esta página llegó por la web y no en la ventana de La Fábrica ni en `localhost`.
  * - Lo que se guarda en `localStorage` sube a la computadora (`/api/web/guardado`): la dirección del túnel cambia cada
  *   vez que se abre, y con ella lo guardado; la página de entrada lo pone de vuelta. La ventana de la computadora sube
  *   lo suyo también, y cada dispositivo empieza con eso: los avisos ya leídos allá no salen otra vez.
  * - `abrirRuta`: un archivo se señala en el Explorador o el Finder de la computadora, como en la ventana; desde la web,
  *   además, se baja al dispositivo.
  * - `entrada()`: adónde volver a entrar si se pierde la conexión (`ConexionWeb.tsx`).
- * - `enLaNube`: Sloth corre en un Codespace de GitHub (ADR 0026), no en una computadora de quien la usa: no hay
+ * - `enLaNube`: La Fábrica corre en un Codespace de GitHub (ADR 0026), no en una computadora de quien la usa: no hay
  *   Explorador que abrir ni túnel; lo que se abre o se descarga se baja a este dispositivo.
  */
 import { enlaceEntrada, esDeLaWeb, TUNEL, type EstadoWeb } from '../../shared/web'
@@ -18,8 +18,8 @@ import { api } from './api'
 export const enLaWeb = esDeLaWeb(location)
 /** En la nube: por la web y no por un túnel a una computadora (`server/nube.ts`). */
 export const enLaNube = enLaWeb && !TUNEL.test(location.origin)
-/** Dónde corre esta Sloth, para los textos de la web: la computadora de quien la usa o su Sloth en la nube. */
-export const ALLA = enLaNube ? 'tu Sloth en la nube' : 'tu computadora'
+/** Dónde corre esta Fábrica, para los textos de la web: la computadora de quien la usa o su Fábrica en la nube. */
+export const ALLA = enLaNube ? 'tu Fábrica en la nube' : 'tu computadora'
 
 /** El id de esta computadora ante el cobro, para volver a entrar. Se pregunta al abrir. */
 let equipo = ''
@@ -36,7 +36,7 @@ export const entrada = () => `${enlaceEntrada(equipo)}${location.hash.startsWith
 // En la nube la dirección no cambia: lo guardado se queda en cada navegador, como en cualquier página.
 if (!enLaNube) guardarEnLaComputadora()
 
-// En la nube, tocar o teclear aquí le dice a Sloth que la usas, y ella a GitHub, que si no la detiene (server/nube.ts,
+// En la nube, tocar o teclear aquí le dice a La Fábrica que la usas, y ella a GitHub, que si no la detiene (server/nube.ts,
 // el latido). Uno por minuto basta.
 if (enLaNube) {
   let avisado = 0

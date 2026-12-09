@@ -5,13 +5,13 @@ import type { AgentEvent, EvidenciaEstilo, PasoEvidencia, PruebaEstilo } from '.
 /**
  * La prueba de un estilo que se comparte (`PruebaEstilo`, `shared/guia.ts`): lo que costó hacer el video con que se
  * enseña, sacado del hilo donde se hizo. Nadie la escribe: sale de lo que el hilo guardó, y por eso el video tiene que
- * ser uno hecho en Sloth cuyo hilo siga ahí.
+ * ser uno hecho en La Fábrica cuyo hilo siga ahí.
  *
  * Cuenta los turnos que empezaron antes de que el video quedara terminado: lo que trabajó el agente en cada uno (sin lo
- * que esperó a quien lo usa, por ejemplo a que grabara su voz, ni lo que Sloth estuvo cerrada tras una caída: `finDe`)
+ * que esperó a quien lo usa, por ejemplo a que grabara su voz, ni lo que La Fábrica estuvo cerrada tras una caída: `finDe`)
  * y lo que costó, a precio de la API. Con ellos va el
  * resumen del hilo: lo que se le pidió, cada turno con su tiempo, su costo y cuántas herramientas usó, y lo que usó de
- * Sloth (`HERRAMIENTAS`). Con él se compara su guía al revisarlo.
+ * La Fábrica (`HERRAMIENTAS`). Con él se compara su guía al revisarlo.
  *
  * La evidencia es el hilo completo (`evidenciaDelHilo`), que sube aparte al publicar, con el permiso de su autor.
  */
@@ -23,7 +23,7 @@ const PESO_EVIDENCIA = 3 * 1024 * 1024
 const corto = (texto: string, max: number) => (texto.length > max ? `${texto.slice(0, max)}… (${texto.length - max} caracteres más)` : texto)
 
 /**
- * Cuándo acabó de trabajar un turno. Al que lo cortó una caída lo cierra Sloth al volver a abrirse, quizá un día
+ * Cuándo acabó de trabajar un turno. Al que lo cortó una caída lo cierra La Fábrica al volver a abrirse, quizá un día
  * después: ese cuenta hasta lo último que se supo de él (`visto`), no hasta su cierre.
  */
 const finDe = (e: Extract<AgentEvent, { t: 'turn_end' }>, visto: number) => (e.caida || /^el servidor se cerró/.test(e.error ?? '') ? visto : e.at)
@@ -72,7 +72,7 @@ export function evidenciaDelHilo(eventos: AgentEvent[], modelo: string, titulo: 
   return evidencia
 }
 
-/** Lo que usó de Sloth, por el nombre de cada herramienta y lo que se le pasó. Tu voz grabada no deja rastro: la dice su autor. */
+/** Lo que usó de La Fábrica, por el nombre de cada herramienta y lo que se le pasó. Tu voz grabada no deja rastro: la dice su autor. */
 function usaDe(nombre: string, entrada: string): string[] {
   const usa: string[] = []
   if (/generar_imagen/.test(nombre)) usa.push('flow-imagenes')
@@ -118,7 +118,7 @@ export function pruebaDelHilo(eventos: AgentEvent[], modelo: string, terminado: 
     costo: turnos.reduce((s, t) => s + t.costo, 0),
     segundos: turnos.reduce((s, t) => s + t.segundos, 0),
     video: dura,
-    // Las líneas que añade Sloth (la carpeta, los subagentes) no son lo que pidió.
+    // Las líneas que añade La Fábrica (la carpeta, los subagentes) no son lo que pidió.
     hilo: { pedido: pedido.replace(/^(Carpeta|Subagentes): .*$/gm, ''), turnos, usa: [...usa] }
   })
 }
