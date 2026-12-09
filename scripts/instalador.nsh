@@ -58,7 +58,6 @@
 ; entrada en «Aplicaciones instaladas» y la ventana WebView2. Anclar La Fábrica a la barra de tareas no se ofrece aquí: Windows
 ; solo deja pedirlo a la app que está al frente, y lo ofrece la bienvenida de La Fábrica.
 !macro customInstall
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\La Fábrica"
   Delete "$INSTDIR\Desinstalar.exe"
   Delete "$INSTDIR\LEEME.txt"
   Delete "$INSTDIR\Microsoft.Web.WebView2.Core.dll"

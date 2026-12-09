@@ -234,7 +234,7 @@ export async function publicar(req: Request, env: Env, url: URL): Promise<Respon
     const obj = await subida.complete(partes)
     const tipo = BINARIO.exec(archivo)?.groups?.tipo
     if (tipo) {
-      const iguales = (await env.DESCARGAS.list({ prefix: 'La Fábrica-' })).objects.filter((o) => BINARIO.exec(o.key)?.groups?.tipo === tipo)
+      const iguales = (await env.DESCARGAS.list({ prefix: 'LaFabrica-' })).objects.filter((o) => BINARIO.exec(o.key)?.groups?.tipo === tipo)
       const anteriores = await Promise.all(Object.values(ULTIMAS).map(async (n) => (await (await env.DESCARGAS.get(`anterior/${n}`))?.json<Ultima>())?.version))
       const viejos = sobran(iguales, anteriores.filter((v) => v !== undefined))
       if (viejos.length) await env.DESCARGAS.delete(viejos)

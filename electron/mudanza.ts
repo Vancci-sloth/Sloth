@@ -1,7 +1,7 @@
 /**
  * Llevar lo pesado de La Fábrica a otro disco (Opciones → Espacio en disco, «Cambiar de disco…»): tus videos (`app/trabajo`),
  * la IA local (el Python de La Fábrica y sus modelos, `%APPDATA%/youtube`), los agentes bajados (`%APPDATA%/lafabrica/piezas`) y
- * las dependencias que comparten los videos (`sloth-modulos`). Cada carpeta pasa a `<elegida>/La Fábrica/<nombre>` y en su
+ * las dependencias que comparten los videos (`sloth-modulos`). Cada carpeta pasa a `<elegida>/LaFabrica/<nombre>` y en su
  * sitio queda un enlace (en Windows, una unión, que no pide permisos): el servidor, las skills y los scripts siguen con las
  * mismas rutas. Tus hilos (`app/data`) se quedan: la ventana los tiene abiertos y pesan poco.
  *

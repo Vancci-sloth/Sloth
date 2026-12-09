@@ -1,5 +1,5 @@
-// Compila La Fábrica para venderla. `npm run compilar` arma en dist/La Fábrica la app que se instala en otra computadora y la
-// mete en su instalador, en dist/instalador: LaFabrica-Setup-<versión>.exe en Windows, La Fábrica-<versión>-mac-x64.dmg (y su
+// Compila La Fábrica para venderla. `npm run compilar` arma en dist/LaFabrica la app que se instala en otra computadora y la
+// mete en su instalador, en dist/instalador: LaFabrica-Setup-<versión>.exe en Windows, LaFabrica-<versión>-mac-x64.dmg (y su
 // .zip, con el que se actualiza; con SLOTH_MAC12=1, la de macOS 12, -mac12-x64) en Mac y La Fábrica-<versión>-linux-x86_64.AppImage en Linux. Cada sistema se compila en el
 // suyo: lleva su Node y los paquetes de ese sistema (en GitHub, .github/workflows/venta.yml). Es una app de Electron
 // (electron/main.ts) y la empaqueta electron-builder; junto al instalador deja lo que usan las actualizaciones, sus mapas

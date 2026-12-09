@@ -98,7 +98,7 @@ jobs:
           APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
       - name: Comprobar Node empaquetado en Mac y Linux
         if: runner.os != 'Windows'
-        run: ./dist/La Fábrica/node/bin/node --version
+        run: ./dist/LaFabrica/node/bin/node --version
       - name: Comprobar instalación y actualización antes de publicar Windows
         if: runner.os == 'Windows'
         run: node scripts/comprobar-instalacion.mjs
