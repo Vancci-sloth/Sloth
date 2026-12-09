@@ -1,5 +1,5 @@
 /**
- * La primera pantalla: conectar el celular con la Sloth de tu computadora, escaneando el QR de Opciones → Tu celular o
+ * La primera pantalla: conectar el celular con La Fábrica de tu computadora, escaneando el QR de Opciones → Tu celular o
  * escribiendo su dirección y su llave. El mismo QR, leído con la cámara del celular, abre la app y conecta solo.
  */
 import { useState } from 'react'
@@ -25,7 +25,7 @@ export function Conectar({ error: errorDeFuera }: { error?: string }) {
     setError('')
     const destino = leerEnlace(texto) ?? (llaveAMano ? { direcciones: [normalizarDireccion(texto)].filter(Boolean), llave: llaveAMano.trim() } : null)
     if (!destino?.direcciones.length) {
-      setError('Ese código no es el de Sloth. Escanea el de Opciones → Tu celular, en tu computadora.')
+      setError('Ese código no es el de La Fábrica. Escanea el de Opciones → Tu celular, en tu computadora.')
       return
     }
     setOcupado(true)
@@ -52,13 +52,13 @@ export function Conectar({ error: errorDeFuera }: { error?: string }) {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.contenido} keyboardShouldPersistTaps="handled">
           <Image source={require('../../assets/splash-icon.png')} style={s.logo} />
-          <Text style={s.titulo}>Sloth en tu celular</Text>
+          <Text style={s.titulo}>La Fábrica en tu celular</Text>
           <Text style={s.texto}>
             Pide videos, sigue a los agentes mientras trabajan y guarda lo terminado en tu galería. El trabajo pesado lo sigue haciendo tu computadora: aquí lo mandas y lo ves.
           </Text>
 
           <View style={s.pasos}>
-            <Paso n={1} texto="En tu computadora, abre Sloth y ve a Opciones → Tu celular." />
+            <Paso n={1} texto="En tu computadora, abre La Fábrica y ve a Opciones → Tu celular." />
             <Paso n={2} texto="Enciende «Dejar entrar al celular»: sale un código." />
             <Paso n={3} texto="Escanéalo aquí. El celular y la computadora tienen que estar en el mismo Wi-Fi." />
           </View>

@@ -38,7 +38,7 @@ import { correoEnMeta, generarEnMuse, leerUso, paginaMuse, SinArchivoMeta, SinSe
  * Si nada cambió desde el último archivo de esa ruta (`.huella`), no pide nada, y uno igual que ya está en fila no se
  * repite.
  *
- * Para agregar una cuenta se abre un Edge nuevo con ventana en muse.ai; Sloth solo mira por CDP si ya está su cookie de
+ * Para agregar una cuenta se abre un Edge nuevo con ventana en muse.ai; La Fábrica solo mira por CDP si ya está su cookie de
  * sesión, sin tocar la página. Al cerrar la ventana lee lo usado y el correo (del Centro de cuentas de Meta), y queda.
  * Agregar una que ya estaba es volver a conectarla: se queda el perfil nuevo.
  */
@@ -377,7 +377,7 @@ export function meta(app: string) {
     const t = /^\/api\/meta\/trabajos\/(\w+)$/.exec(path)
     if (t && metodo === 'GET') {
       const trabajo = trabajos.get(t[1])
-      if (!trabajo) return json(res, 404, { error: 'No conozco ese pedido: Sloth se reinició. Vuelve a pedirlo (si ya estaba hecho, sale al momento y sin gastar).' })
+      if (!trabajo) return json(res, 404, { error: 'No conozco ese pedido: La Fábrica se reinició. Vuelve a pedirlo (si ya estaba hecho, sale al momento y sin gastar).' })
       const hasta = Date.now() + Math.min(ESPERA_MAXIMA, Number(new URL(req.url ?? '', 'http://x').searchParams.get('esperar') ?? 0) * 1000)
       while ((trabajo.estado === 'en-fila' || trabajo.estado === 'generando') && Date.now() < hasta) await espera(500)
       return json(res, 200, publico(trabajo))
@@ -389,7 +389,7 @@ export function meta(app: string) {
     api,
     /** Por qué no se puede reiniciar el servidor: cortaría un pedido a medias o una ventana donde entras a muse.ai. */
     ocupado: () =>
-      ocupadas.size || fila.length ? 'Sloth está generando en Meta Muse. Espera a que termine.' : agregando || abiertas.size ? 'Hay una ventana de muse.ai abierta: termina o ciérrala.' : null
+      ocupadas.size || fila.length ? 'La Fábrica está generando en Meta Muse. Espera a que termine.' : agregando || abiertas.size ? 'Hay una ventana de muse.ai abierta: termina o ciérrala.' : null
   }
 }
 

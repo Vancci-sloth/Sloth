@@ -107,7 +107,7 @@
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 13%, transparent), 0 16px 40px color-mix(in srgb, var(--bg) 60%, transparent);
 }
 
-/* Guardar: cristal verde, el color del sí en Sloth. */
+/* Guardar: cristal verde, el color del sí en La Fábrica. */
 .miperfil-pie .esc-listo {
   padding: 10px 22px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--ok) 60%, var(--bg));
   background: linear-gradient(180deg, color-mix(in srgb, var(--ok) 55%, var(--text)) 0%, var(--ok) 52%, color-mix(in srgb, var(--ok) 72%, var(--bg)) 100%);

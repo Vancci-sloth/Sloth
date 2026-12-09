@@ -1,4 +1,5 @@
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { COBRAR } from '../../shared/cobro'
 import type { AdjuntoComunidad, CategoriaComunidad, FeedComunidad, OrdenComunidad, PublicacionComunidad } from '../../shared/types'
 import { api, ErrorApi } from './api'
 import { CampoAscii } from './CampoAscii'
@@ -22,13 +23,13 @@ import './Comunidad.css'
 export { Cara, EstadoEstilo, hace, INSIGNIAS, ParaInstalar, SECCIONES, Texto }
 
 /**
- * «Comunidad»: lo que la gente hace con Sloth y cómo lo hace, como la comunidad de Skool y en la paleta de Sloth. Arriba
+ * «Comunidad»: lo que la gente hace con La Fábrica y cómo lo hace, como la comunidad de Skool y en la paleta de La Fábrica. Arriba
  * se escribe; luego, las secciones y el feed: lo fijado y después lo que tuvo actividad más reciente (un comentario la
  * sube), o lo último publicado y, para el creador, lo que aún no contesta (`ORDENES`). Cada publicación se abre en grande, con sus comentarios. A la derecha, la comunidad con sus números y tu perfil.
  * Vive en el Worker del cobro (`licencias/src/comunidad.ts`), por `server/comunidad.ts`, y se vuelve a pedir cada minuto
  * mientras se ve. Quién comentó algo que aún no abres lo recuerda esta computadora (`comunidad:vistas`).
  *
- * Mejoras es lo que la gente quiere que Sloth haga mejor: el creador dice cómo va cada una, y todos lo ven. Arriba, solo
+ * Mejoras es lo que la gente quiere que La Fábrica haga mejor: el creador dice cómo va cada una, y todos lo ven. Arriba, solo
  * él ve la versión que aún es de quien apoya y la libera para todos en un live (`Liberar.tsx`).
  * «Compartir» de un video de «Mis videos» abre el compositor en Lo que hice con ese video (`compartirVideo`).
  *
@@ -36,7 +37,7 @@ export { Cara, EstadoEstilo, hace, INSIGNIAS, ParaInstalar, SECCIONES, Texto }
  * solo paso (`CompartirEstilo` en `Estilos.tsx`), que aquí abre «Compartir un estilo tuyo» o elegir Estilos al escribir.
  * Nadie más lo ve hasta que el creador lo aprueba («En revisión»); antes lo revisa: «Revisar» lo abre en una carpeta y le
  * pide a «Nuevo estilo» que lo lea. O lo pre-aprueba (ADR 0024): «Pre-aprobar» lo instala como card suya para hacerle la
- * prueba y arreglarlo, y al compartirlo desde ahí todos lo ven como «Pre-aprobado por Sloth»; su autor lo deja así
+ * prueba y arreglarlo, y al compartirlo desde ahí todos lo ven como «Pre-aprobado por La Fábrica»; su autor lo deja así
  * («Así está bien», en `ParaInstalar`) o manda su versión.
  *
  * Todo sale al instante de lo que ya se pidió (`comunidadDatos.ts`) y se pone al día por detrás: la comunidad al abrirla,
@@ -374,7 +375,7 @@ export function Comunidad() {
   const ocupada = !!(abierta || perfil || escribiendo || compartiendo)
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      // Con cualquier diálogo abierto (de aquí o de Sloth: confirmar, la rifa, los avisos), las teclas son suyas.
+      // Con cualquier diálogo abierto (de aquí o de La Fábrica: confirmar, la rifa, los avisos), las teclas son suyas.
       if (ocupada || e.ctrlKey || e.metaKey || e.altKey || escribeEn(e.target) || !lista?.length || hayDialogo()) return
       const botones = [...(raiz.current?.querySelectorAll<HTMLButtonElement>('.com-feed .com-post-abrir') ?? [])]
       if (e.key === 'j' || e.key === 'k') {
@@ -419,18 +420,19 @@ export function Comunidad() {
         <main className="com-centro">
           <header className="com-cabeza">
             <div>
-              <div className="com-antetitulo">Sloth</div>
+              <div className="com-antetitulo">La Fábrica</div>
               <h1>Comunidad</h1>
             </div>
             {feed && <Buscador onAbrir={setAbierta} />}
             {feed && <Avisos sinLeer={feed.avisos} onAbrir={setAbierta} onLeidos={() => setFeed((f) => f && { ...f, avisos: 0 })} />}
           </header>
 
-          {feed && <Rifa creador={!!yo?.creador} conNombre={conNombre} />}
+          {/* La rifa y el fondo salen de lo que pagan quienes apoyan: sin cobro (`COBRAR`), no van. */}
+          {feed && COBRAR && <Rifa creador={!!yo?.creador} conNombre={conNombre} />}
 
-          {feed && <Fondo onEstilos={seccion === 'estilos' ? undefined : () => irA('estilos')} />}
+          {feed && COBRAR && <Fondo onEstilos={seccion === 'estilos' ? undefined : () => irA('estilos')} />}
 
-          {yo?.creador && <Liberar onAnunciar={(v) => abrirCompositor('anuncios', `Sloth ${v} ya es para todos`)} />}
+          {yo?.creador && <Liberar onAnunciar={(v) => abrirCompositor('anuncios', `La Fábrica ${v} ya es para todos`)} />}
 
           {escribiendo && escribe ? (
             <div className="com-nueva">
@@ -542,8 +544,8 @@ export function Comunidad() {
                 {orden === 'sin-contestar'
                   ? 'Aquí sale lo que alguien escribió y aún no le respondes. Lo que publicas tú no sale aquí.'
                   : seccion === 'anuncios'
-                  ? 'Lo nuevo de Sloth saldrá aquí.'
-                  : 'Sé el primero: preséntate o comparte un video que hiciste con Sloth.'}
+                  ? 'Lo nuevo de La Fábrica saldrá aquí.'
+                  : 'Sé el primero: preséntate o comparte un video que hiciste con La Fábrica.'}
               </p>
               {/* El orden se recuerda: sin esto, lo tuyo (un modelo que acabas de compartir) parece no estar. */}
               {orden === 'sin-contestar' && (
@@ -590,8 +592,8 @@ export function Comunidad() {
               <img src="/icon.svg" alt="" />
             </div>
             <div className="com-comunidad-cuerpo">
-              <h2>Comunidad Sloth</h2>
-              <p>Lo que la gente hace con Sloth y cómo lo hace. Comparte tus videos, pregunta lo que no te sale y pide lo que le falta.</p>
+              <h2>Comunidad La Fábrica</h2>
+              <p>Lo que la gente hace con La Fábrica y cómo lo hace. Comparte tus videos, pregunta lo que no te sale y pide lo que le falta.</p>
               <div className="com-numeros">
                 <div>
                   <strong>{feed ? feed.miembros.toLocaleString('es-MX') : '–'}</strong>

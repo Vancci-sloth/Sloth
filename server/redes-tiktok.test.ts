@@ -10,7 +10,7 @@ const dos = (n: number) => String(n).padStart(2, '0')
 /**
  * Una fila como la de TikTok Studio → Publicaciones desde nov-2026: el texto del video, la hora con su zona
  * («21 nov, 12:00 (GMT-5) Lima»), la privacidad y sus números, en nodos hermanos. Con un texto largo pasa de 400
- * caracteres, el tope de antes: Sloth solo veía el título, sin la hora, y daba por fallado lo que sí quedó programado.
+ * caracteres, el tope de antes: La Fábrica solo veía el título, sin la hora, y daba por fallado lo que sí quedó programado.
  */
 function fila(texto: string, etiqueta: string) {
   return `<div class="fila"><div class="titulo"><div>${texto}</div></div><div class="hora">${etiqueta} (GMT-5) Lima</div>

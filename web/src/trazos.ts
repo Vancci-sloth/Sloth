@@ -1,5 +1,5 @@
 /**
- * Los trazos de los iconos de Sloth (los de Lucide, lucide.dev), sin JSX: los dibujan `Iconos.tsx` en la computadora y
+ * Los trazos de los iconos de La Fábrica (los de Lucide, lucide.dev), sin JSX: los dibujan `Iconos.tsx` en la computadora y
  * `movil/src/Icono.tsx` en el celular.
  */
 export const TRAZOS = {

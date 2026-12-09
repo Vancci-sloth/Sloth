@@ -91,7 +91,7 @@ const lista = (titulo: string, xs: string[]) => (xs.length ? `${titulo}:\n${xs.m
 /** El primer mensaje de un video del piloto. */
 export function primerMensaje(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'gancho' | 'tema'>): string {
   return [
-    `Un video vertical (9:16) del piloto de Sloth, modo ${t.modo === 'auto' ? 'automático' : 'manual'}. Nadie lo revisa mientras lo haces: decide tú y no preguntes; si algo falta, elige lo más sensato y sigue.`,
+    `Un video vertical (9:16) del piloto de La Fábrica, modo ${t.modo === 'auto' ? 'automático' : 'manual'}. Nadie lo revisa mientras lo haces: decide tú y no preguntes; si algo falta, elige lo más sensato y sigue.`,
     `De qué trata la marca: ${b.marca}`,
     b.publico ? `Le habla a: ${b.publico}` : '',
     'Regla de oro: no vendas de frente. El video explica, emociona o entretiene a quien tiene ese problema; la marca sale sutil, solo al final (una línea o el logo, junto a la llamada a la acción). Nada de precios, promociones ni «contáctanos» en medio.',
@@ -102,7 +102,7 @@ export function primerMensaje(b: BriefPiloto, t: Pick<TurnoPiloto, 'modo' | 'gan
     lista('Otros ganchos (no uses estos en este video)', b.ganchos.filter((x) => x !== t.gancho)),
     'No inventes datos: ningún número, cliente, testimonio o resultado que no venga de aquí.',
     'Voz: genérala tú; nadie la va a mandar. Usa la que dice tu skill y, si no dice ninguna, una que vaya con el tono (cómo, en video-base/VOZ.md).',
-    t.modo === 'auto' ? 'No publiques nada: al terminar el render, Sloth mete el video a su cola de redes.' : 'No publiques nada: al terminar, el usuario lo revisa y decide si se programa.'
+    t.modo === 'auto' ? 'No publiques nada: al terminar el render, La Fábrica mete el video a su cola de redes.' : 'No publiques nada: al terminar, el usuario lo revisa y decide si se programa.'
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -157,7 +157,7 @@ export function piloto(o: OpcionesPiloto) {
     if (falta) throw new Error(falta)
     const card = cardDelEstilo(o.cards(), b.cardId)
     if (!card) throw new Error('No hay ningún estilo de video para el piloto.')
-    if (card.bloqueada) throw new Error(`«${card.title}» está cerrado: vuelve a apoyar a Sloth o elige otro estilo.`)
+    if (card.bloqueada) throw new Error(`«${card.title}» está cerrado: vuelve a apoyar a La Fábrica o elige otro estilo.`)
     const usadosG = a.turnos.map((t) => t.gancho)
     const usadosT = a.turnos.map((t) => t.tema)
     const nuevos = Array.from({ length: n }, (): Omit<TurnoPiloto, 'sesion'> => {

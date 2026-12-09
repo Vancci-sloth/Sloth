@@ -14,7 +14,7 @@ import { guardar } from './disco.ts'
  * por ACP siga anunciando `oauth-personal`. Por eso aquí no hay inicio de sesión. ADR 0013.
  *
  * Todo lo suyo va en `data/gemini` (`GEMINI_CLI_HOME`), no en el `~/.gemini` que tenga el usuario. Sin confiar en la
- * carpeta no hay `yolo` ni MCP de Sloth (`GEMINI_CLI_TRUST_WORKSPACE`), así que también lee el `.gemini/` y el `.env` de la
+ * carpeta no hay `yolo` ni MCP de La Fábrica (`GEMINI_CLI_TRUST_WORKSPACE`), así que también lee el `.gemini/` y el `.env` de la
  * carpeta del hilo, como cualquier agente que corre sin permisos.
  */
 
@@ -27,13 +27,13 @@ const SIN_LLAVE = 'Pega tu llave de API de Gemini en Opciones.'
 /** Las credenciales de Google del entorno mandarían sobre la llave guardada, y cobrarían en otra cuenta. */
 const FUERA = /^(GEMINI_.*|GOOGLE_API_KEY|GOOGLE_APPLICATION_CREDENTIALS|GOOGLE_CLOUD_.*|GOOGLE_GENAI_.*|GCLOUD_PROJECT|CLOUDSDK_CORE_PROJECT)$/i
 
-/** Sin el actualizador (la versión la fija Sloth, `server/agentes.ts`) y sin mandarle estadísticas a Google. */
+/** Sin el actualizador (la versión la fija La Fábrica, `server/agentes.ts`) y sin mandarle estadísticas a Google. */
 function ajustar() {
   mkdirSync(dirname(AJUSTES), { recursive: true })
   guardar(AJUSTES, JSON.stringify({ general: { enableAutoUpdate: false, enableAutoUpdateNotification: false }, privacy: { usageStatisticsEnabled: false } }, null, 2))
 }
 
-/** Lo que Google contesta con su JSON crudo, en palabras de Sloth. */
+/** Lo que Google contesta con su JSON crudo, en palabras de La Fábrica. */
 export function errorGemini(mensaje: string): string | undefined {
   if (/API_KEY_INVALID|API key not valid|API key expired/i.test(mensaje)) return 'Google no aceptó tu llave de Gemini. Cámbiala en Opciones.'
   if (/RESOURCE_EXHAUSTED|\b429\b/.test(mensaje)) return 'Llegaste al límite de tu llave de Gemini. Espera un poco o activa la facturación en AI Studio.'

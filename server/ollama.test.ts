@@ -6,7 +6,7 @@ import { ollamaAlDia } from './acceso.ts'
 import { antesDeOllama, modelosDe, recordar, ventanaOllama, type ModeloOllama } from './ollama.ts'
 import { conConsejo } from './otra-api.ts'
 
-// Como los da un Ollama de verdad (`GET /api/tags`, 0.40.18, noviembre de 2026), con lo que Sloth usa de cada uno.
+// Como los da un Ollama de verdad (`GET /api/tags`, 0.40.18, noviembre de 2026), con lo que La Fábrica usa de cada uno.
 const CATALOGO: ModeloOllama[] = [
   { name: 'qwen3:1.7b', details: { context_length: 40960 }, capabilities: ['completion', 'tools', 'thinking'] },
   { name: 'gemma4:cloud', remote_host: 'https://ollama.com', details: { context_length: 262144 }, capabilities: ['completion', 'thinking', 'tools', 'vision'] },

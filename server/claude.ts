@@ -107,7 +107,7 @@ async function apagarServidores(run: Query, quitar: string[] | undefined) {
 }
 
 /**
- * Quien lee algo ajeno (`AgentOptions.soloLeer`): solo Read, Grep y Glob, sin ningún MCP (ni los de Sloth ni los del
+ * Quien lee algo ajeno (`AgentOptions.soloLeer`): solo Read, Grep y Glob, sin ningún MCP (ni los de La Fábrica ni los del
  * usuario), sin subagentes y sin la configuración de ninguna carpeta: el CLAUDE.md o el `.claude/settings.json` que
  * traiga lo que lee no se cargan. Si lo que lee intenta mandarlo, no tiene con qué escribir, ejecutar ni sacar nada.
  */
@@ -400,7 +400,7 @@ const CERO: Gasto = { usd: 0, tokens: { input: 0, output: 0, cacheRead: 0 } }
 type PorModelo = Record<string, { inputTokens: number; outputTokens: number; cacheReadInputTokens: number; cacheCreationInputTokens: number }>
 
 /**
- * Los dólares y los tokens de todos los modelos juntos. La escritura en caché cuenta como entrada, como en el resto de Sloth.
+ * Los dólares y los tokens de todos los modelos juntos. La escritura en caché cuenta como entrada, como en el resto de La Fábrica.
  * Con `precio`, los dólares salen de los tokens de cada modelo y no de lo que calcula Claude Code (DeepSeek).
  */
 function gastoDe(usd: number, modelos: PorModelo | undefined, precio?: (modelos: PorModelo) => number): Gasto {
@@ -471,7 +471,7 @@ export function esperaACiegas(command: string): number {
 const CIEGAS = 5
 
 /**
- * Si Sloth frena el comando, por qué. Una espera larga, siempre. Y de fondo, cualquier bucle que espere (`until grep …
+ * Si La Fábrica frena el comando, por qué. Una espera larga, siempre. Y de fondo, cualquier bucle que espere (`until grep …
  * salida.output; do sleep 4; done`): lo que vigila ya avisa al terminar, y si lo que busca nunca sale, el vigilante sigue
  * hasta su límite con el hilo «trabajando» (el de estafas del 4 de noviembre, 15 min de más).
  */
@@ -479,7 +479,7 @@ export function frenarEspera(command: string, deFondo: boolean): string | null {
   const segundos = esperaACiegas(command)
   const bucle = segundos > 0 && /\b(until|while|for|do)\b/i.test(command)
   if (segundos < CIEGAS && !(deFondo && bucle)) return null
-  return `Sloth no deja esperar con sleep${bucle ? ' en un bucle' : ` (${segundos} s)`}. Lo que lanzaste con run_in_background te avisa solo al terminar, con su salida, y un subagente también: no lo vigiles. Si mientras tanto no tienes nada que hacer, termina tu mensaje y su aviso te despierta.`
+  return `La Fábrica no deja esperar con sleep${bucle ? ' en un bucle' : ` (${segundos} s)`}. Lo que lanzaste con run_in_background te avisa solo al terminar, con su salida, y un subagente también: no lo vigiles. Si mientras tanto no tienes nada que hacer, termina tu mensaje y su aviso te despierta.`
 }
 
 /**

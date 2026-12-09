@@ -5,7 +5,7 @@ import { Icono } from './Iconos'
 /**
  * El micrófono del compositor (`server/dictado.ts`): graba solo al pulsarlo, hasta un minuto, y lo que dices entra al
  * campo para revisarlo antes de mandarlo; nunca lo manda solo. El audio va a Deepgram, y el botón lo dice. Es para quien
- * apoya a Sloth (va por el cobro, con las llaves de Sloth); a los demás el botón no les sale.
+ * apoya a La Fábrica (va por el cobro, con las llaves de La Fábrica); a los demás el botón no les sale.
  */
 
 /** Si se puede dictar (si apoyas y hay llaves en el cobro). Se pregunta una vez por ventana. */
@@ -163,7 +163,7 @@ export function Dictado({ onTexto, onFin, onActivo }: { onTexto(texto: string, f
         }
       }
       socket.onclose = () => {
-        if (r.vivo && !cierreEsperado) setError('Se cortó el dictado. Si acabas de actualizar Sloth, reinicia el backend.')
+        if (r.vivo && !cierreEsperado) setError('Se cortó el dictado. Si acabas de actualizar La Fábrica, reinicia el backend.')
         terminar()
       }
       socket.onerror = () => {
@@ -201,7 +201,7 @@ export function Dictado({ onTexto, onFin, onActivo }: { onTexto(texto: string, f
     } catch (e) {
       recursos.current.stream?.getTracks().forEach((t) => t.stop())
       setEstado('quieto')
-      setError(e instanceof DOMException && e.name === 'NotAllowedError' ? 'Deja que Sloth use el micrófono para dictar.' : e instanceof Error ? e.message : 'No se pudo abrir el micrófono.')
+      setError(e instanceof DOMException && e.name === 'NotAllowedError' ? 'Deja que La Fábrica use el micrófono para dictar.' : e instanceof Error ? e.message : 'No se pudo abrir el micrófono.')
     } finally {
       pendiente.current = false
     }

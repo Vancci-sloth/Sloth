@@ -1,5 +1,5 @@
 """
-Baja un video (YouTube, X, Instagram) y lo transcribe con WhisperX, con el Python de Sloth.
+Baja un video (YouTube, X, Instagram) y lo transcribe con WhisperX, con el Python de La Fábrica.
 
     python -B fuente.py <url> <carpeta>          p. ej. fuentes/tema  o  fuentes/estilo
 
@@ -25,7 +25,7 @@ from pathlib import Path
 from sloth import MODELOS, PROCESOS, proceso, sloth, turno_youtube, wav16k
 
 YOUTUBE = re.compile(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/|embed/)|youtu\.be/)([\w-]{11})")
-# Donde dejan sus fuentes los vídeos: los de las cards de Sloth y los vecinos de la carpeta actual.
+# Donde dejan sus fuentes los vídeos: los de las cards de La Fábrica y los vecinos de la carpeta actual.
 PROYECTOS = [
     (PROCESOS.parents[1] / "trabajo").as_posix() + "/*/*/fuentes",
     f"{glob.escape(str(Path.cwd().parent))}/*/fuentes",
@@ -87,7 +87,7 @@ def bajar(url: str, carpeta: Path, yt: bool) -> None:
             if cliente:
                 print(f"\n-- reintento con el cliente {cliente} de YouTube --")
                 extra = ("--extractor-args", f"youtube:player_client={cliente}")
-            # yt-dlp como módulo: el .exe de uv del Python de Sloth no arranca.
+            # yt-dlp como módulo: el .exe de uv del Python de La Fábrica no arranca.
             sloth("-m", "yt_dlp", *extra, "-f", fmt, "--merge-output-format", "mp4",
                   "-o", "video.mp4", "--write-info-json", "--no-progress", url, cwd=tmp)
             if (tmp / "video.mp4").exists() and (not yt or altura(tmp) >= MINIMO):

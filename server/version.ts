@@ -5,7 +5,7 @@ import { rutaAgente, versionFija, versionVisible } from './agentes.ts'
 
 /**
  * La versión de cada agente, que Opciones enseña en su fila: la del programa que se usa (`server/agentes.ts`), que llega
- * con cada versión de Sloth o con «Actualizar los agentes». Sin él, no está instalado.
+ * con cada versión de La Fábrica o con «Actualizar los agentes». Sin él, no está instalado.
  */
 export type Agente = Proveedor
 

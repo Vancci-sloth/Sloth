@@ -9,7 +9,7 @@ import { useSondeo } from './recordado'
 /**
  * Opciones → Meta Muse (`server/meta/`): las cuentas de Meta con que los agentes generan imágenes y videos en muse.ai.
  * Cada pedido va a la que lleva menos usado de la semana, y si una ya gastó la suya, pasa a otra. Agregar abre muse.ai en
- * una ventana de Edge aparte; al cerrarla, Sloth comprueba la sesión, lee el correo y lo usado.
+ * una ventana de Edge aparte; al cerrarla, La Fábrica comprueba la sesión, lee el correo y lo usado.
  */
 
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
@@ -66,7 +66,7 @@ export function MetaOpciones() {
       </div>
       {e?.agregando && (
         <p className="muted small fila-extra">
-          Entra con tu cuenta de Meta y, cuando veas el chat de Muse, cierra la ventana: la cuenta queda en Sloth. Muse abre cuentas en Estados Unidos, Canadá, Japón y Singapur, y el plan gratis también genera. Cuando una cuenta gasta su semana, Sloth sigue con otra. Agrega solo cuentas tuyas: usar varias para tener más uso puede hacer que Meta limite alguna.
+          Entra con tu cuenta de Meta y, cuando veas el chat de Muse, cierra la ventana: la cuenta queda en La Fábrica. Muse abre cuentas en Estados Unidos, Canadá, Japón y Singapur, y el plan gratis también genera. Cuando una cuenta gasta su semana, La Fábrica sigue con otra. Agrega solo cuentas tuyas: usar varias para tener más uso puede hacer que Meta limite alguna.
         </p>
       )}
       {n > 0 && e && (
@@ -89,7 +89,7 @@ export function MetaOpciones() {
                   className="acciones"
                   label={<span className={`estado ${clase}`}>{c.correo}</span>}
                   value=""
-                  groups={[{ label: 'Cuenta', options: [{ value: 'abrir', label: 'Abrir muse.ai (revisar sesión)' }, { value: 'quitar', label: 'Quitar de Sloth' }] }]}
+                  groups={[{ label: 'Cuenta', options: [{ value: 'abrir', label: 'Abrir muse.ai (revisar sesión)' }, { value: 'quitar', label: 'Quitar de La Fábrica' }] }]}
                   onChange={(q) => (q === 'quitar' ? setQuitando(c.correo) : void recibir(api('/api/meta/abrir', { correo: c.correo })))}
                 />
                 <span className="muted small una-linea" title={c.uso ? `${texto}. Leído a las ${hora(c.uso.leido)}.` : texto}>
@@ -102,7 +102,7 @@ export function MetaOpciones() {
       )}
       {quitando && (
         <Confirm title="Quitar la cuenta de Meta" action="Quitar" danger onConfirm={() => api<EstadoMeta>('/api/meta/cuentas/quitar', { correo: quitando }).then(setEstado)} onClose={() => setQuitando(undefined)}>
-          Sloth deja de generar con {quitando} y borra su sesión. Lo que ya generó sigue en su muse.ai. Para volver a usarla, agrégala otra vez.
+          La Fábrica deja de generar con {quitando} y borra su sesión. Lo que ya generó sigue en su muse.ai. Para volver a usarla, agrégala otra vez.
         </Confirm>
       )}
       {(error ?? e?.error) && !e?.agregando && <p className="bad small fila-extra">{error ?? e?.error}</p>}

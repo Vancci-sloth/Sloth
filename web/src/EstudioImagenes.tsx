@@ -329,7 +329,7 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
         </div>
         {(faltaFlow || esChatGPT || error) && <div className="imagen-estado">
           {faltaFlow && <a href="#/opciones/creacion/flow">Conectar Google Flow en Opciones</a>}
-          {esChatGPT && <p>Usa tu cuenta de <a href="#/opciones/agentes">ChatGPT en Sloth</a>. La proporción se pide al modelo y puede variar.</p>}
+          {esChatGPT && <p>Usa tu cuenta de <a href="#/opciones/agentes">ChatGPT en La Fábrica</a>. La proporción se pide al modelo y puede variar.</p>}
           {error && <p className="bad" role="alert">{error}</p>}
         </div>}
       </form>

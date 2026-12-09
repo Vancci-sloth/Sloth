@@ -1,7 +1,7 @@
 /**
  * El candado de la app: el creador decide en el cobro (`CELULAR_SOLO_APOYO`, `licencias/src/celular.ts`) si la app del
- * celular es solo para quienes apoyan Sloth, sin sacar otra versión. Al abrir y al volver a ella cada `CADA`, se le
- * pregunta con el identificador de este celular y una clave de Sloth: la que se escribió aquí (`Candado`) o la de la
+ * celular es solo para quienes apoyan La Fábrica, sin sacar otra versión. Al abrir y al volver a ella cada `CADA`, se le
+ * pregunta con el identificador de este celular y una clave de La Fábrica: la que se escribió aquí (`Candado`) o la de la
  * computadora que el celular guardó (`comunidadApi.ts`); con la llave del creador, siempre abre. Lo que contesta se guarda
  * en el llavero, y la regla de cuándo cierra está en `reglaCandado.ts`.
  * La pantalla del candado no ofrece pagar ni enlaza a donde se paga: Google Play no lo deja fuera de su cobro.
@@ -63,7 +63,7 @@ async function preguntar(clave = candado.clave): Promise<Candado> {
   }
   const j = (await r.json().catch(() => ({}))) as Sabido & { email?: string; error?: string }
   // Un tropiezo del cobro no cierra nada: vale lo de antes.
-  if (r.status >= 500) throw new Error(j.error ?? `El cobro de Sloth respondió ${r.status}.`)
+  if (r.status >= 500) throw new Error(j.error ?? `El cobro de La Fábrica respondió ${r.status}.`)
   const ahora = Date.now()
   if (!r.ok) return { ...candado, apoya: false, email: undefined, error: j.error, revisado: ahora }
   return { ...candado, cobra: j.cobra, apoya: j.apoya, hasta: j.hasta, email: j.email, error: undefined, revisado: ahora }
@@ -78,7 +78,7 @@ export async function revisarCandado() {
 /** Desde el candado: prueba la clave y, si el cobro la encontró, la guarda aunque hoy no apoye (abrirá cuando apoye). */
 export async function entrarConClave(texto: string) {
   const clave = texto.replace(/\s+/g, '').toUpperCase()
-  if (!/^SLOTH(-[2-9A-HJ-NP-Z]{4}){4}$/.test(clave)) throw new Error('Eso no parece una clave de Sloth: es como SLOTH-XXXX-XXXX-XXXX-XXXX.')
+  if (!/^SLOTH(-[2-9A-HJ-NP-Z]{4}){4}$/.test(clave)) throw new Error('Eso no parece una clave de La Fábrica: es como SLOTH-XXXX-XXXX-XXXX-XXXX.')
   const nuevo = await preguntar(clave)
   if (nuevo.error) throw new Error(nuevo.error)
   poner({ ...nuevo, clave })

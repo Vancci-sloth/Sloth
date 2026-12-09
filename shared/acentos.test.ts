@@ -11,7 +11,7 @@ test('los acentos rotos se arreglan solos: lo que su autor escribió vuelve a le
   assert.equal(acentosBien('animales antropomÃ³rficos con trabajo'), 'animales antropomórficos con trabajo')
   assert.equal(acentosBien('RevisiÃ³n aprobada'), 'Revisión aprobada')
   assert.equal(acentosBien('Cuenta de Google Flow y crÃ©ditos. Las fotografÃ­as son opcionales; genera tÃº los personajes.'), 'Cuenta de Google Flow y créditos. Las fotografías son opcionales; genera tú los personajes.')
-  for (const bien of ['áéíóúñü ÁÉÍÓÚÑÜ', '¿Qué pasaría si…?', '¡Año nuevo!', '«Decide tú»: “comillas”, ‘simples’ — y raya –', 'Precio: 5 € · Sloth™', 'CAMIÓN, ÚLTIMO, ÍNDICE, ÁRBOL'])
+  for (const bien of ['áéíóúñü ÁÉÍÓÚÑÜ', '¿Qué pasaría si…?', '¡Año nuevo!', '«Decide tú»: “comillas”, ‘simples’ — y raya –', 'Precio: 5 € · La Fábrica™', 'CAMIÓN, ÚLTIMO, ÍNDICE, ÁRBOL'])
     assert.equal(acentosBien(romper(bien)), bien, bien)
 })
 

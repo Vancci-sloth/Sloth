@@ -112,7 +112,7 @@ test('un mes de una vez de menos de lo que hoy se apoya ya no se repite; los de 
 
 test('lo que se paga se llama sin acentos ni «·», que Mercado Pago rechaza', () => {
   for (const nombre of Object.values(NOMBRE_DE_PAGO)) assert.match(nombre, /^[A-Za-z0-9 -]+$/)
-  assert.equal(NOMBRE_DE_PAGO.semestral, 'Sloth - plan de 6 meses')
+  assert.equal(NOMBRE_DE_PAGO.semestral, 'La Fabrica - plan de 6 meses')
 })
 
 test('el apoyo de una vez vale un mes por pago, con el monto que se eligió', () => {
@@ -222,17 +222,17 @@ test('son fundadoras los apoyos de Fundador pagados mientras no venzan y los lug
 })
 
 test('reconoce el instalador de cada sistema, y nada más pasa por la última versión', () => {
-  assert.equal(instaladorDe('Sloth-Setup-0.3.4.exe'), 'windows')
-  assert.equal(instaladorDe('Sloth-0.3.4-mac-x64.dmg'), 'mac')
-  assert.equal(instaladorDe('Sloth-0.3.4-mac-arm64.dmg'), 'mac-arm64')
-  assert.equal(instaladorDe('Sloth-0.3.4-mac12-x64.dmg'), 'mac12')
-  assert.equal(instaladorDe('Sloth-0.3.4-mac12-x64.zip'), undefined)
-  assert.equal(instaladorDe('Sloth-0.3.4-mac12-arm64.dmg'), undefined)
-  assert.equal(instaladorDe('Sloth-0.3.4-linux-x86_64.AppImage'), 'linux')
-  assert.equal(instaladorDe('Sloth-0.3.4-mac-arm64.zip'), undefined)
-  assert.equal(instaladorDe('Sloth-0.3.4-mac-arm64.dmg.blockmap'), undefined)
+  assert.equal(instaladorDe('LaFabrica-Setup-0.3.4.exe'), 'windows')
+  assert.equal(instaladorDe('LaFabrica-0.3.4-mac-x64.dmg'), 'mac')
+  assert.equal(instaladorDe('LaFabrica-0.3.4-mac-arm64.dmg'), 'mac-arm64')
+  assert.equal(instaladorDe('LaFabrica-0.3.4-mac12-x64.dmg'), 'mac12')
+  assert.equal(instaladorDe('LaFabrica-0.3.4-mac12-x64.zip'), undefined)
+  assert.equal(instaladorDe('LaFabrica-0.3.4-mac12-arm64.dmg'), undefined)
+  assert.equal(instaladorDe('LaFabrica-0.3.4-linux-x86_64.AppImage'), 'linux')
+  assert.equal(instaladorDe('LaFabrica-0.3.4-mac-arm64.zip'), undefined)
+  assert.equal(instaladorDe('LaFabrica-0.3.4-mac-arm64.dmg.blockmap'), undefined)
   assert.equal(instaladorDe('latest-mac.yml'), undefined)
-  assert.equal(instaladorDe('Sloth-0.3.4-linux-x86_64.AppImage/../x'), undefined)
+  assert.equal(instaladorDe('LaFabrica-0.3.4-linux-x86_64.AppImage/../x'), undefined)
 })
 
 test('cada Mac tiene su sistema: la de Apple Silicon y la de macOS 12, su última y su latest.yml', () => {
@@ -250,11 +250,11 @@ test('cada Mac tiene su sistema: la de Apple Silicon y la de macOS 12, su últim
 })
 
 test('al publicar se borran los instaladores de más, pero no el de la versión que aún se da a quien no apoya', () => {
-  const de = (v: string, dia: number) => ({ key: `Sloth-Setup-${v}.exe`, uploaded: new Date(2026, 9, dia) })
+  const de = (v: string, dia: number) => ({ key: `LaFabrica-Setup-${v}.exe`, uploaded: new Date(2026, 9, dia) })
   const r2 = [de('0.3.31', 28), de('0.3.30', 27), de('0.3.29', 26), de('0.3.28', 25), de('0.3.27', 24)]
-  assert.deepEqual(sobran(r2, []), ['Sloth-Setup-0.3.28.exe', 'Sloth-Setup-0.3.27.exe'])
-  assert.deepEqual(sobran(r2, ['0.3.28']), ['Sloth-Setup-0.3.27.exe'])
-  assert.deepEqual(sobran(r2, ['0.3.2']), ['Sloth-Setup-0.3.28.exe', 'Sloth-Setup-0.3.27.exe'])
+  assert.deepEqual(sobran(r2, []), ['LaFabrica-Setup-0.3.28.exe', 'LaFabrica-Setup-0.3.27.exe'])
+  assert.deepEqual(sobran(r2, ['0.3.28']), ['LaFabrica-Setup-0.3.27.exe'])
+  assert.deepEqual(sobran(r2, ['0.3.2']), ['LaFabrica-Setup-0.3.28.exe', 'LaFabrica-Setup-0.3.27.exe'])
 })
 
 test('una versión nueva es de quien apoya hasta su fecha `todos`; las de antes, sin ella, ya son de todos', () => {
@@ -350,7 +350,7 @@ test('la clave que no salió se reintenta hasta que Resend la acepta, y a la hor
     return new Response('{"id":"1"}')
   }) as typeof fetch
   try {
-    const env = { DB, RESEND_API_KEY: 're_x', CORREO_DE: 'Sloth <a@x.com>', CORREO_RESPUESTA: 'soporte@x.com', ORIGEN: 'https://x' } as never
+    const env = { DB, RESEND_API_KEY: 're_x', CORREO_DE: 'La Fábrica <a@x.com>', CORREO_RESPUESTA: 'soporte@x.com', ORIGEN: 'https://x' } as never
     await reenviarClaves(env, ahora)
     // Resend rechaza: solo sale el aviso a soporte, de la que ya lleva una hora.
     assert.deepEqual(mandados.map((m) => m.subject), ['No salió la clave de sin-mandar-hace-una-hora@x.com'])

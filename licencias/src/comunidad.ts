@@ -1,5 +1,5 @@
 /**
- * La comunidad de Sloth: lo que la gente hace con Sloth y cómo lo hace, en un feed como el de Skool
+ * La comunidad de La Fábrica: lo que la gente hace con La Fábrica y cómo lo hace, en un feed como el de Skool
  * (`web/src/Comunidad.tsx`). Entra quien tiene una clave activa (una cuenta gratis o un apoyo) en una computadora que ya la usa (las cabeceras
  * `x-sloth-clave` y `x-sloth-equipo`, que pone `server/comunidad.ts`), y el creador, con su llave (`delCreador`): él fija,
  * borra lo de cualquiera, publica en Anuncios, dice cómo va cada mejora y revisa lo reportado. De cada miembro se ve su
@@ -73,15 +73,16 @@ import { guardado, olvidar } from './guardado.ts'
 import { almacen } from './almacen.ts'
 import { DE_APOYO } from './planes.ts'
 import { BLOQUEADA, CLAVE, EQUIPO, cupo, delCreador, esFundador, type Env, type Fila, Rechazo, cuerpo, json, letras, liberar, servir, vigencia, vigilar } from './index.ts'
+import { gratis } from './base.ts'
 
 export const CATEGORIAS: CategoriaComunidad[] = ['general', 'hice', 'ayuda', 'mejoras', 'estilos', 'modelos', 'anuncios']
 /** Las secciones donde va un paquete que corre en la computadora de quien lo instala: esperan a que el creador las apruebe. */
 export const conPaquete = (c: CategoriaComunidad) => c === 'estilos' || c === 'modelos'
 const ORDENES = ['actividad', 'recientes', 'sin-contestar'] as const satisfies readonly OrdenComunidad[]
 
-/** Las metas del roadmap que se votan: las mismas de sloth.vancci.org («Lo que viene»). Si cambian allá, cambian aquí. */
+/** Las metas del roadmap que se votan: las mismas de lafabrica.invalid («Lo que viene»). Si cambian allá, cambian aquí. */
 export const METAS = [
-  { id: 'firma', titulo: 'Sloth firmada por Apple' },
+  { id: 'firma', titulo: 'La Fábrica firmada por Apple' },
   { id: 'youtube', titulo: 'Publicar en YouTube' },
   { id: 'meta', titulo: 'Publicar en Instagram y Facebook' },
   { id: 'tiktok', titulo: 'Publicar en TikTok' },
@@ -139,7 +140,7 @@ export const DE_LA_APP = /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[
 /**
  * Lo que más filas lee: buscar recorre las publicaciones y los comentarios enteros, el índice trae hasta 2.000 filas y
  * cada voto vuelve a contar el roadmap. La app pide el índice una vez por sesión y busca 250 ms después de teclear: estos
- * topes no los toca nadie que use Sloth, sí un script que vacíe D1. Llegar no deja vigilado a nadie.
+ * topes no los toca nadie que use La Fábrica, sí un script que vacíe D1. Llegar no deja vigilado a nadie.
  */
 const LEER_AL_DIA = { buscar: 300, indice: 40, votos: 30 }
 async function puedeLeer(env: Env, yo: Miembro, tipo: keyof typeof LEER_AL_DIA) {
@@ -171,7 +172,7 @@ export interface Miembro {
   foto: string | null
   creado: string
   visto: string
-  /** 1: un Fundador que quiere salir en los créditos de sloth.vancci.org. */
+  /** 1: un Fundador que quiere salir en los créditos de lafabrica.invalid. */
   creditos: number
   /** No es columna: la calcula `insignia` al leerlo. */
   insignia?: Autor['insignia'] | null
@@ -193,7 +194,7 @@ export interface Guardada {
   likes: number
   reportes: number
   ultimo_comentario: string | null
-  /** 0: un estilo que el creador aún no aprueba; 1: aprobado; 2: pre-aprobado por Sloth (`PREAPROBADA`). */
+  /** 0: un estilo que el creador aún no aprueba; 1: aprobado; 2: pre-aprobado por La Fábrica (`PREAPROBADA`). */
   aprobada: number
   /** De un estilo con otro paquete en revisión, lo que sigue viendo la comunidad (`Publica`, en JSON). */
   publica?: string | null
@@ -275,7 +276,7 @@ export async function comunidad(req: Request, env: Env, url: URL, ctx: Execution
   if (ruta === '/comunidad/modelos' && req.method === 'GET') return json(await seccionModelos(env, yo))
   if (ruta === '/comunidad/modelos/paquetes' && req.method === 'POST') return paquetesDeModelos(env, yo, await cuerpo(req))
   if (ruta === '/comunidad/almacen' && req.method === 'GET') {
-    if (!esCreador(yo)) throw new Rechazo(403, 'Eso solo lo ve el creador de Sloth.')
+    if (!esCreador(yo)) throw new Rechazo(403, 'Eso solo lo ve el creador de La Fábrica.')
     return json(await almacen(env, url.searchParams.has('fresco')))
   }
   if (ruta === '/comunidad/estilos/uso' && req.method === 'POST') return json(await usos(req, env, yo))
@@ -283,7 +284,7 @@ export async function comunidad(req: Request, env: Env, url: URL, ctx: Execution
   if (ruta === '/comunidad/estilos/descartar' && req.method === 'POST') return json(await descartar(req, env, yo))
   if (ruta === '/comunidad/rifa' || ruta.startsWith('/comunidad/rifa/')) return json(await rifa(req, env, ctx, { id: yo.id, clave: yo.clave, nombre: yo.nombre, creador: esCreador(yo) }, ruta))
   if (ruta === '/comunidad/liberar' && (req.method === 'GET' || req.method === 'POST')) {
-    if (!esCreador(yo)) throw new Rechazo(403, 'Eso solo lo hace el creador de Sloth.')
+    if (!esCreador(yo)) throw new Rechazo(403, 'Eso solo lo hace el creador de La Fábrica.')
     return json(await liberar(env, req.method === 'POST'))
   }
 
@@ -335,10 +336,10 @@ async function quien(req: Request, env: Env): Promise<Miembro> {
       await vigilar(env, fila.email, 'intentó entrar a la comunidad con su cuenta bloqueada', true)
       throw new Rechazo(403, BLOQUEADA)
     }
-    if (!fila || !vigencia(fila, ahora).activa) throw new Rechazo(401, 'Para entrar a la comunidad, crea tu cuenta gratis de Sloth.')
+    if (!fila || !vigencia(fila, ahora).activa) throw new Rechazo(401, 'Para entrar a la comunidad, crea tu cuenta gratis de La Fábrica.')
     if (!DE_LA_APP.test(equipo)) {
-      await vigilar(env, fila.email, 'entró a la comunidad sin la app de Sloth, con un identificador de computadora inventado')
-      throw new Rechazo(403, 'Detectamos actividad sospechosa: esto no viene de la app de Sloth. Tu cuenta queda vigilada.')
+      await vigilar(env, fila.email, 'entró a la comunidad sin la app de La Fábrica, con un identificador de computadora inventado')
+      throw new Rechazo(403, 'Detectamos actividad sospechosa: esto no viene de la app de La Fábrica. Tu cuenta queda vigilada.')
     }
   }
   const m =
@@ -386,12 +387,12 @@ const autor = (env: Env, m: Pick<Miembro, 'id' | 'nombre' | 'foto' | 'clave' | '
   ...(m.clave === CREADOR ? { creador: true } : m.insignia ? { insignia: m.insignia } : {})
 })
 export const esCreador = (m: Miembro) => m.clave === CREADOR
-/** Quien apoya a Sloth ahora (su insignia: un apoyo pagado y sin vencer, o su lugar de por vida), y el creador. */
-export const apoya = (m: Miembro) => esCreador(m) || !!m.insignia
+/** Quien apoya a La Fábrica ahora (su insignia: un apoyo pagado y sin vencer, o su lugar de por vida), y el creador. */
+export const apoya = (m: Miembro, env: Pick<Env, 'TODO_GRATIS'>) => gratis(env) || esCreador(m) || !!m.insignia
 /** Lo que oye quien quiere instalar un estilo sin apoyar: la app lo cambia por la invitación a apoyar. */
-export const SOLO_APOYO = 'Instalar los estilos de la comunidad es para quienes apoyan a Sloth. Apoya y instala los que quieras.'
+export const SOLO_APOYO = 'Instalar los estilos de la comunidad es para quienes apoyan a La Fábrica. Apoya y instala los que quieras.'
 /** Lo mismo, de un modelo 3D. */
-export const SOLO_APOYO_MODELO = 'Los modelos 3D de la comunidad son para quienes apoyan a Sloth. Apoya y usa los que quieras.'
+export const SOLO_APOYO_MODELO = 'Los modelos 3D de la comunidad son para quienes apoyan a La Fábrica. Apoya y usa los que quieras.'
 /** Quién pide una consulta. */
 export interface Quien {
   id: string
@@ -428,7 +429,7 @@ function aviso(env: Env, para: string, de: Miembro, tipo: AvisoComunidad['tipo']
 export function consultaFeed(yo: Quien, p: { categoria: string; antes: string; orden: string }): { sql: string; valores: (string | number)[] } {
   const orden = (ORDENES as readonly string[]).includes(p.orden) ? (p.orden as OrdenComunidad) : p.orden ? null : 'actividad'
   if (!orden) throw new Rechazo(400, 'Ese orden no existe.')
-  if (orden === 'sin-contestar' && !yo.creador) throw new Rechazo(403, 'Eso solo lo ve el creador de Sloth.')
+  if (orden === 'sin-contestar' && !yo.creador) throw new Rechazo(403, 'Eso solo lo ve el creador de La Fábrica.')
   const donde: string[] = []
   const valores: (string | number)[] = []
   if (p.categoria) {
@@ -554,7 +555,7 @@ async function feed(env: Env, yo: Miembro, url: URL): Promise<FeedComunidad> {
   const filas = pubs.results as unknown as Guardada[]
   const n = cuentas.results[0] as { publicaciones: number; comentarios: number; avisos: number }
   return {
-    yo: { ...autor(env, yo), creditos: !!yo.creditos, apoya: apoya(yo), publicaciones: n.publicaciones, comentarios: n.comentarios },
+    yo: { ...autor(env, yo), creditos: !!yo.creditos, apoya: apoya(yo, env), publicaciones: n.publicaciones, comentarios: n.comentarios },
     miembros: numeros.miembros,
     activos: numeros.activos,
     avisos: n.avisos,
@@ -603,7 +604,7 @@ export async function armar(env: Env, yo: Miembro, filas: Guardada[], entera = f
     const suya = g.autor === yo.id || esCreador(yo)
     const publica = !g.aprobada ? publicaDe(g) : undefined
     const f = publica && !suya ? { ...g, ...publica } : g
-    // Lo guardado antes de que Sloth arreglara esto sola sale ya arreglado: los acentos, y la guía con lo de su prueba.
+    // Lo guardado antes de que La Fábrica arreglara esto sola sale ya arreglado: los acentos, y la guía con lo de su prueba.
     const adjuntos = conUrls(env, f.adjuntos).map((a) => (a.tipo === 'estilo' ? { ...a, ...(a.nombre ? { nombre: acentosBien(a.nombre) } : {}), ...alDia(a.guia, a.prueba) } : a))
     const falta = f.categoria === 'estilos' && suya ? faltaEnEstilo(adjuntos, f.texto) : []
     return {
@@ -687,7 +688,7 @@ function texto(valor: unknown, max: number): string {
 function categoriaDe(valor: unknown, yo: Miembro): CategoriaComunidad {
   const c = String(valor ?? '') as CategoriaComunidad
   if (!CATEGORIAS.includes(c)) throw new Rechazo(400, 'Elige en qué sección va.')
-  if (c === 'anuncios' && !esCreador(yo)) throw new Rechazo(403, 'En Anuncios solo publica el creador de Sloth.')
+  if (c === 'anuncios' && !esCreador(yo)) throw new Rechazo(403, 'En Anuncios solo publica el creador de La Fábrica.')
   return c
 }
 
@@ -777,7 +778,7 @@ export function estiloEnSuSitio(categoria: CategoriaComunidad, adjuntos: Adjunto
   }
   if (!estilo) throw new Rechazo(400, 'En Estilos se comparte un estilo: elígelo con «Estilo», o usa «Compartir» en su card.')
   const falta = faltaEnEstilo(adjuntos, cuerpoTexto)
-  if (falta.length) throw new Rechazo(400, `Para compartir un estilo falta: ${falta.join('; ')}. Se llena con «Compartir» en su card; si tu Sloth no te lo pide, actualízala.`)
+  if (falta.length) throw new Rechazo(400, `Para compartir un estilo falta: ${falta.join('; ')}. Se llena con «Compartir» en su card; si tu Fábrica no te lo pide, actualízala.`)
 }
 
 /**
@@ -866,7 +867,7 @@ async function cambiar(env: Env, yo: Miembro, f: Guardada, c: Record<string, unk
   const creador = esCreador(yo)
   const contenido = c.titulo !== undefined || c.texto !== undefined || c.adjuntos !== undefined || c.categoria !== undefined
   if (contenido && !suya && !creador) throw new Rechazo(403, 'Solo quien la escribió puede cambiarla.')
-  if ((c.fijada !== undefined || c.estado !== undefined || c.aprobada !== undefined) && !creador) throw new Rechazo(403, 'Eso solo lo hace el creador de Sloth.')
+  if ((c.fijada !== undefined || c.estado !== undefined || c.aprobada !== undefined) && !creador) throw new Rechazo(403, 'Eso solo lo hace el creador de La Fábrica.')
   const nueva: Guardada = { ...f }
   if (c.categoria !== undefined) nueva.categoria = categoriaDe(c.categoria, yo)
   if (c.titulo !== undefined) nueva.titulo = texto(c.titulo, 140)
@@ -998,7 +999,7 @@ export async function seccionModelos(env: Env, yo: Miembro): Promise<{ publicaci
     lista(`SELECT * FROM publicaciones WHERE autor = ? AND categoria = 'modelos'`, [yo.id], true)
   ])
   const deYo = new Map(suyas.map((p) => [p.id, p]))
-  return { publicaciones: [...suyas.filter((p) => !publicas.some((x) => x.id === p.id)), ...publicas.map((p) => deYo.get(p.id) ?? p)], apoya: apoya(yo) }
+  return { publicaciones: [...suyas.filter((p) => !publicas.some((x) => x.id === p.id)), ...publicas.map((p) => deYo.get(p.id) ?? p)], apoya: apoya(yo, env) }
 }
 
 /**
@@ -1006,7 +1007,7 @@ export async function seccionModelos(env: Env, yo: Miembro): Promise<{ publicaci
  * la app de quien apoya baja así los que usa, en una petición en vez de una por modelo. Solo quien apoya.
  */
 async function paquetesDeModelos(env: Env, yo: Miembro, c: Record<string, unknown>): Promise<Response> {
-  if (!apoya(yo)) throw new Rechazo(402, SOLO_APOYO_MODELO)
+  if (!apoya(yo, env)) throw new Rechazo(402, SOLO_APOYO_MODELO)
   const llaves = [...new Set((Array.isArray(c.llaves) ? c.llaves : []).filter((l): l is string => typeof l === 'string' && LLAVE.test(l) && MODELO.test(l)))].slice(0, PAQUETES_DE_UNA)
   const partes = await Promise.all(
     llaves.map(async (llave) => {
@@ -1020,7 +1021,7 @@ async function paquetesDeModelos(env: Env, yo: Miembro, c: Record<string, unknow
 /** Los archivos de una publicación: los suyos y los de la versión que sigue a la vista. */
 const usadas = (g: Pick<Guardada, 'adjuntos' | 'publica'>) => [...llavesDe(g.adjuntos), ...llavesDe(publicaDe(g)?.adjuntos ?? '[]')]
 
-/** Su autor deja como está el estilo que pre-aprobó Sloth: pasa a aprobado. */
+/** Su autor deja como está el estilo que pre-aprobó La Fábrica: pasa a aprobado. */
 async function conforme(env: Env, yo: Miembro, f: Guardada): Promise<PublicacionComunidad> {
   if (f.autor !== yo.id) throw new Rechazo(403, 'Solo su autor dice si así está bien.')
   if (f.aprobada !== PREAPROBADA) throw new Rechazo(409, 'Este estilo ya no está pre-aprobado: recarga la publicación.')
@@ -1147,7 +1148,7 @@ async function reportar(env: Env, yo: Miembro, tabla: 'publicaciones' | 'comenta
 
 /** El creador la revisó y se queda: sus reportes se borran y vuelve a verse. */
 async function revisada(env: Env, yo: Miembro, tabla: 'publicaciones' | 'comentarios', id: string): Promise<{ ok: true }> {
-  if (!esCreador(yo)) throw new Rechazo(403, 'Eso solo lo hace el creador de Sloth.')
+  if (!esCreador(yo)) throw new Rechazo(403, 'Eso solo lo hace el creador de La Fábrica.')
   await env.DB.batch([env.DB.prepare('DELETE FROM reportes WHERE objeto = ?').bind(id), env.DB.prepare(`UPDATE ${tabla} SET reportes = 0 WHERE id = ?`).bind(id)])
   return { ok: true }
 }
@@ -1225,7 +1226,7 @@ async function roadmap(env: Env, yo: Miembro, recontar = false): Promise<Roadmap
 }
 
 /**
- * Los nombres de los Fundadores que pidieron salir en los créditos de sloth.vancci.org, del primero al último. Calcula
+ * Los nombres de los Fundadores que pidieron salir en los créditos de lafabrica.invalid, del primero al último. Calcula
  * la insignia de cada uno: va guardado.
  */
 export function creditos(env: Env): Promise<string[]> {
@@ -1239,7 +1240,7 @@ export function creditos(env: Env): Promise<string[]> {
 function aceptar(contentType: string, bytes: number): { tipo: AdjuntoComunidad['tipo'] | Suelto; llave: string; contentType: string } {
   const ct = contentType.split(';')[0].trim().toLowerCase()
   const t = TIPOS[ct]
-  if (!t) throw new Rechazo(415, 'Solo se suben imágenes (PNG, JPG, WebP, GIF), videos (MP4, WebM, MOV), estilos y modelos 3D de Sloth.')
+  if (!t) throw new Rechazo(415, 'Solo se suben imágenes (PNG, JPG, WebP, GIF), videos (MP4, WebM, MOV), estilos y modelos 3D de La Fábrica.')
   if (!bytes) throw new Rechazo(411, 'Falta el tamaño del archivo.')
   const cual = { video: 'El video', estilo: 'El estilo', modelo: 'El modelo 3D', glb: 'El modelo 3D', hilo: 'El hilo de la prueba', imagen: 'La imagen' }[t.tipo]
   if (bytes > PESO[t.tipo]) throw new Rechazo(413, `${cual} pesa más de ${pesoLegible(PESO[t.tipo])}.`)
@@ -1329,12 +1330,12 @@ async function servirArchivo(req: Request, env: Env, llave: string): Promise<Res
   if (!cabeza) throw new Rechazo(404, 'No existe')
   // El paquete de un estilo no es libre como las imágenes ni como su publicación, que ve cualquiera: se pide con la
   // cuenta, y lo baja quien apoya o quien lo subió.
-  // Su autor también baja el que Sloth le arregló al pre-aprobarlo, que subió el creador: está en su publicación.
+  // Su autor también baja el que La Fábrica le arregló al pre-aprobarlo, que subió el creador: está en su publicación.
   // El de un modelo 3D, igual: la app de quien apoya lo tiene en la memoria, y al acabarse el apoyo ya no lo vuelve a bajar.
   const estilo = ESTILO.test(llave) || MODELO.test(llave)
   if (estilo) {
     const yo = await quien(req, env)
-    if (!apoya(yo) && !esDe(cabeza.customMetadata, yo.id) && !(await enLoSuyo(env, yo, llave))) throw new Rechazo(402, MODELO.test(llave) ? SOLO_APOYO_MODELO : SOLO_APOYO)
+    if (!apoya(yo, env) && !esDe(cabeza.customMetadata, yo.id) && !(await enLoSuyo(env, yo, llave))) throw new Rechazo(402, MODELO.test(llave) ? SOLO_APOYO_MODELO : SOLO_APOYO)
   }
   // El hilo donde se hizo el video de una prueba es de quien lo subió: lo leen él y el creador, nadie más.
   const hilo = HILO.test(llave)
@@ -1348,7 +1349,7 @@ async function servirArchivo(req: Request, env: Env, llave: string): Promise<Res
     ...(cabeza.httpMetadata?.contentEncoding ? { 'content-encoding': cabeza.httpMetadata.contentEncoding } : {}),
     'content-type': hilo ? 'application/json' : (cabeza.httpMetadata?.contentType ?? 'application/octet-stream'),
     'cache-control': estilo || hilo ? 'private, no-store' : 'public, max-age=31536000, immutable',
-    // Lo subió un miembro: abierto directo en el navegador, que nunca corra como página de api.sloth.vancci.org.
+    // Lo subió un miembro: abierto directo en el navegador, que nunca corra como página de api.lafabrica.invalid.
     'x-content-type-options': 'nosniff',
     'content-security-policy': "default-src 'none'; sandbox"
   })

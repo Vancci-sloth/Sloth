@@ -57,7 +57,7 @@ export interface PagoStripe {
 }
 
 /**
- * Una suscripción de Stripe en los estados de Mercado Pago, que son los que entiende Sloth. `past_due` (Stripe reintenta
+ * Una suscripción de Stripe en los estados de Mercado Pago, que son los que entiende La Fábrica. `past_due` (Stripe reintenta
  * el cobro) sigue abierta, como `authorized` en Mercado Pago, pero no alarga lo pagado, y solo `GRACIA_STRIPE` desde que
  * empezó el periodo sin pagar: si el panel de Stripe la deja en `past_due` al acabar los reintentos, se pausa. Si se
  * pidió cancelar al final del periodo, ya cuenta como cancelada: no se avisa del cobro y abre hasta ese día.
@@ -97,7 +97,7 @@ export function pagoDeSesion(s: SesionStripe): PagoStripe {
 
 /**
  * La sesión de pago de una fila: el mensual, una suscripción; los 12 o 6 meses o el apoyo de una vez, un pago suelto. Su `url` es
- * adonde va el cliente; al pagar, vuelve a `/gracias`, y si sale, a la página de Sloth. `nota` sale bajo el nombre de lo
+ * adonde va el cliente; al pagar, vuelve a `/gracias`, y si sale, a la página de La Fábrica. `nota` sale bajo el nombre de lo
  * que se paga: cómo baja el apoyo que baja cada mes (`escalera.ts`), porque Stripe solo enseña el monto del primero.
  */
 export function sesionStripe(env: Env, f: Pick<Fila, 'id' | 'email' | 'plan' | 'monto' | 'moneda'>, nota?: string): Promise<SesionStripe> {
@@ -118,14 +118,14 @@ export function sesionStripe(env: Env, f: Pick<Fila, 'id' | 'email' | 'plan' | '
     'line_items[0][price_data][tax_behavior]': 'inclusive',
     // Quien paga desde otro país lo ve y lo paga en su moneda.
     'adaptive_pricing[enabled]': 'true',
-    // Que se vea Sloth y no el nombre de la cuenta: su nombre y su paleta.
-    'branding_settings[display_name]': 'Sloth',
+    // Que se vea La Fábrica y no el nombre de la cuenta: su nombre y su paleta.
+    'branding_settings[display_name]': 'La Fábrica',
     'branding_settings[background_color]': '#0f0e0c',
     'branding_settings[button_color]': '#e8a33d',
     'branding_settings[border_style]': 'rounded',
     locale: 'es-419',
     success_url: `${env.ORIGEN}/gracias?s=${f.id}`,
-    cancel_url: 'https://sloth.vancci.org/#apoyar'
+    cancel_url: 'https://lafabrica.invalid/#apoyar'
   })
 }
 

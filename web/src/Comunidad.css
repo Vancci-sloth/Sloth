@@ -1,10 +1,10 @@
 /*
- * «Comunidad», como la de Skool en la paleta de Sloth: el feed al centro (el compositor, las secciones, «Comienza aquí»
+ * «Comunidad», como la de Skool en la paleta de La Fábrica: el feed al centro (el compositor, las secciones, «Comienza aquí»
  * y las publicaciones) y a la derecha la tarjeta de la comunidad, que se queda a la vista al bajar. Una publicación se
  * abre sobre un velo, con sus comentarios.
  *
  * Para que se lea mejor que Skool, Circle, Discourse y Reddit: nada baja de 14 px; el texto
- * secundario es `--com-suave` (el gris de Sloth con algo del texto, 9 a 1 sobre el panel); lo que se toca mide 32 px o
+ * secundario es `--com-suave` (el gris de La Fábrica con algo del texto, 9 a 1 sobre el panel); lo que se toca mide 32 px o
  * más; y sin cápsulas: esquinas de 10 a 12 px, y las etiquetas son texto con su icono.
  */
 .com { --com-suave: color-mix(in srgb, var(--muted) 55%, var(--text)); position: relative; height: 100%; width: 100%; overflow-y: auto; overflow-x: hidden; }
@@ -55,7 +55,7 @@
 .com-aviso-texto time { color: var(--com-suave); font-size: 14px; }
 .com-aviso-punto { width: 8px; height: 8px; flex: none; margin-top: 6px; border-radius: 50%; background: var(--amber); }
 
-/* Las caras: la foto, el logo de Sloth (el creador sin foto) o la inicial. */
+/* Las caras: la foto, el logo de La Fábrica (el creador sin foto) o la inicial. */
 .com-cara { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; object-fit: cover; background: var(--panel-2); border: 1px solid var(--line); color: var(--amber); font-size: 16px; font-weight: 700; line-height: 1; user-select: none; }
 .com-cara.sloth img { width: 72%; height: 72%; }
 .com-cara.chica { width: 26px; height: 26px; font-size: 14px; border: 2px solid var(--panel); }
@@ -65,7 +65,7 @@
 .com-creador { color: var(--amber); font-size: 14px; font-weight: 650; }
 /* Las insignias, de más a menos, con marco de esquinas rectas (no cápsula), la letra en degradado, su icono con joyas y
    un aro en la cara; al pasar encima, los colores de la letra corren una vez.
-   Fundador: los tres colores de Sloth (coral, ámbar y verde), con más brillo. Donador PRO: oro y crema, más tranquilo.
+   Fundador: los tres colores de La Fábrica (coral, ámbar y verde), con más brillo. Donador PRO: oro y crema, más tranquilo.
    Apoya: solo el texto, más suave. */
 .com-insignia { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 650; white-space: nowrap; }
 .com-insignia-ico { width: 14px; height: 14px; flex: none; }
@@ -433,7 +433,7 @@
   .com-cabeza { flex-wrap: wrap; }
 }
 
-/* Vota qué sigue: el roadmap de sloth.vancci.org, debajo de la comunidad */
+/* Vota qué sigue: el roadmap de lafabrica.invalid, debajo de la comunidad */
 .com-votar { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
 .com-votar h3 { margin: 0 0 4px; font-size: 15px; }
 .com-votar > p { margin: 0 0 12px; color: var(--com-suave); font-size: 14px; line-height: 1.45; }

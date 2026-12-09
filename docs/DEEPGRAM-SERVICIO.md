@@ -12,9 +12,9 @@ del borrador. Al terminar se manda el último trozo y «fin» (el cobro lo vuelv
 
 ## Quién dicta
 
-Solo quien apoya a Sloth hoy (`apoya`; también los lugares gratis de por vida de cuando se vendía) y el creador. Una
+Solo quien apoya a La Fábrica hoy (`apoya`; también los lugares gratis de por vida de cuando se vendía) y el creador. Una
 cuenta gratis no: `GET /api/dictado` le pregunta al cobro y, si dice que no, el botón no sale. El cobro reconoce a quien
-pide como las voces de Sloth (`quien` de `voz.ts`: la clave y el equipo de la app, o la llave del creador).
+pide como las voces de La Fábrica (`quien` de `voz.ts`: la clave y el equipo de la app, o la llave del creador).
 
 Cada quien: un dictado a la vez, 80 s, 12 MB y `DICTADO_MINUTOS` al día (30 si no se pone; el creador no tiene tope).
 Lo único que se anota es cuánto dictó cada quien por día (`dictado_uso`, migración 0038); el cron borra lo de más de 35
@@ -22,7 +22,7 @@ días.
 
 ## Las llaves y su rotación
 
-Son de Sloth y viven solo en los secretos del cobro: `DEEPGRAM_API_KEY` y, si hay más, `DEEPGRAM_API_KEY_2`, `_3`…
+Son de La Fábrica y viven solo en los secretos del cobro: `DEEPGRAM_API_KEY` y, si hay más, `DEEPGRAM_API_KEY_2`, `_3`…
 Una nueva va en el siguiente número libre. Se crean en la consola de Deepgram con rol **Admin** u **Owner**: la de
 rol Member (la de siempre) dicta, pero no deja leer el saldo.
 

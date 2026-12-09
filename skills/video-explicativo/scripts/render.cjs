@@ -14,7 +14,7 @@
 // con que queden 2 GB libres; con menos, decide Remotion.
 //
 // Renderiza a un nombre nuevo y luego lo pone en su sitio: Windows no deja reemplazar un archivo que otro tiene abierto
-// (el monitor de Sloth enseñando el video, un ffprobe), y Remotion fallaba al final del render (nuevo-10 y nuevo-11).
+// (el monitor de La Fábrica enseñando el video, un ffprobe), y Remotion fallaba al final del render (nuevo-10 y nuevo-11).
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -48,7 +48,7 @@ const { openBrowser, renderMedia, selectComposition } = desde("@remotion/rendere
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Pone `nuevo` en lugar de `destino`. Si el destino está abierto, lo aparta (`_viejo-…`, que Sloth no enseña). */
+/** Pone `nuevo` en lugar de `destino`. Si el destino está abierto, lo aparta (`_viejo-…`, que La Fábrica no enseña). */
 const reemplaza = async (nuevo, destino) => {
   const carpeta = path.dirname(destino);
   for (let vuelta = 0; ; vuelta++) {

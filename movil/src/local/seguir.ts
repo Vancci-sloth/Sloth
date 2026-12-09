@@ -1,5 +1,5 @@
 /**
- * «Seguir en la computadora»: un hilo del celular pasa a la Sloth de tu computadora, que hace lo que el teléfono no puede
+ * «Seguir en la computadora»: un hilo del celular pasa a La Fábrica de tu computadora, que hace lo que el teléfono no puede
  * (la voz, el render, el video final). Sube lo que hay en la carpeta del hilo (`/api/upload`) y abre allá un hilo del
  * mismo estilo con el pedido de siempre y la lista de lo ya hecho, para que su agente lo copie a la carpeta del video y
  * siga desde ahí.
@@ -17,7 +17,7 @@ export async function seguirEnComputadora(id: string, avance?: (texto: string) =
   if (!conexion()) throw new Error('Primero conecta tu computadora: Más → Tu computadora.')
   const estado = await api<{ cards: Card[]; models: Model[] }>('/api/state')
   const card = estado.cards.find((c) => c.id === hilo.cardId)
-  if (!card) throw new Error('Tu computadora no tiene este estilo: actualiza Sloth allá.')
+  if (!card) throw new Error('Tu computadora no tiene este estilo: actualiza La Fábrica allá.')
 
   const archivos = listar(id)
   const subidos: string[] = []
@@ -29,7 +29,7 @@ export async function seguirEnComputadora(id: string, avance?: (texto: string) =
 
   const pedido = (await eventosDe(id)).find((e) => e.t === 'user')
   const { choice, tareas } = elegirModelos(card.modelos, estado.models, undefined, undefined)
-  if (!choice) throw new Error('Tu computadora aún no tiene ningún agente conectado: conéctalo en Sloth, en Opciones → Agentes.')
+  if (!choice) throw new Error('Tu computadora aún no tiene ningún agente conectado: conéctalo en La Fábrica, en Opciones → Agentes.')
   const text = [
     pedido?.t === 'user' ? pedido.text : hilo.title,
     subidos.length

@@ -1,7 +1,7 @@
--- Los estilos pre-aprobados por Sloth (ADR 0024) y la versión que sigue a la vista mientras se revisa otra.
+-- Los estilos pre-aprobados por La Fábrica (ADR 0024) y la versión que sigue a la vista mientras se revisa otra.
 --
 -- `aprobada` pasa a tener tres valores: 0, en revisión (solo lo ven su autor y el creador); 1, aprobado; y 2,
--- pre-aprobado por Sloth: el creador le hizo la prueba, le completó lo que faltaba y le arregló sus errores, y ya lo ve
+-- pre-aprobado por La Fábrica: el creador le hizo la prueba, le completó lo que faltaba y le arregló sus errores, y ya lo ve
 -- toda la comunidad. Su autor lo deja así («Así está bien», pasa a 1) o manda otra versión.
 --
 -- `publica`: lo que sigue viendo la comunidad de un estilo que ya estaba a la vista cuando su autor mandó otro paquete

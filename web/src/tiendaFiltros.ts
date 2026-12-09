@@ -119,10 +119,10 @@ export function ordenar(estilos: EstiloTienda[], orden: OrdenTienda): EstiloTien
 }
 
 const VISTOS = 'sloth-tienda-vistos'
-// Lo visto antes de esta vez que se abrió Sloth: lo nuevo sigue marcado mientras la app esté abierta.
+// Lo visto antes de esta vez que se abrió La Fábrica: lo nuevo sigue marcado mientras la app esté abierta.
 let antes: Set<string> | null | undefined
 
-/** Los estilos que ya habías visto en la tienda antes de abrir Sloth esta vez; `null` si es tu primera vez. */
+/** Los estilos que ya habías visto en la tienda antes de abrir La Fábrica esta vez; `null` si es tu primera vez. */
 export function vistosAntes(): Set<string> | null {
   if (antes !== undefined) return antes
   try {

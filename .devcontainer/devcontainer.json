@@ -1,23 +1,23 @@
-// Sloth en la nube (docs/adr/0026-sloth-en-la-nube.md): un Codespace de GitHub con la Sloth de Linux, que se usa desde
-// el navegador sin computadora. Se crea desde web.sloth.vancci.org («Sin computadora») o con
-// https://codespaces.new/Vancci-sloth/sloth?quickstart=1. Al encenderse, sloth-nube.sh la arranca y la pestaña de Sloth
+// La Fábrica en la nube (docs/adr/0026-sloth-en-la-nube.md): un Codespace de GitHub con La Fábrica de Linux, que se usa desde
+// el navegador sin computadora. Se crea desde web.lafabrica.invalid («Sin computadora») o con
+// https://codespaces.new/kaffa19cod/Sloth?quickstart=1. Al encenderse, sloth-nube.sh la arranca y la pestaña de La Fábrica
 // se abre sola (el puerto 4848).
 {
-  "name": "Sloth en la nube",
+  "name": "La Fábrica en la nube",
   "build": { "dockerfile": "Dockerfile" },
   // Los videos se arman aquí: 4 núcleos y 16 GB.
   "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
   "postStartCommand": "bash .devcontainer/sloth-nube.sh",
-  // El latido en una terminal de la pestaña: GitHub cuenta como uso lo que escribe, no lo que haces en Sloth.
+  // El latido en una terminal de la pestaña: GitHub cuenta como uso lo que escribe, no lo que haces en La Fábrica.
   "postAttachCommand": "bash .devcontainer/latido.sh",
   // Para revisarlo desde una terminal: `gh codespace ssh` y `gh codespace ports` lo necesitan.
   "features": { "ghcr.io/devcontainers/features/sshd:1": {} },
   // Publicado desde que enciende, aunque no haya un editor abierto que lo detecte.
   "forwardPorts": [4848],
   "portsAttributes": {
-    "4848": { "label": "Sloth", "onAutoForward": "openBrowser", "requireLocalPort": false }
+    "4848": { "label": "La Fábrica", "onAutoForward": "openBrowser", "requireLocalPort": false }
   },
-  // Sloth abre otros puertos por dentro (el relevo del navegador, los agentes): ninguno se publica ni avisa.
+  // La Fábrica abre otros puertos por dentro (el relevo del navegador, los agentes): ninguno se publica ni avisa.
   "otherPortsAttributes": { "onAutoForward": "ignore" },
   "customizations": {
     "codespaces": { "openFiles": [".devcontainer/LEEME.md"] },

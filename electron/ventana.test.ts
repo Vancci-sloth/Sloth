@@ -17,7 +17,7 @@ const CARGAR = `
 const Module = require('node:module')
 const [archivo, carpeta] = process.argv.slice(2)
 process.resourcesPath = carpeta
-const textos = { getPath: carpeta, getAppPath: carpeta, getVersion: '0.0.0', getName: 'Sloth', getLocale: 'es-MX', getSystemLocale: 'es-MX' }
+const textos = { getPath: carpeta, getAppPath: carpeta, getVersion: '0.0.0', getName: 'La Fábrica', getLocale: 'es-MX', getSystemLocale: 'es-MX' }
 const hacer = (nombre) =>
   new Proxy(function () {}, {
     get: (_, p) => (p === 'then' ? undefined : p === Symbol.toPrimitive ? () => '' : typeof p === 'string' ? hacer(p) : undefined),
@@ -49,7 +49,7 @@ test('la ventana de Electron (main.cjs) se carga sin tronar, armada como en el i
     const armar = spawnSync(process.execPath, ['--input-type=module', '-e', `import { armarVentana } from ${JSON.stringify(electron)}; await armarVentana(${JSON.stringify(carpeta)})`], { encoding: 'utf8' })
     assert.equal(armar.status, 0, armar.stderr)
     writeFileSync(join(carpeta, 'cargar.cjs'), CARGAR)
-    // Todo lo de esta computadora, en la carpeta de prueba: cargarla no toca la Sloth instalada ni sus skills.
+    // Todo lo de esta computadora, en la carpeta de prueba: cargarla no toca La Fábrica instalada ni sus skills.
     const { ELECTRON_RUN_AS_NODE: _, ...env } = process.env
     const aparte = { ...env, APPDATA: carpeta, LOCALAPPDATA: carpeta, USERPROFILE: carpeta, HOME: carpeta, XDG_CONFIG_HOME: carpeta, SLOTH_APP: carpeta, PORT: '4999' }
     const r = spawnSync(process.execPath, [join(carpeta, 'cargar.cjs'), join(carpeta, 'main.cjs'), carpeta], { cwd: carpeta, env: aparte, encoding: 'utf8', timeout: 30_000 })

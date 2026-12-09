@@ -1,5 +1,5 @@
 // Dónde se va el tiempo de los videos: una fila por video, de las transcripciones de Claude y de Codex, que llevan la hora
-// de cada paso (los `.jsonl` de Sloth no). El tiempo se reparte entre «pensar» (el modelo escribiendo, de un resultado a
+// de cada paso (los `.jsonl` de La Fábrica no). El tiempo se reparte entre «pensar» (el modelo escribiendo, de un resultado a
 // su siguiente llamada) y la fase de la herramienta que corría. Los huecos de más de 10 min no cuentan: nadie estaba.
 // Es la vara del antes y el después de docs/plan-videos-rapidos.md.
 //   npm run medir-videos                          los 20 videos más recientes, de esta copia y de la app instalada
@@ -114,7 +114,7 @@ const ESTILOS = /trabajo[-\\/](video-[a-z-]+|reel-[a-z-]+)/
 
 function transcripciones() {
   const lista = []
-  const vistos = new Set() // en Windows, `sloth-app` y `Sloth-app` son la misma carpeta
+  const vistos = new Set() // en Windows, `sloth-app` y `LaFabrica-app` son la misma carpeta
   for (const base of [join(REPO, 'data', 'claude', 'projects'), join(homedir(), '.claude', 'projects')]) {
     if (!existsSync(base)) continue
     for (const dir of readdirSync(base)) {

@@ -1,6 +1,6 @@
 /**
- * Tu Sloth en otra computadora (ADR 0020). Con su clave, cada Sloth guarda sola una copia de lo suyo en la nube del cobro
- * (`licencias/src/respaldo.ts`), y al escribir esa clave en otra computadora, o al abrir una que ya la tenía, Sloth ofrece
+ * Tu Fábrica en otra computadora (ADR 0020). Con su clave, cada Fábrica guarda sola una copia de lo suyo en la nube del cobro
+ * (`licencias/src/respaldo.ts`), y al escribir esa clave en otra computadora, o al abrir una que ya la tenía, La Fábrica ofrece
  * traerla (`web/src/Respaldo.tsx`). Es de todos los que tienen clave, también la de la cuenta gratis.
  *
  * Qué entra en la copia (`juntar`):
@@ -61,8 +61,8 @@ const RENOVAR = 30 * 24 * 3600_000
 const EN_RESUMEN = 40
 
 const NUBE = process.env.SLOTH_COBRO || COBRO
-const SIN_CONEXION = 'No hay conexión con la nube de Sloth. Revisa tu internet e intenta otra vez.'
-const SIN_CUENTA = 'Para traer tu Sloth de otra computadora, escribe tu clave de Sloth.'
+const SIN_CONEXION = 'No hay conexión con la nube de La Fábrica. Revisa tu internet e intenta otra vez.'
+const SIN_CUENTA = 'Para traer tu Fábrica de otra computadora, escribe tu clave de La Fábrica.'
 
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const HILO = /^[a-z0-9]{6,24}$/
@@ -86,7 +86,7 @@ export interface Fuentes {
   cards: Card[]
   /** Los hilos, del más nuevo al más viejo. */
   hilos: Pick<SessionMeta, 'id'>[]
-  /** La versión de Sloth. */
+  /** La versión de La Fábrica. */
   sloth: string
   /** El nombre de esta computadora. */
   nombre: string
@@ -123,7 +123,7 @@ function juntar(f: Fuentes, fuera: string[] = []): { fijas: Entrada[]; chats: En
   const fijas: Entrada[] = []
   const poner = (e?: Entrada) => e && fijas.push(e)
 
-  // Tus estilos: sus cards como están en tus-cards.json y la skill de cada uno, si no es la de un estilo de Sloth.
+  // Tus estilos: sus cards como están en tus-cards.json y la skill de cada uno, si no es la de un estilo de La Fábrica.
   const tuyas = f.cards.filter((c) => c.tuya && ID.test(c.id))
   let crudas: Partial<Card>[] = []
   try {
@@ -231,7 +231,7 @@ function rutaBuena(ruta: string): boolean {
 
 /** Abre una copia y comprueba que lo es y que nada en ella escribe fuera de su sitio. */
 export async function leer(paquete: Buffer): Promise<{ manifiesto: ManifiestoRespaldo; archivos: Map<string, Buffer> }> {
-  const mala = new RespaldoMalo('Esa copia no se puede leer. La otra computadora guarda una nueva en cuanto abras Sloth ahí.')
+  const mala = new RespaldoMalo('Esa copia no se puede leer. La otra computadora guarda una nueva en cuanto abras La Fábrica ahí.')
   let todo: Buffer
   try {
     todo = await abrir(paquete, { maxOutputLength: ABIERTO })
@@ -246,7 +246,7 @@ export async function leer(paquete: Buffer): Promise<{ manifiesto: ManifiestoRes
     throw mala
   }
   if (typeof m?.formato !== 'number' || !Array.isArray(m.archivos) || m.archivos.length > MAX_ARCHIVOS) throw mala
-  if (m.formato > FORMATO) throw new RespaldoMalo('Esa copia es de una Sloth más nueva: actualiza esta para traerla.')
+  if (m.formato > FORMATO) throw new RespaldoMalo('Esa copia es de una Fábrica más nueva: actualiza esta para traerla.')
   const archivos = new Map<string, Buffer>()
   let desde = 4 + largo
   for (const a of m.archivos) {
@@ -410,7 +410,7 @@ export function respaldo(o: Opciones) {
     } catch {
       throw new Rechazo(502, SIN_CONEXION)
     }
-    if (!r.ok) throw new Rechazo(r.status, ((await r.json().catch(() => ({}))) as { error?: string }).error ?? `La nube de Sloth respondió ${r.status}.`)
+    if (!r.ok) throw new Rechazo(r.status, ((await r.json().catch(() => ({}))) as { error?: string }).error ?? `La nube de La Fábrica respondió ${r.status}.`)
     return r
   }
 

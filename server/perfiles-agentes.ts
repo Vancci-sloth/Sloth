@@ -23,7 +23,7 @@ export type PerfilCuenta = { id: string; quien?: string; bloqueado?: boolean }
 export type CuentasAgente = { activa: string; perfiles: PerfilCuenta[] }
 
 const NOMBRE: Record<AgenteConCuentas, string> = { claude: 'Claude', codex: 'ChatGPT' }
-/** Donde está Sloth: lo pone `server/index.ts` al arrancar (las pruebas, el suyo). */
+/** Donde está La Fábrica: lo pone `server/index.ts` al arrancar (las pruebas, el suyo). */
 let raizApp = resolve('.')
 export const ponerAppPerfiles = (app: string) => void (raizApp = app)
 
@@ -52,7 +52,7 @@ export function perfilesAgente(p: AgenteConCuentas, app = raizApp) {
   return {
     leer,
     autorizada: (id: string) => autorizada(leer(), id),
-    /** Una cuenta vacía, para autorizarla: su carpeta con las skills de Sloth enlazadas. */
+    /** Una cuenta vacía, para autorizarla: su carpeta con las skills de La Fábrica enlazadas. */
     nueva() {
       const estado = leer()
       const id = randomUUID()

@@ -8,7 +8,7 @@ import { Logo } from './Logos'
 import { Fallo, Grupo } from './OpcionesBase'
 
 /**
- * Lo que las skills necesitan fuera de Sloth (FFmpeg, Python…), y el botón que baja lo que falta. Con `skill`, solo lo
+ * Lo que las skills necesitan fuera de La Fábrica (FFmpeg, Python…), y el botón que baja lo que falta. Con `skill`, solo lo
  * que pide esa skill; sin ella (Opciones), todo.
  */
 export function useRequisitos(fresco = false, skill?: string, esperar = false) {

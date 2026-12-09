@@ -31,7 +31,7 @@ function r2(objetos: Record<string, unknown>) {
 
 const ctx = { waitUntil: () => {}, passThroughOnException: () => {} } as never
 const pedir = (env: unknown, ruta: string, init?: RequestInit) => worker.fetch(new Request(`https://cobro.x${ruta}`, init), env as never, ctx)
-const base = { MP_MODO: 'prueba', MONEDA: 'USD', ORIGEN: 'https://cobro.x', CORREO_DE: 'Sloth <a@x.com>', CORREO_RESPUESTA: 'soporte@x.com', RESEND_API_KEY: 're_x' }
+const base = { MP_MODO: 'prueba', MONEDA: 'USD', ORIGEN: 'https://cobro.x', CORREO_DE: 'La Fábrica <a@x.com>', CORREO_RESPUESTA: 'soporte@x.com', RESEND_API_KEY: 're_x' }
 
 test('un apoyo no da su clave al abrir el pago: a la app de antes se le dice que apoye desde la página', async () => {
   const { DB } = d1()
@@ -43,7 +43,7 @@ test('un apoyo no da su clave al abrir el pago: a la app de antes se le dice que
   assert.equal(r.status, 409)
   const j = (await r.json()) as { error: string; clave?: string }
   assert.equal(j.clave, undefined)
-  assert.match(j.error, /sloth\.vancci\.org/)
+  assert.match(j.error, /lafabrica\.invalid/)
 })
 
 test('/gracias confirma el pago y dice a qué correo va la clave, sin enseñarla', async () => {
@@ -114,18 +114,18 @@ test('la versión que aún es de quien apoya no se baja a mano: su instalador y 
   const { DB } = d1()
   const todos = new Date(Date.now() + 5 * 864e5).toISOString()
   const DESCARGAS = r2({
-    'ultima.json': { archivo: 'Sloth-Setup-0.4.1.exe', version: '0.4.1', bytes: 3, publicado: '2026-11-07', todos },
-    'anterior/ultima.json': { archivo: 'Sloth-Setup-0.4.0.exe', version: '0.4.0', bytes: 3, publicado: '2026-11-01' },
-    'Sloth-Setup-0.4.1.exe': 1,
-    'Sloth-Setup-0.4.1.exe.blockmap': 1,
-    'Sloth-Setup-0.4.0.exe': 1
+    'ultima.json': { archivo: 'LaFabrica-Setup-0.4.1.exe', version: '0.4.1', bytes: 3, publicado: '2026-11-07', todos },
+    'anterior/ultima.json': { archivo: 'LaFabrica-Setup-0.4.0.exe', version: '0.4.0', bytes: 3, publicado: '2026-11-01' },
+    'LaFabrica-Setup-0.4.1.exe': 1,
+    'LaFabrica-Setup-0.4.1.exe.blockmap': 1,
+    'LaFabrica-Setup-0.4.0.exe': 1
   })
   const env = { ...base, DB, DESCARGAS, PUBLICAR: 'publica', ADMIN: 'admin' }
   const estado = (archivo: string, llave?: string) => pedir(env, `/actualizaciones/${archivo}`, llave ? { headers: { authorization: `Bearer ${llave}` } } : undefined).then((r) => r.status)
-  assert.equal(await estado('Sloth-Setup-0.4.1.exe'), 404)
-  assert.equal(await estado('Sloth-Setup-0.4.1.exe.blockmap'), 404)
-  assert.equal(await estado('Sloth-Setup-0.4.0.exe'), 200)
-  assert.equal(await estado('Sloth-Setup-0.4.1.exe', 'admin'), 200)
+  assert.equal(await estado('LaFabrica-Setup-0.4.1.exe'), 404)
+  assert.equal(await estado('LaFabrica-Setup-0.4.1.exe.blockmap'), 404)
+  assert.equal(await estado('LaFabrica-Setup-0.4.0.exe'), 200)
+  assert.equal(await estado('LaFabrica-Setup-0.4.1.exe', 'admin'), 200)
 })
 
 test('la llave del creador administra, pero solo la de publicar sube una versión', async () => {
@@ -136,14 +136,14 @@ test('la llave del creador administra, pero solo la de publicar sube una versió
 })
 
 test('el instalador, el zip de Mac y sus mapas dicen de qué sistema y de qué versión son', () => {
-  assert.equal(sistemaDelBinario('Sloth-Setup-0.3.4.exe'), 'windows')
-  assert.equal(sistemaDelBinario('Sloth-Setup-0.3.4.exe.blockmap'), 'windows')
-  assert.equal(sistemaDelBinario('Sloth-0.3.4-mac-x64.zip'), 'mac')
-  assert.equal(sistemaDelBinario('Sloth-0.3.4-mac-arm64.dmg'), 'mac-arm64')
-  assert.equal(sistemaDelBinario('Sloth-0.3.4-mac12-x64.zip.blockmap'), 'mac12')
-  assert.equal(sistemaDelBinario('Sloth-0.3.4-linux-arm64.AppImage'), 'linux')
+  assert.equal(sistemaDelBinario('LaFabrica-Setup-0.3.4.exe'), 'windows')
+  assert.equal(sistemaDelBinario('LaFabrica-Setup-0.3.4.exe.blockmap'), 'windows')
+  assert.equal(sistemaDelBinario('LaFabrica-0.3.4-mac-x64.zip'), 'mac')
+  assert.equal(sistemaDelBinario('LaFabrica-0.3.4-mac-arm64.dmg'), 'mac-arm64')
+  assert.equal(sistemaDelBinario('LaFabrica-0.3.4-mac12-x64.zip.blockmap'), 'mac12')
+  assert.equal(sistemaDelBinario('LaFabrica-0.3.4-linux-arm64.AppImage'), 'linux')
   assert.equal(sistemaDelBinario('latest.yml'), undefined)
-  assert.equal(versionDe('Sloth-0.3.40-mac-arm64.zip'), '0.3.40')
+  assert.equal(versionDe('LaFabrica-0.3.40-mac-arm64.zip'), '0.3.40')
 })
 
 test('los cupos cuentan una IPv6 por su /64: cambiar de dirección en la misma conexión no da otro', () => {

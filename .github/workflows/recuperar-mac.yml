@@ -1,6 +1,6 @@
 # Completa las Mac de una versión ya publicada en Windows, sin subir otra versión ni repetir los otros sistemas.
 # Firmadas y notarizadas como en venta.yml.
-name: Completar Mac de Sloth
+name: Completar Mac de La Fábrica
 
 on:
   workflow_dispatch:

@@ -26,10 +26,10 @@ export function grupoDe(llave: string): string {
     if (['png', 'jpg', 'webp', 'gif'].includes(ext)) return 'Imágenes de la comunidad'
     return 'Otros de la comunidad'
   }
-  if (llave.startsWith('respaldos/')) return 'Respaldos (tu Sloth en otra computadora)'
-  if (llave.startsWith('anterior/')) return 'Versiones anteriores de Sloth'
+  if (llave.startsWith('respaldos/')) return 'Respaldos (tu Fábrica en otra computadora)'
+  if (llave.startsWith('anterior/')) return 'Versiones anteriores de La Fábrica'
   if (llave.startsWith('celular/')) return 'App del celular'
-  if (/^Sloth-|^latest.*\.yml$|\.(exe|dmg|zip|AppImage|deb|blockmap)$/i.test(llave)) return 'Instaladores de Sloth'
+  if (/^La Fábrica-|^latest.*\.yml$|\.(exe|dmg|zip|AppImage|deb|blockmap)$/i.test(llave)) return 'Instaladores de La Fábrica'
   return 'Otros'
 }
 

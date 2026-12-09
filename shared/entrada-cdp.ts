@@ -2,7 +2,7 @@ import { type EntradaNavegador, TECLAS_NAVEGADOR } from './types.ts'
 
 /**
  * Lo que la web le hace a una página por CDP (ADR 0025): un clic, la rueda, texto o una tecla. Lo usan el navegador de
- * cada hilo (`electron/navegador.ts`, con el depurador de la ventana) y las ventanas de Edge que Sloth abre en la
+ * cada hilo (`electron/navegador.ts`, con el depurador de la ventana) y las ventanas de Edge que La Fábrica abre en la
  * computadora para entrar con Google (`server/ventanas-remotas.ts`, por su WebSocket). `escala`: con la página encogida
  * a su caja, Chromium toma los clics en píxeles de la caja.
  */

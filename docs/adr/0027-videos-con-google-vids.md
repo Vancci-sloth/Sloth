@@ -28,7 +28,7 @@ Se probó el 23 de noviembre de 2026 con una cuenta gratis, de las de Flow:
   hasta el día 1; con el límite corto, 2 min. Sin sesión, o frenada en Flow, no hace ninguno de los dos.
 - **Se busca por clases, no por textos.** Sus botones no tienen iconos con nombre, y sus clases
   (`collapsiblePromptBox…`, `…GenerationSettingsButton`) no cambian con el idioma.
-- Cada cuenta tiene un archivo de Vids para Sloth (`proyectosVids`), creado con `/videos/create`. `?gs_dl=videogen` abre
+- Cada cuenta tiene un archivo de Vids para La Fábrica (`proyectosVids`), creado con `/videos/create`. `?gs_dl=videogen` abre
   el panel sin buscar su botón.
 - Las referencias piden la misma confirmación de `derechos` que Flow.
 

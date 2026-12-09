@@ -1,8 +1,8 @@
 // La página del motor en vivo (server/motor.ts): el video del hilo en el Player de Remotion, tal cual saldrá, sin
 // renderizarlo. La arma el esbuild del proyecto: `react`, `@remotion/player` y `sloth:raiz` (su `src/index.ts`) salen de
-// la carpeta del video, no de Sloth. Es JavaScript a propósito: se arma con los paquetes del proyecto, que Sloth no trae.
+// la carpeta del video, no de La Fábrica. Es JavaScript a propósito: se arma con los paquetes del proyecto, que La Fábrica no trae.
 //
-// El monitor de Sloth (web/src/Monitor.tsx) la mueve con mensajes:
+// El monitor de La Fábrica (web/src/Monitor.tsx) la mueve con mensajes:
 //   { vivo: 'ir', t } · { vivo: 'play' } · { vivo: 'pausa' } · { vivo: 'velocidad', x } · { vivo: 'silencio', si }
 //   { vivo: 'bucle', si, desde?, hasta? } · { vivo: 'soltar' } (quita lo elegido)
 // y ella le avisa:

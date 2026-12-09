@@ -33,7 +33,7 @@ CREATE TABLE rifa_sorteos (
 -- Quién ganó y cómo va su premio. Nadie gana dos veces en la misma rifa (la llave). `estado`: `pendiente`,
 -- `preparando`, `enviando` (se pidió la suma al proveedor), `entregado`, `revisar` (la suma pudo haber llegado: no se
 -- repite sola) o `a-mano` (sin créditos: lo da el creador). `correo`, cuándo salió el suyo; `visto`, cuándo cerró el
--- aviso en su Sloth.
+-- aviso en su Fábrica.
 CREATE TABLE rifa_ganadores (
   rifa TEXT NOT NULL,
   externo TEXT NOT NULL,

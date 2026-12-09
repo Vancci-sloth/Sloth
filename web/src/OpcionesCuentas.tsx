@@ -18,7 +18,7 @@ export type OtroAgente = (typeof OTROS_AGENTES)[number]
 const CUENTA_CONECTADA = 'sloth-cuenta-conectada'
 
 /**
- * La cuenta de Claude con la que trabaja Sloth (la de Claude Code en esta computadora). «Conectar con Claude» abre el
+ * La cuenta de Claude con la que trabaja La Fábrica (la de Claude Code en esta computadora). «Conectar con Claude» abre el
  * navegador para autorizarla; si no se abrió, el enlace de respaldo da un código que se pega aquí. Sirve también para
  * cambiar de cuenta: vuelve a autorizar.
  */
@@ -190,7 +190,7 @@ function useLlave(c: UsoCuenta, proveedor: 'claude' | 'codex') {
             , no en tu plan.{' '}
           </>
         )}
-        Se guarda solo en Sloth, en esta computadora. {a.hilos}
+        Se guarda solo en La Fábrica, en esta computadora. {a.hilos}
       </p>
     </form>
   )
@@ -309,7 +309,7 @@ export function AvisoPrimerAgente({ onIr }: { onIr?(): void }) {
           <Logo de="python-sloth" />
           <div className="fila-nombre">
             <strong>Conecta tu primer agente</strong>
-            <span>Sloth hace los videos con una IA: Claude, ChatGPT, OpenCode (gratis) u otra. Elige una en Opciones y conéctala una sola vez.</span>
+            <span>La Fábrica hace los videos con una IA: Claude, ChatGPT, OpenCode (gratis) u otra. Elige una en Opciones y conéctala una sola vez.</span>
           </div>
           <button className="primary" onClick={() => (onIr?.(), (location.hash = AGENTES))}>
             Conectar la IA
@@ -335,7 +335,7 @@ export function AvisoClaude({ onFalta, aAgentes }: { onFalta?(falta?: boolean): 
           <Logo de="claude" />
           <div className="fila-nombre">
             <strong>Conecta tu cuenta de Claude</strong>
-            {!c.cuenta.conectando && <span>Sloth trabaja con tu plan de pago de Claude (Pro o Max), o con una llave de API. La cuenta se autoriza una sola vez en el navegador.</span>}
+            {!c.cuenta.conectando && <span>La Fábrica trabaja con tu plan de pago de Claude (Pro o Max), o con una llave de API. La cuenta se autoriza una sola vez en el navegador.</span>}
           </div>
           {agentes?.claude.instalando ? (
             <Bajando a={agentes.claude} />
@@ -414,7 +414,7 @@ export function CuentaCodex({ aviso = false, onFalta }: { aviso?: boolean; onFal
               }
             />
           ) : (
-            <span>Sloth trabaja con tu plan de pago de ChatGPT (Plus o Pro), o con una llave de API, y con ella hace las imágenes de los videos: portadas y personajes. La cuenta se autoriza en el navegador.</span>
+            <span>La Fábrica trabaja con tu plan de pago de ChatGPT (Plus o Pro), o con una llave de API, y con ella hace las imágenes de los videos: portadas y personajes. La cuenta se autoriza en el navegador.</span>
           )}
         </div>
         {agentes?.codex.instalando ? <Bajando a={agentes.codex} /> : version.estado}
@@ -447,7 +447,7 @@ export function CuentaCodex({ aviso = false, onFalta }: { aviso?: boolean; onFal
 const conMayuscula = (s?: string) => s && s[0].toUpperCase() + s.slice(1)
 
 /**
- * La versión de un agente (`estado`, a la derecha de su fila), la que trae Sloth: llega al día con cada versión de Sloth.
+ * La versión de un agente (`estado`, a la derecha de su fila), la que trae La Fábrica: llega al día con cada versión de La Fábrica.
  * `aviso`, debajo, si no se pudo leer.
  */
 export function useVersion(de: Proveedor, mirar = true, instalado?: boolean) {
@@ -513,7 +513,7 @@ export function Agentes() {
             ) : cuenta.conectando ? (
               <span className="falta">Esperando al navegador…</span>
             ) : (
-              <span className="falta">Sin cuenta: Sloth trabaja con tu plan de pago de Claude (Pro o Max) o con una llave de API</span>
+              <span className="falta">Sin cuenta: La Fábrica trabaja con tu plan de pago de Claude (Pro o Max) o con una llave de API</span>
             )}
           </div>
           {agentes?.claude.instalando ? <Bajando a={agentes.claude} /> : version.estado}
@@ -580,7 +580,7 @@ function CuentasDelAgente({ c, p, conectar }: { c: UsoCuenta; p: 'claude' | 'cod
                 ) : (
                   <button className="ghost small" disabled={bloqueado} onClick={() => conectar(id)}>Autorizar</button>
                 )}
-                {id !== 'original' && <button className="ghost small" disabled={bloqueado} title="Quita la cuenta y su sesión de esta computadora" onClick={() => confirm(`¿Quitar ${quien ?? 'esta cuenta'} de Sloth?`) && void cambiar({ quitar: id })}>Quitar</button>}
+                {id !== 'original' && <button className="ghost small" disabled={bloqueado} title="Quita la cuenta y su sesión de esta computadora" onClick={() => confirm(`¿Quitar ${quien ?? 'esta cuenta'} de La Fábrica?`) && void cambiar({ quitar: id })}>Quitar</button>}
               </li>
             )
           })}

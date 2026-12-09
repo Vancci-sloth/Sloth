@@ -99,7 +99,7 @@ es lo que hace este director.
 
 ## Cómo se midió
 
-FFmpeg (en esta máquina, `%APPDATA%\sloth\piezas\bin\ffmpeg.exe`, que no está en el PATH):
+FFmpeg (en esta máquina, `%APPDATA%\lafabrica\piezas\bin\ffmpeg.exe`, que no está en el PATH):
 
     ffmpeg -i ref.mp4 -vf "select='gt(scene,0.1)',metadata=print:file=-" -an -f null -   # los cortes
     ffmpeg -ss 1.80 -t 0.45 -i ref.mp4 -vf "scale=300:-2,tile=9x3" -frames:v 1 z.png     # una transición cuadro a cuadro

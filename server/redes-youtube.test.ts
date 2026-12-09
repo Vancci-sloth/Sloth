@@ -115,7 +115,7 @@ test('lo subido a un canal se borra al perder su permiso, o si el conectado es o
   let olvidar!: (canal: string) => void
   const red = youtubeShorts(app, { ...canal, alOlvidar: (f) => { olvidar = f } })
   const guardadas = () => Object.keys(JSON.parse(readFileSync(archivo, 'utf8')).subidas)
-  // Sloth perdió el permiso del canal UC3: lo suyo se borra al momento.
+  // La Fábrica perdió el permiso del canal UC3: lo suyo se borra al momento.
   olvidar('UC3')
   assert.deepEqual(guardadas(), ['a', 'b'])
   // El conectado es UC1: lo de UC2 ya no se puede volver a leer, y se borra.

@@ -145,8 +145,8 @@ test('la sección Modelos 3D se arma una vez para todos: otra visita no vuelve a
 test('el almacenamiento, por tipo, del que más ocupa al que menos', () => {
   assert.equal(grupoDe('comunidad/aaaaaaaaaaaaaaaaaaaa.modelo'), 'Modelos 3D')
   assert.equal(grupoDe('comunidad/aaaaaaaaaaaaaaaaaaaa.mp4'), 'Videos de la comunidad')
-  assert.equal(grupoDe('respaldos/abc/def'), 'Respaldos (tu Sloth en otra computadora)')
-  assert.equal(grupoDe('Sloth-Setup-0.5.0.exe'), 'Instaladores de Sloth')
+  assert.equal(grupoDe('respaldos/abc/def'), 'Respaldos (tu Fábrica en otra computadora)')
+  assert.equal(grupoDe('LaFabrica-Setup-0.5.0.exe'), 'Instaladores de La Fábrica')
   assert.equal(grupoDe('voz-mensual.json'), 'Otros')
   assert.deepEqual(
     porGrupo([

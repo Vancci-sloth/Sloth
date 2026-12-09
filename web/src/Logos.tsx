@@ -1,8 +1,8 @@
 /**
- * Los logos de lo que Sloth usa por fuera: los agentes, las redes y las herramientas de video. Cada uno en su
- * cuadrito, con los colores de su marca: son lo único de la app que no sale de la paleta de Sloth. Los trazos son los de
+ * Los logos de lo que La Fábrica usa por fuera: los agentes, las redes y las herramientas de video. Cada uno en su
+ * cuadrito, con los colores de su marca: son lo único de la app que no sale de la paleta de La Fábrica. Los trazos son los de
  * Simple Icons (simpleicons.org); los de Grok, Antigravity y Pi, de LobeHub Icons (`@lobehub/icons-static-svg`), que no
- * están ahí; el de Sloth, el suyo; el de OpenCode, el de su marca (como en T3 Code); el de FreeLLMAPI, trazado de su icono, y
+ * están ahí; el de La Fábrica, el suyo; el de OpenCode, el de su marca (como en T3 Code); el de FreeLLMAPI, trazado de su icono, y
  * el de omp, del suyo (`assets/icon.svg` de oh-my-pi).
  */
 

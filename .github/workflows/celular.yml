@@ -4,7 +4,7 @@
 # - `actualizacion`: manda lo nuevo directo a las apps ya instaladas, sin otro .apk (movil/scripts/publicar-actualizacion.mjs,
 #   firmado con el secreto SLOTH_CELULAR_ACTUALIZACIONES). Solo lo que no es nativo.
 # - `apk`: lo sube encima del release `celular-gamma`, que es lo que enlaza la página. Para lo nativo, con otra `version`.
-# El .apk se firma con la llave de Sloth (secretos SLOTH_ANDROID_KEYSTORE, en base64, y SLOTH_ANDROID_CLAVE): con otra
+# El .apk se firma con la llave de La Fábrica (secretos SLOTH_ANDROID_KEYSTORE, en base64, y SLOTH_ANDROID_CLAVE): con otra
 # firma, Android no deja actualizar la app ya instalada.
 name: App del celular (Android)
 
@@ -88,7 +88,7 @@ jobs:
       - name: Compilar
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 --no-daemon
         working-directory: movil/android
-      - name: Firmar con la llave de Sloth
+      - name: Firmar con la llave de La Fábrica
         env:
           KEYSTORE: ${{ secrets.SLOTH_ANDROID_KEYSTORE }}
           CLAVE: ${{ secrets.SLOTH_ANDROID_CLAVE }}
@@ -98,13 +98,13 @@ jobs:
           HERRAMIENTAS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$HERRAMIENTAS/apksigner" sign --ks "$RUNNER_TEMP/sloth.keystore" --ks-key-alias sloth \
             --ks-pass env:CLAVE --key-pass env:CLAVE \
-            --out Sloth-gamma.apk movil/android/app/build/outputs/apk/release/app-release.apk
-          "$HERRAMIENTAS/apksigner" verify --print-certs Sloth-gamma.apk | head -3
+            --out LaFabrica-gamma.apk movil/android/app/build/outputs/apk/release/app-release.apk
+          "$HERRAMIENTAS/apksigner" verify --print-certs LaFabrica-gamma.apk | head -3
           rm "$RUNNER_TEMP/sloth.keystore"
       - uses: actions/upload-artifact@v4
         with:
-          name: Sloth-gamma-apk
-          path: Sloth-gamma.apk
+          name: LaFabrica-gamma-apk
+          path: LaFabrica-gamma.apk
           retention-days: 14
       - name: Subir al release celular-gamma
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
@@ -112,6 +112,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view celular-gamma >/dev/null 2>&1 || gh release create celular-gamma --prerelease --target "$GITHUB_SHA" \
-            --title "Sloth en el celular · SOLO VERSIÓN GAMMA" \
-            --notes "SOLO VERSIÓN GAMMA: es una prueba súper temprana y hay que esperar fallos continuos. Si no quieres presenciarlos, no la descargues. Para Android: baja Sloth-gamma.apk e instálala (Android te pedirá permitir que tu navegador instale apps)."
-          gh release upload celular-gamma Sloth-gamma.apk --clobber
+            --title "La Fábrica en el celular · SOLO VERSIÓN GAMMA" \
+            --notes "SOLO VERSIÓN GAMMA: es una prueba súper temprana y hay que esperar fallos continuos. Si no quieres presenciarlos, no la descargues. Para Android: baja LaFabrica-gamma.apk e instálala (Android te pedirá permitir que tu navegador instale apps)."
+          gh release upload celular-gamma LaFabrica-gamma.apk --clobber

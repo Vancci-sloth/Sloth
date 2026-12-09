@@ -7,7 +7,7 @@ Fecha: 2026-11-23
 Muse (muse.ai) es el agente de Meta. En su chat hace imágenes y videos de 10 s con sonido y voces, con la cuenta de
 Meta de cada quien y lo que su plan da cada semana (el gratis también genera). Meta no vende API para eso: su Model
 API solo tiene Muse Image. useapi.net lo vende como servicio (github.com/useapi/muse-api): $15 al mes, y guarda el
-correo y la contraseña de Meta en sus servidores. Por lo mismo que con Flow (ADR 0014 y 0015), se hace en Sloth.
+correo y la contraseña de Meta en sus servidores. Por lo mismo que con Flow (ADR 0014 y 0015), se hace en La Fábrica.
 
 Se probó el 23 de noviembre de 2026 con una cuenta gratis, en el Edge sin ventana:
 
@@ -38,7 +38,7 @@ Se probó el 23 de noviembre de 2026 con una cuenta gratis, en el Edge sin venta
 - **Nada de gastar a ciegas:** se lee el uso antes y después de cada pedido. Con el 100 % no se pide nada, y la
   respuesta dice cuánto gastó y cuánto lleva. Un pedido igual al último de esa ruta no se repite (`.huella`).
 - Si Muse contesta sin el archivo, el error lleva lo que dijo y avisa que pudo gastar: el agente no lo repite igual.
-- Se agregan en Opciones → Meta Muse con una ventana normal; Sloth solo mira por CDP si ya está la cookie
+- Se agregan en Opciones → Meta Muse con una ventana normal; La Fábrica solo mira por CDP si ya está la cookie
   (`hatch_sess`). Sin ella, un pedido sabe al momento que no hay sesión.
 
 ## Consecuencias

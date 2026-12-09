@@ -1,6 +1,6 @@
 /**
  * «Quitar fondo», en el editor de imágenes (`EditorImagen.tsx`): sin gastar nada, en esta computadora, con
- * `video-base/scripts/recorte.py` (rembg), con el `python` de las skills (el del sistema, donde Sloth instala sus paquetes). Devuelve un PNG del mismo tamaño con el fondo transparente;
+ * `video-base/scripts/recorte.py` (rembg), con el `python` de las skills (el del sistema, donde La Fábrica instala sus paquetes). Devuelve un PNG del mismo tamaño con el fondo transparente;
  * las zonas marcadas con «Conservar» se quedan como estaban.
  */
 import { execFile } from 'node:child_process'

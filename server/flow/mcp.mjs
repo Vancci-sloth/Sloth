@@ -1,7 +1,7 @@
 /**
- * El MCP `flow`: las herramientas con que un agente pide a Sloth una imagen o un video de Google Flow, que los genera con
+ * El MCP `flow`: las herramientas con que un agente pide a La Fábrica una imagen o un video de Google Flow, que los genera con
  * las cuentas del usuario (`index.ts`). Solo habla con la API del servidor (`SLOTH_URL`): la sesión de Google no pasa por
- * aquí. Es JavaScript sin paquetes, como el de la voz, para que el Node de Sloth lo corra igual en el repo y en la app
+ * aquí. Es JavaScript sin paquetes, como el de la voz, para que el Node de La Fábrica lo corra igual en el repo y en la app
  * compilada (`scripts/compilar.mjs` lo copia tal cual). Habla MCP por stdio, un JSON por renglón.
  *
  * Cada herramienta espera como mucho 40 s: Codex corta una herramienta a los 60. Si no acabó, dice el id para seguir
@@ -62,11 +62,11 @@ const HERRAMIENTAS = [
 async function pedir(ruta, datos) {
   const r = await fetch(`${URL_SLOTH}${ruta}`, datos ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(datos) } : {})
   const json = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(json.error ?? `Sloth respondió ${r.status}`)
+  if (!r.ok) throw new Error(json.error ?? `La Fábrica respondió ${r.status}`)
   return json
 }
 
-/** El chat de Sloth lee de vuelta lo de «Lista» (`hechoDeFlow` en shared/flow.ts): si cambia, cambia allá también. */
+/** El chat de La Fábrica lee de vuelta lo de «Lista» (`hechoDeFlow` en shared/flow.ts): si cambia, cambia allá también. */
 function contar(t) {
   if (t.estado === 'lista') return `Lista: ${t.archivo} (${t.modelo}${t.resolucion ? ` en ${t.resolucion}` : ''}, ${t.creditos} créditos gastados${t.cuenta ? `, con ${t.cuenta}` : ''}, pedido ${t.id}).${t.quedan === undefined ? '' : ` Les quedan ${t.quedan} créditos a las cuentas.`}`
   if (t.estado === 'error') throw new Error(`No salió: ${t.error}`)
@@ -78,7 +78,7 @@ const fecha = (ms) => new Date(ms).toLocaleString('es-MX', { day: 'numeric', mon
 
 /** Los créditos de cada cuenta, de lo último que se leyó en su Flow. */
 function saldos(e) {
-  if (!e.cuentas.length) return 'No hay cuentas de Google en Flow: el usuario las conecta en Opciones → Google Flow. En cuanto la conecte, vuelve a llamar aquí mismo: Sloth la toma al momento, sin abrir otro chat.'
+  if (!e.cuentas.length) return 'No hay cuentas de Google en Flow: el usuario las conecta en Opciones → Google Flow. En cuanto la conecte, vuelve a llamar aquí mismo: La Fábrica la toma al momento, sin abrir otro chat.'
   const ahora = Date.now()
   const renglones = e.cuentas.map((c) => {
     const s = c.saldo

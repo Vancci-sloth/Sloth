@@ -1,5 +1,5 @@
 /**
- * El fondo de la comunidad: la mitad de los apoyos de Sloth que cobra Stripe (la tarjeta: las suscripciones, el año y el
+ * El fondo de la comunidad: la mitad de los apoyos de La Fábrica que cobra Stripe (la tarjeta: las suscripciones, el año y el
  * apoyo de una vez, no otros cobros de la cuenta como un link de pago) en el mes de Ciudad de México, ya sin su
  * comisión, sin lo devuelto y sin el IVA, se reparte al cerrar el mes entre quienes comparten en Estilos lo que la gente
  * usa (los puntos de `tienda.ts`) y quisieron participar con su Binance ID (`reparto.ts`). Lo decidió el creador el 13
@@ -13,7 +13,7 @@
  * - `GET /comunidad/fondo`: el periodo y lo que se lleva la comunidad, por moneda.
  *
  * Lo cobrado sale de los movimientos del saldo de Stripe (`balance_transactions`) del periodo, que ya vienen sin su
- * comisión, y solo de los que son de Sloth (`deSloth`). El IVA no viene ahí: los precios lo llevan dentro (Stripe Tax, `tax_behavior: inclusive`), así que se saca
+ * comisión, y solo de los que son de La Fábrica (`deSloth`). El IVA no viene ahí: los precios lo llevan dentro (Stripe Tax, `tax_behavior: inclusive`), así que se saca
  * qué parte de lo cobrado en el mes fue impuesto, de las sesiones de los pagos sueltos y de las facturas de los
  * mensuales (`proporcionDeImpuesto`), y se quita en esa misma proporción. Se lee a lo más cada minuto (en la memoria del
  * isolate).
@@ -44,7 +44,7 @@ export interface Movimiento {
 }
 
 /**
- * Si un movimiento es de Sloth: su pago (`payment_intent`) es de un apoyo, y no de un link de pago u otro cobro de la
+ * Si un movimiento es de La Fábrica: su pago (`payment_intent`) es de un apoyo, y no de un link de pago u otro cobro de la
  * cuenta de Stripe, que no entran al fondo (decisión del creador, 20 de noviembre de 2026). Las comisiones sueltas
  * (`fee`, de Stripe Tax y Billing) no dicen de qué cobro son y se quitan igual.
  */
@@ -171,9 +171,9 @@ export function periodosHasta(ahora = new Date()): string[] {
  * (`payment_intent`), que desde la de 2025-03-31 ya no trae.
  */
 const VERSION = '2024-06-20'
-/** Cuánto atrás se buscan los pagos de Sloth, para reconocer la devolución o el contracargo de uno de meses antes. */
+/** Cuánto atrás se buscan los pagos de La Fábrica, para reconocer la devolución o el contracargo de uno de meses antes. */
 const ATRAS = 120 * 24 * 3600
-/** Desde cuándo cobra Stripe los apoyos de Sloth: el 6 de noviembre de 2026. */
+/** Desde cuándo cobra Stripe los apoyos de La Fábrica: el 6 de noviembre de 2026. */
 const INICIO = Date.UTC(2026, 10, 6) / 1000
 
 /** Todas las páginas de una lista de Stripe creadas en ese tramo. */
@@ -208,14 +208,14 @@ export interface Factura {
   created: number
   total: number
   payment_intent?: string | null
-  /** Lo de la suscripción: las de Sloth llevan su licencia (`subscription_data[metadata][licencia]`). */
+  /** Lo de la suscripción: las de La Fábrica llevan su licencia (`subscription_data[metadata][licencia]`). */
   subscription_details?: { metadata?: Record<string, string> | null } | null
   tax?: number | null
   total_taxes?: { amount: number }[] | null
 }
 
 /**
- * Los pagos de Sloth: los sueltos (el año, el apoyo de una vez) en las sesiones de Checkout que abrió una licencia, y los
+ * Los pagos de La Fábrica: los sueltos (el año, el apoyo de una vez) en las sesiones de Checkout que abrió una licencia, y los
  * mensuales (el primero y cada renovación) en las facturas de sus suscripciones. La sesión de un mensual no: su factura
  * ya lo cuenta. De ellos, `pagos` (para reconocer los movimientos) y, los del tramo, su impuesto.
  */

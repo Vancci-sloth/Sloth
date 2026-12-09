@@ -1,4 +1,4 @@
-// Levanta el servidor y abre Sloth en su ventana (electron/main.ts). Si el servidor sale con 75 (botón «Reiniciar
+// Levanta el servidor y abre La Fábrica en su ventana (electron/main.ts). Si el servidor sale con 75 (botón «Reiniciar
 // backend»), lo vuelve a levantar: así la app aplica los cambios de su código.
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -15,49 +15,49 @@ let opened = process.argv.includes('--no-open')
 const ventanaPreparada = opened ? Promise.resolve() : import('./electron.mjs').then((m) => m.prepararVentana()).then(() => null, (error) => error)
 // La app compilada (`scripts/compilar.mjs`) trae el servidor ya armado; el repo lo corre con tsx.
 const SERVIDOR = existsSync(join(APP, 'server', 'index.mjs')) ? ['server/index.mjs'] : ['--import', 'tsx', 'server/index.ts']
-// Lo que corren los agentes (`node`, `npm`, `codex`) sale de este Node y de los paquetes de Sloth, aunque la computadora
+// Lo que corren los agentes (`node`, `npm`, `codex`) sale de este Node y de los paquetes de La Fábrica, aunque la computadora
 // no tenga otros.
 const camino = [dirname(process.execPath), join(APP, 'node_modules', '.bin')]
 /**
- * Fuera de Windows, lo que allí es %APPDATA% (el Python de Sloth y sus modelos, la llave de publicar) es
+ * Fuera de Windows, lo que allí es %APPDATA% (el Python de La Fábrica y sus modelos, la llave de publicar) es
  * ~/Library/Application Support en Mac y ~/.config en Linux. Va en APPDATA para que el servidor, los agentes y los
- * scripts de las skills lo busquen igual en los tres. Ahí deja Sloth el Python y el FFmpeg que instala, en
+ * scripts de las skills lo busquen igual en los tres. Ahí deja La Fábrica el Python y el FFmpeg que instala, en
  * sloth/piezas/bin (server/requisitos.ts), y las llaves de Opciones, en sloth/variables.json (server/opciones.ts). Una
  * app abierta desde el Finder no hereda el PATH de la terminal: sin Homebrew, no vería lo que se instaló con él.
  */
 if (process.platform !== 'win32') {
   const mac = process.platform === 'darwin'
   process.env.APPDATA ??= mac ? join(homedir(), 'Library', 'Application Support') : process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
-  camino.push(join(process.env.APPDATA, 'sloth', 'piezas', 'bin'), ...(mac ? ['/opt/homebrew/bin', '/usr/local/bin'] : []))
+  camino.push(join(process.env.APPDATA, 'lafabrica', 'piezas', 'bin'), ...(mac ? ['/opt/homebrew/bin', '/usr/local/bin'] : []))
   try {
-    for (const [k, v] of Object.entries(JSON.parse(readFileSync(join(process.env.APPDATA, 'sloth', 'variables.json'), 'utf8')))) process.env[k] ??= v
+    for (const [k, v] of Object.entries(JSON.parse(readFileSync(join(process.env.APPDATA, 'lafabrica', 'variables.json'), 'utf8')))) process.env[k] ??= v
   } catch {
     // Aún no se guardó ninguna.
   }
 }
 // En Windows, el Python solo existe si el tuyo no servía (server/requisitos.ts): entonces va delante del que haya en el
-// sistema. En `bin`, el FFmpeg que baja Sloth.
+// sistema. En `bin`, el FFmpeg que baja La Fábrica.
 else {
-  const piezas = join(process.env.APPDATA ?? '', 'sloth', 'piezas')
+  const piezas = join(process.env.APPDATA ?? '', 'lafabrica', 'piezas')
   camino.push(join(piezas, 'python', 'python'), join(piezas, 'python', 'python', 'Scripts'), join(piezas, 'bin'))
 }
 process.env.PATH = [...camino, process.env.PATH].join(delimiter)
 
 /**
- * La ventana de Sloth, la misma que la app que se vende. Sin Electron (falta `npm install`), Edge en modo app: una
+ * La ventana de La Fábrica, la misma que la app que se vende. Sin Electron (falta `npm install`), Edge en modo app: una
  * ventana sin barra de direcciones; en Mac y Linux, el navegador de siempre. La app compilada pone su ventana ella misma
  * (`--no-open`).
  */
 async function abrir() {
   opened = true
-  console.log('Abriendo la ventana de Sloth…')
+  console.log('Abriendo la ventana de La Fábrica…')
   try {
     const errorPreparando = await ventanaPreparada
     if (errorPreparando) throw errorPreparando
     const { abrirVentana } = await import('./electron.mjs')
     if (await abrirVentana(URL)) return
   } catch (error) {
-    console.error(`No se pudo abrir la ventana de Sloth; va en el navegador. ${error instanceof Error ? error.message : error}`)
+    console.error(`No se pudo abrir la ventana de La Fábrica; va en el navegador. ${error instanceof Error ? error.message : error}`)
   }
   const [cmd, ...args] = process.platform === 'win32' ? ['cmd', '/c', 'start', '', 'msedge', `--app=${URL}`] : [process.platform === 'darwin' ? 'open' : 'xdg-open', URL]
   spawn(cmd, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref()
@@ -66,7 +66,7 @@ async function abrir() {
 function run() {
   const child = spawn(process.execPath, SERVIDOR, { cwd: APP, stdio: ['inherit', 'pipe', 'inherit'] })
   child.on('error', (error) => {
-    console.error(`No se pudo arrancar Sloth: ${error.message}`)
+    console.error(`No se pudo arrancar La Fábrica: ${error.message}`)
     process.exitCode = 1
   })
   child.stdout.pipe(process.stdout, { end: false })
@@ -90,7 +90,7 @@ function run() {
 
 let caidas = []
 
-// Si Sloth ya corre (se abrió otra vez), solo abre su ventana: un segundo servidor no tendría puerto.
+// Si La Fábrica ya corre (se abrió otra vez), solo abre su ventana: un segundo servidor no tendría puerto.
 if (await fetch(`${URL}/api/state`, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false)) {
   if (!opened) await abrir()
 } else run()

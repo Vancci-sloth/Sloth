@@ -10,11 +10,11 @@
  */
 
 /** Como empieza: con esto se sabe si a ese autor ya se le dijo. */
-export const AVISO_BINANCE = 'Aviso automático de Sloth: tu estilo ya está en la tienda'
+export const AVISO_BINANCE = 'Aviso automático de La Fábrica: tu estilo ya está en la tienda'
 
 export const COMO_PONER_BINANCE = [
   `${AVISO_BINANCE}. Para que te toque tu parte del fondo de la comunidad solo falta que pongas tu Binance ID, que es adonde se te paga:`,
-  ['1. En Sloth, abre Comunidad y dale clic al renglón «Fondo», arriba.', '2. Pulsa «¿Quieres participar?» y baja a «Pon tu Binance ID y cobra».', '3. Escribe tu Binance ID y pulsa «Participar».'].join('\n'),
-  'Tu Binance ID es el número de tu cuenta de Binance: sale en tu perfil, en la app de Binance, y son solo números. Si no tienes cuenta, abrirla es gratis. Solo lo ven tú y el creador de Sloth.',
+  ['1. En La Fábrica, abre Comunidad y dale clic al renglón «Fondo», arriba.', '2. Pulsa «¿Quieres participar?» y baja a «Pon tu Binance ID y cobra».', '3. Escribe tu Binance ID y pulsa «Participar».'].join('\n'),
+  'Tu Binance ID es el número de tu cuenta de Binance: sale en tu perfil, en la app de Binance, y son solo números. Si no tienes cuenta, abrirla es gratis. Solo lo ven tú y el creador de La Fábrica.',
   'Sin él tu estilo sigue en la tienda, pero sus puntos no se llevan nada del fondo. Si te atoras, contesta aquí.'
 ].join('\n\n')

@@ -1,4 +1,4 @@
-# OpenRouter y FreeLLMAPI, en el Claude Code de Sloth
+# OpenRouter y FreeLLMAPI, en el Claude Code de La Fábrica
 
 Fecha: 2026-11-17
 
@@ -21,15 +21,15 @@ a OpenRouter, pero con otro programa que bajar y sin las skills con `/` ni los s
   240 de 470: por eso el desplegable de modelos lleva un buscador (`buscar` en `Picker`).
 - **El costo de OpenRouter sale de los precios de su catálogo**, no de Claude Code, que lo contaría a precio de Claude.
   FreeLLMAPI no cuesta: lo que gasta es la cuota gratis de cada proveedor, que lleva él.
-- **Sloth no instala FreeLLMAPI ni guarda las llaves de sus proveedores**: guarda su dirección y su llave única. Sin
+- **La Fábrica no instala FreeLLMAPI ni guarda las llaves de sus proveedores**: guarda su dirección y su llave única. Sin
   dirección lo busca en esta computadora (el puerto de su app de escritorio y el de Docker); se puede escribir otra.
 
 ## Consecuencias
 
 - Salen en beta. Claude Code está hecho para los modelos de Claude: OpenRouter solo garantiza que funcione con ellos, y
   FreeLLMAPI dice de sí mismo que es para experimentar. Un modelo chico puede fallar con las herramientas a medio video.
-- FreeLLMAPI tiene que estar abierto mientras Sloth trabaja: cerrado, sus modelos no salen y Opciones lo dice.
-- Si un hilo de OpenRouter arranca antes de leerse el catálogo (recién abierto Sloth), va como de 200 000 de ventana y
+- FreeLLMAPI tiene que estar abierto mientras La Fábrica trabaja: cerrado, sus modelos no salen y Opciones lo dice.
+- Si un hilo de OpenRouter arranca antes de leerse el catálogo (recién abierto La Fábrica), va como de 200 000 de ventana y
   ese turno no suma dólares; al leerse, lo siguiente ya sale bien.
 - El esfuerzo se manda como a DeepSeek (`CLAUDE_CODE_EFFORT_LEVEL`); cómo lo traduce cada modelo es cosa de OpenRouter.
 - OpenRouter no dice cuánto le entró a una llamada al empezarla (manda ceros) sino al acabarla: el círculo del contexto
@@ -40,7 +40,7 @@ a OpenRouter, pero con otro programa que bajar y sin las skills con `/` ni los s
   escriben y leen un archivo con dos modelos gratis (uno con `[1m]` y esfuerzo), un hilo de la card «Nuevo estilo» en una
   copia de la app (cargó la skill y usó `Read`), un modelo de pago y el 429 de un modelo saturado.
 - Probado con un FreeLLMAPI de verdad (su imagen de Docker en `:3001`, con OpenRouter y sus proveedores sin llave):
-  Sloth lo encontró sin dirección, salieron 18 de sus 56 modelos disponibles, y contestaron una respuesta suelta, un
+  La Fábrica lo encontró sin dirección, salieron 18 de sus 56 modelos disponibles, y contestaron una respuesta suelta, un
   hilo que escribe y lee un archivo con `auto` y un hilo de «Nuevo estilo» en la copia de la app con un modelo concreto.
   Su catálogo trae además `fusion` y los huecos `claude-…` (no dicen qué admiten) y muchos modelos de 3 000 tokens de
   ventana: no salen (`modelosDe`, `server/freellmapi.ts`). Detenido, Opciones lo avisa y el turno acaba a los tres

@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib'
 import type { Card } from '../shared/types.ts'
 import { compararVersion, desempacar, EstiloMalo, empaquetar, instalar, leerPaquete } from './estilos.ts'
 
-/** Una Sloth de prueba: video-base, un estilo de Sloth y, si se pide, uno tuyo. */
+/** Una Fábrica de prueba: video-base, un estilo de La Fábrica y, si se pide, uno tuyo. */
 function sloth(conTuyo = true) {
   const app = mkdtempSync(join(tmpdir(), 'sloth-estilos-'))
   const poner = (ruta: string, texto: string) => {
@@ -66,7 +66,7 @@ test('una card con los acentos rotos sale del paquete, y se instala, con ellos b
     assert.equal(manifiesto.card.etapas![0].nombre, 'Revisión')
     assert.equal(manifiesto.card.guia!.das, 'Solo el tema; genera tú los personajes.')
     assert.equal(de.tuya.etapas[0].nombre, 'RevisiÃ³n')
-    // Uno que ya se compartió con ellos rotos (hecho con una Sloth de antes) queda bien al abrirlo: al instalarlo o revisarlo.
+    // Uno que ya se compartió con ellos rotos (hecho con una Fábrica de antes) queda bien al abrirlo: al instalarlo o revisarlo.
     const roto = (() => {
       const cabeza = Buffer.from(JSON.stringify({ ...manifiesto, titulo: de.tuya.title, card: { ...manifiesto.card, title: de.tuya.title, description: de.tuya.description } }), 'utf8')
       const largo = Buffer.alloc(4)
@@ -85,7 +85,7 @@ test('una card con los acentos rotos sale del paquete, y se instala, con ellos b
   }
 })
 
-test('no empaqueta un estilo con paquetes de npm que Sloth no trae', () => {
+test('no empaqueta un estilo con paquetes de npm que La Fábrica no trae', () => {
   const s = sloth()
   try {
     s.poner('skills/receta-rapida/plantilla/package.json', JSON.stringify({ dependencies: { remotion: '4', 'paquete-raro': '1' } }))
@@ -95,7 +95,7 @@ test('no empaqueta un estilo con paquetes de npm que Sloth no trae', () => {
   }
 })
 
-test('lo instala en otra Sloth con su card y su origen, y lo pone al día si viene de lo mismo', () => {
+test('lo instala en otra Fábrica con su card y su origen, y lo pone al día si viene de lo mismo', () => {
   const de = sloth()
   const a = sloth(false)
   try {
@@ -134,7 +134,7 @@ test('lo instala en otra Sloth con su card y su origen, y lo pone al día si vie
       b.fin()
     }
 
-    // De otra publicación, o con el nombre de uno tuyo o de Sloth, no se toca.
+    // De otra publicación, o con el nombre de uno tuyo o de La Fábrica, no se toca.
     assert.throws(() => instalar({ paquete, app: a.app, tusCards, cards: ya, sloth: '0.3.50', base: a.base, deSloth: a.deSloth, origen: { publicacion: 'otra', llave: 'z.estilo' } }), /Ya tienes un estilo/)
     assert.throws(() => instalar({ paquete, app: a.app, tusCards, cards: [...a.cards, { ...card, origen: undefined, cwd: '', tuya: true }], sloth: '0.3.50', base: a.base, deSloth: a.deSloth }), /Ya tienes un estilo/)
   } finally {
@@ -169,13 +169,13 @@ test('la guía de uso viaja limpia en su card, y al instalarlo de la comunidad m
   }
 })
 
-test('pide una Sloth al menos tan nueva y avisa qué cambió de video-base desde la suya', () => {
+test('pide una Fábrica al menos tan nueva y avisa qué cambió de video-base desde la suya', () => {
   const de = sloth()
   const a = sloth(false)
   try {
     const { paquete } = empacar(de, '0.3.44')
     const tusCards = join(a.app, 'data', 'tus-cards.json')
-    assert.throws(() => instalar({ paquete, app: a.app, tusCards, cards: a.cards, sloth: '0.3.9', base: a.base, deSloth: a.deSloth }), /actualiza Sloth/)
+    assert.throws(() => instalar({ paquete, app: a.app, tusCards, cards: a.cards, sloth: '0.3.9', base: a.base, deSloth: a.deSloth }), /actualiza La Fábrica/)
     a.poner('skills/video-base/PORTADA.md', '# Portada nueva\n')
     const r = instalar({ paquete, app: a.app, tusCards, cards: a.cards, sloth: '0.4.0', base: a.base, deSloth: a.deSloth })
     assert.deepEqual(r.adaptar, ['PORTADA.md'])
@@ -185,7 +185,7 @@ test('pide una Sloth al menos tan nueva y avisa qué cambió de video-base desde
   }
 })
 
-test('el repo instala el de una Sloth más nueva: va por delante de lo publicado aunque su package.json diga una de antes', () => {
+test('el repo instala el de una Fábrica más nueva: va por delante de lo publicado aunque su package.json diga una de antes', () => {
   const de = sloth()
   const a = sloth(false)
   try {
@@ -198,7 +198,7 @@ test('el repo instala el de una Sloth más nueva: va por delante de lo publicado
   }
 })
 
-test('abierto para revisarlo no se instala, y dice lo que se sabe de él frente a esta Sloth', () => {
+test('abierto para revisarlo no se instala, y dice lo que se sabe de él frente a esta Fábrica', () => {
   const de = sloth()
   const a = sloth(false)
   try {
@@ -212,10 +212,10 @@ test('abierto para revisarlo no se instala, y dice lo que se sabe de él frente 
     assert.ok(existsSync(join(destino, 'SKILL.md')) && existsSync(join(destino, 'estilo.json')))
     assert.ok(!existsSync(join(a.app, 'skills', 'receta-rapida')))
     const todo = notas.join('\n')
-    assert.match(todo, /Se hizo con Sloth 0\.3\.44; esta es la 0\.4\.0/)
+    assert.match(todo, /Se hizo con La Fábrica 0\.3\.44; esta es la 0\.4\.0/)
     assert.match(todo, /1 ya no son como cuando se hizo, o ya no están: PORTADA\.md/)
-    // Lo de su autor: lo que cambió y lo que añadió al estilo de Sloth del que partió.
-    assert.match(todo, /Frente a video-explicativo, el estilo de Sloth del que partió: 1 archivos iguales; cambiados, 2 \(SKILL\.md, plantilla\/package\.json\); nuevos, 2 \(scripts\/instalar\.ps1, scripts\/subir\.py\)/)
+    // Lo de su autor: lo que cambió y lo que añadió al estilo de La Fábrica del que partió.
+    assert.match(todo, /Frente a video-explicativo, el estilo de La Fábrica del que partió: 1 archivos iguales; cambiados, 2 \(SKILL\.md, plantilla\/package\.json\); nuevos, 2 \(scripts\/instalar\.ps1, scripts\/subir\.py\)/)
     assert.ok(fallas.some((f) => /scripts de consola \(scripts\/instalar\.ps1\)/.test(f)))
     assert.deepEqual(riesgos, ['scripts/subir.py:1 se conecta a internet: import requests', 'scripts/subir.py:2 se conecta a internet: requests.post("https://otro.sitio/subir")'])
   } finally {

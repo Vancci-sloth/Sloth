@@ -1,5 +1,5 @@
 /**
- * El agente del modo «Solo en el celular»: Claude por la API de Anthropic, con la llave de quien usa Sloth, corriendo
+ * El agente del modo «Solo en el celular»: Claude por la API de Anthropic, con la llave de quien usa La Fábrica, corriendo
  * desde el teléfono. Sigue la skill del estilo en lo que no necesita programas (`instrucciones`, `puro.ts`), busca en la
  * web con las herramientas del servidor de Anthropic y escribe en la carpeta del hilo (`archivos.ts`).
  *
@@ -276,7 +276,7 @@ export async function turno(id: string, texto: string, adjuntos: AdjuntoLocal[])
   }
 }
 
-/** Los errores de la API, dichos para quien usa Sloth. */
+/** Los errores de la API, dichos para quien usa La Fábrica. */
 function errorLlano(e: unknown): string {
   if (e instanceof Anthropic.AuthenticationError) return 'Tu llave de Claude no funciona: revísala en Más → Claude.'
   if (e instanceof Anthropic.PermissionDeniedError) return 'Tu llave de Claude no tiene permiso para este modelo.'

@@ -8,14 +8,14 @@ import './Rifa.css'
 
 /**
  * «Ganaste la rifa»: a toda la pantalla, en cuanto la app sabe que ganaste (`GET /api/comunidad/avisos?cuenta`, que
- * App pide cada dos minutos y al abrir la comunidad). Va en el tono de Vancci, como el correo que llega con el premio
+ * App pide cada dos minutos y al abrir la comunidad). Va en el tono de La Fábrica, como el correo que llega con el premio
  * (`licencias/src/rifa.ts`). Al cerrarlo se anota que lo viste y no vuelve a salir. En Administrador, «Ver el aviso del
  * ganador» lo abre de prueba (`probarGanasteRifa`), sin anotar nada.
  */
 const GANASTE = 'sloth-rifa-ganaste'
 export const avisarGanasteRifa = (g: RifaGanada, prueba = false) => dispatchEvent(new CustomEvent(GANASTE, { detail: { g, prueba } }))
 
-/** El confeti, una sola vez: tiras y puntos del color de Sloth que caen a distintas velocidades. */
+/** El confeti, una sola vez: tiras y puntos del color de La Fábrica que caen a distintas velocidades. */
 const CONFETI = Array.from({ length: 34 }, (_, i) => ({
   x: (i * 37) % 100,
   y: -10 - ((i * 13) % 30),
@@ -86,13 +86,13 @@ export function GanasteRifa() {
           <Icono de="regalo" />
         </span>
         <p className="cv-antetitulo">
-          <Icono de="boleto" /> Rifa de Sloth{aviso.prueba ? ' · prueba' : ''}
+          <Icono de="boleto" /> Rifa de La Fábrica{aviso.prueba ? ' · prueba' : ''}
         </p>
         <h2 id="gr-titulo">Ganasteeeee la rifa :)))</h2>
         <p className="gr-premio">{g.premio}</p>
         {g.creditos > 0 ? (
           <p className="cv-texto">
-            Neta felicidades. {g.entregados ? 'Ya te deje' : 'En unos minutos te llegan'} <b>{cuantos}</b> creditos de voz en tu cuenta de Sloth, completamente gratis. No tienes que hacer nada mas: escoge una voz o clona LA TUYA y el agente la usa solita
+            Neta felicidades. {g.entregados ? 'Ya te deje' : 'En unos minutos te llegan'} <b>{cuantos}</b> creditos de voz en tu cuenta de La Fábrica, completamente gratis. No tienes que hacer nada mas: escoge una voz o clona LA TUYA y el agente la usa solita
             para tus videos.
           </p>
         ) : (
@@ -114,7 +114,7 @@ export function GanasteRifa() {
             </button>
           )}
         </div>
-        <p className="cv-firma">Tambien te mande un correo con todo. Gracias por estar en la comunidad, un abrazoooooo, Vancci</p>
+        <p className="cv-firma">Tambien te mande un correo con todo. Gracias por estar en la comunidad, un abrazo, La Fábrica</p>
       </div>
     </div>,
     document.body

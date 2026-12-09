@@ -38,14 +38,14 @@ export function Mas() {
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={s.nombre}>{conexion?.equipo ?? 'Tu computadora'}</Text>
             <Text style={s.detalle}>
-              {[enLinea ? 'Conectado' : 'Sin conexión', conexion?.base.replace('http://', ''), conexion?.version && `Sloth ${conexion.version}`].filter(Boolean).join(' · ')}
+              {[enLinea ? 'Conectado' : 'Sin conexión', conexion?.base.replace('http://', ''), conexion?.version && `La Fábrica ${conexion.version}`].filter(Boolean).join(' · ')}
             </Text>
             {trabajando > 0 && <Text style={[s.detalle, { color: c.amber }]}>{`${trabajando} ${trabajando === 1 ? 'hilo trabajando' : 'hilos trabajando'} ahora`}</Text>}
           </View>
         </View>
       </View>
 
-      <Titulo>Sloth</Titulo>
+      <Titulo>La Fábrica</Titulo>
       <View style={s.panel}>
         <Opcion icono="lapiz" nombre="Sobre ti" detalle="Lo que tus agentes saben de ti en cada hilo" onPress={() => navigation.navigate('SobreTi')} />
       </View>
@@ -55,7 +55,7 @@ export function Mas() {
         <Opcion icono="movil" nombre="Trabajar solo en este celular" detalle="Sin computadora, con tu llave de Claude" onPress={() => elegirModo('celular')} />
         <Opcion icono="cerrar" nombre="Desconectar" detalle="Olvida la computadora y su llave" onPress={desconectar} peligro raya />
       </View>
-      <Text style={s.version}>{`Sloth para celular ${versionDeLaApp()} · versión GAMMA`}</Text>
+      <Text style={s.version}>{`La Fábrica para celular ${versionDeLaApp()} · versión GAMMA`}</Text>
     </ScrollView>
   )
 }

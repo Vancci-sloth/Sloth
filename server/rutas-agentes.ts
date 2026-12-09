@@ -95,7 +95,7 @@ export function rutasAgentes(ctx: CtxAgentes) {
     }
 
     // La cuenta de los demás agentes (`server/proveedores.ts`): mirarla (`?fresco` vuelve a mirar), conectarla, dejar de
-    // esperarla, quitarla, darle las llaves de Sloth (`{usar}`) o, con varias cuentas, usar o quitar una (`{id}`).
+    // esperarla, quitarla, darle las llaves de La Fábrica (`{usar}`) o, con varias cuentas, usar o quitar una (`{id}`).
     const otro = /^\/api\/(\w+)\/(cuenta|conectar|cancelar|salir|llaves|usar|quitar)$/.exec(path)
     const o = otro && OTROS[otro[1] as Proveedor]
     if (otro && o && method === (otro[2] === 'cuenta' ? 'GET' : 'POST')) {
@@ -222,7 +222,7 @@ export function rutasAgentes(ctx: CtxAgentes) {
       return true
     }
 
-    // Un estilo tuyo pide lo mismo que el de Sloth del que partió (`basadoEn`).
+    // Un estilo tuyo pide lo mismo que el de La Fábrica del que partió (`basadoEn`).
     const pide = (skill?: string) => (skill && cards().find((c) => c.skill === skill)?.basadoEn) || skill
     if (path === '/api/requisitos' && method === 'GET') {
       send(res, 200, await requisitos(app, url.searchParams.has('fresco'), pide(url.searchParams.get('skill') ?? undefined)))

@@ -188,7 +188,7 @@ export interface TrabajoYT {
 
 /**
  * `transcripciones/<id>.json` en la carpeta de un canal: lo que se dice en un video. En YouTube sale de sus subtítulos
- * (`fuente: 'subtitulos'`); en TikTok e Instagram, de su audio con el Whisper de Sloth. Se guarda entera: al preparar un
+ * (`fuente: 'subtitulos'`); en TikTok e Instagram, de su audio con el Whisper de La Fábrica. Se guarda entera: al preparar un
  * video, Claude lee completas las de su evidencia. Sin voz, `segmentos` va vacío.
  */
 export interface Transcripcion {
@@ -246,7 +246,7 @@ export interface Idea {
   techo: number
   cta?: string
   /**
-   * Solo en un canal vertical (skill `ideas-vertical`): el id de la card de Sloth con que conviene hacerlo (`cards.json`).
+   * Solo en un canal vertical (skill `ideas-vertical`): el id de la card de La Fábrica con que conviene hacerlo (`cards.json`).
    * Ahí `titulo` es el texto del primer cuadro, y `miniatura`, lo que se ve en él.
    */
   estilo?: string
@@ -285,7 +285,7 @@ export interface HiloIdeas {
 }
 
 /**
- * Una vuelta anterior de «Proponer ideas»: antes de cada vuelta nueva, Sloth guarda la que había en
+ * Una vuelta anterior de «Proponer ideas»: antes de cada vuelta nueva, La Fábrica guarda la que había en
  * `anteriores/<vuelta>/`, para que ninguna idea se pierda.
  */
 export interface VueltaAnterior {
@@ -324,7 +324,7 @@ export interface CanalCompleto {
   esquemas: Record<string, string>
   /** Si está puesta la llave de la API de YouTube. */
   api: boolean
-  /** Si se puede leer YouTube: hace falta yt-dlp (el Python de Sloth, o uno con yt-dlp instalado). */
+  /** Si se puede leer YouTube: hace falta yt-dlp (el Python de La Fábrica, o uno con yt-dlp instalado). */
   ytdlp: boolean
   /** Solo en un canal vertical: si está puesto el token de Meta, sin el que Instagram no se investiga. */
   meta?: boolean

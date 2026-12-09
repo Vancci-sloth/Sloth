@@ -1,11 +1,11 @@
 /**
- * Llevar lo pesado de Sloth a otro disco (Opciones → Espacio en disco, «Cambiar de disco…»): tus videos (`app/trabajo`),
- * la IA local (el Python de Sloth y sus modelos, `%APPDATA%/youtube`), los agentes bajados (`%APPDATA%/sloth/piezas`) y
- * las dependencias que comparten los videos (`sloth-modulos`). Cada carpeta pasa a `<elegida>/Sloth/<nombre>` y en su
+ * Llevar lo pesado de La Fábrica a otro disco (Opciones → Espacio en disco, «Cambiar de disco…»): tus videos (`app/trabajo`),
+ * la IA local (el Python de La Fábrica y sus modelos, `%APPDATA%/youtube`), los agentes bajados (`%APPDATA%/lafabrica/piezas`) y
+ * las dependencias que comparten los videos (`sloth-modulos`). Cada carpeta pasa a `<elegida>/LaFabrica/<nombre>` y en su
  * sitio queda un enlace (en Windows, una unión, que no pide permisos): el servidor, las skills y los scripts siguen con las
  * mismas rutas. Tus hilos (`app/data`) se quedan: la ventana los tiene abiertos y pesan poco.
  *
- * Si Sloth se instaló en otro disco que el de tu usuario (el instalador deja elegir la carpeta), lo pesado nace junto a
+ * Si La Fábrica se instaló en otro disco que el de tu usuario (el instalador deja elegir la carpeta), lo pesado nace junto a
  * ella, en `app/` (`junto`), y el instalador lo conserva al actualizar (scripts/instalador.nsh). Lo usa main.ts, con el
  * servidor parado: si algo lo tiene abierto, no se mueve nada.
  */
@@ -16,7 +16,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 
 const WINDOWS = process.platform === 'win32'
 
-/** Una carpeta pesada: dónde la buscan Sloth y sus scripts (`enlace`) y su nombre en el disco nuevo. */
+/** Una carpeta pesada: dónde la buscan La Fábrica y sus scripts (`enlace`) y su nombre en el disco nuevo. */
 export interface Pesada {
   nombre: string
   enlace: string
@@ -44,15 +44,15 @@ const dentro = (hijo: string, padre: string) => {
   return !r || (!r.startsWith('..') && !isAbsolute(r))
 }
 
-/** La carpeta `Sloth` en la que se eligió (o la elegida, si ya se llama así). */
-export const destinoDe = (elegida: string) => (basename(elegida).toLowerCase() === 'sloth' ? elegida : join(elegida, 'Sloth'))
+/** La carpeta `La Fábrica` en la que se eligió (o la elegida, si ya se llama así). */
+export const destinoDe = (elegida: string) => (basename(elegida).toLowerCase() === 'lafabrica' ? elegida : join(elegida, 'LaFabrica'))
 
 /**
  * Por qué no se puede llevar ahí, o `null`. `prohibidas`: donde el instalador o una versión nueva borran (la carpeta de
- * Sloth.exe, la app).
+ * LaFabrica.exe, la app).
  */
 export function porQueNo(elegido: string, lista: Pesada[], prohibidas: string[]): string | null {
-  if (prohibidas.some((p) => dentro(elegido, p))) return 'Esa carpeta es de la instalación de Sloth, que se cambia en cada versión. Elige otra.'
+  if (prohibidas.some((p) => dentro(elegido, p))) return 'Esa carpeta es de la instalación de La Fábrica, que se cambia en cada versión. Elige otra.'
   // Con sus enlaces resueltos, como lo que se mueve: en Mac, /var es /private/var.
   const destino = realHastaDonde(elegido)
   for (const p of lista) {
@@ -140,7 +140,7 @@ export function junto(app: string, lista: Pesada[]) {
   }
 }
 
-/** Si Sloth se cortó a media mudanza (se fue la luz), lo que estaba apartado vuelve a su sitio. */
+/** Si La Fábrica se cortó a media mudanza (se fue la luz), lo que estaba apartado vuelve a su sitio. */
 export function recuperar(lista: Pesada[]) {
   for (const p of lista) {
     const aparte = `${p.enlace}.mudando`

@@ -82,7 +82,7 @@ export function CuentaOpenCode({ aviso = false, onFalta }: { aviso?: boolean; on
             />
           ) : (
             <span>
-              Sloth trabaja con tu cuenta de OpenCode, que se crea gratis en su página. Sus modelos gratis no te cobran nada; si
+              La Fábrica trabaja con tu cuenta de OpenCode, que se crea gratis en su página. Sus modelos gratis no te cobran nada; si
               le pones saldo, también puedes usar los de pago. Pueden equivocarse más que Claude o ChatGPT, y no hacen imágenes
               (portadas ni personajes nuevos).
             </span>
@@ -147,14 +147,14 @@ const OTROS: Record<OtroAgente, { titulo: string; logo: string; como: 'ventana' 
     logo: 'deepseek',
     como: 'llave',
     beta: true,
-    texto: 'Trabaja en el mismo Claude Code de Sloth, con los modelos de DeepSeek: las skills, los subagentes y el navegador van igual que con Claude. Se cobra por uso, del saldo de tu cuenta de DeepSeek.',
+    texto: 'Trabaja en el mismo Claude Code de La Fábrica, con los modelos de DeepSeek: las skills, los subagentes y el navegador van igual que con Claude. Se cobra por uso, del saldo de tu cuenta de DeepSeek.',
     ayuda: (
       <>
         Créala en{' '}
         <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noreferrer">
           platform.deepseek.com
         </a>{' '}
-        y ponle saldo. Se guarda solo en Sloth, en esta computadora.
+        y ponle saldo. Se guarda solo en La Fábrica, en esta computadora.
       </>
     )
   },
@@ -163,14 +163,14 @@ const OTROS: Record<OtroAgente, { titulo: string; logo: string; como: 'ventana' 
     logo: 'openrouter',
     como: 'llave',
     beta: true,
-    texto: 'Trabaja en el mismo Claude Code de Sloth, con el modelo que elijas del catálogo de OpenRouter, de la marca que sea: las skills, los subagentes y el navegador van igual que con Claude. Se cobra por uso, de tus créditos de OpenRouter; sus modelos gratis no gastan.',
+    texto: 'Trabaja en el mismo Claude Code de La Fábrica, con el modelo que elijas del catálogo de OpenRouter, de la marca que sea: las skills, los subagentes y el navegador van igual que con Claude. Se cobra por uso, de tus créditos de OpenRouter; sus modelos gratis no gastan.',
     ayuda: (
       <>
         Créala en{' '}
         <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noreferrer">
           openrouter.ai
         </a>
-        . Para los modelos de pago, ponle créditos; los gratis tienen un tope de mensajes al día. Se guarda solo en Sloth, en esta computadora.
+        . Para los modelos de pago, ponle créditos; los gratis tienen un tope de mensajes al día. Se guarda solo en La Fábrica, en esta computadora.
       </>
     )
   },
@@ -180,15 +180,15 @@ const OTROS: Record<OtroAgente, { titulo: string; logo: string; como: 'ventana' 
     como: 'llave',
     beta: true,
     direccion: 'Dirección, solo si está en otra computadora',
-    texto: 'Trabaja en el mismo Claude Code de Sloth, con los modelos gratis que juntes en FreeLLMAPI: un programa que instalas tú y que reparte lo que le pides entre los rangos gratis de Google, Groq, NVIDIA y otros. Tiene que estar abierto mientras Sloth trabaja.',
+    texto: 'Trabaja en el mismo Claude Code de La Fábrica, con los modelos gratis que juntes en FreeLLMAPI: un programa que instalas tú y que reparte lo que le pides entre los rangos gratis de Google, Groq, NVIDIA y otros. Tiene que estar abierto mientras La Fábrica trabaja.',
     ayuda: (
       <>
         Instala{' '}
         <a href="https://github.com/tashfeenahmed/freellmapi#readme" target="_blank" rel="noreferrer">
           FreeLLMAPI
         </a>
-        , ponle las llaves gratis de sus proveedores y pega aquí su llave única (en su icono de la bandeja, «Copy Key»). Sloth lo busca en esta computadora. Se guarda
-        solo en Sloth, en esta computadora.
+        , ponle las llaves gratis de sus proveedores y pega aquí su llave única (en su icono de la bandeja, «Copy Key»). La Fábrica lo busca en esta computadora. Se guarda
+        solo en La Fábrica, en esta computadora.
       </>
     )
   },
@@ -199,7 +199,7 @@ const OTROS: Record<OtroAgente, { titulo: string; logo: string; como: 'ventana' 
     sinLlave: true,
     beta: true,
     direccion: 'Dirección, solo si está en otra computadora',
-    texto: 'Trabaja en el mismo Claude Code de Sloth, con los modelos que tengas en Ollama: los que corren en tu computadora, sin cuenta ni internet, y los de su nube, con tu cuenta de Ollama. Tiene que estar abierto mientras Sloth trabaja.',
+    texto: 'Trabaja en el mismo Claude Code de La Fábrica, con los modelos que tengas en Ollama: los que corren en tu computadora, sin cuenta ni internet, y los de su nube, con tu cuenta de Ollama. Tiene que estar abierto mientras La Fábrica trabaja.',
     ayuda: (
       <>
         Instala{' '}
@@ -210,8 +210,8 @@ const OTROS: Record<OtroAgente, { titulo: string; logo: string; como: 'ventana' 
         <a href="https://ollama.com/search?c=tools" target="_blank" rel="noreferrer">
           ollama.com
         </a>
-        ). En sus ajustes, sube el contexto («Context length») a 64k o más: con menos, un hilo de Sloth no le cabe. Un video pide un modelo capaz; los más chicos se
-        pierden con las herramientas. Sloth lo busca en esta computadora.
+        ). En sus ajustes, sube el contexto («Context length») a 64k o más: con menos, un hilo de La Fábrica no le cabe. Un video pide un modelo capaz; los más chicos se
+        pierden con las herramientas. La Fábrica lo busca en esta computadora.
       </>
     )
   },
@@ -220,7 +220,7 @@ const OTROS: Record<OtroAgente, { titulo: string; logo: string; como: 'ventana' 
     logo: 'grok',
     como: 'ventana',
     beta: true,
-    texto: 'Sloth trabaja con tu cuenta de Grok. Al conectar se abre una ventana de Grok que te lleva a autorizarla en el navegador.',
+    texto: 'La Fábrica trabaja con tu cuenta de Grok. Al conectar se abre una ventana de Grok que te lleva a autorizarla en el navegador.',
     uso: 'https://grok.com'
   },
   antigravity: {
@@ -229,7 +229,7 @@ const OTROS: Record<OtroAgente, { titulo: string; logo: string; como: 'ventana' 
     como: 'navegador',
     beta: true,
     abreSolo: 'Abriendo Antigravity: al terminar se abre sola la página de Google',
-    texto: 'Sloth trabaja con tu cuenta de Google en Antigravity, con sus modelos de Gemini. Si esa cuenta paga Google AI Pro o Ultra, usa la cuota de tu plan; si no, la gratis. La cuenta se autoriza en el navegador.'
+    texto: 'La Fábrica trabaja con tu cuenta de Google en Antigravity, con sus modelos de Gemini. Si esa cuenta paga Google AI Pro o Ultra, usa la cuota de tu plan; si no, la gratis. La cuenta se autoriza en el navegador.'
   },
   gemini: {
     titulo: 'Gemini · con tu llave de API',
@@ -243,7 +243,7 @@ const OTROS: Record<OtroAgente, { titulo: string; logo: string; como: 'ventana' 
         <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
           aistudio.google.com
         </a>
-        . Se guarda solo en Sloth, en esta computadora.
+        . Se guarda solo en La Fábrica, en esta computadora.
       </>
     )
   },
@@ -251,13 +251,13 @@ const OTROS: Record<OtroAgente, { titulo: string; logo: string; como: 'ventana' 
     titulo: 'Cursor',
     logo: 'cursor',
     como: 'navegador',
-    texto: 'Sloth trabaja con tu cuenta de Cursor, que pide un plan de pago para su agente. La cuenta se autoriza en el navegador.'
+    texto: 'La Fábrica trabaja con tu cuenta de Cursor, que pide un plan de pago para su agente. La cuenta se autoriza en el navegador.'
   },
   muse: {
     titulo: 'Muse Code · Meta',
     logo: 'muse',
     como: 'ventana',
-    texto: 'Sloth trabaja con tu cuenta de Meta. Al conectar se abre una ventana de Muse Code que te lleva a autorizarla.'
+    texto: 'La Fábrica trabaja con tu cuenta de Meta. Al conectar se abre una ventana de Muse Code que te lleva a autorizarla.'
   },
   pi: {
     titulo: 'Pi',
@@ -268,7 +268,7 @@ const OTROS: Record<OtroAgente, { titulo: string; logo: string; como: 'ventana' 
     ayuda: (
       <>
         En la ventana de Pi, elige tu proveedor y sigue sus pasos: se cierra sola al terminar. Pi también usa las llaves de API que tengas en las variables
-        de tu usuario, pero no las que guardaste en Sloth, salvo que se lo elijas aquí.
+        de tu usuario, pero no las que guardaste en La Fábrica, salvo que se lo elijas aquí.
       </>
     )
   },
@@ -280,8 +280,8 @@ const OTROS: Record<OtroAgente, { titulo: string; logo: string; como: 'ventana' 
     texto: 'omp es Pi con más herramientas, y trabaja con el proveedor que conectes en él: tu plan de Claude, de ChatGPT o de Copilot, o una llave de API (DeepSeek, OpenRouter…).',
     ayuda: (
       <>
-        En la ventana de omp, elige tu proveedor y sigue sus pasos. Si ya tienes omp instalado, Sloth usa ese, con sus mismas cuentas. omp también usa las
-        llaves de API que tengas en las variables de tu usuario, pero no las que guardaste en Sloth.
+        En la ventana de omp, elige tu proveedor y sigue sus pasos. Si ya tienes omp instalado, La Fábrica usa ese, con sus mismas cuentas. omp también usa las
+        llaves de API que tengas en las variables de tu usuario, pero no las que guardaste en La Fábrica.
       </>
     )
   }
@@ -387,17 +387,17 @@ export function CuentaAgente({ p, aviso = false, onFalta }: { p: OtroAgente; avi
       {p === 'antigravity' && activa && !aviso && (
         <p className="fila-extra muted small">
           {cuenta?.plan === 'gratis'
-            ? 'Esta cuenta va con la cuota gratis de Antigravity, que se renueva cada semana. Si le pones Google AI Pro o Ultra, Sloth usa la cuota de tu plan sin conectar nada más.'
+            ? 'Esta cuenta va con la cuota gratis de Antigravity, que se renueva cada semana. Si le pones Google AI Pro o Ultra, La Fábrica usa la cuota de tu plan sin conectar nada más.'
             : cuenta?.plan
-              ? `Esta cuenta tiene ${cuenta.plan}: Sloth usa la cuota de tu plan.`
-              : 'Si esta cuenta paga Google AI Pro o Ultra, Sloth usa la cuota de tu plan. Cuál tiene se sabe con su primer hilo.'}
+              ? `Esta cuenta tiene ${cuenta.plan}: La Fábrica usa la cuota de tu plan.`
+              : 'Si esta cuenta paga Google AI Pro o Ultra, La Fábrica usa la cuota de tu plan. Cuál tiene se sabe con su primer hilo.'}
         </p>
       )}
       {activa && !aviso && (
         <p className="fila-extra muted small">
           {otras.length
-            ? `Trabaja con ${activa.quien}. Cuando a una cuenta se le acaba la cuota, Sloth sigue con la siguiente.`
-            : 'Puedes conectar más cuentas de Google con «Conectar otra cuenta», en el menú de la tuya: cuando a una se le acaba la cuota, Sloth sigue con la siguiente.'}
+            ? `Trabaja con ${activa.quien}. Cuando a una cuenta se le acaba la cuota, La Fábrica sigue con la siguiente.`
+            : 'Puedes conectar más cuentas de Google con «Conectar otra cuenta», en el menú de la tuya: cuando a una se le acaba la cuota, La Fábrica sigue con la siguiente.'}
         </p>
       )}
       {p === 'antigravity' && cuenta?.conectada && !aviso && !espera && <div className="fila-extra"><button type="button" className="boton" onClick={conectar} disabled={c.ocupado}>Agregar cuenta</button></div>}
@@ -439,7 +439,7 @@ export function CuentaAgente({ p, aviso = false, onFalta }: { p: OtroAgente; avi
       {cuenta?.llavesSloth && !!cuenta.llavesSloth.de.length && !aviso && (
         <div className="fila-extra pago">
           <span className="muted small">
-            Tienes en Sloth llaves de {cuenta.llavesSloth.de.join(', ')}.{' '}
+            Tienes en La Fábrica llaves de {cuenta.llavesSloth.de.join(', ')}.{' '}
             {cuenta.llavesSloth.usar ? `${o.titulo} las usa, y lo que hagas con esos modelos se cobra por uso en ellas.` : `${o.titulo} no las ve: así no cobra en ellas sin que lo elijas.`}
           </span>
           <Interruptor on={cuenta.llavesSloth.usar} disabled={c.ocupado} onCambiar={(usar) => void c.pedir(`/api/${p}/llaves`, { usar })} etiqueta="Usarlas en Pi" />

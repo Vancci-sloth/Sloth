@@ -1,5 +1,5 @@
 /**
- * La app de Google de Sloth para subir a YouTube, solo para quien apoya (`server/youtube.ts`, «Conectar canal» en
+ * La app de Google de La Fábrica para subir a YouTube, solo para quien apoya (`server/youtube.ts`, «Conectar canal» en
  * Opciones → YouTube). Su id (`YOUTUBE_CLIENT_ID`) no es secreto; su secreto (`YOUTUBE_CLIENT_SECRET`) vive solo aquí:
  * el repo es público, y las políticas de la API de YouTube piden no ponerlo en un proyecto abierto. La app arma la
  * autorización con el id, y le pide al cobro que canjee el código y, cada hora, que renueve el permiso. Antes de hablar
@@ -12,21 +12,21 @@
 import { apoya, cuerpo, delCreador, json, Rechazo, type Env } from './index.ts'
 
 const TOKEN = 'https://oauth2.googleapis.com/token'
-/** A dónde vuelve Google: el servidor de Sloth de la computadora que se conecta. */
+/** A dónde vuelve Google: el servidor de La Fábrica de la computadora que se conecta. */
 const RETORNO = /^http:\/\/127\.0\.0\.1:\d{2,5}\/api\/youtube\/oauth$/
 /** `randomBytes(32).toString('base64url')` en la app; RFC 7636 deja de 43 a 128. */
 const VERIFICADOR = /^[\w-]{43,128}$/
 
-export const SIN_APOYO_YOUTUBE = 'Conectar YouTube con la app de Sloth es para quienes apoyan a Sloth. Vuelve a apoyar, o conecta tu propia app de Google en Opciones → YouTube.'
+export const SIN_APOYO_YOUTUBE = 'Conectar YouTube con la app de La Fábrica es para quienes apoyan a La Fábrica. Vuelve a apoyar, o conecta tu propia app de Google en Opciones → YouTube.'
 
 export async function youtube(req: Request, env: Env, url: URL): Promise<Response> {
   const cliente = env.YOUTUBE_CLIENT_ID
   const secreto = env.YOUTUBE_CLIENT_SECRET
   const puede = async () => delCreador(req, env) || (await apoya(req, env))
-  // Si la app ya está lista (sin sus dos secretos, Sloth sigue solo con la propia de cada quien), y si quien pregunta la puede usar.
+  // Si la app ya está lista (sin sus dos secretos, La Fábrica sigue solo con la propia de cada quien), y si quien pregunta la puede usar.
   if (req.method === 'GET' && url.pathname === '/youtube') return json(cliente && secreto ? { cliente, apoya: await puede() } : {})
   if (req.method === 'POST' && url.pathname === '/youtube/token') {
-    if (!cliente || !secreto) throw new Rechazo(503, 'La app de YouTube de Sloth todavía no está lista.')
+    if (!cliente || !secreto) throw new Rechazo(503, 'La app de YouTube de La Fábrica todavía no está lista.')
     if (!(await puede())) throw new Rechazo(402, SIN_APOYO_YOUTUBE)
     const r = await fetch(TOKEN, { method: 'POST', body: paraGoogle(await cuerpo(req), cliente, secreto), signal: AbortSignal.timeout(20_000) })
     const j = (await r.json().catch(() => ({}))) as Record<string, unknown>

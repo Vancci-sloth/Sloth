@@ -27,7 +27,7 @@ import { generarEnVids, paginaVids } from './vids.ts'
  * (`cuentas.ts`, cada una en su Edge), hasta `A_LA_VEZ` a la vez. Cada pedido va a la cuenta libre que lleva más sin
  * generar (`elegirCuenta`), para gastar parejo. Si Flow no lo empieza (sin créditos, frenada, sin sesión) no gastó: la
  * cuenta descansa (`descansos`) y el pedido pasa a otra que no lo haya probado. Si ninguna puede, falla diciendo cuándo
- * vuelven. La sesión de Google no la tiene ningún agente. Lo generado queda en un proyecto de Flow para Sloth
+ * vuelven. La sesión de Google no la tiene ningún agente. Lo generado queda en un proyecto de Flow para La Fábrica
  * (`proyectos`, uno por cuenta), y lo que dura cada pedido está en `pagina.ts`.
  *
  * Si Flow lo empieza y lo rechaza en su tarjeta por «actividad inusual», la cuenta descansa igual. El pedido pasa a otra
@@ -58,7 +58,7 @@ import { generarEnVids, paginaVids } from './vids.ts'
  *
  * `derechos` es la fecha en que el usuario confirmó que tiene los derechos de las imágenes que manda (referencias y
  * fotogramas) y que cumple la política de Google. Al subir una imagen, Flow pide aceptar eso mismo, y solo con esta
- * confirmación Sloth acepta por él (`subir` en `pagina.ts`): sin ella, un pedido con imágenes no se hace.
+ * confirmación La Fábrica acepta por él (`subir` en `pagina.ts`): sin ella, un pedido con imágenes no se hace.
  *
  * El estudio de Imágenes (`/api/flow/estudio`, `web/src/EstudioImagenes.tsx`): cada quien pide una imagen sin agente, con un
  * estilo (`shared/estilos-imagen.ts`), un modelo de Flow (por la misma fila y las mismas cuentas de aquí), ChatGPT
@@ -91,7 +91,7 @@ interface Ajustes {
   derechos?: string
   proyectos?: Record<string, string>
   descansos?: Record<string, Descanso>
-  /** Los de Google Vids, que tiene su propio cupo, y su archivo para Sloth en cada cuenta. */
+  /** Los de Google Vids, que tiene su propio cupo, y su archivo para La Fábrica en cada cuenta. */
   descansosVids?: Record<string, Descanso>
   proyectosVids?: Record<string, string>
   saldos?: Record<string, SaldoFlow>
@@ -111,7 +111,7 @@ const ESPERAS_RED = [30_000, 60_000, 120_000, 240_000]
 /** Tras 2 fallos de red seguidos la fila va de uno en uno; vuelve a la normalidad si pasa este rato sin más fallos. */
 const CALMA_RED = 120_000
 const SIN_CUENTA =
-  'No hay cuenta de Google conectada: que el usuario conecte una en Opciones → Voz o agregue una en Opciones → Google Flow. En cuanto la conecte, vuelve a pedirlo en este mismo hilo: Sloth la toma al momento, sin abrir otro chat.'
+  'No hay cuenta de Google conectada: que el usuario conecte una en Opciones → Voz o agregue una en Opciones → Google Flow. En cuanto la conecte, vuelve a pedirlo en este mismo hilo: La Fábrica la toma al momento, sin abrir otro chat.'
 /** Mientras se agrega una cuenta en Opciones → Google Flow: cuenta al cerrar la ventana del navegador donde se entró. */
 const AGREGANDO =
   'El usuario está agregando una cuenta de Google en Opciones → Google Flow: cuenta en cuanto cierre la ventana del navegador donde entró (ya dentro de Flow). Pídele que la cierre y vuelve a pedirlo en este mismo hilo.'
@@ -449,7 +449,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       return
     }
     t.desde = ahora + ESPERAS_RED[n - 1]
-    t.aviso = `${mensaje(e)} Sloth lo reintenta solo a las ${hora(t.desde)} (intento ${n + 1} de ${ESPERAS_RED.length + 1}), sin gastar créditos: no lo pidas otra vez.`
+    t.aviso = `${mensaje(e)} La Fábrica lo reintenta solo a las ${hora(t.desde)} (intento ${n + 1} de ${ESPERAS_RED.length + 1}), sin gastar créditos: no lo pidas otra vez.`
     t.estado = 'en-fila'
     if (t.estudio) t.estudio.paso = 'turno'
     fila.unshift(t)
@@ -824,7 +824,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       const carpeta = join(app, 'data', 'attachments')
       const archivo = typeof ruta === 'string' ? resolve(ruta) : ''
       const relativo = archivo ? relative(carpeta, archivo) : '..'
-      if (!archivo || relativo.startsWith('..') || isAbsolute(relativo)) return json(res, 400, { error: 'Esa imagen no está subida a Sloth.' })
+      if (!archivo || relativo.startsWith('..') || isAbsolute(relativo)) return json(res, 400, { error: 'Esa imagen no está subida a La Fábrica.' })
       const bytes = await readFile(archivo).catch(() => null)
       if (!bytes || bytes.length > MAX_SUBIDA) return json(res, 400, { error: 'La imagen no se pudo leer o pesa más de 25 MB.' })
       const tamano = tamanoDeImagen(bytes)
@@ -960,7 +960,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     const t = /^\/api\/flow\/trabajos\/(\w+)$/.exec(path)
     if (t && metodo === 'GET') {
       const trabajo = trabajos.get(t[1])
-      if (!trabajo) return json(res, 404, { error: 'No conozco ese pedido: Sloth se reinició. Vuelve a pedirlo (si ya estaba hecho, sale al momento y sin gastar).' })
+      if (!trabajo) return json(res, 404, { error: 'No conozco ese pedido: La Fábrica se reinició. Vuelve a pedirlo (si ya estaba hecho, sale al momento y sin gastar).' })
       const hasta = Date.now() + Math.min(ESPERA_MAXIMA, Number(new URL(req.url ?? '', 'http://x').searchParams.get('esperar') ?? 0) * 1000)
       while ((trabajo.estado === 'en-fila' || trabajo.estado === 'generando') && Date.now() < hasta) await new Promise((r) => setTimeout(r, 500))
       return json(res, 200, publico(trabajo))
@@ -971,11 +971,11 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   return {
     api, archivosDelHilo, moverImagenesDelHilo,
     /** Por qué no se puede reiniciar el servidor: cortaría un pedido ya pagado o en fila, o la ventana donde entras con Google. */
-    ocupado: () => (estudioOcupado() ? 'Hay un pedido en curso en Imágenes.' : ocupadas.size || fila.length ? 'Sloth está generando en Google Flow. Espera a que termine.' : otras.agregando() ? 'Hay una ventana abierta para entrar con Google en Flow: termina o ciérrala.' : null)
+    ocupado: () => (estudioOcupado() ? 'Hay un pedido en curso en Imágenes.' : ocupadas.size || fila.length ? 'La Fábrica está generando en Google Flow. Espera a que termine.' : otras.agregando() ? 'Hay una ventana abierta para entrar con Google en Flow: termina o ciérrala.' : null)
   }
 }
 
-/** El MCP `flow` para los agentes (`mcp.mjs`): lo corre el Node de Sloth y habla con la API de este servidor. */
+/** El MCP `flow` para los agentes (`mcp.mjs`): lo corre el Node de La Fábrica y habla con la API de este servidor. */
 export function mcpFlow(): Record<string, McpStdioServerConfig> {
   const aqui = dirname(fileURLToPath(import.meta.url))
   // Compilada (`scripts/compilar.mjs`), el servidor va en un solo archivo, server/index.mjs, y el MCP a su lado.

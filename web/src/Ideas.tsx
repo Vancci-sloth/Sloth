@@ -339,7 +339,7 @@ function CanalForm({
         <input value={c.instagram ?? ''} onChange={campo('instagram')} placeholder="@tu.instagram" />
       </label>}
       </div>
-      <small className="muted">Si añades tus cuentas, Sloth compara las ideas con el rendimiento de tus videos.</small>
+      <small className="muted">Si añades tus cuentas, La Fábrica compara las ideas con el rendimiento de tus videos.</small>
       </fieldset>
       <fieldset className="canal-grupo">
         <legend><Icono de="personas" /> Público y objetivo</legend>
@@ -793,7 +793,7 @@ function TusVideos({ d, elegir, sessions, onHilo, onCambio }: { d: CanalCompleto
       {error && <p className="bad small">{error}</p>}
       {!r && (
         <p className="muted small">
-          Sloth lee de YouTube, con el canal que conectaste para subir, cómo le fue a cada video largo: cuántos lo vieron, qué parte vieron, cuántos seguían a los 30
+          La Fábrica lee de YouTube, con el canal que conectaste para subir, cómo le fue a cada video largo: cuántos lo vieron, qué parte vieron, cuántos seguían a los 30
           segundos y de dónde llegaron. Luego Claude suma lo que solo dice Studio (cuántos vieron la miniatura y cuántos hicieron clic) y te dice qué cambiar.
         </p>
       )}
@@ -994,7 +994,7 @@ function CuentasInvestigacion({ canal, trabajando }: { canal: Canal; trabajando:
     {
       red: 'tiktok' as const,
       usuario: c.cuenta,
-      pista: c.abierto && abierta !== 'instagram' ? 'Inicia sesión con el QR en la ventana de Edge.' : 'Con ella busca Sloth y lee los comentarios.'
+      pista: c.abierto && abierta !== 'instagram' ? 'Inicia sesión con el QR en la ventana de Edge.' : 'Con ella busca La Fábrica y lee los comentarios.'
     },
     {
       red: 'instagram' as const,
@@ -1120,7 +1120,7 @@ function Investigacion({
       </div>
       {!d.ytdlp && (
         <p className="bad small">
-          Falta yt-dlp para leer {vertical ? 'TikTok e Instagram' : 'YouTube'}: instala el Python de Sloth, o corre «python -m pip install yt-dlp».
+          Falta yt-dlp para leer {vertical ? 'TikTok e Instagram' : 'YouTube'}: instala el Python de La Fábrica, o corre «python -m pip install yt-dlp».
         </p>
       )}
       {vertical && <CuentasInvestigacion canal={d.canal} trabajando={trabajando} />}
@@ -1138,7 +1138,7 @@ function Investigacion({
       )}
       {!toda && !t && vertical && (
         <p className="muted small">
-          Sloth busca cada término en TikTok y en Instagram, cada red con su cuenta de investigación; la de Instagram es una cuenta desechable aparte, nunca{' '}
+          La Fábrica busca cada término en TikTok y en Instagram, cada red con su cuenta de investigación; la de Instagram es una cuenta desechable aparte, nunca{' '}
           {d.canal.instagram ? `@${usuarioDe(d.canal.instagram)}` : 'la tuya'}. Abre las cuentas de los videos más vistos y mide cada video contra la mediana de su
           cuenta: los que sacan {OUTLIER} veces o más, con al menos {mil(MIN_VISTAS_VERTICAL)} vistas, son outliers. De los mejores lee los comentarios con más
           likes, para saber qué pide la gente. También transcribe lo que se dice en cada video y lo agrupa en temas por lo que dicen, aunque estén en otro
@@ -1147,7 +1147,7 @@ function Investigacion({
       )}
       {!toda && !t && !vertical && (
         <p className="muted small">
-          Sloth busca cada término en YouTube y se queda con los videos de 4 minutos o más. Abre los canales de los más vistos y mide cada video contra la mediana
+          La Fábrica busca cada término en YouTube y se queda con los videos de 4 minutos o más. Abre los canales de los más vistos y mide cada video contra la mediana
           de sus videos largos: los que sacan {OUTLIER} veces o más, con al menos {mil(MIN_VISTAS)} vistas, son outliers, una señal de que ese tema tiene demanda. También transcribe lo que se dice en cada video y lo agrupa en temas por lo que dicen. Tarda unos minutos y no gasta nada.
         </p>
       )}
@@ -1850,7 +1850,7 @@ function Propuestas(props: {
           )}
           <p className="muted small">
             Primero el mapa de demanda, luego las fórmulas con su tasa de éxito y al final las ideas. Cada archivo aparece aquí en cuanto lo escribe. Parte del
-            resumen de la investigación que Sloth ya contó; con Opus, una vuelta tarda varios minutos.
+            resumen de la investigación que La Fábrica ya contó; con Opus, una vuelta tarda varios minutos.
           </p>
         </div>
       ) : (
@@ -1870,13 +1870,13 @@ function Propuestas(props: {
           ]
             .filter(Boolean)
             .join(' y ')}
-          . Antes de proponer, Sloth investiga solo eso (unos minutos, sin gastar) y luego Claude propone con todo.
+          . Antes de proponer, La Fábrica investiga solo eso (unos minutos, sin gastar) y luego Claude propone con todo.
         </p>
       )}
       {props.investigando && !corriendo && (
         <p className="muted small">
           {d.trabajo?.proponer
-            ? 'Sloth investiga lo que faltaba de tu perfil; al terminar, Claude propone las ideas.'
+            ? 'La Fábrica investiga lo que faltaba de tu perfil; al terminar, Claude propone las ideas.'
             : 'Espera a que termine la investigación: las ideas salen de ella.'}
         </p>
       )}
@@ -1940,7 +1940,7 @@ function Propuestas(props: {
 }
 
 /**
- * Las vueltas anteriores de «Proponer ideas», que Sloth guarda antes de cada vuelta nueva. Una idea que ya no está entre
+ * Las vueltas anteriores de «Proponer ideas», que La Fábrica guarda antes de cada vuelta nueva. Una idea que ya no está entre
  * las de ahora se puede recuperar: vuelve a la lista con todo lo suyo.
  */
 function Anteriores({ d, corriendo, onCambio }: { d: CanalCompleto; corriendo: boolean; onCambio(): void }) {
@@ -1997,8 +1997,8 @@ function brief(d: CanalCompleto, idea: Idea): string {
   const x = (v: VideoYT) => (v.x !== undefined ? veces(v.x) : sinVistas(v) ? 'sin vistas (cuenta no medible)' : 'sin medir')
   return [
     vertical
-      ? `Un video vertical (9:16) para ${redesDe(idea.red)}, del canal «${d.canal.nombre}». Sale de la sección Ideas de Sloth.`
-      : `Un video largo para YouTube (horizontal), del canal «${d.canal.nombre}». Sale de la sección Ideas de Sloth.`,
+      ? `Un video vertical (9:16) para ${redesDe(idea.red)}, del canal «${d.canal.nombre}». Sale de la sección Ideas de La Fábrica.`
+      : `Un video largo para YouTube (horizontal), del canal «${d.canal.nombre}». Sale de la sección Ideas de La Fábrica.`,
     `${vertical ? 'Texto del primer cuadro' : 'Título'}: ${idea.titulo}`,
     `Tema: ${idea.tema}`,
     `Por qué: ${idea.porque}`,

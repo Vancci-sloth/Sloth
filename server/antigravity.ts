@@ -62,7 +62,7 @@ const ENLACE = /Open the following link to authenticate the ACP server:\s*(\S+)/
 /** Las llaves de Google del entorno mandarían sobre la cuenta: se quitan, como en T3 Code. */
 const FUERA = /^(GEMINI_API_KEY|GOOGLE_API_KEY|GOOGLE_APPLICATION_CREDENTIALS|GOOGLE_CLOUD_.*|GOOGLE_GENAI_USE_VERTEXAI|GCLOUD_PROJECT|CLOUDSDK_CORE_PROJECT|AGY_ACP_.*|GEMINI_HOME|ANTIGRAVITY_HARNESS_PATH|ELECTRON_RUN_AS_NODE)$/i
 
-/** Las carpetas temporales en uso. Al salir Sloth no llega el reloj que las borra (y el proceso ya se cerró: `server/acp.ts`). */
+/** Las carpetas temporales en uso. Al salir La Fábrica no llega el reloj que las borra (y el proceso ya se cerró: `server/acp.ts`). */
 const temporales = new Set<string>()
 process.once('exit', () => {
   for (const t of temporales) {
@@ -230,13 +230,13 @@ function agotar(texto: string, modelo: string, cuenta?: string): { error: string
   c.agotada = { ...c.agotada, [grupo]: Date.now() + (renuevaEn(texto) ?? 86_400_000) }
   const sigue = elegirCuenta(l, grupo)
   guardarLista(sigue ? { ...l, activa: sigue } : l)
-  if (sigue) return { error: `Se acabó la cuota de ${NOMBRE_GRUPO[grupo]} en ${nombre(l, cuenta)}. Sloth sigue con ${nombre(l, sigue)}.`, relevo: true }
+  if (sigue) return { error: `Se acabó la cuota de ${NOMBRE_GRUPO[grupo]} en ${nombre(l, cuenta)}. La Fábrica sigue con ${nombre(l, sigue)}.`, relevo: true }
   if (l.cuentas.length < 2) return
   const pronto = Math.min(...l.cuentas.map((x) => x.agotada?.[grupo] ?? Infinity))
   return { error: `Se acabó la cuota de ${NOMBRE_GRUPO[grupo]} en tus ${l.cuentas.length} cuentas de Google. La primera vuelve el ${fecha(pronto)}. Mientras, elige abajo un modelo del otro grupo y pulsa «Reintentar», o conecta otra cuenta en Opciones → Antigravity.` }
 }
 
-/** Lo que la sesión dice de los modelos, como los guarda Sloth para el catálogo. */
+/** Lo que la sesión dice de los modelos, como los guarda La Fábrica para el catálogo. */
 function guardarModelos(opciones: OpcionAcp[]) {
   const modelo = opciones.find((o) => o.category === 'model' || o.id === 'model')
   const nivel = opciones.find((o) => o.category === 'thought_level')
@@ -353,7 +353,7 @@ async function correoDe(s: Sesion): Promise<string | undefined> {
   }
 }
 
-/** Las cuentas sin correo (la de antes de las cuentas) lo buscan una vez por arranque de Sloth. */
+/** Las cuentas sin correo (la de antes de las cuentas) lo buscan una vez por arranque de La Fábrica. */
 const buscados = new Set<string>()
 function buscarCorreos(l: ListaAgy) {
   for (const c of l.cuentas) {

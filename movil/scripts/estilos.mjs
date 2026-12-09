@@ -1,4 +1,4 @@
-// Los estilos de Sloth dentro de la app del celular, para el modo «Solo en el celular» (ADR 0034): cada card de video de
+// Los estilos de La Fábrica dentro de la app del celular, para el modo «Solo en el celular» (ADR 0034): cada card de video de
 // `cards.json` con el SKILL.md de su skill, que el agente del celular sigue en lo que no necesita correr programas.
 // `node scripts/estilos.mjs` (en `movil/`) los escribe en `src/local/estilos.json`; `src/local/estilos.test.ts` avisa si
 // quedaron atrás de las cards o las skills.

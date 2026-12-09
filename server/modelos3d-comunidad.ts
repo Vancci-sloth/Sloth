@@ -14,24 +14,24 @@ import { cuerpo, json as enviar } from './http.ts'
  * modelo quieto en su foto como `.glb` (lo exporta su visor, `web/src/exportarGlb.ts`) y se gira en la publicación; sin
  * él (sin visor, o si no salió), va su vuelta en video, como antes. Quien apoya los instala uno a uno o todos de una vez.
  *
- * El código de lo instalado vive en la memoria de Sloth, nunca en el disco. Al disco va solo la lista de qué se instaló,
+ * El código de lo instalado vive en la memoria de La Fábrica, nunca en el disco. Al disco va solo la lista de qué se instaló,
  * con lo público de cada uno (su ficha, su foto y su vuelta, que ve cualquiera en la comunidad): `data/modelos3d-comunidad.json`.
  * Cuando deja de apoyar (`sinApoyo`, `server/licencia.ts`) se borran de la memoria y el cobro ya no le da su paquete;
  * al volver a apoyar, vuelven solos.
  *
- * Para gastar poco del cobro (el plan gratis de Cloudflare da 100.000 peticiones al día para todo Sloth):
- * - Abrir Sloth no baja nada. La biblioteca y `buscar` salen de lo público guardado; «Instalar todos» tampoco baja nada.
+ * Para gastar poco del cobro (el plan gratis de Cloudflare da 100.000 peticiones al día para todo La Fábrica):
+ * - Abrir La Fábrica no baja nada. La biblioteca y `buscar` salen de lo público guardado; «Instalar todos» tampoco baja nada.
  * - Un paquete se baja la primera vez que un agente lo usa, y con él los demás instalados que falten, de `DE_UNA` en
  *   `DE_UNA` por petición (`/comunidad/modelos/paquetes`), no uno por petición.
  * - La sección de la comunidad se lee al abrir «Modelos 3D» y vale `CATALOGO` (el cobro la arma una vez para todos).
  *
- * Los agentes los usan como los de su biblioteca: `modelos.py buscar` y `usar` le preguntan a Sloth (`SLOTH_URL`), y
+ * Los agentes los usan como los de su biblioteca: `modelos.py buscar` y `usar` le preguntan a La Fábrica (`SLOTH_URL`), y
  * `usar` copia el modelo al proyecto del video, que lo necesita para renderizar. Esas copias se quedan, como los videos.
  * `guardar` no mete en tu biblioteca uno de la comunidad.
  *
  * El paquete es como el de un estilo (`server/estilos.ts`): gzip de 4 bytes con el largo del manifiesto, el manifiesto
  * (JSON) y los archivos uno tras otro. Lleva el modelo y los de tu biblioteca que usa (no los de la plantilla, que trae
- * toda Sloth), cada uno con su ficha, su `.tsx` y sus `archivos/`. Solo importa lo que deja la biblioteca y solo lleva
+ * toda Fábrica), cada uno con su ficha, su `.tsx` y sus `archivos/`. Solo importa lo que deja la biblioteca y solo lleva
  * archivos de `TIPOS`; lo mismo se comprueba al instalarlo.
  *
  * - `GET /api/modelos3d/comunidad`: la sección entera, con lo que ya instalaste (`Comunidad3D`).
@@ -58,7 +58,7 @@ const PERMITIDOS = /^(react|react-dom|three|three\/.+|@react-three\/fiber|remoti
 const TIPOS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'glb', 'gltf', 'bin', 'ktx2', 'hdr', 'json', 'txt', 'woff', 'woff2', 'ttf', 'otf', 'mp3', 'wav', 'ogg', 'm4a', 'mp4', 'webm'])
 const DRACO = new Set(['draco/draco_wasm_wrapper.js', 'draco/draco_decoder.wasm', 'draco/draco_decoder.js'])
 /**
- * Lo que ningún modelo de la biblioteca usa (se miró en todas): pedir algo a internet o a la API de Sloth, abrir ventanas
+ * Lo que ningún modelo de la biblioteca usa (se miró en todas): pedir algo a internet o a la API de La Fábrica, abrir ventanas
  * o leer lo guardado en el navegador. Sus archivos los carga three con `staticFile`.
  */
 const RIESGO = /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts|sendBeacon|eval)\s*\(|\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource|Function)\b|\bFunction\s*\(|document\.cookie|\b(?:localStorage|sessionStorage|indexedDB)\b|window\.open|\b(?:https?|wss?):\/\//
@@ -66,7 +66,7 @@ const RIESGO = /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts|se
 const sinComentarios = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
 /** De su ficha no viaja de qué video de su autor salió: es el nombre de una carpeta suya. */
 const NO_VIAJA = ['origen']
-const SOLO_APOYO = 'Los modelos 3D de la comunidad son para quienes apoyan a Sloth. Vuelve a apoyar y regresan a tu biblioteca.'
+const SOLO_APOYO = 'Los modelos 3D de la comunidad son para quienes apoyan a La Fábrica. Vuelve a apoyar y regresan a tu biblioteca.'
 /** La llave de un `.glb` ya subido a la comunidad. */
 const LLAVE_GLB = /^[a-z0-9]{20}\.glb$/
 
@@ -105,7 +105,7 @@ export interface Pieza {
 
 interface Manifiesto {
   formato: number
-  /** La versión de Sloth donde se compartió. */
+  /** La versión de La Fábrica donde se compartió. */
   sloth: string
   /** El que se comparte; los demás son los que usa. */
   id: string
@@ -123,7 +123,7 @@ function archivosDe(carpeta: string, dentro = ''): string[] {
   })
 }
 
-/** Los modelos que trae la plantilla de toda Sloth (la moneda, el ícono 3D): no viajan, porque todos los tienen. */
+/** Los modelos que trae la plantilla de toda Fábrica (la moneda, el ícono 3D): no viajan, porque todos los tienen. */
 export function deLaPlantilla(biblioteca: string): Set<string> {
   const plantilla = join(biblioteca, 'plantilla')
   return new Set(existsSync(plantilla) ? readdirSync(plantilla).filter((id) => existsSync(join(plantilla, id, 'modelo.json'))) : [])
@@ -146,7 +146,7 @@ function comprobar(p: Pieza, ids: Set<string>, plantilla: Set<string>) {
   }
   const texto = tsx.toString('utf8')
   if (/\brequire\s*\(|\bimport\s*\(/.test(texto)) throw new ModeloMalo(`«${p.id}» carga código al correr (import() o require): un modelo solo importa, arriba, lo que deja la biblioteca.`)
-  // Corre en el navegador del render, que también ve la API de Sloth: un modelo solo dibuja con sus archivos.
+  // Corre en el navegador del render, que también ve la API de La Fábrica: un modelo solo dibuja con sus archivos.
   const riesgo = RIESGO.exec(sinComentarios(texto))
   if (riesgo) throw new ModeloMalo(`«${p.id}» se conecta a otro lado o lee lo de la computadora (${riesgo[0].trim()}): un modelo 3D solo dibuja, con sus archivos.`)
   for (const [, de] of texto.matchAll(/(?:\bfrom|^\s*import)\s*["']([^"']+)["']/gm)) {
@@ -199,7 +199,7 @@ export function empaquetar(biblioteca: string, id: string, sloth: string): { paq
 
 /** Abre un paquete y comprueba cada modelo como al empaquetarlo. */
 export function leer(paquete: Buffer, plantilla: Set<string>): { principal: string; piezas: Pieza[] } {
-  const malo = 'Ese archivo no es un modelo 3D de Sloth, o está dañado.'
+  const malo = 'Ese archivo no es un modelo 3D de La Fábrica, o está dañado.'
   if (paquete.length > PESO) throw new ModeloMalo(malo)
   let todo: Buffer
   let m: Manifiesto
@@ -210,7 +210,7 @@ export function leer(paquete: Buffer, plantilla: Set<string>): { principal: stri
     throw new ModeloMalo(malo)
   }
   if (typeof m?.formato !== 'number' || !Array.isArray(m.modelos) || !m.modelos.length) throw new ModeloMalo(malo)
-  if (m.formato > FORMATO) throw new ModeloMalo('Ese modelo es de una Sloth más nueva: actualiza la tuya para usarlo.')
+  if (m.formato > FORMATO) throw new ModeloMalo('Ese modelo es de una Fábrica más nueva: actualiza la tuya para usarlo.')
   let desde = 4 + todo.readUInt32BE(0)
   let cuantos = 0
   const piezas = m.modelos.map((x): Pieza => {
@@ -417,7 +417,7 @@ export function modelos3dComunidad(o: {
       const parte = lista.slice(i, i + DE_UNA)
       const r = await o.nube('/comunidad/modelos/paquetes', { cuerpo: JSON.stringify({ llaves: parte.map((x) => x.llave) }) })
       if (r.status === 402) throw new Rechazo(402, ((await r.json().catch(() => ({}))) as { error?: string }).error ?? SOLO_APOYO)
-      if (!r.ok) throw new Rechazo(502, 'No hay conexión con la comunidad de Sloth.')
+      if (!r.ok) throw new Rechazo(502, 'No hay conexión con la comunidad de La Fábrica.')
       const llegaron = separarPaquetes(new Uint8Array(await r.arrayBuffer()))
       // Si dejó de apoyar mientras se bajaban, no se quedan.
       if (o.sinApoyo()) return vaciar()
@@ -436,7 +436,7 @@ export function modelos3dComunidad(o: {
   }
 
   /**
-   * Que los instalados estén en la memoria con su paquete de hoy: se llama cuando un agente pide uno, no al abrir Sloth.
+   * Que los instalados estén en la memoria con su paquete de hoy: se llama cuando un agente pide uno, no al abrir La Fábrica.
    * Si alguno ya no está con su llave (su autor mandó otra versión y se aprobó), se lee la sección y se pide el de hoy.
    */
   let asegurando: Promise<void> | null = null

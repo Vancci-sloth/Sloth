@@ -4,10 +4,10 @@
  *
  * - Terminales (`enTubo`): el inicio de sesión que en la computadora va en su propia ventana (`claude auth login`,
  *   `grok login`…) corre sin ventana; la web ve lo que dice, abre su enlace y le manda lo que pide (el código).
- * - Ventanas de Edge: las que Sloth abre para entrar con Google o en las redes (la voz, Flow, el navegador integrado),
+ * - Ventanas de Edge: las que La Fábrica abre para entrar con Google o en las redes (la voz, Flow, el navegador integrado),
  *   con su CDP en un puerto conocido. Se ven en capturas y se usan con clics y teclado, como el navegador de cada hilo.
  * - La vuelta (`vuelta`): un inicio de sesión que termina en `localhost` (YouTube, Antigravity) no carga en el celular;
- *   pegando esa dirección, Sloth la abre aquí y termina.
+ *   pegando esa dirección, La Fábrica la abre aquí y termina.
  *
  * `GET /api/web/ventanas` las lista; `/api/web/ventanas/edge/<puerto>/<página>/{captura,entrada}`,
  * `POST /api/web/ventanas/terminal/<id>/escribir {texto}` y `POST /api/web/vuelta {url}`.
@@ -78,7 +78,7 @@ type Pagina = { id: string; type: string; url: string; title: string; webSocketD
 
 const conTope = (url: string) => fetch(url, { signal: AbortSignal.timeout(1500) })
 
-/** Las ventanas de Edge con pantalla que Sloth tiene abiertas ahora (las que trabajan sin ventana no se enseñan). */
+/** Las ventanas de Edge con pantalla que La Fábrica tiene abiertas ahora (las que trabajan sin ventana no se enseñan). */
 async function edges(app: string): Promise<(VentanaRemota & { tipo: 'edge' })[]> {
   const fuera: (VentanaRemota & { tipo: 'edge' })[] = []
   await Promise.all(
@@ -161,7 +161,7 @@ export function ventanasRemotas(app: string) {
     const edge = /^\/api\/web\/ventanas\/edge\/(\d{2,5})\/([\w-]+)\/(captura|entrada)$/.exec(url.pathname)
     if (edge) {
       const puerto = Number(edge[1])
-      // Solo los Edge de Sloth: los de puertos fijos y los de Flow.
+      // Solo los Edge de La Fábrica: los de puertos fijos y los de Flow.
       if (![...PUERTOS, ...puertosDeFlow(app)].includes(puerto)) return json(res, 404, { error: 'No existe' })
       try {
         if (edge[3] === 'captura' && req.method === 'GET') {

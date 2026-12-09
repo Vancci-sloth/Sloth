@@ -6,12 +6,12 @@ Fecha: 2026-11-28
 
 Instalar un estilo de la tienda ya era de quien apoya: el cobro solo le da el paquete a esa persona. Pero al acabarse el
 apoyo, su card se cerraba (`Card.bloqueada`) y su skill se quedaba en el disco: en `<app>/skills`, enlazada en
-`~/.claude/skills`, donde la sigue usando Claude Code fuera de Sloth. Además, «O guárdalo como archivo» la sacaba a
+`~/.claude/skills`, donde la sigue usando Claude Code fuera de La Fábrica. Además, «O guárdalo como archivo» la sacaba a
 Descargas como `.sloth-estilo`, que se volvía a importar como un estilo propio, sin candado. También dejaban copias el
 respaldo (ADR 0020) y `data/skills-tuyas` al ponerla al día o borrarla.
 
 El creador pidió que vivieran «en la RAM». Eso no se puede: Claude, Codex y los scripts de los estilos (Python,
-Remotion) solo trabajan con archivos en el disco. Los estilos oficiales de Sloth siguen gratis y en el instalador, y
+Remotion) solo trabajan con archivos en el disco. Los estilos oficiales de La Fábrica siguen gratis y en el instalador, y
 también los que cada quien hace con «Nuevo estilo».
 
 ## Decisión
@@ -21,10 +21,10 @@ también los que cada quien hace con «Nuevo estilo».
   versiones de antes. Su card se queda con candado, y también los videos hechos con él. Si un hilo suyo está trabajando,
   se espera a que acabe.
 - **Vuelve sola:** al apoyar otra vez se baja de su publicación, al saberse que apoya y antes de abrir un hilo con él.
-- **Solo Sloth lo encuentra:** su skill se queda en `<app>/skills`, sin enlace en `~/.claude/skills` ni en las carpetas
-  de Codex (`skillsDeLaTienda` en `server/skills.ts`), y Sloth le da su ruta al agente del hilo (`skillRef`, `conSkill`);
+- **Solo La Fábrica lo encuentra:** su skill se queda en `<app>/skills`, sin enlace en `~/.claude/skills` ni en las carpetas
+  de Codex (`skillsDeLaTienda` en `server/skills.ts`), y La Fábrica le da su ruta al agente del hilo (`skillRef`, `conSkill`);
   Claude la recibe así en vez de `/<skill>`. A su lado sigue `video-base`, que los estilos buscan en `../video-base`. Así
-  el Claude Code de cada quien, fuera de Sloth, no la encuentra por su nombre.
+  el Claude Code de cada quien, fuera de La Fábrica, no la encuentra por su nombre.
 - **No sale de aquí:** ni como archivo (`/api/estilos/<card>/archivo` lo rechaza y el botón no sale), ni en el respaldo
   (viaja solo su card), ni como copia al ponerlo al día o borrarlo.
 - Esto limita lo que dicen el ADR 0017 (todo estilo tuyo sale como archivo) y el ADR 0020 (el respaldo lleva tus estilos
@@ -33,9 +33,9 @@ también los que cada quien hace con «Nuevo estilo».
 ## Consecuencias
 
 - Lo que alguien le cambió a un estilo de la comunidad se pierde al acabarse el apoyo. Al volver le llega el de la tienda.
-- Si su autor lo quitó de la tienda, o pide una Sloth más nueva, no vuelve. Su card dice por qué al abrir un hilo.
+- Si su autor lo quitó de la tienda, o pide una Fábrica más nueva, no vuelve. Su card dice por qué al abrir un hilo.
 - No es un candado completo. Mientras apoya, quien quiera puede copiar la carpeta, o pedirle al agente que la imprima.
-  Si deja de apoyar y no vuelve a abrir Sloth, su skill sigue en `<app>/skills` hasta que la abra: para usarla fuera
-  de Sloth tiene que saber dónde está. Una variante
+  Si deja de apoyar y no vuelve a abrir La Fábrica, su skill sigue en `<app>/skills` hasta que la abra: para usarla fuera
+  de La Fábrica tiene que saber dónde está. Una variante
   hecha con «Nuevo estilo» a partir de uno de la comunidad es suya y no se cierra. Un `.sloth-estilo` que ya sacó antes
   de esto se sigue importando.

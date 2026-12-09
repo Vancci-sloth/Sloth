@@ -17,8 +17,8 @@ dist
 *.provisionprofile
 *.certSigningRequest
 
-# Lo que cada quien guarda solo en su copia: sus poses, su biblioteca de modelos 3D, lo que Sloth aprende de sus
-# videos y el material que no es de Sloth (memes, referencias, las métricas de Ideas).
+# Lo que cada quien guarda solo en su copia: sus poses, su biblioteca de modelos 3D, lo que La Fábrica aprende de sus
+# videos y el material que no es de La Fábrica (memes, referencias, las métricas de Ideas).
 /references/
 /skills/reel-collage/personaje/
 /skills/video-explicativo/huellas/

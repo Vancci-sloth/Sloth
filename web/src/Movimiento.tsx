@@ -4,7 +4,7 @@ import { useDelTema } from './temas'
 /**
  * El movimiento de los temas que lo piden (`temas.ts`, Cristal), con la Web Animations API: cada animación dura menos de
  * medio segundo y acaba sola; ninguna se repite sin fin. Con «reducir movimiento» del sistema, nada se mueve. En el tema
- * Sloth no hace nada.
+ * La Fábrica no hace nada.
  *
  * - `Movimiento`: un pulso corto al pulsar un botón, y en la barra lateral y los menús de cada vista la marca de lo elegido
  *   viaja de lo de antes a lo nuevo. Una sola escucha para toda la app, también para los menús que se montan después.

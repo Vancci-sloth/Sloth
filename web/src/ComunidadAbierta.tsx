@@ -247,7 +247,7 @@ export function Abierta(props: {
                   <button
                     className="com-boton"
                     disabled={preaprobando}
-                    title="Lo instalas como card tuya para hacerle la prueba, completarlo y arreglarlo. Al compartirlo desde esa card, lo ve toda la comunidad como «Pre-aprobado por Sloth»"
+                    title="Lo instalas como card tuya para hacerle la prueba, completarlo y arreglarlo. Al compartirlo desde esa card, lo ve toda la comunidad como «Pre-aprobado por La Fábrica»"
                     onClick={() => void preaprobar()}
                   >
                     <Icono de="claqueta" /> {preaprobando ? 'Instalando…' : 'Pre-aprobar'}
@@ -626,7 +626,7 @@ function Comentar(props: {
   )
 }
 
-const MOTIVOS = ['Es spam o publicidad', 'Es ofensivo o agresivo', 'No tiene que ver con Sloth', 'Otro']
+const MOTIVOS = ['Es spam o publicidad', 'Es ofensivo o agresivo', 'No tiene que ver con La Fábrica', 'Otro']
 
 function Reportar({ que, onListo, onCerrar }: { que: 'publicación' | 'comentario'; onListo(motivo: string): Promise<void>; onCerrar(): void }) {
   const [motivo, setMotivo] = useState('')
@@ -661,7 +661,7 @@ function Reportar({ que, onListo, onCerrar }: { que: 'publicación' | 'comentari
         {listo ? (
           <>
             <h2 id="com-reportar-titulo">Gracias</h2>
-            <p>El creador de Sloth lo va a revisar. Si más personas lo reportan, deja de verse mientras tanto.</p>
+            <p>El creador de La Fábrica lo va a revisar. Si más personas lo reportan, deja de verse mientras tanto.</p>
             <div className="com-caja-pie">
               <button className="esc-listo" autoFocus onClick={onCerrar}>
                 Listo
@@ -671,7 +671,7 @@ function Reportar({ que, onListo, onCerrar }: { que: 'publicación' | 'comentari
         ) : (
           <>
             <h2 id="com-reportar-titulo">Reportar {que === 'publicación' ? 'esta publicación' : 'este comentario'}</h2>
-            <p>¿Qué tiene? Solo lo ve el creador de Sloth.</p>
+            <p>¿Qué tiene? Solo lo ve el creador de La Fábrica.</p>
             <div className="com-motivos" role="radiogroup">
               {MOTIVOS.map((m) => (
                 <button key={m} role="radio" aria-checked={motivo === m} className={motivo === m ? 'on' : ''} onClick={() => setMotivo(m)}>

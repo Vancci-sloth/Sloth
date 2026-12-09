@@ -228,7 +228,7 @@ test('el saldo es la suma de los balances del proyecto de la llave; sin permiso 
   const pedir = (async (url: string, init?: RequestInit) => {
     pedidos.push(url)
     assert.equal((init?.headers as Record<string, string>).Authorization, 'Token llave-saldo')
-    if (url.endsWith('/v1/projects')) return Response.json({ projects: [{ project_id: 'p1', name: 'Sloth' }] })
+    if (url.endsWith('/v1/projects')) return Response.json({ projects: [{ project_id: 'p1', name: 'La Fábrica' }] })
     return Response.json({ balances: [{ balance_id: 'b', amount: 150.25, units: 'USD' }, { amount: 49.75, units: 'USD' }] })
   }) as typeof fetch
   assert.equal(await saldoDe(l, pedir), 200)

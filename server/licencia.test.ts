@@ -23,7 +23,7 @@ test('al abrir con lo guardado ya vencido, la credencial espera a lo que diga el
   const app = mkdtempSync(join(tmpdir(), 'sloth-licencia-'))
   t.after(() => rmSync(app, { recursive: true, force: true }))
   mkdirSync(join(app, 'data'))
-  // Una semana sin abrir Sloth: la clave sigue ahí, pero lo que firmó el cobro ya no vale.
+  // Una semana sin abrir La Fábrica: la clave sigue ahí, pero lo que firmó el cobro ya no vale.
   writeFileSync(join(app, 'data', 'licencia.json'), JSON.stringify({ clave: 'SLOTH-AAAA-BBBB-CCCC-DDDD' }))
   let contestar = (_: Response) => {}
   let pedidas = 0

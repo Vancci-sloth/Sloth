@@ -1,4 +1,4 @@
-"""Lo que comparten los scripts: el Python de Sloth y sus procesos, FFmpeg y el espacio de los renders."""
+"""Lo que comparten los scripts: el Python de La Fábrica y sus procesos, FFmpeg y el espacio de los renders."""
 
 import hashlib
 import json
@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 
-# El Python de Sloth, sus modelos, sus procesos, los turnos, el disco y FFmpeg son los de video-base (`sloth.py`,
+# El Python de La Fábrica, sus modelos, sus procesos, los turnos, el disco y FFmpeg son los de video-base (`sloth.py`,
 # `espacio.py`), que saben dónde deja todo la app en cada computadora. Al final de la ruta: los scripts de esta skill
 # ganan a los de igual nombre de la base.
 sys.path.append(str(Path(__file__).resolve().parents[2] / "video-base" / "scripts"))
@@ -117,7 +117,7 @@ def masterizar(audio: Path, salida: Path, retraso: int = 0) -> dict:
 
 
 def reemplazar(temporal: Path, destino: Path) -> None:
-    """Pone `temporal` en lugar de `destino`. Si Sloth lo tiene abierto (lo sirve al panel), Windows no deja reemplazarlo,
+    """Pone `temporal` en lugar de `destino`. Si La Fábrica lo tiene abierto (lo sirve al panel), Windows no deja reemplazarlo,
     pero sí apartarlo y borrarlo después."""
     try:
         os.replace(temporal, destino)

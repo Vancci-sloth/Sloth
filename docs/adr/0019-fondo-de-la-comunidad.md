@@ -5,12 +5,12 @@ Fecha: 2026-11-13 (el reparto, quién entra a Estilos y el primer cierre: 2026-1
 ## Contexto
 
 El creador quiere que quienes suben estilos a la comunidad, y que la gente usa, se lleven parte de lo que entra, para
-que se compartan más estilos y para que más gente apoye. Sloth cobra con PayPal, Mercado Pago, Stripe (tarjeta) y cripto,
+que se compartan más estilos y para que más gente apoye. La Fábrica cobra con PayPal, Mercado Pago, Stripe (tarjeta) y cripto,
 y no medía nada de lo que se hace con un estilo compartido (ADR 0017).
 
 ## Decisión
 
-- **La bolsa es la mitad de los apoyos de Sloth que cobra Stripe en el mes de Ciudad de México** (desde el 20-nov-2026, no
+- **La bolsa es la mitad de los apoyos de La Fábrica que cobra Stripe en el mes de Ciudad de México** (desde el 20-nov-2026, no
   otros cobros de la cuenta, como un link de pago), ya sin la comisión de Stripe, sin lo
   devuelto y sin el IVA (`licencias/src/fondo.ts`). El IVA se saca de las sesiones y las facturas del mes, porque los
   precios lo llevan dentro. Arriba de la comunidad se ve en vivo (`web/src/Fondo.tsx`), con las cuentas ya hechas:
@@ -46,11 +46,11 @@ y no medía nada de lo que se hace con un estilo compartido (ADR 0017).
     prefijo): una granja de computadoras en una conexión vale una persona con su tope.
   - Una cuenta de menos de 7 días no suma videos.
   - No cuenta lo del autor, ni desde las computadoras de las cuentas de su correo; un video cuenta una vez por su
-    huella; solo cuentan los estilos aprobados, y los del creador de Sloth no se llevan del fondo.
+    huella; solo cuentan los estilos aprobados, y los del creador de La Fábrica no se llevan del fondo.
   - El creador revisa las pruebas de cada estilo, agrupadas por persona, en la tienda («Revisar pruebas») y descarta
     lo falso antes de pagar: un video, o todo lo de una cuenta en el mes.
   - Solo suman los videos de cuentas que apoyan: cada persona falsa cuesta un apoyo de verdad.
-- **Y con el dinero:** un Binance ID va en una sola cuenta de Sloth (Binance pide identificación: una persona, un ID);
+- **Y con el dinero:** un Binance ID va en una sola cuenta de La Fábrica (Binance pide identificación: una persona, un ID);
   solo lo ven su dueño, tapado, y el creador al pagar. Cada cambio queda anotado con su conexión cifrada, avisa por
   correo al dueño de la cuenta y tiene su tope al día. Al pagar, cada parte trae sus avisos: el ID cambiado en la
   última semana, la cuenta vigilada, o que la mayoría de las cuentas que usaron sus estilos se abrieron en el periodo.
@@ -63,6 +63,6 @@ y no medía nada de lo que se hace con un estilo compartido (ADR 0017).
   pasar la revisión del creador.
 - El envío del dinero es a mano hasta que Binance Pay abra la cuenta de comerciante: entonces el pago puede salir
   desde Administrador con la misma foto del reparto.
-- Una Sloth de antes de esta versión ya no instala estilos de la comunidad: el paquete se pide con la cuenta.
+- Una Fábrica de antes de esta versión ya no instala estilos de la comunidad: el paquete se pide con la cuenta.
 - Solo cuenta lo que entra con tarjeta (Stripe): los apoyos por Mercado Pago y cripto dan entrada a los estilos,
   pero no suman al fondo.

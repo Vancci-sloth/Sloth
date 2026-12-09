@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer, type WebSocket } from 'ws'
 import type { AlmacenR2, Card, Model, ServerPush } from '../shared/types.ts'
+import { COBRAR } from '../shared/cobro.ts'
 import { VENTA } from '../shared/venta.ts'
 import { dictado, dictadoAdmin } from './dictado.ts' // dictado con Deepgram
 import { dictadoVivo } from './dictado-vivo.ts'
@@ -71,10 +72,10 @@ import { usosDeEstilos } from './estilos-usos.ts'
 import { carpetaSkill, configClaudeDev, enlazarSkills, enlazarSkillsCodex, readCards, SKILLS, skillRef } from './skills.ts'
 import { estaticos } from './estaticos.ts'
 import { cargarPreciosCodex } from './precios.ts'
-import { slothWeb } from './web.ts' // Sloth en la web
-import { navegadorRemoto } from './navegador-remoto.ts' // Sloth en la web
-import { ventanasRemotas } from './ventanas-remotas.ts' // Sloth en la web
-import { deLaNube, latir, NUBE } from './nube.ts' // Sloth en la nube
+import { slothWeb } from './web.ts' // La Fábrica en la web
+import { navegadorRemoto } from './navegador-remoto.ts' // La Fábrica en la web
+import { ventanasRemotas } from './ventanas-remotas.ts' // La Fábrica en la web
+import { deLaNube, latir, NUBE } from './nube.ts' // La Fábrica en la nube
 import { rutasAgentes } from './rutas-agentes.ts'
 import { rutasCards } from './rutas-cards.ts'
 import { rutasSesiones } from './rutas-sesiones.ts'
@@ -88,7 +89,7 @@ const CARDS = join(APP, 'cards.json')
  * que ninguna versión nueva toca, y sus skills en `<app>/skills/<id>`, que tampoco.
  */
 const CARDS_TUYAS = join(APP, 'data', 'tus-cards.json')
-/** Con las skills como las trae esta versión, que dicen qué es de Sloth; sin ellas (el repo) no hace nada. */
+/** Con las skills como las trae esta versión, que dicen qué es de La Fábrica; sin ellas (el repo) no hace nada. */
 function cuidarTuyas(hacer: typeof cuidarEstilos) {
   const originales = process.env.SLOTH_SKILLS_ORIGINALES
   if (!originales) return
@@ -102,11 +103,11 @@ function cuidarTuyas(hacer: typeof cuidarEstilos) {
 const ATTACHMENTS = join(APP, 'data', 'attachments')
 /** Código de salida que le pide a `scripts/start.mjs` que vuelva a levantar el servidor. */
 const RESTART = 75
-// Los scripts de las skills buscan aquí los procesos del Python de Sloth (`sloth.py`); sin esto, los de la app de la skill.
+// Los scripts de las skills buscan aquí los procesos del Python de La Fábrica (`sloth.py`); sin esto, los de la app de la skill.
 process.env.SLOTH_PROCESOS ??= join(APP, 'python', 'procesos')
 // Y aquí las skills (`video-base`, la suya): sin esto, en ~/.claude/skills, que en la app que se vende es lo mismo.
 process.env.SLOTH_SKILLS ??= SKILLS
-// Y aquí, este servidor: el MCP de la voz (`server/voz/mcp.mjs`) y los scripts que piden algo a Sloth.
+// Y aquí, este servidor: el MCP de la voz (`server/voz/mcp.mjs`) y los scripts que piden algo a La Fábrica.
 process.env.SLOTH_URL = `http://127.0.0.1:${PORT}`
 if (VENTA) {
   // La app que se vende trae sus skills: las enlaza en ~/.claude/skills, donde las busca Claude, y Codex las lee de esas
@@ -116,30 +117,31 @@ if (VENTA) {
   enlazarSkills(APP)
   enlazarSkillsCodex(APP)
 } else {
-  // Desde el repo, Claude usa su propia configuración con las skills del repo (`SKILLS`), y ~/.claude queda para la
-  // Sloth instalada en esta computadora. A Codex se le pasa siempre la ruta de la skill.
+  // Desde el repo, Claude usa su propia configuración con las skills del repo (`SKILLS`), y ~/.claude queda para
+  // La Fábrica instalada en esta computadora. A Codex se le pasa siempre la ruta de la skill.
   process.env.CLAUDE_CONFIG_DIR ??= configClaudeDev(APP)
 }
-// Y su clave: la cuenta gratis de la comunidad o el apoyo, que quita el recordatorio. Sloth abre sin ella.
+// Y su clave: la cuenta gratis de la comunidad o el apoyo, que quita el recordatorio. La Fábrica abre sin ella.
 // Los estilos instalados de la comunidad son de quien apoya: cuando esta computadora deja de hacerlo, se cierran
 // (`Card.bloqueada`) hasta que vuelve. En la del creador, nunca.
 let sinApoyo = false
-const SIN_APOYO = 'Este estilo es de la comunidad, que es para quienes apoyan a Sloth. Vuelve a apoyar y sigue donde lo dejaste.'
+const SIN_APOYO = 'Este estilo es de la comunidad, que es para quienes apoyan a La Fábrica. Vuelve a apoyar y sigue donde lo dejaste.'
 /** Los modelos 3D de la comunidad, en la memoria (`server/modelos3d-comunidad.ts`); se arma junto a la comunidad. */
 let comunidad3d: ReturnType<typeof modelos3dComunidad> | undefined
 const suscripcion = licencia(APP, (cerrado) => {
-  sinApoyo = cerrado && !llaveDelCreador()
+  // Con La Fábrica gratis (`COBRAR`), nada se cierra por falta de apoyo.
+  sinApoyo = COBRAR && cerrado && !llaveDelCreador()
   broadcast({ type: 'cards', cards: cards() })
   alinearComunidad()
   // Y los modelos 3D que instaló de la comunidad salen de la memoria.
   comunidad3d?.alCambiarApoyo(sinApoyo)
-}) // La clave de Sloth también conecta las voces en la copia de desarrollo.
+}) // La clave de La Fábrica también conecta las voces en la copia de desarrollo.
 
 const clients = new Set<WebSocket>()
 const suscripciones = new Map<WebSocket, string | null>()
 /** Los WebSockets que llegaron por la web, con su dispositivo: al quitarlo en Opciones se cierran. */
 const deLaWeb = new Map<WebSocket, string>()
-// Sloth en la web (server/web.ts, ADR 0025): esta misma interfaz desde otro dispositivo, por un túnel de Cloudflare.
+// La Fábrica en la web (server/web.ts, ADR 0025): esta misma interfaz desde otro dispositivo, por un túnel de Cloudflare.
 const web = slothWeb({
   app: APP,
   puerto: PORT,
@@ -185,7 +187,7 @@ const sessions = new Sessions(
   // Lo que va escribiendo un `Write` solo lo pintan el estudio y el panel de etapas: a los demás hilos no se les manda.
   (sessionId, draft) => conEtapas(sessionId) && broadcast({ type: 'draft', sessionId, draft }),
   undefined,
-  // Si el agente cierra su turno con el video a medias, Sloth le pide que siga (`sinAcabar`).
+  // Si el agente cierra su turno con el video a medias, La Fábrica le pide que siga (`sinAcabar`).
   (meta) => {
     const card = cards().find((c) => c.id === meta.cardId)
     return card ? queFalta(meta, card) : []
@@ -217,10 +219,10 @@ setInterval(() => {
 }, 60_000).unref()
 
 /**
- * Las cards de cards.json, más las tuyas (`CARDS_TUYAS`) si hay; una tuya sin `id` o con el de una de Sloth no cuenta.
+ * Las cards de cards.json, más las tuyas (`CARDS_TUYAS`) si hay; una tuya sin `id` o con el de una de La Fábrica no cuenta.
  * Un estilo tuyo sin `version` (de antes de que la hubiera) es la 1.0.
  * Se releen solo si alguno cambió. Si quedó a medio escribir o con un error, siguen las últimas buenas: una coma de más no
- * puede dejarte sin «Detener» ni «Reiniciar backend», que pasan por aquí. Un error en las tuyas no se lleva las de Sloth.
+ * puede dejarte sin «Detener» ni «Reiniciar backend», que pasan por aquí. Un error en las tuyas no se lleva las de La Fábrica.
  */
 let leidas: { mtime: number; sinApoyo: boolean; cards: Card[] } | undefined
 let mala = 0 // la fecha del archivo que falló, para avisar una sola vez
@@ -240,7 +242,7 @@ function cards(): Card[] {
             .filter((c) => !ids.has(c.id))
             .map((c) => ({ ...c, tuya: true, ...(c.etapas && !c.version ? { version: '1.0' } : {}), ...(sinApoyo && c.origen?.publicacion ? { bloqueada: true as const } : {}) }))
       } catch (error) {
-        console.error(`${CARDS_TUYAS} tiene un error; van solo las cards de Sloth. ${error instanceof Error ? error.message : error}`)
+        console.error(`${CARDS_TUYAS} tiene un error; van solo las cards de La Fábrica. ${error instanceof Error ? error.message : error}`)
       }
       leidas = { mtime, sinApoyo, cards: [...deSloth, ...suyas] }
     }
@@ -253,7 +255,7 @@ function cards(): Card[] {
 
 // Publicar los videos verticales terminados en TikTok, Instagram y YouTube Shorts, y los largos en YouTube. Los Shorts
 // van con el canal que conecta YouTube.
-// Quien apoya conecta su canal con la app de Google de Sloth, que vive en el cobro; los demás, con la suya.
+// Quien apoya conecta su canal con la app de Google de La Fábrica, que vive en el cobro; los demás, con la suya.
 const subirLargos = youtube(APP, sessions, cards, `http://127.0.0.1:${PORT}/api/youtube/oauth`, undefined, () => modelos, undefined, appSloth(() => llaveDelCreador() ?? suscripcion.credencial()))
 const publicar = redes(APP, sessions, cards, broadcast, subirLargos.lectura) // redes
 // El piloto (`server/piloto.ts`): videos de una marca con su brief, a mano o, si lo enciendes, solos y a la cola de redes. // piloto
@@ -329,9 +331,9 @@ const subtitular = subtitulos({
 const noticias = radar(APP) // radar
 // Tus estilos en un archivo para compartirlos, y los de otros, instalados entre los tuyos.
 const estilosLocal = estilos(APP, cards) // estilos compartidos
-// Tu Sloth en otra computadora: la copia que cada Sloth guarda sola con su clave, y traer la de otra.
-const copia = respaldo({ app: APP, cards, sessions, credencial: () => suscripcion.credencial(), sobreTi: { leer: sobreTi, guardar: guardarSobreTi } }) // tu Sloth en otra computadora
-// La comunidad: lo que la gente hace con Sloth y cómo. Entra cada cliente con su licencia, y el creador con su llave,
+// Tu Fábrica en otra computadora: la copia que cada Fábrica guarda sola con su clave, y traer la de otra.
+const copia = respaldo({ app: APP, cards, sessions, credencial: () => suscripcion.credencial(), sobreTi: { leer: sobreTi, guardar: guardarSobreTi } }) // tu Fábrica en otra computadora
+// La comunidad: lo que la gente hace con La Fábrica y cómo. Entra cada cliente con su licencia, y el creador con su llave,
 // también desde su copia instalada (publica en Anuncios); un cliente no la tiene.
 const comunidadApi = comunidad(APP, {
   credencial: () => llaveDelCreador() ?? suscripcion?.credencial(),
@@ -369,7 +371,7 @@ function traerEstilo(card: Card): Promise<void> {
   const publicacion = card.origen!.publicacion!
   let t = trayendo.get(publicacion)
   if (!t) {
-    // No se enlaza donde las buscan los agentes: los de Sloth la reciben por su ruta (`skillRef`, ADR 0030).
+    // No se enlaza donde las buscan los agentes: los de La Fábrica la reciben por su ruta (`skillRef`, ADR 0030).
     t = comunidadApi
       .instalarDe(publicacion)
       .then(() => {})
@@ -380,7 +382,7 @@ function traerEstilo(card: Card): Promise<void> {
 }
 /**
  * Antes de un hilo con un estilo de la comunidad cuya skill aún no vuelve: se baja ahora. Da el error para el cliente si
- * no se pudo (el estilo ya no está en la tienda, sin conexión, o pide una Sloth más nueva).
+ * no se pudo (el estilo ya no está en la tienda, sin conexión, o pide una Fábrica más nueva).
  */
 async function conSuSkill(card: Card | undefined): Promise<string | undefined> {
   if (!card || !deLaComunidad(card) || !faltan(APP, [card]).length) return
@@ -390,7 +392,7 @@ async function conSuSkill(card: Card | undefined): Promise<string | undefined> {
     return `No se pudo bajar «${card.title}» de la comunidad: ${e instanceof Error ? e.message : e}`
   }
 }
-// Los modelos 3D de la comunidad: los que instalaste viven en la memoria mientras apoyas. Abrir Sloth no baja nada: se
+// Los modelos 3D de la comunidad: los que instalaste viven en la memoria mientras apoyas. Abrir La Fábrica no baja nada: se
 // bajan juntos la primera vez que un agente usa uno.
 comunidad3d = modelos3dComunidad({
   app: APP,
@@ -410,10 +412,10 @@ const costosNube = nubeCostos({
   }
 }) // costos de la nube
 // En la computadora del creador, su Claude lee cada estilo que llega y deja dicho si se puede aprobar y qué le falta.
-// Se abre en el trabajo, fuera de las skills: ahí nadie lo usa. Lo ya leído se apunta junto a su llave, que comparten la
-// Sloth instalada y la del repo: así no lo leen las dos.
+// Se abre en el trabajo, fuera de las skills: ahí nadie lo usa. Lo ya leído se apunta junto a su llave, que comparten
+// La Fábrica instalada y la del repo: así no lo leen las dos.
 revision = revisionDeEstilos({
-  archivo: process.env.APPDATA ? join(process.env.APPDATA, 'sloth', 'licencias', 'estilos-revisados.json') : join(APP, 'data', 'estilos-revisados.json'),
+  archivo: process.env.APPDATA ? join(process.env.APPDATA, 'lafabrica', 'licencias', 'estilos-revisados.json') : join(APP, 'data', 'estilos-revisados.json'),
   carpeta: join(carpetaTrabajo(APP), 'estilos-por-revisar'),
   base: estilosLocal.base,
   creador: () => !!llaveDelCreador(),
@@ -448,7 +450,7 @@ const maquina = equipo({ app: APP, ocupado }) // tu equipo
 const movil = celular({ app: APP, puerto: PORT, version: JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).version }) // tu celular
 // Opciones → Navegador: en cuál se entra con Google (la voz, Flow, las redes).
 navegadorEn(APP)
-// La voz de los videos, que los agentes piden a Sloth y Sloth genera en AI Studio con la cuenta de Google del usuario.
+// La voz de los videos, que los agentes piden a La Fábrica y La Fábrica genera en AI Studio con la cuenta de Google del usuario.
 // Voices Cloning va por el cobro: con tu cuenta o tu apoyo, o con la llave del creador en su computadora.
 const narrar = voz(APP, { credencial: () => llaveDelCreador() ?? suscripcion?.credencial(), creador: () => llaveDelCreador() as { llave: string } | undefined }) // voz de AI Studio
 // Las imágenes y videos de Google Flow, con esa misma cuenta y en ese mismo Edge.
@@ -512,7 +514,7 @@ function reiniciar() {
  * y, si fallaron, otra vez cuando alguien abre la app.
  *
  * Lanzar un programa suele detener el servidor unos 200 ms (docs/agents/rendimiento.md). Con todos los agentes de
- * golpe al abrir Sloth, la interfaz se quedaba sin sus datos: primero la interfaz (`TRAS_ABRIR`) y luego uno por uno.
+ * golpe al abrir La Fábrica, la interfaz se quedaba sin sus datos: primero la interfaz (`TRAS_ABRIR`) y luego uno por uno.
  */
 const TRAS_ABRIR = 1000
 const ENTRE_AGENTES = 150
@@ -559,7 +561,7 @@ function pedirModelos() {
   })
 }
 // Al bajarse un agente, desde donde sea (Opciones, el primer mensaje de un hilo, conectar su cuenta), llegan sus modelos:
-// si no, quien actualizaba desde una versión que traía Claude Code veía el menú de modelos vacío hasta reabrir Sloth.
+// si no, quien actualizaba desde una versión que traía Claude Code veía el menú de modelos vacío hasta reabrir La Fábrica.
 alBajarAgente(pedirModelos)
 // Codex no da dólares: sus precios de la API se bajan con cada versión de Codex (server/precios.ts).
 void cargarPreciosCodex(APP)
@@ -621,7 +623,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (await costosNube.api(req, res, url)) return true // Administrador → Nube, solo en la computadora del creador
   if (await narrar.admin(req, res, url)) return true // Administrador, solo en la computadora del creador
   if (await estilosLocal.api(req, res, url)) return true // estilos compartidos
-  if (await copia.api(req, res, url)) return true // tu Sloth en otra computadora
+  if (await copia.api(req, res, url)) return true // tu Fábrica en otra computadora
   if (await enlacesApi(req, res, url)) return true // tarjeta de los enlaces
 
   if (await atenderSesiones.resto(req, res, url)) return true
@@ -688,18 +690,18 @@ function deConfianza(req: IncomingMessage): boolean {
   return peticionDeConfianza(req, PORT) || deLaNube(req)
 }
 
-/** Si quien pide no ve la pantalla donde corre Sloth: un dispositivo por la web, o cualquiera en la nube (ADR 0026). */
+/** Si quien pide no ve la pantalla donde corre La Fábrica: un dispositivo por la web, o cualquiera en la nube (ADR 0026). */
 function remoto(req: IncomingMessage): boolean {
   return !!NUBE || !!web.sesionDe(req)
 }
 
-/** En la nube, lo que le dice a GitHub que Sloth sigue en uso (server/nube.ts). */
+/** En la nube, lo que le dice a GitHub que La Fábrica sigue en uso (server/nube.ts). */
 const latido = NUBE && process.env.SLOTH_LATIDO ? latir(process.env.SLOTH_LATIDO, ocupado) : null
 
 server.on('request', async (req, res) => {
   // Por la web (server/web.ts) solo entra un dispositivo con su sesión; sin ella, la página de entrada.
   const porWeb = deConfianza(req) ? null : web.confianza(req)
-  if (porWeb === null && !deConfianza(req)) return send(res, 403, { error: 'Sloth solo atiende a su propia ventana.' })
+  if (porWeb === null && !deConfianza(req)) return send(res, 403, { error: 'La Fábrica solo atiende a su propia ventana.' })
   let url: URL
   try {
     url = new URL(req.url ?? '/', `http://${req.headers.host}`)
@@ -762,14 +764,14 @@ const v6 = servidorTcp((socket) => server.emit('connection', socket))
 v6.on('error', () => {})
 v6.listen(PORT, '::1')
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Sloth en http://localhost:${PORT}`)
+  console.log(`La Fábrica en http://localhost:${PORT}`)
   setTimeout(() => {
     cargandoModelos = false
     pedirModelos()
   }, TRAS_ABRIR)
   // yt-dlp al día, una vez al día: se mira cada hora por si a esa hora trabajaba algo.
   const ytDlp = () => void actualizarYtDlp(APP, () => !ocupado())
-  // A los dos minutos: al abrir, Sloth ya tiene bastante que hacer.
+  // A los dos minutos: al abrir, La Fábrica ya tiene bastante que hacer.
   setTimeout(ytDlp, 120_000).unref()
   setInterval(ytDlp, 3_600_000).unref()
 })

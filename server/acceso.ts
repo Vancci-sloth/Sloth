@@ -12,7 +12,7 @@ import { guardar } from './disco.ts'
  *
  * Las llaves van en `data/agentes.json`, no en las variables del usuario: ahí las leerían también su Claude Code y su
  * Codex de la terminal, que dejarían de usar su suscripción.
- * - Claude: Claude Code usa `ANTHROPIC_API_KEY` antes que la cuenta. Va en el entorno de Sloth, que heredan todos sus
+ * - Claude: Claude Code usa `ANTHROPIC_API_KEY` antes que la cuenta. Va en el entorno de La Fábrica, que heredan todos sus
  *   `query` y `claude auth status`; con la cuenta se quita, también si venía de fuera.
  * - Codex: el app-server usa un proveedor propio que la lee de su entorno (`codexConLlave`), así el inicio de sesión de
  *   ChatGPT queda como estaba. `codex exec` de las skills (las imágenes) la lee de `CODEX_API_KEY`. Cada hilo sigue con
@@ -24,7 +24,7 @@ import { guardar } from './disco.ts'
  *   revendedor) en vez de a api.anthropic.com, como el «custom base URL» de Cline. Claude Code la lee de
  *   `ANTHROPIC_BASE_URL`, que solo se pone mientras se paga con esa llave.
  * - Los agentes nuevos no ven estas llaves (`entornoSinLlaves`); a Pi se le pueden prestar en Opciones (`entornoAgente`).
- * - DeepSeek, OpenRouter y FreeLLMAPI solo trabajan con su llave, en el Claude Code de Sloth (`entornoClaudeCon`).
+ * - DeepSeek, OpenRouter y FreeLLMAPI solo trabajan con su llave, en el Claude Code de La Fábrica (`entornoClaudeCon`).
  *   FreeLLMAPI corre en la computadora de cada quien: lleva además su dirección, que se busca sola si no se escribe.
  *   Ollama, igual, sin llave: se guarda la que su guía manda poner (`LLAVE_OLLAMA`), que es lo que dice que está conectado.
  */
@@ -43,7 +43,7 @@ try {
 } catch {
   // Sin archivo, los dos con su cuenta.
 }
-/** La dirección que puso Sloth en `ANTHROPIC_BASE_URL`: la de fuera, si la había, no se toca. */
+/** La dirección que puso La Fábrica en `ANTHROPIC_BASE_URL`: la de fuera, si la había, no se toca. */
 let direccionPuesta: string | undefined
 aplicar()
 
@@ -67,7 +67,7 @@ export function llaveEnUso(p: Proveedor) {
 }
 
 /**
- * El entorno de Sloth sin las llaves que puso él (`aplicar`): las de Claude y Codex son para ellos. Pi, por ejemplo, usa
+ * El entorno de La Fábrica sin las llaves que puso él (`aplicar`): las de Claude y Codex son para ellos. Pi, por ejemplo, usa
  * `ANTHROPIC_API_KEY` si la ve, y cobraría en tu llave de Anthropic sin que lo eligieras.
  */
 export function entornoSinLlaves(): NodeJS.ProcessEnv {
@@ -91,7 +91,7 @@ export function llavesPrestadas(p: Proveedor) {
   return env
 }
 
-/** El entorno de un agente nuevo: sin las llaves de Sloth (`entornoSinLlaves`), salvo las que le prestaste. */
+/** El entorno de un agente nuevo: sin las llaves de La Fábrica (`entornoSinLlaves`), salvo las que le prestaste. */
 export const entornoAgente = (p: Proveedor): NodeJS.ProcessEnv => ({ ...entornoSinLlaves(), ...llavesPrestadas(p) })
 
 /** Lo que Opciones enseña de las llaves que se le pueden prestar a `p`: si se le prestan y de quién son. */
@@ -269,7 +269,7 @@ const OLLAMA_AQUI = 'http://127.0.0.1:11434'
 /** Desde la 0.30 su lista de modelos dice cuáles usan herramientas y con qué ventana (`server/ollama.ts`); la API de Anthropic llegó en la 0.14. */
 const OLLAMA_MINIMO = [0, 30] as const
 
-/** «0.40.18» da para Sloth; «0.24.0», no. Una que no se sabe leer (compilado a mano) pasa. */
+/** «0.40.18» da para La Fábrica; «0.24.0», no. Una que no se sabe leer (compilado a mano) pasa. */
 export function ollamaAlDia(version: string) {
   const [mayor, menor] = version.split('.').map(Number)
   if (Number.isNaN(mayor) || Number.isNaN(menor) || (!mayor && !menor)) return true
@@ -278,7 +278,7 @@ export function ollamaAlDia(version: string) {
 
 /**
  * Ollama no tiene llave que probar: se comprueba que en esa dirección (sin ella, en esta computadora) contesta él, y con
- * una versión que Sloth sabe leer.
+ * una versión que La Fábrica sabe leer.
  */
 async function buscarOllama(direccion?: string) {
   const dir = direccion ?? OLLAMA_AQUI
@@ -292,6 +292,6 @@ async function buscarOllama(direccion?: string) {
   // Otro programa en ese puerto contesta otra cosa, o nada que se pueda leer.
   const { version } = (res.ok ? await res.json().catch(() => ({})) : {}) as { version?: string }
   if (!version) throw new Error(`En ${host} no contesta Ollama. Revisa la dirección.`)
-  if (!ollamaAlDia(version)) throw new Error(`Tu Ollama es la versión ${version} y Sloth necesita la ${OLLAMA_MINIMO.join('.')} o una más nueva. Actualízalo y vuelve a intentarlo.`)
+  if (!ollamaAlDia(version)) throw new Error(`Tu Ollama es la versión ${version} y La Fábrica necesita la ${OLLAMA_MINIMO.join('.')} o una más nueva. Actualízalo y vuelve a intentarlo.`)
   return dir
 }

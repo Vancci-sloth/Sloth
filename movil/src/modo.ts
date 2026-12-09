@@ -1,6 +1,6 @@
 /**
  * Dónde trabaja la app (ADR 0034): `celular`, sola en el teléfono con la llave de Claude de quien la usa, o
- * `computadora`, pidiéndole el trabajo a la Sloth de su computadora. Se elige en la bienvenida y se cambia en Más.
+ * `computadora`, pidiéndole el trabajo a La Fábrica de su computadora. Se elige en la bienvenida y se cambia en Más.
  */
 import { useSyncExternalStore } from 'react'
 import { recordado, recordar } from './recordar'

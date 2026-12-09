@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Sloth 2.0: cada skill es una card; el agente trabaja a la vista, como en T3 Code",
+  "description": "La Fábrica: cada skill es una card; el agente trabaja a la vista, como en T3 Code",
   "scripts": {
     "start": "node scripts/start.mjs",
     "test": "node --import tsx --test server/*.test.ts shared/*.test.ts web/src/*.test.ts electron/*.test.ts licencias/src/*.test.ts movil/src/*.test.ts movil/src/local/*.test.ts",

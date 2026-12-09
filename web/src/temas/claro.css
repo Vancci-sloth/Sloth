@@ -1,7 +1,7 @@
 /*
- * El tema Claro (`web/src/temas.ts`): la paleta de Sloth de día. Fondo de papel cálido, tarjetas casi blancas y el ámbar
+ * El tema Claro (`web/src/temas.ts`): la paleta de La Fábrica de día. Fondo de papel cálido, tarjetas casi blancas y el ámbar
  * oscurecido para que se lea como texto (4,5:1 sobre el fondo) y sostenga letra clara encima. Todo el texto pasa 4,5:1
- * sobre los tres fondos. Lo demás sale solo de las variables, igual que en el tema Sloth: aquí solo va lo que daba por
+ * sobre los tres fondos. Lo demás sale solo de las variables, igual que en el tema La Fábrica: aquí solo va lo que daba por
  * hecho un fondo oscuro.
  */
 :root[data-tema='claro'] {

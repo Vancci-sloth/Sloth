@@ -3,7 +3,7 @@ import { api } from './api'
 
 /**
  * Lo que la Comunidad ya pidió al Worker, para enseñarlo al instante y ponerlo al día después: la lista de cada sección y
- * orden (con las páginas que ya bajaste) y cada publicación abierta con sus comentarios. Vive mientras Sloth está abierto;
+ * orden (con las páginas que ya bajaste) y cada publicación abierta con sus comentarios. Vive mientras La Fábrica está abierta;
  * la primera página de «Todo» se queda también en esta computadora (`GUARDADA`), así la comunidad sale aunque sea la
  * primera vez que la abres hoy. De ahí solo salen publicaciones: quién eres, tus avisos y el roadmap vienen siempre del
  * último pedido de esta sesión (`ultimo`), nunca de una copia vieja.

@@ -55,16 +55,16 @@ export function ParaInstalar(props: { p: PublicacionComunidad; nombre: string; s
         ? 'Tu versión nueva está en revisión. Mientras tanto la comunidad sigue viendo la de antes, y cuando se apruebe esta la reemplaza. Si le falta algo, te lo dice aquí abajo, en los comentarios.'
         : 'Versión nueva sin aprobar: los demás siguen viendo la de antes.'
       : suya
-        ? 'En revisión: solo lo ven tú y el creador de Sloth. Sloth lo lee solo: si cumple todo se aprueba, y si le falta algo te lo dice aquí abajo, en los comentarios; para mandar el arreglo, «Compartir» otra vez en su card. Cuando se apruebe, te llega un aviso a la campana.'
+        ? 'En revisión: solo lo ven tú y el creador de La Fábrica. La Fábrica lo lee solo: si cumple todo se aprueba, y si le falta algo te lo dice aquí abajo, en los comentarios; para mandar el arreglo, «Compartir» otra vez en su card. Cuando se apruebe, te llega un aviso a la campana.'
         : 'Aún no lo apruebas: nadie más lo ve.'
     : p.preaprobada && suya
-      ? 'Pre-aprobado por Sloth: le hizo la prueba, le completó lo que faltaba y le arregló sus errores, y ya lo ve toda la comunidad. Si te gusta así, «Así está bien». Si no, cámbialo y pulsa «Compartir» en su card: mientras se revisa tu versión, la comunidad sigue viendo esta.'
+      ? 'Pre-aprobado por La Fábrica: le hizo la prueba, le completó lo que faltaba y le arregló sus errores, y ya lo ve toda la comunidad. Si te gusta así, «Así está bien». Si no, cámbialo y pulsa «Compartir» en su card: mientras se revisa tu versión, la comunidad sigue viendo esta.'
     : alDia
       ? 'Ya está en tus estilos.'
       : mio
         ? 'Hay una versión nueva.'
         : props.sinApoyo !== undefined && !suya
-          ? 'Instalarlo es para quienes apoyan a Sloth.'
+          ? 'Instalarlo es para quienes apoyan a La Fábrica.'
           : 'Sale entre tus estilos, como uno tuyo.'
   const boton = mio !== undefined && !alDia && !suya && (
     <button className={enVisor ? 'visor-boton' : 'com-boton ok'} disabled={ocupado} onClick={() => void instalar()}>
@@ -87,7 +87,7 @@ export function ParaInstalar(props: { p: PublicacionComunidad; nombre: string; s
       </div>
       {!enVisor && boton}
       {p.preaprobada && suya && props.onCambio && (
-        <button className={enVisor ? 'visor-boton' : 'com-boton ok'} disabled={ocupado} title="Queda aprobado tal como lo dejó Sloth" onClick={() => void conforme()}>
+        <button className={enVisor ? 'visor-boton' : 'com-boton ok'} disabled={ocupado} title="Queda aprobado tal como lo dejó La Fábrica" onClick={() => void conforme()}>
           <Icono de="palomita" /> Así está bien
         </button>
       )}
@@ -128,14 +128,14 @@ export function ModeloParaInstalar({ p, nombre, suya }: { p: PublicacionComunida
   const tuyo = suya || !!esta?.m?.suyo
   const como = p.porAprobar
     ? suya
-      ? 'En revisión: solo lo ven tú y el creador de Sloth. Cuando lo apruebe, te llega un aviso a la campana.'
+      ? 'En revisión: solo lo ven tú y el creador de La Fábrica. Cuando lo apruebe, te llega un aviso a la campana.'
       : 'Aún no lo apruebas: nadie más lo ve. Míralo en su vuelta y, si quieres probarlo, instálalo antes.'
     : tuyo
       ? 'Es tuyo: ya está en tu biblioteca.'
       : esta?.m?.instalado
         ? `Ya está en tu biblioteca: pídeselo a tu agente por su nombre, ${id ?? nombre}.`
         : esta && !esta.apoya
-          ? 'Instalarlo es para quienes apoyan a Sloth.'
+          ? 'Instalarlo es para quienes apoyan a La Fábrica.'
           : 'Sale en tu biblioteca de «Modelos 3D» y tu agente lo usa en tus videos.'
   const puede = !!esta && !tuyo && !esta.m?.instalado && (!p.porAprobar || !suya)
   return (

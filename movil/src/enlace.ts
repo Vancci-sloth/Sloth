@@ -23,7 +23,7 @@ export function normalizarDireccion(texto: string, puerto = 4849): string {
   }
 }
 
-/** Lo que trae un QR o un enlace pegado; `null` si no es de Sloth. */
+/** Lo que trae un QR o un enlace pegado; `null` si no es de La Fábrica. */
 export function leerEnlace(texto: string): Destino | null {
   const m = /^slothmovil:\/\/conectar\?(.*)$/i.exec(texto.trim())
   if (!m) return null
@@ -36,7 +36,7 @@ export function leerEnlace(texto: string): Destino | null {
   return llave && direcciones.length ? { direcciones, llave } : null
 }
 
-/** La dirección del WebSocket de Sloth desde la de la API. */
+/** La dirección del WebSocket de La Fábrica desde la de la API. */
 export const wsDe = (base: string, llave: string) => `${base.replace(/^http/, 'ws')}/ws?llave=${encodeURIComponent(llave)}`
 
 /** Una ruta de la API con la llave, para lo que no deja poner cabeceras: un video, una imagen, una descarga. */

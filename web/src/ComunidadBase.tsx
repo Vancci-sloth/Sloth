@@ -7,13 +7,13 @@ import { Icono as IconoBase, type NombreIcono, trazosDe } from './Iconos'
 
 export const SECCIONES: { id: CategoriaComunidad; nombre: string; icono: NombreIcono; escribe: string }[] = [
   { id: 'general', nombre: 'General', icono: 'hilo', escribe: 'Preséntate, platica o comparte lo que quieras.' },
-  { id: 'hice', nombre: 'Lo que hice', icono: 'video', escribe: 'Cuenta cómo lo hiciste: el estilo, lo que le pediste a Sloth, lo que aprendiste.' },
+  { id: 'hice', nombre: 'Lo que hice', icono: 'video', escribe: 'Cuenta cómo lo hiciste: el estilo, lo que le pediste a La Fábrica, lo que aprendiste.' },
   { id: 'ayuda', nombre: 'Ayuda', icono: 'pregunta', escribe: '¿Qué no te sale? Cuéntalo y, si puedes, pega una captura.' },
-  { id: 'mejoras', nombre: 'Mejoras', icono: 'flechaArriba', escribe: '¿Qué le falta a Sloth o qué debería hacer mejor?' },
+  { id: 'mejoras', nombre: 'Mejoras', icono: 'flechaArriba', escribe: '¿Qué le falta a La Fábrica o qué debería hacer mejor?' },
   { id: 'estilos', nombre: 'Estilos', icono: 'claqueta', escribe: 'Qué hace tu estilo.' },
   // Se publica desde «Modelos 3D», con «Compartir» en la ficha del modelo (`Modelos3DComunidad.tsx`).
   { id: 'modelos', nombre: 'Modelos 3D', icono: 'cubo', escribe: 'Qué es tu modelo y qué puede hacer.' },
-  { id: 'anuncios', nombre: 'Anuncios', icono: 'megafono', escribe: '¿Qué hay de nuevo en Sloth?' }
+  { id: 'anuncios', nombre: 'Anuncios', icono: 'megafono', escribe: '¿Qué hay de nuevo en La Fábrica?' }
 ]
 
 export const seccionDe = (id: CategoriaComunidad) => SECCIONES.find((s) => s.id === id) ?? SECCIONES[0]
@@ -36,13 +36,13 @@ export function hace(iso: string) {
 
 export const fechaLarga = (iso: string) => new Date(iso).toLocaleString('es', { dateStyle: 'full', timeStyle: 'short' })
 
-/** Si hay un diálogo abierto en Sloth (confirmar, la rifa ganada, los avisos): los atajos de la comunidad no van. */
+/** Si hay un diálogo abierto en La Fábrica (confirmar, la rifa ganada, los avisos): los atajos de la comunidad no van. */
 export const hayDialogo = () => !!document.querySelector('[aria-modal="true"], .modal, .com-avisos-panel')
 
 /** Si la tecla va a algo donde se escribe (entonces no es un atajo). */
 export const escribeEn = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
 
-/** La cara de alguien: su foto, el logo de Sloth si es el creador sin foto, o su inicial. */
+/** La cara de alguien: su foto, el logo de La Fábrica si es el creador sin foto, o su inicial. */
 export function Cara({ autor, tam = '' }: { autor?: Autor; tam?: '' | 'chica' | 'grande' | 'enorme' }) {
   const clase = `com-cara ${tam}${autor?.insignia === 'fundador' || autor?.insignia === 'grande' ? ` aro-${autor.insignia}` : ''}`
   if (autor?.foto) return <img className={clase} src={autor.foto} alt="" />
@@ -56,7 +56,7 @@ export function Cara({ autor, tam = '' }: { autor?: Autor; tam?: '' | 'chica' | 
 }
 
 /**
- * Las insignias, de más a menos. Fundador: corona con joyas y los tres colores de Sloth (coral, ámbar y verde). Donador
+ * Las insignias, de más a menos. Fundador: corona con joyas y los tres colores de La Fábrica (coral, ámbar y verde). Donador
  * PRO: lo mismo en oro y crema, con una estrella. Apoya: solo el texto.
  */
 export const INSIGNIAS = {
@@ -139,18 +139,18 @@ export function EstadoMejora({ p }: { p: PublicacionComunidad }) {
   return <span className="com-estado">Idea</span>
 }
 
-/** Cómo está un estilo: incompleto, en revisión o pre-aprobado por Sloth. */
+/** Cómo está un estilo: incompleto, en revisión o pre-aprobado por La Fábrica. */
 export function EstadoEstilo({ p }: { p: PublicacionComunidad }) {
   if (p.incompleto) return <span className="com-estado com-falta" title={`Le falta: ${p.incompleto.join('; ')}. No sale en la tienda hasta que se complete`}>Le falta completar</span>
   if (p.porAprobar)
     return (
-      <span className="com-estado" title={p.publicaAun ? 'Su versión nueva espera su aprobación: mientras tanto la comunidad ve la de antes' : 'Solo lo ven quien lo compartió y el creador de Sloth, hasta que se apruebe'}>
+      <span className="com-estado" title={p.publicaAun ? 'Su versión nueva espera su aprobación: mientras tanto la comunidad ve la de antes' : 'Solo lo ven quien lo compartió y el creador de La Fábrica, hasta que se apruebe'}>
         En revisión
       </span>
     )
   return p.preaprobada ? (
-    <span className="com-estado hecha" title="Sloth le hizo la prueba, lo completó y lo arregló; su autor aún no dice si así está bien">
-      <Icono de="escudo" /> Pre-aprobado por Sloth
+    <span className="com-estado hecha" title="La Fábrica le hizo la prueba, lo completó y lo arregló; su autor aún no dice si así está bien">
+      <Icono de="escudo" /> Pre-aprobado por La Fábrica
     </span>
   ) : null
 }

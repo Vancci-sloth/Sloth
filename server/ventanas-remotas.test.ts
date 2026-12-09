@@ -48,7 +48,7 @@ test('la vuelta de un inicio de sesión solo puede ser a esta computadora', () =
   assert.equal(esVuelta(42), false)
 })
 
-test('solo se abren por la web los Edge de Sloth, no cualquier puerto de la computadora', async () => {
+test('solo se abren por la web los Edge de La Fábrica, no cualquier puerto de la computadora', async () => {
   await conServidor(async (base) => {
     assert.equal((await fetch(`${base}/api/web/ventanas/edge/22/ABC/captura`)).status, 404)
     assert.equal((await fetch(`${base}/api/web/vuelta`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: 'https://malo.example' }) })).status, 400)

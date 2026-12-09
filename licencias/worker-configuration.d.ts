@@ -5,14 +5,14 @@ interface __BaseEnv_Env {
 	DESCARGAS: R2Bucket;
 	DB: D1Database;
 	MP_MODO: "produccion";
-	ORIGEN: "https://api.sloth.vancci.org";
+	ORIGEN: "https://api.lafabrica.invalid";
 	GRATIS: 25;
 	FUNDADORES: 25;
 	PRECIO_MENSUAL: 10;
 	PRECIO_ANUAL: 100;
 	MONEDA: "USD";
-	CORREO_DE: "Sloth <avisos@vancci.org>";
-	CORREO_RESPUESTA: "soporte@vancci.org";
+	CORREO_DE: "La Fábrica <avisos@lafabrica.invalid>";
+	CORREO_RESPUESTA: "soporte@lafabrica.invalid";
 }
 declare namespace Cloudflare {
 	interface GlobalProps {

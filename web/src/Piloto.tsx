@@ -127,7 +127,7 @@ export function Piloto() {
             <span className="piloto-estado">Solo cuando pulsas</span>
           </header>
           <p>
-            Pides cuántos y Sloth los hace ahora, uno por hilo, en «{estilo}». Al terminar quedan por revisar: en <a href={rutaRedes('publicaciones')}>Publicaciones</a> decides cuál se programa y cuándo, con su texto a la vista.
+            Pides cuántos y La Fábrica los hace ahora, uno por hilo, en «{estilo}». Al terminar quedan por revisar: en <a href={rutaRedes('publicaciones')}>Publicaciones</a> decides cuál se programa y cuándo, con su texto a la vista.
           </p>
           <p className="muted small">Nunca crea nada solo ni publica nada solo.</p>
           <div className="piloto-acciones">
@@ -155,7 +155,7 @@ export function Piloto() {
           </header>
           <p>
             Cada día que toca en tu <a href={rutaRedes('calendario')}>ritmo de publicación</a>, hace hasta {auto.tope} {auto.tope === 1 ? 'video' : 'videos'} solo y {auto.tope === 1 ? 'lo programa' : 'los programa'} sin
-            preguntarte en la cola de redes, en sus horas{v.hoy.horas.length ? ` (hoy le quedan ${conY(v.hoy.horas)})` : ''}. Trabaja mientras Sloth está abierto.
+            preguntarte en la cola de redes, en sus horas{v.hoy.horas.length ? ` (hoy le quedan ${conY(v.hoy.horas)})` : ''}. Trabaja mientras La Fábrica está abierta.
           </p>
           <p className="piloto-gasta small">
             <Icono de="alerta" /> Gasta tokens de tu agente y créditos (voz, imágenes) sin que nadie mire, y publica en tus cuentas sin que lo revises.
@@ -235,7 +235,7 @@ export function Piloto() {
           }}
           onClose={() => setEncender(false)}
         >
-          <p>Mientras esté encendido, cada día que toca Sloth hace hasta {auto.tope} {auto.tope === 1 ? 'video' : 'videos'} de «{estilo}» sin preguntarte:</p>
+          <p>Mientras esté encendido, cada día que toca La Fábrica hace hasta {auto.tope} {auto.tope === 1 ? 'video' : 'videos'} de «{estilo}» sin preguntarte:</p>
           <ul>
             <li>Gasta tokens de tu agente y créditos de voz e imágenes sin que nadie mire.</li>
             <li>Publica solo en tus redes conectadas, con el texto que escriba tu agente, sin que lo revises.</li>

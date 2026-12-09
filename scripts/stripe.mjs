@@ -8,10 +8,10 @@ import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
-const ORIGEN = 'https://api.sloth.vancci.org'
+const ORIGEN = 'https://api.lafabrica.invalid'
 const WEBHOOK = `${ORIGEN}/webhook/stripe`
 /** Así se reconoce el webhook del cobro, también uno de otra dirección (la de workers.dev de antes): un solo webhook basta. */
-const DESCRIPCION = 'Cobro de Sloth (licencias)'
+const DESCRIPCION = 'Cobro de La Fábrica (licencias)'
 /** Lo que lee `avisoStripe`: la sesión de pago, la suscripción del mensual y los reembolsos y contracargos de los pagos sueltos. */
 const EVENTOS = [
   'checkout.session.completed',
@@ -96,7 +96,7 @@ for (let i = 0; i < 10 && !listo; i++) {
   listo = (await fetch(`${ORIGEN}/precio`).then((r) => r.json()).catch(() => ({}))).tarjeta === true
   if (!listo) await new Promise((r) => setTimeout(r, 3000))
 }
-if (listo) console.log(`\nListo: sloth.vancci.org ya cobra la tarjeta con Stripe${prueba ? ' (en modo de prueba: paga con la tarjeta 4242 4242 4242 4242)' : ''}.`)
+if (listo) console.log(`\nListo: lafabrica.invalid ya cobra la tarjeta con Stripe${prueba ? ' (en modo de prueba: paga con la tarjeta 4242 4242 4242 4242)' : ''}.`)
 else console.warn('\nLos secretos se guardaron, pero el cobro todavía no ofrece la tarjeta. ¿Ya se desplegó? Revisa en un minuto.')
 
 // Lo que la API de Stripe no deja cambiar.

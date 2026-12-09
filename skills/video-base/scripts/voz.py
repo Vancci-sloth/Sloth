@@ -6,7 +6,7 @@ palabra. Lo usan Low-Poly y Motion Graphics; antes estaba solo en el `hacer.py` 
     conseguir(raiz, args, guion_txt, reloj)   # deja fuentes/voz/original.wav (48 kHz, sin silencio en las puntas)
     ps = palabras(raiz, reloj)                # [{"w": …, "s": 1.23, "e": 1.48}, …], de WhisperX
 
-`args` trae `--studio <Voz>` (la genera AI Studio por la API de Sloth, la línea `Voz:` del mensaje; ver
+`args` trae `--studio <Voz>` (la genera AI Studio por la API de La Fábrica, la línea `Voz:` del mensaje; ver
 [VOZ.md](../VOZ.md)) o `--audio <archivo>` (la que grabó el usuario). Sin ninguna de las dos, se queda con la que ya
 haya y, si no hay, lo dice.
 
@@ -46,7 +46,7 @@ def pedir(ruta: str, datos: dict | None = None) -> dict:
     except urllib.error.HTTPError as e:
         sys.exit(f"✗ AI Studio: {json.load(e).get('error', e)} (si es la cuenta o la cuota, VOZ.md de video-base: «Si falla»)")
     except urllib.error.URLError as e:
-        sys.exit(f"✗ Sloth no contesta en {url}: {e.reason}")
+        sys.exit(f"✗ La Fábrica no contesta en {url}: {e.reason}")
 
 
 def conseguir(raiz: Path, args: list[str], guion_txt: str, reloj) -> None:
@@ -90,7 +90,7 @@ def conseguir(raiz: Path, args: list[str], guion_txt: str, reloj) -> None:
 
 
 def palabras(raiz: Path, reloj) -> list[dict]:
-    """Las palabras de la voz con su segundo (WhisperX de Sloth), guardadas mientras la voz no cambie."""
+    """Las palabras de la voz con su segundo (WhisperX de La Fábrica), guardadas mientras la voz no cambie."""
     carpeta = raiz / "fuentes" / "voz"
     archivo, original = carpeta / "palabras.json", carpeta / "original.wav"
     clave = huella(original.read_bytes())
@@ -99,7 +99,7 @@ def palabras(raiz: Path, reloj) -> list[dict]:
         if d.get("clave") == clave:
             return d["palabras"]
     reloj.paso("transcribo la voz…")
-    from sloth import MODELOS, proceso, wav16k  # el Python de Sloth y su WhisperX: solo hace falta aquí
+    from sloth import MODELOS, proceso, wav16k  # el Python de La Fábrica y su WhisperX: solo hace falta aquí
     v16 = carpeta / "voz.16k.wav"
     wav16k(original, v16)
     t = raiz / "terminos.txt"

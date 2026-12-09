@@ -80,7 +80,7 @@ test('a su autor se le dice lo que la revisión pidió de la versión que mandó
 test('cuenta lo último que dijo la revisión, no lo que comente cualquiera', () => {
   const falta = comentario('c1', '2026-11-20T12:00:00.000Z', leFalta('Recetas', 'Falta el paso del render.'))
   // Si después la revisión dice que cumple y lo aprueba el creador a mano, ya no le falta nada.
-  const cumple = comentario('c2', '2026-11-20T14:00:00.000Z', 'Revisión automática de Sloth: «Recetas» cumple lo que necesita para estar en la tienda.')
+  const cumple = comentario('c2', '2026-11-20T14:00:00.000Z', 'Revisión automática de La Fábrica: «Recetas» cumple lo que necesita para estar en la tienda.')
   assert.equal(revisadoDe(estilo('p1', 'Recetas'), [falta, cumple]), undefined)
   // Que el creador o su autor comenten otra cosa no la borra.
   const charla = [comentario('c3', '2026-11-20T14:00:00.000Z', 'Cualquier duda, aquí estoy.'), comentario('c4', '2026-11-20T14:30:00.000Z', 'Gracias, ya lo arreglo.', ana)]

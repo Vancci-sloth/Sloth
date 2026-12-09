@@ -1,4 +1,4 @@
-// Arma la ventana de Sloth (electron/): main.cjs y preload.cjs, con esbuild. Lo usan `npm run compilar` (para la app que
+// Arma la ventana de La Fábrica (electron/): main.cjs y preload.cjs, con esbuild. Lo usan `npm run compilar` (para la app que
 // se vende) y `npm start` (para abrir el repo en esa misma ventana, con `abrirVentana`).
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
@@ -44,7 +44,7 @@ export function prepararVentana() {
 }
 
 /**
- * Abre la interfaz del repo (`url`) en la ventana de Sloth. `false` si Electron no está (falta `npm install`): quien llama
+ * Abre la interfaz del repo (`url`) en la ventana de La Fábrica. `false` si Electron no está (falta `npm install`): quien llama
  * abre Edge, como antes.
  */
 export async function abrirVentana(url) {
@@ -55,16 +55,16 @@ export async function abrirVentana(url) {
     return false
   }
   await prepararVentana()
-  // Si quien lanza Sloth corre dentro de otra app de Electron (un editor), esto haría de electron.exe un Node.
+  // Si quien lanza La Fábrica corre dentro de otra app de Electron (un editor), esto haría de electron.exe un Node.
   const { ELECTRON_RUN_AS_NODE, ...env } = process.env
   const ventana = spawn(electron, [join(salida, 'main.cjs')], { detached: true, stdio: ['ignore', 'ignore', 'inherit'], env: { ...env, SLOTH_VENTANA: url, SLOTH_APP: REPO } })
   await new Promise((ok, fallo) => {
     ventana.once('spawn', ok)
     ventana.once('error', fallo)
   })
-  ventana.on('error', (error) => console.error(`No se pudo mantener la ventana de Sloth: ${error.message}`))
+  ventana.on('error', (error) => console.error(`No se pudo mantener la ventana de La Fábrica: ${error.message}`))
   ventana.on('exit', (codigo) => {
-    if (codigo) console.error(`La ventana de Sloth se cerró con código ${codigo}. Puedes abrir ${url} en el navegador.`)
+    if (codigo) console.error(`La ventana de La Fábrica se cerró con código ${codigo}. Puedes abrir ${url} en el navegador.`)
   })
   ventana.unref()
   return true

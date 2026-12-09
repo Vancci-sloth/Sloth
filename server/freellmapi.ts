@@ -2,10 +2,10 @@ import type { CuentaClaude, Model } from '../shared/types.ts'
 import { direccionGuardada, entornoClaudeCon, llaveDe, llaveGuardada } from './acceso.ts'
 
 /**
- * FreeLLMAPI con el mismo Claude Code de Sloth, como DeepSeek (`server/deepseek.ts`). FreeLLMAPI
+ * FreeLLMAPI con el mismo Claude Code de La Fábrica, como DeepSeek (`server/deepseek.ts`). FreeLLMAPI
  * (github.com/tashfeenahmed/freellmapi) es un programa que cada quien instala en su computadora: junta los rangos gratis
  * de muchos proveedores (Google, Groq, Cerebras, NVIDIA, OpenRouter…) detrás de una sola llave y, entre otras, habla la
- * API de Anthropic. Sloth no lo instala ni guarda las llaves de esos proveedores: solo la dirección donde escucha
+ * API de Anthropic. La Fábrica no lo instala ni guarda las llaves de esos proveedores: solo la dirección donde escucha
  * (`server/acceso.ts` la busca en esta computadora) y su llave única (`freellmapi-…`).
  *
  * No cuesta nada: lo que gasta es la cuota gratis de cada proveedor, que FreeLLMAPI lleva. Los ids llevan prefijo
@@ -34,7 +34,7 @@ const AUTO = 'auto'
 const VENTANA_MINIMA = 64_000
 
 /**
- * El catálogo como modelos de Sloth: `auto` primero, y solo los que usan herramientas y tienen ventana para un hilo. Fuera
+ * El catálogo como modelos de La Fábrica: `auto` primero, y solo los que usan herramientas y tienen ventana para un hilo. Fuera
  * lo que no dice qué admite: `fusion` (varios modelos y un juez, sin herramientas) y los huecos `claude-…`, que son `auto`
  * con otro nombre para quien no puede elegir modelo. Sin esfuerzos: cada modelo piensa a su manera.
  */
@@ -65,7 +65,7 @@ async function catalogo(): Promise<ModeloFreeLLMAPI[] | null> {
   }
 }
 
-/** Vacío sin llave o con FreeLLMAPI cerrado: tras abrirlo, sus modelos vuelven al entrar a Opciones o al abrir Sloth. */
+/** Vacío sin llave o con FreeLLMAPI cerrado: tras abrirlo, sus modelos vuelven al entrar a Opciones o al abrir La Fábrica. */
 export async function modelosFreeLLMAPI(): Promise<Model[]> {
   const data = await catalogo()
   return data ? modelosDe(data) : []

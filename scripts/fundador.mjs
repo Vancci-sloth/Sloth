@@ -1,6 +1,6 @@
-// Los enlaces de invitación de Fundador (`enlaces_fundador` del cobro, `licencias/`): con uno, sloth.vancci.org ofrece el
+// Los enlaces de invitación de Fundador (`enlaces_fundador` del cobro, `licencias/`): con uno, lafabrica.invalid ofrece el
 // apoyo de Fundador; sin él, solo «Lo que gustes» y el grande. Cada enlace es de una sola persona: con su primer pago deja
-// de servir. Usa la sesión de Cloudflare de Sloth, como `npm run licencias`.
+// de servir. Usa la sesión de Cloudflare de La Fábrica, como `npm run licencias`.
 //   npm run fundador -- nuevo [nota]     da un enlace nuevo (la nota dice para quién es)
 //   npm run fundador -- lista            los enlaces que se han dado, y quién usó cada uno
 //   npm run fundador -- revocar <codigo> ese enlace deja de servir
@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const [orden, ...resto] = process.argv.slice(2)
-const env = { ...process.env, XDG_CONFIG_HOME: join(process.env.APPDATA ?? '', 'sloth') }
+const env = { ...process.env, XDG_CONFIG_HOME: join(process.env.APPDATA ?? '', 'lafabrica') }
 if (process.env.SLOTH_CLOUDFLARE_CUENTA) env.CLOUDFLARE_ACCOUNT_ID = process.env.SLOTH_CLOUDFLARE_CUENTA
 
 /** Corre `sql` en la base remota del cobro. Va entre comillas dobles en la consola: el SQL no lleva ninguna. */
@@ -32,7 +32,7 @@ function d1(sql) {
   }
 }
 
-const enlace = (codigo) => `https://sloth.vancci.org/?fundador=${codigo}#apoyar`
+const enlace = (codigo) => `https://lafabrica.invalid/?fundador=${codigo}#apoyar`
 
 if (orden === 'nuevo') {
   const codigo = randomBytes(9).toString('base64url').replace(/[^A-Za-z0-9]/g, '').slice(0, 12).padEnd(12, 'x')
@@ -57,10 +57,10 @@ if (orden === 'nuevo') {
   const llave = (
     process.env.SLOTH_ADMIN ||
     process.env.PUBLICAR ||
-    ['admin.txt', 'publicar.txt'].map((a) => join(process.env.APPDATA ?? '', 'sloth', 'licencias', a)).flatMap((r) => (existsSync(r) ? [readFileSync(r, 'utf8')] : []))[0] ||
+    ['admin.txt', 'publicar.txt'].map((a) => join(process.env.APPDATA ?? '', 'lafabrica', 'licencias', a)).flatMap((r) => (existsSync(r) ? [readFileSync(r, 'utf8')] : []))[0] ||
     ''
   ).trim()
-  const r = await fetch('https://api.sloth.vancci.org/a-mano', {
+  const r = await fetch('https://api.lafabrica.invalid/a-mano', {
     method: 'POST',
     headers: { authorization: `Bearer ${llave}`, 'content-type': 'application/json' },
     body: JSON.stringify({ email: resto[0], meses: resto[1] === undefined ? 1 : Number(resto[1]) })

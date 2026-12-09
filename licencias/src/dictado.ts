@@ -1,5 +1,5 @@
 /**
- * El dictado del compositor con las cuentas de Deepgram de Sloth, solo para quien apoya hoy (`apoya`) o el creador; una
+ * El dictado del compositor con las cuentas de Deepgram de La Fábrica, solo para quien apoya hoy (`apoya`) o el creador; una
  * cuenta gratis no dicta. La app (`server/dictado-vivo.ts`) manda aquí el audio y este Worker lo pasa a Deepgram y le
  * devuelve lo que contesta, sin guardar nada de eso. Lo único que anota es cuánto dictó cada quien en el día
  * (`dictado_uso`, migración 0038), para su tope, y qué llave se acabó (`dictado_llaves`).
@@ -40,7 +40,7 @@ const DIAS_PANEL = 30
 export const NOMBRE_LLAVE = /^DEEPGRAM_API_KEY(?:_(\d+))?$/
 /** Lo que contesta Deepgram cuando la llave ya no sirve: sin saldo, o revocada o sin permiso. */
 const AGOTADA = new Set([401, 402, 403])
-export const SOLO_APOYO = 'El dictado es para quien apoya a Sloth. Apóyalo en Opciones → Apoyo.'
+export const SOLO_APOYO = 'El dictado es para quien apoya a La Fábrica. Apóyalo en Opciones → Apoyo.'
 
 export const dia = (ahora: number) => new Date(ahora).toISOString().slice(0, 10)
 /** El tope de cada quien al día, en segundos. */
@@ -89,7 +89,7 @@ export async function saldoDe(l: Llave, pedir: typeof fetch = fetch): Promise<nu
 /**
  * Lo que Deepgram cuenta del dictado de la llave entre dos días (`YYYY-MM-DD`, ambos incluidos): los segundos de audio y
  * las peticiones (`/v1/projects/{id}/usage/breakdown`, solo `listen`), o nada si no se pudo saber. Es lo que cobra, y
- * cuenta también lo que se haga con la llave fuera de Sloth.
+ * cuenta también lo que se haga con la llave fuera de La Fábrica.
  */
 export async function usoDe(l: Llave, desde: string, hasta: string, pedir: typeof fetch = fetch): Promise<{ segundos: number; peticiones: number } | undefined> {
   const q = new URLSearchParams({ start: desde, end: hasta, endpoint: 'listen' })
@@ -238,14 +238,14 @@ export async function panelDictado(env: Env, llaves: Llave[], ahora = Date.now()
 export async function dictado(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
   if (url.pathname !== '/dictado' && url.pathname !== '/dictado/vivo' && url.pathname !== '/dictado/admin') return json({ error: 'No existe' }, 404)
   // Sin cuenta es lo mismo que sin apoyo: no dicta.
-  const q = await quien(req, env, 'pidió el dictado de Sloth').catch((e) => {
+  const q = await quien(req, env, 'pidió el dictado de La Fábrica').catch((e) => {
     if (e instanceof Rechazo && e.status === 401) return undefined
     throw e
   })
   const llaves = await llavesDe(env)
   if (url.pathname === '/dictado/admin') {
     if (req.method !== 'GET') return json({ error: 'No existe' }, 404)
-    if (!q?.creador) throw new Rechazo(403, 'Esto solo lo ve el creador de Sloth.')
+    if (!q?.creador) throw new Rechazo(403, 'Esto solo lo ve el creador de La Fábrica.')
     return json(await panelDictado(env, llaves))
   }
   const deQuienApoya = !!q && (q.creador || (await apoya(req, env)))

@@ -1,4 +1,4 @@
-/** Inicio: los estilos de tu Sloth, cada uno con el primer cuadro de su último video. Tocar uno abre un hilo nuevo. */
+/** Inicio: los estilos de tu Fábrica, cada uno con el primer cuadro de su último video. Tocar uno abre un hilo nuevo. */
 import { useEffect, useState } from 'react'
 import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'

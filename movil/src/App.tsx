@@ -1,11 +1,11 @@
 /**
- * La app de Sloth para el celular (ADR 0034), con dos modos (`modo.ts`):
+ * La app de La Fábrica para el celular (ADR 0034), con dos modos (`modo.ts`):
  * - En este celular: el agente corre en el teléfono con la llave de Claude de quien la usa (`local/`), con los estilos
  *   que viajan en la app. Hace la idea, la investigación y el guion; el video final lo pasa a la computadora.
- * - Con la computadora: le pide el trabajo a la Sloth de su computadora por la puerta del celular (`server/celular.ts`).
+ * - Con la computadora: le pide el trabajo a La Fábrica de su computadora por la puerta del celular (`server/celular.ts`).
  * La primera vez pregunta cuál (`Bienvenida`). El enlace del QR (`slothmovil://conectar?…`) conecta con la computadora
  * aunque llegue con la app abierta. Antes de todo, el candado (`candado.ts`): si el creador la dejó solo para quienes
- * apoyan Sloth, pide la clave.
+ * apoyan La Fábrica, pide la clave.
  */
 import { useEffect, useState } from 'react'
 import { StatusBar } from 'expo-status-bar'
@@ -199,7 +199,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      {!listo ? <Cargando texto="Abriendo Sloth…" /> : cerrada(candado, Date.now()) ? <Candado /> : modo === 'celular' ? <Celular /> : modo === 'computadora' ? <Computadora errorEnlace={errorEnlace} /> : <Bienvenida />}
+      {!listo ? <Cargando texto="Abriendo La Fábrica…" /> : cerrada(candado, Date.now()) ? <Candado /> : modo === 'celular' ? <Celular /> : modo === 'computadora' ? <Computadora errorEnlace={errorEnlace} /> : <Bienvenida />}
     </SafeAreaProvider>
   )
 }

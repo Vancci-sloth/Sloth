@@ -1,6 +1,6 @@
-/** Redes sociales donde Sloth programa los videos verticales terminados (`server/redes/`). */
+/** Redes sociales donde La Fábrica programa los videos verticales terminados (`server/redes/`). */
 
-/** Las redes donde Sloth programa los videos verticales terminados (`server/redes/`). Cada una es un módulo. */
+/** Las redes donde La Fábrica programa los videos verticales terminados (`server/redes/`). Cada una es un módulo. */
 export type RedId = 'tiktok' | 'instagram' | 'youtube'
 
 /**
@@ -71,8 +71,8 @@ export interface Borrador {
 /**
  * Un video en una red: en `cola` espera su turno; `programado` sale solo a la hora `cuando` (`'2026-10-12 16:00'`), y
  * `publicado` es que la red dijo que ya salió. `descartado` es que lo quitaste (de la cola, o tras fallar): «Programar los
- * que faltan» no lo vuelve a poner hasta que lo deshagas. `ref` es el nombre que le da Sloth antes del primer intento (en
- * Instagram, el del video en la nube de Sloth), para reintentarlo sin subirlo otra vez. `huella` identifica el contenido
+ * que faltan» no lo vuelve a poner hasta que lo deshagas. `ref` es el nombre que le da La Fábrica antes del primer intento (en
+ * Instagram, el del video en la nube de La Fábrica), para reintentarlo sin subirlo otra vez. `huella` identifica el contenido
  * del video (ver `huella()` en `server/disco.ts`). `captura` es lo que se veía en la página de la red cuando falló
  * (`data/redes/fallos/<captura>`).
  */
@@ -101,7 +101,7 @@ export interface MarcasDeRedes {
   otraVersion: string[]
   programados: string[]
   calendario: CalendarioRed[]
-  /** Sloth sube algo ahora por el navegador de las redes (TikTok): Mis videos lo enseña mientras tanto. */
+  /** La Fábrica sube algo ahora por el navegador de las redes (TikTok): Mis videos lo enseña mientras tanto. */
   enNavegador?: boolean
 }
 

@@ -179,7 +179,7 @@ export function saldoDe(texto: string, ahora: number): Saldo | null {
 export const VIDEO_MAS_BARATO = 8
 
 /**
- * Cuántas cuentas de Google puede tener Flow en Sloth, y cuántas generan a la vez (cada una abre su Edge). Eran tres, y el
+ * Cuántas cuentas de Google puede tener Flow en La Fábrica, y cuántas generan a la vez (cada una abre su Edge). Eran tres, y el
  * 4 de noviembre de 2026 Flow rechazó tres clips de un lote por «actividad inusual»: todas salen de la misma conexión.
  */
 export const MAX_CUENTAS = 50

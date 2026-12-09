@@ -13,7 +13,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, Estado> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('Error en la interfaz de Sloth:', error, info.componentStack)
+    console.error('Error en la interfaz de La Fábrica:', error, info.componentStack)
   }
 
   render() {
@@ -23,7 +23,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, Estado> {
         <h1 style={{ margin: '0 0 10px', fontSize: 20 }}>Algo falló en la pantalla</h1>
         <p style={{ margin: '0 0 16px', color: 'var(--muted)', lineHeight: 1.5 }}>{this.state.error.message || 'Ocurrió un error inesperado.'}</p>
         <button type="button" className="primary" onClick={() => location.reload()}>
-          Recargar Sloth
+          Recargar La Fábrica
         </button>
       </div>
     )

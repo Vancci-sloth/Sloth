@@ -223,7 +223,7 @@ function Configurar({ onListo }: { onListo(p: Panel): void }) {
   }
   return (
     <section className="admin-seccion admin-nube">
-      <p>Para ver cómo va Cloudflare (lo que se usa hoy frente a sus topes, cuánto sale al mes y qué ocupa el almacenamiento), Sloth lee su analítica con un token de solo lectura.</p>
+      <p>Para ver cómo va Cloudflare (lo que se usa hoy frente a sus topes, cuánto sale al mes y qué ocupa el almacenamiento), La Fábrica lee su analítica con un token de solo lectura.</p>
       <ol className="admin-nube-pasos">
         <li>
           Abre{' '}
@@ -232,7 +232,7 @@ function Configurar({ onListo }: { onListo(p: Panel): void }) {
           </a>{' '}
           y pulsa «Crear token» → «Crear token personalizado».
         </li>
-        <li>En permisos elige Cuenta · Account Analytics · Leer, y en recursos, la cuenta de Sloth. Nada más.</li>
+        <li>En permisos elige Cuenta · Account Analytics · Leer, y en recursos, la cuenta de La Fábrica. Nada más.</li>
         <li>Pégalo aquí. Se queda solo en esta computadora, junto a tu admin.txt, y no puede cambiar nada.</li>
       </ol>
       <div className="admin-nube-form">

@@ -5,7 +5,7 @@ import { deLaComunidad } from './estilos.ts'
 import { borrarSkill, carpetasDeEnlaces } from './skills.ts'
 
 /**
- * Los estilos instalados de la comunidad (`origen.publicacion`) solo están en esta computadora mientras apoya a Sloth
+ * Los estilos instalados de la comunidad (`origen.publicacion`) solo están en esta computadora mientras apoya a La Fábrica
  * (ADR 0030). Solo en la memoria no pueden vivir: los agentes y los scripts de un estilo (Python, Remotion) leen sus
  * archivos del disco. Lo que se hace:
  * - Al acabarse el apoyo (`sinApoyo` de `server/licencia.ts`), su skill se borra de `<app>/skills`, sin copia, con sus
@@ -16,7 +16,7 @@ import { borrarSkill, carpetasDeEnlaces } from './skills.ts'
  *   saberse que apoya y antes de un hilo con ese estilo (`server/index.ts`).
  * - No sale de aquí: ni como archivo (`/api/estilos/<card>/archivo`) ni en la copia de `server/respaldo.ts`, y al
  *   actualizarlo o borrarlo no se guarda la de antes. Tampoco se enlaza en ~/.claude/skills ni en Codex
- *   (`skillsDeLaTienda`): el Claude Code de cada quien no la encuentra fuera de Sloth, y Sloth le da su ruta al agente.
+ *   (`skillsDeLaTienda`): el Claude Code de cada quien no la encuentra fuera de La Fábrica, y La Fábrica le da su ruta al agente.
  * Mientras apoya, quien quiera puede copiar su carpeta: eso no lo frena ningún programa.
  */
 

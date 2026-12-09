@@ -76,7 +76,7 @@ export function NuevoHilo({ route, navigation }: NativeStackScreenProps<Rutas, '
   const opcionesVoz = useMemo<Opcion[]>(() => {
     const e = estadoVoz
     const lista: Opcion[] = [{ id: '', texto: card?.voz && card.voz.propia ? 'La que hace el estilo' : 'La mando yo', detalle: card?.voz && card.voz.propia ? card.voz.propia : 'Grábala con el micrófono y adjúntala, aquí o cuando el agente la pida.' }]
-    if (e?.vc?.disponible) lista.push(...e.vc.voces.map((v) => ({ id: `vc:${v.id}`, texto: v.nombre, detalle: v.descripcion, grupo: 'Voces de Sloth' })))
+    if (e?.vc?.disponible) lista.push(...e.vc.voces.map((v) => ({ id: `vc:${v.id}`, texto: v.nombre, detalle: v.descripcion, grupo: 'Voces de La Fábrica' })))
     if (e?.cuenta) lista.push(...e.voces.map((v) => ({ id: v.nombre, texto: v.nombre, detalle: v.descripcion, grupo: 'AI Studio' })))
     for (const m of ['fish', 'elevenlabs', 'vibi', 'groq'] as const) if (e?.motores?.[m]?.llave) lista.push(...e.motores[m].voces.map((v) => ({ id: `${m}:${v.id}`, texto: v.nombre, detalle: v.descripcion, grupo: MOTORES[m] })))
     return lista
@@ -100,7 +100,7 @@ export function NuevoHilo({ route, navigation }: NativeStackScreenProps<Rutas, '
 
   async function enviar(texto: string, adjuntos: Parameters<typeof subirAdjuntos>[0]) {
     if (!card) return
-    if (!choice) throw new Error('Tu computadora aún no tiene ningún agente conectado: conéctalo en Sloth, en Opciones → Agentes.')
+    if (!choice) throw new Error('Tu computadora aún no tiene ningún agente conectado: conéctalo en La Fábrica, en Opciones → Agentes.')
     const { images, lineas } = await subirAdjuntos(adjuntos)
     let pedido = conLineas(texto, lineas)
     const enLote = lote && enlaces.length > 1
@@ -222,7 +222,7 @@ export function NuevoHilo({ route, navigation }: NativeStackScreenProps<Rutas, '
           </View>
         )}
         {card.bloqueada ? (
-          <Text style={s.nota}>Este estilo es de la comunidad, para quienes apoyan a Sloth. Vuelve a apoyar y sigue donde lo dejaste.</Text>
+          <Text style={s.nota}>Este estilo es de la comunidad, para quienes apoyan a La Fábrica. Vuelve a apoyar y sigue donde lo dejaste.</Text>
         ) : (
           <Compositor
             placeholder={card.guia?.ejemplo ? `Por ejemplo: ${card.guia.ejemplo}` : video ? '¿De qué va el video? Pega enlaces, cuenta la idea…' : '¿Qué quieres hacer?'}

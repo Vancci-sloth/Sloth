@@ -1,4 +1,4 @@
-# Estilos pre-aprobados por Sloth
+# Estilos pre-aprobados por La Fábrica
 
 Fecha: 2026-11-20
 
@@ -15,7 +15,7 @@ nuevo. Quien lo mejoraba lo sacaba de la tienda mientras tanto.
 
 ## Decisión
 
-- **Un tercer estado, «Pre-aprobado por Sloth»** (`aprobada = 2`): el creador le hizo el video de prueba, le completó lo
+- **Un tercer estado, «Pre-aprobado por La Fábrica»** (`aprobada = 2`): el creador le hizo el video de prueba, le completó lo
   que faltaba y le arregló sus errores, y ya lo ve toda la comunidad. Se instala, cuenta en el fondo y suma puntos para
   su autor igual que uno aprobado. El estilo sigue siendo de su autor: su nombre, sus comentarios y sus me gusta.
 - **Cómo lo hace el creador:** «Pre-aprobar», en la publicación, instala el estilo como una card suya y abre un borrador
@@ -28,7 +28,7 @@ nuevo. Quien lo mejoraba lo sacaba de la tienda mientras tanto.
   pre-aprobado, manda otro paquete, la comunidad sigue viendo el de antes hasta que se apruebe el nuevo. Su autor y el
   creador ven lo nuevo, con «En revisión». Vale para todos los estilos, no solo para los pre-aprobados.
 - **Correrlo es otra cosa que leerlo:** la revisión solo lee, a propósito, pero el video de prueba corre el código de
-  otra persona en la computadora del creador. Antes de instalarlo, Sloth lo vuelve a comprobar
+  otra persona en la computadora del creador. Antes de instalarlo, La Fábrica lo vuelve a comprobar
   (`antesDePreaprobar`); con una señal de riesgo, o si quien lo leyó dijo que no lo aprobaría, «Pre-aprobar» dice lo
   que encontró y espera a que el creador lo revise («Ya lo revisé: pre-aprobar»).
 
@@ -42,4 +42,4 @@ nuevo. Quien lo mejoraba lo sacaba de la tienda mientras tanto.
 - Lo que se cuenta de cada estilo (la tienda, el fondo, la página de venta) es lo que está a la vista (`aLaVista`), no
   solo lo aprobado.
 - El estado nuevo vale desde que se publica el cobro con la migración 0035; «Pre-aprobar» y su «Compartir», desde la
-  versión de Sloth que los trae, en la computadora del creador.
+  versión de La Fábrica que los trae, en la computadora del creador.

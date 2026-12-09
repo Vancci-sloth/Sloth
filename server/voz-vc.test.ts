@@ -54,7 +54,7 @@ test('una voz clonada con la que no se puede hablar no entra al menú, ni a tu c
   const catalogo = await pedir('/api/voz/vc/catalogo?proveedor=clone')
   assert.deepEqual(catalogo.datos.voces?.map((v) => v.id), ['clone_2'])
   assert.equal(catalogo.datos.total, 1)
-  // Se recuerda al volver a abrir Sloth.
+  // Se recuerda al volver a abrir La Fábrica.
   assert.deepEqual(JSON.parse(readFileSync(join(carpeta, 'voices-cloning.json'), 'utf8')).rotas, ['clone_1'])
 })
 
@@ -66,10 +66,10 @@ test('las voces de Edge en Voices Cloning se nombran como persona y país, no co
   assert.equal(nombreVc('Elias - Spanish, Natural, Storyteller'), 'Elias - Spanish, Natural, Storyteller')
 })
 
-test('los errores del cobro le llegan al cliente como de las voces de Sloth', () => {
-  assert.equal(sinSocio('Se te acabaron los créditos de voz de Voices Cloning. Pídele más al creador de Sloth o usa otra voz.'), 'Se te acabaron los créditos de voz de Sloth. Pídele más al creador de Sloth o usa otra voz.')
-  assert.equal(sinSocio('Voices Cloning tiene mucha demanda ahora.'), 'Las voces de Sloth tiene mucha demanda ahora.')
-  assert.equal(sinSocio('Se llegó al tope del día de las voces de Voices Cloning en Sloth.'), 'Se llegó al tope del día de las voces de Sloth.')
-  assert.equal(sinSocio('Tu usuario de voces de Voices Cloning está suspendido.'), 'Tu usuario de las voces de Sloth está suspendido.')
+test('los errores del cobro le llegan al cliente como de las voces de La Fábrica', () => {
+  assert.equal(sinSocio('Se te acabaron los créditos de voz de Voices Cloning. Pídele más al creador de La Fábrica o usa otra voz.'), 'Se te acabaron los créditos de voz de La Fábrica. Pídele más al creador de La Fábrica o usa otra voz.')
+  assert.equal(sinSocio('Voices Cloning tiene mucha demanda ahora.'), 'Las voces de La Fábrica tiene mucha demanda ahora.')
+  assert.equal(sinSocio('Se llegó al tope del día de las voces de Voices Cloning en La Fábrica.'), 'Se llegó al tope del día de las voces de La Fábrica.')
+  assert.equal(sinSocio('Tu usuario de voces de Voices Cloning está suspendido.'), 'Tu usuario de las voces de La Fábrica está suspendido.')
   assert.equal(sinSocio('Sin créditos.'), 'Sin créditos.')
 })

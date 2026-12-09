@@ -20,7 +20,7 @@ import { huella, nombreCopia } from './originales.ts'
 export const deLaComunidad = (c: Pick<Card, 'tuya' | 'origen'>): boolean => !!c.tuya && !!c.origen?.publicacion
 
 /**
- * Un estilo tuyo, en un archivo para compartirlo (`.sloth-estilo`): su skill y su card, para que otra Sloth lo instale
+ * Un estilo tuyo, en un archivo para compartirlo (`.sloth-estilo`): su skill y su card, para que otra Fábrica lo instale
  * entre sus estilos. Se pasa como archivo o por la comunidad, en la sección Estilos, donde solo sale lo que el creador
  * aprobó (`licencias/src/comunidad.ts`).
  *
@@ -28,10 +28,10 @@ export const deLaComunidad = (c: Pick<Card, 'tuya' | 'origen'>): boolean => !!c.
  * orden y con el tamaño que dice. Lo que entra y lo que no:
  * - Solo la carpeta de su skill: ni `video-base` ni otra skill. Sin lo que cada quien junta al usarlo (`PERSONALES`) y sin
  *   lo que se instala o se rehace (`REHECHO`), y solo archivos de los tipos de `TIPOS`: nada de programas.
- * - Solo los paquetes de npm que ya usan los estilos de Sloth (`ajenos`): un estilo no trae dependencias nuevas. Los de
+ * - Solo los paquetes de npm que ya usan los estilos de La Fábrica (`ajenos`): un estilo no trae dependencias nuevas. Los de
  *   Python son los del estilo del que partió (`basadoEn`, que lee `server/requisitos.ts`).
  * - `sloth`: la versión donde se hizo, que es la mínima para instalarlo. `usa`: la huella de cada archivo de `video-base`
- *   que nombra. Si al instalar alguno ya no es igual, Sloth ofrece adaptarlo a tu versión con «Nuevo estilo».
+ *   que nombra. Si al instalar alguno ya no es igual, La Fábrica ofrece adaptarlo a tu versión con «Nuevo estilo».
  * - Su guía de uso (`guia` de su card, `shared/guia.ts`), si la tiene; la de su publicación en la comunidad manda.
  * Instalar escribe solo en `<app>/skills/<id>` y en `data/tus-cards.json`. Lo de antes, al actualizar, va a
  * `data/skills-tuyas` como al borrar un estilo, menos el de la comunidad: ese solo está aquí mientras se apoya, no deja
@@ -63,7 +63,7 @@ export interface Manifiesto {
   formato: number
   id: string
   titulo: string
-  /** La versión de Sloth donde se hizo. */
+  /** La versión de La Fábrica donde se hizo. */
   sloth: string
   basadoEn?: string
   card: Partial<Card>
@@ -72,7 +72,7 @@ export interface Manifiesto {
   archivos: { ruta: string; bytes: number }[]
 }
 
-/** Los estilos de Sloth que hay aquí: su skill y su carpeta. De ellos salen los paquetes de npm que se permiten. */
+/** Los estilos de La Fábrica que hay aquí: su skill y su carpeta. De ellos salen los paquetes de npm que se permiten. */
 export interface DeSloth {
   skill: string
   carpeta: string
@@ -102,7 +102,7 @@ export function archivosDe(carpeta: string, fuera: string[]): string[] {
 }
 
 /**
- * El estilo de Sloth del que partió un estilo tuyo: el que dice su card y, si no lo dice (uno de antes), el que comparte
+ * El estilo de La Fábrica del que partió un estilo tuyo: el que dice su card y, si no lo dice (uno de antes), el que comparte
  * más archivos con él, que «Nuevo estilo» copia uno y lo cambia.
  */
 export function baseDe(card: Card, carpeta: string, deSloth: DeSloth[]): string | undefined {
@@ -116,7 +116,7 @@ export function baseDe(card: Card, carpeta: string, deSloth: DeSloth[]): string 
   return mejor?.skill
 }
 
-/** Los paquetes de npm que piden sus `package.json` y que ningún estilo de Sloth usa. */
+/** Los paquetes de npm que piden sus `package.json` y que ningún estilo de La Fábrica usa. */
 export function ajenos(archivos: Map<string, Buffer>, deSloth: DeSloth[]): string[] {
   const nombres = (texto: string) => {
     try {
@@ -189,7 +189,7 @@ export function empaquetar(o: { card: Card; carpeta: string; sloth: string; base
   if (rutas.length > MAX_ARCHIVOS) throw new EstiloMalo(`Tiene ${rutas.length} archivos; un estilo lleva hasta ${MAX_ARCHIVOS}.`)
   const archivos = new Map(rutas.map((r) => [r, readFileSync(join(o.carpeta, ...r.split('/')))]))
   const npm = ajenos(archivos, o.deSloth)
-  if (npm.length) throw new EstiloMalo(`Usa paquetes de npm que Sloth no trae (${npm.join(', ')}). Un estilo compartido solo usa lo que ya usan los de Sloth.`)
+  if (npm.length) throw new EstiloMalo(`Usa paquetes de npm que La Fábrica no trae (${npm.join(', ')}). Un estilo compartido solo usa lo que ya usan los de La Fábrica.`)
   const limpia = cardLimpia(card)
   const manifiesto: Manifiesto = {
     formato: FORMATO,
@@ -213,24 +213,24 @@ const mb = (b: number) => `${(b / 1024 ** 2).toFixed(1)} MB`
 
 /** Abre un paquete y comprueba que es un estilo y que no escribe fuera de su carpeta. */
 export function leerPaquete(paquete: Buffer): { manifiesto: Manifiesto; archivos: Map<string, Buffer> } {
-  if (paquete.length > PESO) throw new EstiloMalo(`Pesa más de ${mb(PESO)}: no es un estilo de Sloth.`)
+  if (paquete.length > PESO) throw new EstiloMalo(`Pesa más de ${mb(PESO)}: no es un estilo de La Fábrica.`)
   let todo: Buffer
   try {
     todo = gunzipSync(paquete, { maxOutputLength: ABIERTO })
   } catch {
-    throw new EstiloMalo('Ese archivo no es un estilo de Sloth, o está dañado.')
+    throw new EstiloMalo('Ese archivo no es un estilo de La Fábrica, o está dañado.')
   }
   const largo = todo.length >= 4 ? todo.readUInt32BE(0) : 0
   let m: Manifiesto
   try {
     m = JSON.parse(todo.subarray(4, 4 + largo).toString('utf8'))
   } catch {
-    throw new EstiloMalo('Ese archivo no es un estilo de Sloth, o está dañado.')
+    throw new EstiloMalo('Ese archivo no es un estilo de La Fábrica, o está dañado.')
   }
-  if (typeof m?.formato !== 'number') throw new EstiloMalo('Ese archivo no es un estilo de Sloth.')
-  if (m.formato > FORMATO) throw new EstiloMalo('Ese estilo es de una Sloth más nueva: actualiza la tuya para instalarlo.')
+  if (typeof m?.formato !== 'number') throw new EstiloMalo('Ese archivo no es un estilo de La Fábrica.')
+  if (m.formato > FORMATO) throw new EstiloMalo('Ese estilo es de una Fábrica más nueva: actualiza la tuya para instalarlo.')
   if (typeof m.id !== 'string' || !ID.test(m.id) || m.id.length > 60) throw new EstiloMalo('El nombre del estilo no es válido.')
-  if (typeof m.sloth !== 'string' || !/^\d+\.\d+\.\d+$/.test(m.sloth)) throw new EstiloMalo('El estilo no dice de qué versión de Sloth es.')
+  if (typeof m.sloth !== 'string' || !/^\d+\.\d+\.\d+$/.test(m.sloth)) throw new EstiloMalo('El estilo no dice de qué versión de La Fábrica es.')
   if (!Array.isArray(m.archivos) || m.archivos.length > MAX_ARCHIVOS) throw new EstiloMalo('La lista de archivos del estilo no es válida.')
   const archivos = new Map<string, Buffer>()
   let desde = 4 + largo
@@ -259,7 +259,7 @@ export function compararVersion(a: string, b: string): number {
   return 0
 }
 
-/** Los archivos de video-base que el estilo usa y que en esta Sloth ya no son como cuando se hizo (o ya no están). */
+/** Los archivos de video-base que el estilo usa y que en esta Fábrica ya no son como cuando se hizo (o ya no están). */
 export function cambiadosDesde(m: Manifiesto, base: string): string[] {
   return Object.entries(m.usa)
     .filter(([archivo, h]) => {
@@ -274,7 +274,7 @@ export interface Instalado {
   titulo: string
   /** Si ya lo tenías y se puso al día. */
   actualizado: boolean
-  /** Lo de video-base que cambió desde la Sloth donde se hizo: si hay algo, conviene adaptarlo. */
+  /** Lo de video-base que cambió desde La Fábrica donde se hizo: si hay algo, conviene adaptarlo. */
   adaptar: string[]
   sloth: string
 }
@@ -294,19 +294,19 @@ export function instalar(o: {
   origen?: Omit<OrigenEstilo, 'sloth'>
   /** La guía de uso de su publicación en la comunidad: es la que su autor revisó al compartirlo. */
   guia?: GuiaEstilo
-  /** Esta Sloth va por delante de toda versión publicada (el repo): no se frena el que viene de una más nueva. */
+  /** Esta Fábrica va por delante de toda versión publicada (el repo): no se frena el que viene de una más nueva. */
   alDia?: boolean
 }): Instalado {
   const { manifiesto: m, archivos } = leerPaquete(o.paquete)
-  if (!o.alDia && compararVersion(o.sloth, m.sloth) < 0) throw new EstiloMalo(`Este estilo se hizo con Sloth ${m.sloth} y tienes la ${o.sloth}: actualiza Sloth para instalarlo.`)
+  if (!o.alDia && compararVersion(o.sloth, m.sloth) < 0) throw new EstiloMalo(`Este estilo se hizo con La Fábrica ${m.sloth} y tienes la ${o.sloth}: actualiza La Fábrica para instalarlo.`)
   const npm = ajenos(archivos, o.deSloth)
-  if (npm.length) throw new EstiloMalo(`Usa paquetes de npm que Sloth no trae (${npm.join(', ')}). No se instala.`)
+  if (npm.length) throw new EstiloMalo(`Usa paquetes de npm que La Fábrica no trae (${npm.join(', ')}). No se instala.`)
   const ya = o.cards.find((c) => c.id === m.id || c.skill === m.id)
   const mismo = !!ya?.tuya && !!ya.origen && ya.skill === m.id && (ya.origen.publicacion ?? '') === (o.origen?.publicacion ?? '')
-  if (ya && !mismo) throw new EstiloMalo(ya.tuya ? `Ya tienes un estilo «${ya.title}» con el nombre ${m.id}. Bórralo o cámbiale el nombre para instalar este.` : `${m.id} es un estilo de Sloth.`)
+  if (ya && !mismo) throw new EstiloMalo(ya.tuya ? `Ya tienes un estilo «${ya.title}» con el nombre ${m.id}. Bórralo o cámbiale el nombre para instalar este.` : `${m.id} es un estilo de La Fábrica.`)
   const skills = join(o.app, 'skills')
   const destino = join(skills, m.id)
-  if (!mismo && existsSync(destino)) throw new EstiloMalo(`Ya hay una skill ${m.id} en tu Sloth. Bórrala o cámbiale el nombre para instalar este.`)
+  if (!mismo && existsSync(destino)) throw new EstiloMalo(`Ya hay una skill ${m.id} en tu Fábrica. Bórrala o cámbiale el nombre para instalar este.`)
 
   // Se escribe aparte y entra de una vez: un estilo a medias no se ve nunca.
   const nuevo = join(skills, `.instalando-${m.id}`)
@@ -392,7 +392,7 @@ export function estilos(app: string, cards: () => Card[]) {
       const archivo = /^\/api\/estilos\/([\w-]+)\/archivo$/.exec(ruta)
       if (archivo && metodo === 'POST') {
         const card = cards().find((c) => c.id === archivo[1])
-        if (card && deLaComunidad(card)) throw new EstiloMalo(`«${card.title}» es de la comunidad: no sale como archivo. Quien lo quiera lo instala desde la tienda, apoyando a Sloth.`)
+        if (card && deLaComunidad(card)) throw new EstiloMalo(`«${card.title}» es de la comunidad: no sale como archivo. Quien lo quiera lo instala desde la tienda, apoyando a La Fábrica.`)
         const { paquete, manifiesto } = empaquetarCard(archivo[1])
         const carpeta = join(homedir(), 'Downloads')
         mkdirSync(carpeta, { recursive: true })
@@ -407,13 +407,13 @@ export function estilos(app: string, cards: () => Card[]) {
     }
   }
 
-  /** Abre un paquete en `destino`, sin instalarlo, y dice lo que se sabe de él frente a esta Sloth (`desempacar`). */
+  /** Abre un paquete en `destino`, sin instalarlo, y dice lo que se sabe de él frente a esta Fábrica (`desempacar`). */
   const abrir = (paquete: Buffer, destino: string) => desempacar(paquete, destino, { sloth, alDia, base: base(), deSloth: deSloth() })
 
   return { api, empaquetarCard, instalarPaquete, abrir, base }
 }
 
-/** Esta Sloth, para comparar un paquete con ella: su versión, su video-base y sus estilos. */
+/** Esta Fábrica, para comparar un paquete con ella: su versión, su video-base y sus estilos. */
 export interface EstaSloth {
   sloth: string
   /** Va por delante de toda versión publicada (el repo): que el estilo venga de una más nueva no es una falla. */
@@ -422,7 +422,7 @@ export interface EstaSloth {
   deSloth: DeSloth[]
 }
 
-/** Un paquete abierto para leerlo: lo que Sloth ya sabe de él (`notas`) y, de eso, lo que decide si se aprueba solo. */
+/** Un paquete abierto para leerlo: lo que La Fábrica ya sabe de él (`notas`) y, de eso, lo que decide si se aprueba solo. */
 export interface Abierto {
   manifiesto: Manifiesto
   notas: string[]
@@ -434,7 +434,7 @@ export interface Abierto {
 
 /**
  * Abre un paquete en `destino`, sin instalarlo: para leerlo antes de aprobarlo (`server/estilos-revision.ts`). Da también
- * lo que Sloth ya sabe de él sin leer su código: cómo queda frente a esta Sloth y lo que comprueba de lo que necesita
+ * lo que La Fábrica ya sabe de él sin leer su código: cómo queda frente a esta Fábrica y lo que comprueba de lo que necesita
  * todo estilo (`comprobar`, `server/estilos-requisitos.ts`).
  */
 export function desempacar(paquete: Buffer, destino: string, esta: EstaSloth): Abierto {
@@ -449,17 +449,17 @@ export function desempacar(paquete: Buffer, destino: string, esta: EstaSloth): A
 
   const notas = [`Trae ${archivos.size} archivos (${mb([...archivos.values()].reduce((s, b) => s + b.length, 0))}).`]
   const fallas: string[] = []
-  if (!esta.alDia && compararVersion(m.sloth, esta.sloth) > 0) fallas.push(`Se hizo con Sloth ${m.sloth}, más nueva que la que lo revisa (${esta.sloth}).`)
-  else notas.push(`Se hizo con Sloth ${m.sloth}; esta es la ${esta.sloth}.`)
+  if (!esta.alDia && compararVersion(m.sloth, esta.sloth) > 0) fallas.push(`Se hizo con La Fábrica ${m.sloth}, más nueva que la que lo revisa (${esta.sloth}).`)
+  else notas.push(`Se hizo con La Fábrica ${m.sloth}; esta es la ${esta.sloth}.`)
   const usa = Object.keys(m.usa)
   const cambiados = cambiadosDesde(m, esta.base)
   if (!usa.length) notas.push('No nombra ningún archivo de video-base.')
   else if (cambiados.length) notas.push(`De video-base nombra ${usa.length} archivos; ${cambiados.length} ya no son como cuando se hizo, o ya no están: ${cambiados.join(', ')}. Mira si lo que usa de ellos sigue igual.`)
-  else notas.push(`De video-base nombra ${usa.length} archivos, todos iguales a los de esta Sloth.`)
+  else notas.push(`De video-base nombra ${usa.length} archivos, todos iguales a los de esta Fábrica.`)
   const c = comprobar({ id: m.id, card: m.card, basadoEn: m.basadoEn, archivos, base: esta.base, deSloth: esta.deSloth, npm: ajenos(archivos, esta.deSloth) })
   if (c.frente) {
     const lista = (rutas: string[]) => (rutas.length ? `${rutas.length} (${rutas.slice(0, 30).join(', ')}${rutas.length > 30 ? '…' : ''})` : 'ninguno')
-    notas.push(`Frente a ${c.frente.de}, el estilo de Sloth del que partió: ${c.frente.iguales} archivos iguales; cambiados, ${lista(c.frente.cambiados)}; nuevos, ${lista(c.frente.nuevos)}. Lo de su autor está en los cambiados y los nuevos.`)
+    notas.push(`Frente a ${c.frente.de}, el estilo de La Fábrica del que partió: ${c.frente.iguales} archivos iguales; cambiados, ${lista(c.frente.cambiados)}; nuevos, ${lista(c.frente.nuevos)}. Lo de su autor está en los cambiados y los nuevos.`)
   }
   fallas.push(...c.fallas.map((f) => f.texto))
   return { manifiesto: m, notas, fallas, riesgos: c.riesgos.slice(0, 40) }
