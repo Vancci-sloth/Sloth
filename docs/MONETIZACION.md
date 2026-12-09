@@ -50,7 +50,11 @@ Mientras no lo despliegues, esas partes no responden; lo demás (hilos, agentes,
 4. Pon el secreto `ADMIN` (tu llave de creador; en tu computadora, en `%APPDATA%\lafabrica\licencias\admin.txt`), y
    los opcionales: `DEEPGRAM_API_KEY`, `YOUTUBE_CLIENT_ID`/`YOUTUBE_CLIENT_SECRET`, `VOICES_PK_LIVE`, y `RESEND_API_KEY`
    con `CORREO_DE`/`CORREO_RESPUESTA` de tu dominio para los correos.
-5. Despliega: `npm run licencias -- deploy`. La lista completa de secretos está en la cabecera de
+5. Para la app del celular (`.github/workflows/celular.yml`), tus propias llaves en los secretos de GitHub: un par para
+   firmar las actualizaciones (la privada en `SLOTH_CELULAR_ACTUALIZACIONES`, el certificado en
+   `movil/certificados/certificate.pem`) y un keystore de Android (`SLOTH_ANDROID_KEYSTORE` en base64 y
+   `SLOTH_ANDROID_CLAVE`, alias `sloth`). Sin ellos, el job `apk` de cada PR que toca `movil/` o `shared/` falla.
+6. Despliega: `npm run licencias -- deploy`. La lista completa de secretos está en la cabecera de
    `licencias/wrangler.jsonc`, y los pasos de publicación en `docs/agents/publicacion.md`.
 
 ## Cobrar un extra nuevo
