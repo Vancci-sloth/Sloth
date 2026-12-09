@@ -17,7 +17,7 @@ export const CELULARES = 2
 const SIN_CONEXION = 7 * DIA
 
 export async function celular(req: Request, env: Env, c: Record<string, unknown>): Promise<Response> {
-  const cobra = env.CELULAR_SOLO_APOYO === '1'
+  const cobra = env.CELULAR_SOLO_APOYO === '1' && env.TODO_GRATIS !== '1'
   const ahora = Date.now()
   const hasta = new Date(ahora + SIN_CONEXION).toISOString()
   if (delCreador(req, env)) return json({ cobra, apoya: true, hasta })

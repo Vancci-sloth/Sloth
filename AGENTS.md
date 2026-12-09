@@ -23,9 +23,8 @@ Ahí están los repos, los comandos y cómo verificar cada despliegue. Si algo v
   `skills/`. Un solo test: `node --import tsx --test <archivo>`.
 - La app que se vende es de Electron (`electron/main.ts`, ADR 0004) y sale de `npm run compilar`, para Windows, Mac y
   Linux (ADR 0006: lo de un sistema lleva su par en los otros); lo que solo sirve aquí
-  se esconde con `VENTA` (`shared/venta.ts`). Es gratis; el apoyo mensual es opcional (`server/licencia.ts`) y lo cobra
-  `licencias/`, un Worker con Stripe, Mercado Pago y cripto. Las instrucciones de publicación están en
-  `docs/agents/publicacion.md`.
+  se esconde con `VENTA` (`shared/venta.ts`). Es gratis del todo (`COBRAR` y `TODO_GRATIS`); cómo cobrar extras con
+  `licencias/`, el Worker de la comunidad y el cobro: `docs/MONETIZACION.md`. Publicación: `docs/agents/publicacion.md`.
 - Escribe los JSON con `guardar()` de `server/disco.ts` (temporal y reemplazo), no con `writeFileSync`.
 - El Markdown se dibuja con `web/src/markdown.ts`, que no deja pasar HTML: no uses `marked` directo.
 
@@ -64,7 +63,6 @@ Ahí están los repos, los comandos y cómo verificar cada despliegue. Si algo v
 ### Issue tracker
 
 GitHub (`kaffa19cod/Sloth`): usar la cuenta **kaffa19cod** para `gh`, commits y push.
-Lo gratis y lo que se cobraría después: `docs/MONETIZACION.md`.
 Issues, sub-issues y bloqueos nativos: `docs/agents/issue-tracker.md`.
 
 ### Triage labels

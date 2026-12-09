@@ -294,7 +294,7 @@ export async function tienda(env: Env, yo: Miembro, url: URL): Promise<TiendaEst
     const y = clave(b)
     return x === y ? b.publicacion.creada.localeCompare(a.publicacion.creada) : x < y ? 1 : -1
   })
-  return { estilos, fondo: f, puntos: n.total, reglas: { ...PUNTOS, dias: ANTIGUEDAD / 86_400_000 }, ...(apoya(yo) ? {} : { sinApoyo: { estilos: n.estilos.size } }) }
+  return { estilos, fondo: f, puntos: n.total, reglas: { ...PUNTOS, dias: ANTIGUEDAD / 86_400_000 }, ...(apoya(yo, env) ? {} : { sinApoyo: { estilos: n.estilos.size } }) }
 }
 
 /** `POST /comunidad/estilos/uso`: lo que se hizo con estilos de la comunidad en la computadora de `yo`. */
@@ -306,7 +306,7 @@ export async function usos(req: Request, env: Env, yo: Miembro): Promise<{ ok: t
   const ahora = new Date()
   // Una cuenta nueva no suma videos todavía, ni la de quien no apoya (los estilos son de quien apoya); sus descargas sí se ven.
   const desde = (await env.DB.prepare('SELECT MIN(creada) AS desde FROM licencias WHERE email = (SELECT email FROM licencias WHERE clave = ?)').bind(yo.clave).first<{ desde: string | null }>())?.desde
-  const conVideos = apoya(yo) && !!desde && ahora.getTime() - Date.parse(desde) >= ANTIGUEDAD
+  const conVideos = apoya(yo, env) && !!desde && ahora.getTime() - Date.parse(desde) >= ANTIGUEDAD
   const lista: { publicacion: string; tipo: 'descarga' | 'video'; huella: string; prueba: string | null }[] = []
   for (const u of (Array.isArray(c.usos) ? c.usos : []).slice(0, POR_ENVIO)) {
     const { publicacion, tipo, huella, prueba } = (u ?? {}) as Record<string, unknown>

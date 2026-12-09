@@ -169,7 +169,7 @@ Qué enseñar por cada cosa que se menciona y las recetas de lo raro (un post de
    `node <skill>/scripts/preinvestigar.mjs <los enlaces del mensaje>` (lee lo que trajo el usuario y lo que eso
    enlaza) y `node <skill>/scripts/buscar.mjs "consulta" "consulta" …` (todas las búsquedas de una vez, en inglés y con
    los nombres propios; `--horas 72` para lo reciente). Buscan en el radar de La Fábrica y dejan cada página en
-   `fuentes/textos/`. Si sale con el código 3 (La Fábrica cerrado), todo va por WebSearch y
+   `fuentes/textos/`. Si sale con el código 3 (La Fábrica cerrada), todo va por WebSearch y
    `node <skill>/scripts/leer.mjs <url> …`. Con un video de YouTube de tema, además y de fondo:
    `python <skill>/scripts/fuente.py <url> fuentes/tema` (lo baja y lo transcribe en `fuentes/tema/transcripcion.txt`).
    Con la línea `Serie:`, lee su archivo antes ([`SERIES.md`](../video-base/SERIES.md)): manda en el tema.

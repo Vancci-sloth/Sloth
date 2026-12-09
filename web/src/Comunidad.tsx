@@ -1,4 +1,5 @@
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { COBRAR } from '../../shared/cobro'
 import type { AdjuntoComunidad, CategoriaComunidad, FeedComunidad, OrdenComunidad, PublicacionComunidad } from '../../shared/types'
 import { api, ErrorApi } from './api'
 import { CampoAscii } from './CampoAscii'
@@ -426,9 +427,10 @@ export function Comunidad() {
             {feed && <Avisos sinLeer={feed.avisos} onAbrir={setAbierta} onLeidos={() => setFeed((f) => f && { ...f, avisos: 0 })} />}
           </header>
 
-          {feed && <Rifa creador={!!yo?.creador} conNombre={conNombre} />}
+          {/* La rifa y el fondo salen de lo que pagan quienes apoyan: sin cobro (`COBRAR`), no van. */}
+          {feed && COBRAR && <Rifa creador={!!yo?.creador} conNombre={conNombre} />}
 
-          {feed && <Fondo onEstilos={seccion === 'estilos' ? undefined : () => irA('estilos')} />}
+          {feed && COBRAR && <Fondo onEstilos={seccion === 'estilos' ? undefined : () => irA('estilos')} />}
 
           {yo?.creador && <Liberar onAnunciar={(v) => abrirCompositor('anuncios', `La Fábrica ${v} ya es para todos`)} />}
 

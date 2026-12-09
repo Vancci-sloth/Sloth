@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { NOMBRE_AGENTE, PROVEEDORES, type Proveedor } from '../../shared/providers'
 import { NAVEGADOR_REDES } from '../../shared/types'
+import { COBRAR } from '../../shared/cobro'
 import { VENTA } from '../../shared/venta'
 import { ActividadAgente } from './ActividadAgente'
 import { AvisoAgentes } from './Actualizar'
@@ -53,7 +54,7 @@ export function Opciones({ onDone, seccion, apartado, avisosEstilos, onAvisosEst
 const SECCIONES = [
   ['redes', 'Redes', 'compartir'], ['agentes', 'Agentes de IA', 'cubo'], ['creacion', 'Voz e imágenes', 'imagen'],
   ['perfil', 'Perfil y avisos', 'campana'], ['equipo', 'Equipo', 'pulso'], ['dispositivos', 'Otros dispositivos', 'movil'],
-  VENTA ? ['apoyo', 'Apoyo', 'estrella'] : ['integraciones', 'Integraciones', 'globo']
+  VENTA ? ['apoyo', COBRAR ? 'Apoyo' : 'Cuenta', 'estrella'] : ['integraciones', 'Integraciones', 'globo']
 ] as const satisfies readonly Apartado[]
 
 function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEstilos, onAvisosEstilos }: PreferenciaAvisosEstilos & { onDone(): void; iniciando: boolean; onIniciando(si: boolean): void; seccion?: string; apartado?: string }) {
@@ -104,10 +105,10 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEsti
           <RedesOpciones onIniciando={onIniciando} />
           <YoutubeOpciones />
         </div>
-        <p className="grupo-nota">Los verticales salen en TikTok, Instagram y YouTube Shorts; los largos, en YouTube. La Fábrica tiene que estar abierto mientras sube a TikTok y a YouTube; Instagram publica aunque la computadora esté apagada.</p>
+        <p className="grupo-nota">Los verticales salen en TikTok, Instagram y YouTube Shorts; los largos, en YouTube. La Fábrica tiene que estar abierta mientras sube a TikTok y a YouTube; Instagram publica aunque la computadora esté apagada.</p>
       </section>}
       {activa === 'apoyo' && VENTA && (
-        <Grupo titulo="Apoyo" nota="La Fábrica es gratis. El apoyo es opcional; cancelado, lo ya pagado sigue valiendo hasta su fecha.">
+        <Grupo titulo={COBRAR ? 'Apoyo' : 'Cuenta'} nota={COBRAR ? 'La Fábrica es gratis. El apoyo es opcional; cancelado, lo ya pagado sigue valiendo hasta su fecha.' : 'La Fábrica es gratis. Tu clave te identifica en la comunidad.'}>
           <SuscripcionOpciones />
         </Grupo>
       )}
@@ -149,7 +150,7 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, avisosEsti
       ) : (
         <Grupo
           titulo="La Fábrica en la web"
-          nota="Usa tu Fábrica desde el navegador del celular o de otra computadora, con tus mismos chats, agentes y videos. Todo sigue trabajando en esta computadora: tiene que estar encendida, con internet y con La Fábrica abierto. La conexión va cifrada por un túnel de Cloudflare, y solo entran los dispositivos que conectes aquí. ¿Sin computadora? La Fábrica también corre en la nube, en web.lafabrica.invalid."
+          nota="Usa tu Fábrica desde el navegador del celular o de otra computadora, con tus mismos chats, agentes y videos. Todo sigue trabajando en esta computadora: tiene que estar encendida, con internet y con La Fábrica abierta. La conexión va cifrada por un túnel de Cloudflare, y solo entran los dispositivos que conectes aquí. ¿Sin computadora? La Fábrica también corre en la nube, en web.lafabrica.invalid."
         >
           <SlothWebOpciones />
         </Grupo>

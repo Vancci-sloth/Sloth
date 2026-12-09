@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { COBRAR } from '../../shared/cobro'
 import { faltaEnGuia, guiaDe } from '../../shared/guia'
 import type { AdjuntoComunidad, Card, FeedComunidad, GuiaEstilo, PruebaEstilo, PublicacionComunidad, VideoHecho } from '../../shared/types'
 import { api, ErrorApi } from './api'
@@ -347,6 +348,8 @@ export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): vo
                 <strong>Si cumple todo, se aprueba</strong> y sale en la tienda para todos. Lo que añadas para conectarse a internet o lanzar otros programas lo aprueba el creador a mano. Todo te llega a la campana de Comunidad.
               </span>
             </li>
+            {/* El fondo sale de lo que pagan quienes apoyan: sin cobro (`COBRAR`), no va. */}
+            {COBRAR && (
             <li>
               <Icono de="personas" className="icon-trazo" />
               <span>
@@ -354,6 +357,7 @@ export function CompartirEstilo({ card, onCerrar }: { card: Card; onCerrar(): vo
                 cuenta de Binance, el de tu perfil. Sin él tu estilo sale igual, pero no se lleva nada.
               </span>
             </li>
+            )}
           </ol>
         ) : hecha.preaprobada ? (
           <p>Ya todos lo ven en Estilos como «Pre-aprobado por La Fábrica». A {hecha.autor.nombre || 'su autor'} le llegó un aviso con lo que le cambiaste: lo deja así o manda su versión.</p>

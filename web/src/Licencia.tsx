@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { version } from '../../package.json'
+import { COBRAR } from '../../shared/cobro'
 import type { Licencia } from '../../shared/types'
 import { api } from './api'
 import { Confirm } from './Confirm'
@@ -32,7 +33,7 @@ function useLicencia(fresco = false) {
 
 /** Cuándo termina el apoyo. Nada si no hay fecha que decir: sin apoyo, con la cuenta gratis o gratis de por vida. */
 function finApoyo(l: Licencia | undefined, corta: boolean): string {
-  if (!l?.pagadaHasta || (l.plan !== 'mensual' && l.plan !== 'anual' && l.plan !== 'unico')) return ''
+  if (!COBRAR || !l?.pagadaHasta || (l.plan !== 'mensual' && l.plan !== 'anual' && l.plan !== 'unico')) return ''
   const dia = fecha(l.pagadaHasta, corta ? 'short' : 'long')
   // Con el cobro en marcha no termina: ese día se cobra otra vez.
   return !l.activa ? `tu apoyo terminó el ${dia}` : l.estado === 'authorized' ? `tu apoyo se renueva el ${dia}` : `tu apoyo termina el ${dia}`
@@ -292,9 +293,13 @@ export function SuscripcionOpciones() {
   const renovar = () => api<{ enlace: string }>('/api/licencia/pago', {}).then((r) => window.open(r.enlace, '_blank'), (e) => setError(e.message))
   const cada = l.plan === 'anual' ? 'al año' : 'al mes'
   const pagado = l.plan === 'mensual' || l.plan === 'anual' || l.plan === 'unico'
-  const titulo = `${l.plan === 'gratis' ? 'Gratis de por vida' : l.plan === 'unico' ? 'Apoyo de una vez' : l.plan === 'anual' && l.meses && l.meses !== 12 ? `Apoyo de ${l.meses} meses` : pagado ? `Apoyo ${l.plan}` : 'Sin apoyo'}${l.fundador ? ' · Fundador' : ''}`
-  const resumen =
-    l.plan === 'gratis'
+  // Gratis para todos (`COBRAR`): solo la cuenta de la comunidad, sin apoyos ni pagos.
+  const titulo = !COBRAR ? (l.clave ? 'Tu cuenta de la comunidad' : 'Sin cuenta') : `${l.plan === 'gratis' ? 'Gratis de por vida' : l.plan === 'unico' ? 'Apoyo de una vez' : l.plan === 'anual' && l.meses && l.meses !== 12 ? `Apoyo de ${l.meses} meses` : pagado ? `Apoyo ${l.plan}` : 'Sin apoyo'}${l.fundador ? ' · Fundador' : ''}`
+  const resumen = !COBRAR
+    ? l.clave
+      ? 'La Fábrica es gratis: todo está abierto para ti'
+      : 'La Fábrica es gratis. Crea tu cuenta en Comunidad para instalar sus estilos'
+    : l.plan === 'gratis'
       ? l.activa
         ? 'De las primeras personas: no te sale el recordatorio'
         : 'Sin acceso'
@@ -316,13 +321,18 @@ export function SuscripcionOpciones() {
           <strong>{titulo}</strong>
           <span>{resumen}</span>
         </div>
+        {!COBRAR && !l.clave && (
+          <button className="ghost small" onClick={() => setClave(true)}>
+            Ya tengo clave
+          </button>
+        )}
         {/* Pagado de una vez: se renueva con la misma clave, también cuando ya se acabó. */}
-        {l.estado === 'pagado' && (
+        {COBRAR && l.estado === 'pagado' && (
           <button className={apoya(l) ? 'ghost small' : 'primary small'} onClick={renovar}>
             {l.plan === 'unico' ? 'Apoyar otra vez' : 'Renovar'}
           </button>
         )}
-        {!apoya(l) && (
+        {COBRAR && !apoya(l) && (
           <>
             {l.estado !== 'pagado' && (
               <button className="primary small" onClick={apoyar}>
@@ -334,7 +344,7 @@ export function SuscripcionOpciones() {
             </button>
           </>
         )}
-        {l.estado === 'authorized' && (
+        {COBRAR && l.estado === 'authorized' && (
           <button className="ghost small" onClick={() => setCancelando(true)}>
             Cancelar apoyo
           </button>

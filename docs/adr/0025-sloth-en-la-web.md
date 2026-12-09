@@ -17,7 +17,7 @@ resuelve igual (T3 Connect y app.t3.codes): la máquina sigue trabajando y los d
 ## Decisión
 
 - **La web es tu misma Fábrica.** Mismos hilos, agentes, estilos y videos, en vivo; nada se copia. La computadora tiene
-  que estar encendida, con internet y con La Fábrica abierto. Se enciende en Opciones → La Fábrica en la web.
+  que estar encendida, con internet y con La Fábrica abierta. Se enciende en Opciones → La Fábrica en la web.
 - **Un túnel rápido de Cloudflare por computadora** (`server/web.ts`): `cloudflared tunnel --url`, sin cuenta ni DNS
   nuestros, que da `https://<algo>.trycloudflare.com`. cloudflared no viene en el instalador: se baja al encender la web
   la primera vez (como los agentes, ADR 0009), de su versión fija en GitHub y comprobado con su SHA-256. Su dirección

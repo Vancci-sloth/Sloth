@@ -5,7 +5,7 @@
 //
 // - Primero el radar de La Fábrica (`server/radar`): las cuentas de X que importan, los blogs de los laboratorios, los medios
 //   de tecnología, Hacker News y GitHub Trending, leídos en segundo plano. Busca en milisegundos, no cuesta nada y casi
-//   todo llega ya leído entero. Necesita a La Fábrica abierto.
+//   todo llega ya leído entero. Necesita a La Fábrica abierta.
 // - Si además hay llave EXA_API_KEY (Exa, que trae el texto de cada página) o PERPLEXITY_API_KEY (Perplexity Search),
 //   también busca en la web. Las llaves son variables de entorno del usuario de Windows.
 // Sin radar ni llave sale con el código 3: busca con WebSearch (todas en un mismo mensaje) y lee lo hallado con leer.mjs.

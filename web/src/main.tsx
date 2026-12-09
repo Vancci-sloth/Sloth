@@ -1,6 +1,7 @@
 // Primero: desde la web, lo que se guarda en el navegador sube a la computadora (web.ts), antes de que nada lo lea.
 import { enLaWeb } from './web'
 import { createRoot } from 'react-dom/client'
+import { COBRAR } from '../../shared/cobro'
 import { VENTA } from '../../shared/venta'
 import { App } from './App'
 import { ConexionWeb } from './ConexionWeb'
@@ -22,7 +23,7 @@ createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <App />
     <Movimiento />
-    {VENTA && <Recordatorio />}
+    {VENTA && COBRAR && <Recordatorio />}
     {/* Con la misma clave en otra computadora, ofrece traer lo de allá. */}
     <TraerSloth />
     {/* Desde la web, si se pierde la conexión con la computadora. */}

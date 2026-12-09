@@ -63,7 +63,7 @@ export interface ModuloRed {
   token?(token: string | null): Promise<string | null>
   cuenta(nav: Navegador): Promise<Sesion>
   /**
-   * Sube el video y lo deja programado para `cuando` (`'2026-10-12 16:00'`): de ahí sale solo, con La Fábrica cerrado. Lanza un
+   * Sube el video y lo deja programado para `cuando` (`'2026-10-12 16:00'`): de ahí sale solo, con La Fábrica cerrada. Lanza un
    * error si algo no quedó (`SinSesion` si la red cerró la sesión). `ref` es el nombre de esta publicación, que La Fábrica
    * guarda antes de subir: si la subida se corta o se pierde la respuesta, el reintento lleva la misma, y la red que la
    * usa (Instagram, en la nube) ve que ya lo tenía en vez de programarlo dos veces. `reintento`: ya hubo un intento con

@@ -87,6 +87,9 @@
     // "1": la app del celular solo abre a quien apoya hoy, con su clave de La Fábrica (src/celular.ts); "0", para todos.
     // Cambia sin sacar otra versión de la app: basta con desplegar. Desde el 21 de noviembre de 2026, "0" (versión GAMMA).
     "CELULAR_SOLO_APOYO": "0",
+    // "1": La Fábrica es gratis para todos: nada queda solo para quien apoya (src/base.ts, `gratis`). Para volver a
+    // cobrar algo, "0" y lo que diga docs/MONETIZACION.md.
+    "TODO_GRATIS": "1",
     "CORREO_DE": "La Fábrica <avisos@lafabrica.invalid>",
     "CORREO_RESPUESTA": "soporte@lafabrica.invalid"
   }

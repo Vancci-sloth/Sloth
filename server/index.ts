@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer, type WebSocket } from 'ws'
 import type { AlmacenR2, Card, Model, ServerPush } from '../shared/types.ts'
+import { COBRAR } from '../shared/cobro.ts'
 import { VENTA } from '../shared/venta.ts'
 import { dictado, dictadoAdmin } from './dictado.ts' // dictado con Deepgram
 import { dictadoVivo } from './dictado-vivo.ts'
@@ -128,7 +129,8 @@ const SIN_APOYO = 'Este estilo es de la comunidad, que es para quienes apoyan a 
 /** Los modelos 3D de la comunidad, en la memoria (`server/modelos3d-comunidad.ts`); se arma junto a la comunidad. */
 let comunidad3d: ReturnType<typeof modelos3dComunidad> | undefined
 const suscripcion = licencia(APP, (cerrado) => {
-  sinApoyo = cerrado && !llaveDelCreador()
+  // Con La Fábrica gratis (`COBRAR`), nada se cierra por falta de apoyo.
+  sinApoyo = COBRAR && cerrado && !llaveDelCreador()
   broadcast({ type: 'cards', cards: cards() })
   alinearComunidad()
   // Y los modelos 3D que instaló de la comunidad salen de la memoria.

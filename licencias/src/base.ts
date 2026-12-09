@@ -79,6 +79,11 @@ export interface Env {
   /** Con `"1"`, la app del celular solo abre a quien apoya hoy (`celular.ts`). */
   CELULAR_SOLO_APOYO?: string
   /**
+   * Con `"1"`, todo lo que era de quien apoya es de todos (`gratis`): los estilos y los modelos 3D de la comunidad, el
+   * dictado, la app de YouTube, la app del celular y las versiones nuevas desde el primer día. Ver docs/MONETIZACION.md.
+   */
+  TODO_GRATIS?: string
+  /**
    * Las llaves de Deepgram de La Fábrica para el dictado de quien apoya (`dictado.ts`): `DEEPGRAM_API_KEY` y, si hay más,
    * `DEEPGRAM_API_KEY_2`, `_3`…, que se usan en orden y se saltan al acabarse. Sin ninguna, no se ofrece.
    */
@@ -269,11 +274,15 @@ export function esFundador(t: string) {
   return `((${t}.fundador = 1 AND ${t}.autorizada IS NOT NULL AND julianday(${t}.pagado_hasta) > julianday('now')) OR (${t}.plan = 'gratis' AND ${t}.estado = 'gratis'))`
 }
 
+/** Si La Fábrica es gratis para todos (`TODO_GRATIS`): entonces todos «apoyan» y no hay nada cerrado. */
+export const gratis = (env: Pick<Env, 'TODO_GRATIS'>) => env.TODO_GRATIS === '1'
+
 /**
  * Si un correo apoya hoy, como lo ve la comunidad (la insignia de `comunidad.ts`, que abre la tienda de estilos): un
  * apoyo suyo pagado y sin vencer, o su lugar gratis de por vida. Va firmado en su licencia (`firmada`).
  */
 export async function apoyaHoy(env: Env, email: string): Promise<boolean> {
+  if (gratis(env)) return true
   return !!(await env.DB.prepare(
     `SELECT 1 FROM licencias l WHERE l.email = ? AND l.plan IN (${DE_APOYO}, 'gratis') AND l.modo = 'produccion'
      AND (${esFundador('l')} OR julianday(l.pagado_hasta) > julianday('now')) LIMIT 1`
@@ -287,6 +296,7 @@ export async function apoyaHoy(env: Env, email: string): Promise<boolean> {
  * en esa computadora y su correo tiene un apoyo vigente (mensual, de 6 o 12 meses o de una vez) o un lugar gratis de por vida.
  */
 export async function apoya(req: Request, env: Env): Promise<boolean> {
+  if (gratis(env)) return true
   const clave = (req.headers.get('x-sloth-clave') ?? '').replace(/\s+/g, '').toUpperCase()
   const equipo = req.headers.get('x-sloth-equipo') ?? ''
   if (!CLAVE.test(clave) || !EQUIPO.test(equipo)) return false

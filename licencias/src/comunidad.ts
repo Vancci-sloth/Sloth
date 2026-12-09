@@ -73,6 +73,7 @@ import { guardado, olvidar } from './guardado.ts'
 import { almacen } from './almacen.ts'
 import { DE_APOYO } from './planes.ts'
 import { BLOQUEADA, CLAVE, EQUIPO, cupo, delCreador, esFundador, type Env, type Fila, Rechazo, cuerpo, json, letras, liberar, servir, vigencia, vigilar } from './index.ts'
+import { gratis } from './base.ts'
 
 export const CATEGORIAS: CategoriaComunidad[] = ['general', 'hice', 'ayuda', 'mejoras', 'estilos', 'modelos', 'anuncios']
 /** Las secciones donde va un paquete que corre en la computadora de quien lo instala: esperan a que el creador las apruebe. */
@@ -387,7 +388,7 @@ const autor = (env: Env, m: Pick<Miembro, 'id' | 'nombre' | 'foto' | 'clave' | '
 })
 export const esCreador = (m: Miembro) => m.clave === CREADOR
 /** Quien apoya a La Fábrica ahora (su insignia: un apoyo pagado y sin vencer, o su lugar de por vida), y el creador. */
-export const apoya = (m: Miembro) => esCreador(m) || !!m.insignia
+export const apoya = (m: Miembro, env: Pick<Env, 'TODO_GRATIS'>) => gratis(env) || esCreador(m) || !!m.insignia
 /** Lo que oye quien quiere instalar un estilo sin apoyar: la app lo cambia por la invitación a apoyar. */
 export const SOLO_APOYO = 'Instalar los estilos de la comunidad es para quienes apoyan a La Fábrica. Apoya y instala los que quieras.'
 /** Lo mismo, de un modelo 3D. */
@@ -554,7 +555,7 @@ async function feed(env: Env, yo: Miembro, url: URL): Promise<FeedComunidad> {
   const filas = pubs.results as unknown as Guardada[]
   const n = cuentas.results[0] as { publicaciones: number; comentarios: number; avisos: number }
   return {
-    yo: { ...autor(env, yo), creditos: !!yo.creditos, apoya: apoya(yo), publicaciones: n.publicaciones, comentarios: n.comentarios },
+    yo: { ...autor(env, yo), creditos: !!yo.creditos, apoya: apoya(yo, env), publicaciones: n.publicaciones, comentarios: n.comentarios },
     miembros: numeros.miembros,
     activos: numeros.activos,
     avisos: n.avisos,
@@ -998,7 +999,7 @@ export async function seccionModelos(env: Env, yo: Miembro): Promise<{ publicaci
     lista(`SELECT * FROM publicaciones WHERE autor = ? AND categoria = 'modelos'`, [yo.id], true)
   ])
   const deYo = new Map(suyas.map((p) => [p.id, p]))
-  return { publicaciones: [...suyas.filter((p) => !publicas.some((x) => x.id === p.id)), ...publicas.map((p) => deYo.get(p.id) ?? p)], apoya: apoya(yo) }
+  return { publicaciones: [...suyas.filter((p) => !publicas.some((x) => x.id === p.id)), ...publicas.map((p) => deYo.get(p.id) ?? p)], apoya: apoya(yo, env) }
 }
 
 /**
@@ -1006,7 +1007,7 @@ export async function seccionModelos(env: Env, yo: Miembro): Promise<{ publicaci
  * la app de quien apoya baja así los que usa, en una petición en vez de una por modelo. Solo quien apoya.
  */
 async function paquetesDeModelos(env: Env, yo: Miembro, c: Record<string, unknown>): Promise<Response> {
-  if (!apoya(yo)) throw new Rechazo(402, SOLO_APOYO_MODELO)
+  if (!apoya(yo, env)) throw new Rechazo(402, SOLO_APOYO_MODELO)
   const llaves = [...new Set((Array.isArray(c.llaves) ? c.llaves : []).filter((l): l is string => typeof l === 'string' && LLAVE.test(l) && MODELO.test(l)))].slice(0, PAQUETES_DE_UNA)
   const partes = await Promise.all(
     llaves.map(async (llave) => {
@@ -1334,7 +1335,7 @@ async function servirArchivo(req: Request, env: Env, llave: string): Promise<Res
   const estilo = ESTILO.test(llave) || MODELO.test(llave)
   if (estilo) {
     const yo = await quien(req, env)
-    if (!apoya(yo) && !esDe(cabeza.customMetadata, yo.id) && !(await enLoSuyo(env, yo, llave))) throw new Rechazo(402, MODELO.test(llave) ? SOLO_APOYO_MODELO : SOLO_APOYO)
+    if (!apoya(yo, env) && !esDe(cabeza.customMetadata, yo.id) && !(await enLoSuyo(env, yo, llave))) throw new Rechazo(402, MODELO.test(llave) ? SOLO_APOYO_MODELO : SOLO_APOYO)
   }
   // El hilo donde se hizo el video de una prueba es de quien lo subió: lo leen él y el creador, nadie más.
   const hilo = HILO.test(llave)
