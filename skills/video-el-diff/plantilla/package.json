@@ -6,7 +6,7 @@
     "studio": "remotion studio src/index.ts"
   },
   "dependencies": {
-    "@remotion/cli": "4.0.540",
+    "@remotion/cli": "4.0.549",
     "@remotion/google-fonts": "4.0.540",
     "@remotion/media": "4.0.540",
     "@remotion/player": "4.0.540",
