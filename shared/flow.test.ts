@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  alReiniciar,
+  cargoDeFallo,
+  etiquetaDeFallo,
+  type RegistroFlow,
   AVISO_FRENADA,
   CLIPS_META,
   clipsPosible,
@@ -247,4 +251,34 @@ test('sin la sesión de Flow, Google manda a entrar o a la página pública; el 
   assert.ok(!sinSesion('https://flow.google.com/'))
   assert.ok(!sinSesion('https://flow.google.com/project/bdbc9543-a6ed-46e5-b7f4-595116cd8590'))
   assert.ok(!sinSesion('https://flow.google.com/aboutness'))
+})
+
+test('el cobro de un pedido que falló depende de si ya se pulsó la flecha', () => {
+  assert.equal(cargoDeFallo('video', 'configurar'), 'ninguno')
+  assert.equal(cargoDeFallo('video', 'enviado'), 'incierto')
+  assert.equal(cargoDeFallo('video', 'enviado', null), 'incierto')
+  assert.equal(cargoDeFallo('video', 'enviado', 0), 'ninguno')
+  assert.equal(cargoDeFallo('video', 'enviado', 10), 'cobrado')
+  assert.equal(cargoDeFallo('video', 'descargar'), 'cobrado')
+  assert.equal(cargoDeFallo('imagen', 'enviado'), 'ninguno', 'las imágenes no gastan créditos')
+})
+
+test('del error de Playwright sale lo que no se pudo pulsar', () => {
+  assert.equal(etiquetaDeFallo("locator.click: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator('button:has(mat-icon:text-is(\"arrow_forward\"))').last()\n"), 'locator(\'button:has(mat-icon:text-is("arrow_forward"))\').last()')
+  assert.equal(etiquetaDeFallo("elementHandle.click: x\n  - waiting for getByRole('menuitem').filter({ hasText: 'Veo' })"), "getByRole('menuitem').filter({ hasText: 'Veo' })")
+  assert.equal(etiquetaDeFallo('locator.waitFor: Timeout 10000ms exceeded.'), 'locator.waitFor')
+  assert.equal(etiquetaDeFallo('Flow ya no tiene Veo 3.1 - Fast.'), undefined)
+})
+
+test('al reiniciar, lo que iba en camino se cierra diciendo si pudo cobrarse', () => {
+  const r = (x: Partial<RegistroFlow>): RegistroFlow => ({ id: 'a', estado: 'generando', tipo: 'video', modelo: 'Veo 3.1 - Lite', fase: 'enviado', salida: '/x.mp4', huella: 'h', creado: 1, cambio: 1, ...x })
+  assert.equal(alReiniciar(r({}), true, 5).estado, 'lista')
+  assert.equal(alReiniciar(r({}), false, 5).cargo, 'incierto')
+  assert.equal(alReiniciar(r({ fase: 'descargar' }), false, 5).cargo, 'cobrado')
+  assert.equal(alReiniciar(r({ fase: 'configurar' }), false, 5).cargo, 'ninguno')
+  assert.equal(alReiniciar(r({ estado: 'en-fila', fase: 'turno' }), false, 5).cargo, 'ninguno')
+  assert.equal(alReiniciar(r({ tipo: 'imagen' }), false, 5).cargo, 'ninguno')
+  assert.equal(alReiniciar(r({ modelo: MODELO_VIDS, fase: 'configurar' }), false, 5).cargo, 'incierto', 'Vids no dice en qué fase va')
+  const hecho = r({ estado: 'lista' })
+  assert.equal(alReiniciar(hecho, false, 5), hecho, 'lo terminado no se toca')
 })

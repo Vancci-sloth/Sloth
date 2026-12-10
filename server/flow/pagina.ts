@@ -571,6 +571,58 @@ export async function prepararEnFlow(page: Page, proyecto: string | undefined, p
   return creditos
 }
 
+/** Un paso del diagnóstico de una cuenta: si salió y qué se vio (o por qué no). */
+export interface PasoDiagnostico {
+  paso: string
+  ok: boolean
+  detalle?: string
+}
+
+/**
+ * El diagnóstico de una cuenta sin generar nada (#33): la sesión y el saldo, el proyecto y su editor, los avisos que
+ * tapan la página, el modo (texto o fotogramas), el modelo, la proporción, el costo y que esté el botón de generar,
+ * que NUNCA se pulsa. Cada paso dice si salió; tras uno que impide seguir (sin sesión, sin editor), para.
+ */
+export async function diagnosticarEnFlow(page: Page, proyecto: string | undefined, p: Omit<PedidoFlow, 'tope' | 'referencias'>, alEntrar: (proyecto: string) => void): Promise<PasoDiagnostico[]> {
+  const pasos: PasoDiagnostico[] = []
+  const paso = async (nombre: string, fn: () => Promise<string>) => {
+    try {
+      pasos.push({ paso: nombre, ok: true, detalle: await fn() })
+      return true
+    } catch (e) {
+      const texto = String(e instanceof Error ? e.message : e)
+      pasos.push({ paso: nombre, ok: false, detalle: `${primeraLinea(e)}${/waiting for/.test(texto) ? ` (${texto.match(/waiting for (.*)$/m)?.[1]})` : ''}` })
+      return false
+    }
+  }
+  const fotogramas = p.tipo === 'video' && !!p.cuadros?.length
+  if (!(await paso('sesión y saldo', async () => {
+    const s = await saldoEnFlow(page)
+    return s ? `${s.creditos} créditos` : 'no se pudo leer el saldo'
+  }))) return pasos
+  if (!(await paso('proyecto y editor', async () => {
+    const url = await entrar(page, proyecto)
+    alEntrar(url)
+    return url
+  }))) return pasos
+  await paso('avisos encima', async () => {
+    const n = await page.locator('mat-dialog-container').count()
+    if (n) throw new Error(`Hay ${n} aviso(s) de Flow tapando la página.`)
+    return 'ninguno'
+  })
+  await paso(`${p.tipo === 'video' ? (fotogramas ? 'fotogramas' : 'texto a video') : 'imagen'}, ${p.modelo} en ${p.formato}, y su costo`, async () => `cuesta ${await elegir(page, { ...p, tope: Infinity })} créditos`)
+  if (fotogramas) await paso('huecos de los fotogramas', async () => {
+    const n = await page.locator('.base-prompt-box button.empty-chip').count()
+    if (n !== 2) throw new Error(`Flow enseña ${n} huecos y se esperaban 2.`)
+    return '2 huecos vacíos'
+  })
+  await paso('botón de generar (sin pulsarlo)', async () => {
+    await icono(page, 'arrow_forward').last().waitFor({ state: 'attached', timeout: 10_000 })
+    return 'está'
+  })
+  return pasos
+}
+
 /**
  * Genera lo pedido en el proyecto de Sloth y lo baja a `carpeta`. Si cuesta más que `tope`, no genera. Los pedidos van de
  * uno en uno: la tarjeta nueva es la primera del proyecto. `alEntrar` recibe el proyecto en cuanto se sabe, para no crear

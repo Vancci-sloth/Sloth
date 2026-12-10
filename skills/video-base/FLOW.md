@@ -55,6 +55,11 @@ llama a `estado_flow` sin `id`: dice cuántos créditos le quedan a cada cuenta 
 cuántos clips son, cuánto gastan y si alcanzan. Cada video hecho dice también cuánto queda. Si un pedido cuesta más que `tope` (24), no se genera: no subas el tope sin que el
 usuario lo pida.
 
+Si un video falla con **`CARGO INCIERTO`** o **`COBRADO SIN MP4`**, Flow pudo cobrarlo (o lo cobró) sin que bajara:
+está en el proyecto de Flow de Sloth. No lo pidas otra vez por tu cuenta, que Sloth no lo repite: díselo al usuario y,
+solo si acepta, pídelo igual con `repetir: true`. Si el usuario quiere una cuenta en concreto, pásala en `cuenta` (su
+correo): el pedido no pasa a otra.
+
 Lo que se dice en el clip va en el prompt, entre comillas y con quién lo dice: Veo genera las voces con el movimiento de
 la boca. Que quepa en 8 s: unas 20 palabras por clip.
 

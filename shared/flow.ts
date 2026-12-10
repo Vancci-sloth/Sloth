@@ -3,8 +3,9 @@
  * gasta un pedido sin permiso, cómo se leen el costo y lo que baja, las líneas `Imágenes:` y `Clips:` del primer mensaje y el reparto
  * de los pedidos entre las cuentas de Google.
  */
+import type { TrabajoFlow } from './types.ts'
 
-export const MODELOS_IMAGEN = ['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite']
+export const MODELOS_IMAGEN =['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite']
 /**
  * Google Vids: Omni en el editor de Vids (`server/flow/vids.ts`), con las mismas cuentas y la misma fila que Flow. No
  * gasta créditos de Flow sino el cupo de video de Vids de cada cuenta, que es aparte (una cuenta gratis también tiene, y
@@ -345,3 +346,62 @@ export function hechoDeFlow(salida: string): HechoFlow | null {
  * Mac, 21 de noviembre de 2026).
  */
 export const sinSesion = (url: string) => url.startsWith('https://accounts.google.com/') || /^https:\/\/flow\.google\.com\/about\b/.test(url)
+
+/**
+ * En qué va un pedido (#33). La raya que importa es `enviado`: hasta pulsar la flecha de Flow no se gasta nada; desde
+ * ahí un video pudo cobrarse aunque no baje. `descargar`: la tarjeta ya acabó, así que se cobró.
+ */
+export type FaseFlow = 'turno' | 'configurar' | 'enviado' | 'descargar'
+/** Lo que se sabe del cobro de un pedido que no dejó su archivo: nada, cobrado (sin MP4) o sin poder demostrarlo. */
+export type CargoFlow = 'ninguno' | 'cobrado' | 'incierto'
+/** Dónde falló un pedido: la fase, lo que no se pudo pulsar o esperar (`etiqueta`), la página y su captura. */
+export interface FalloFlow {
+  fase: FaseFlow
+  mensaje: string
+  etiqueta?: string
+  url?: string
+  captura?: string
+  cuando: number
+}
+/** Un pedido como lo dice la API (`/api/flow/trabajos/<id>`): con su fase, su cobro y su fallo, si los hay. */
+export type TrabajoFlowPublico = TrabajoFlow & { fase?: FaseFlow; cargo?: CargoFlow; fallo?: FalloFlow; cuentaFija?: string }
+/** Un pedido en el registro de disco (`data/flow/trabajos.json`), que sobrevive a un reinicio. */
+export type RegistroFlow = TrabajoFlowPublico & { fase: FaseFlow; salida: string; huella: string; creado: number; cambio: number }
+
+/** El cobro de un pedido que falló, por su fase. Las imágenes no gastan créditos. `gasto`: lo que bajó el saldo, si se leyó. */
+export function cargoDeFallo(tipo: 'imagen' | 'video', fase: FaseFlow, gasto?: number | null): CargoFlow {
+  if (tipo === 'imagen' || fase === 'turno' || fase === 'configurar') return 'ninguno'
+  if (fase === 'descargar') return 'cobrado'
+  return gasto === 0 ? 'ninguno' : gasto ? 'cobrado' : 'incierto'
+}
+
+/** Un video que pudo pagarse y no dejó su archivo: pedirlo igual otra vez lo pagaría dos veces. */
+export const pagadoSinArchivo = (r: Pick<RegistroFlow, 'estado' | 'cargo'>) => r.estado === 'error' && (r.cargo === 'cobrado' || r.cargo === 'incierto')
+
+/**
+ * Lo que Playwright no pudo pulsar o esperar, de su error («locator.click: Timeout 15000ms exceeded. … waiting for
+ * locator('…')»): para saber qué botón cambió Flow.
+ */
+export function etiquetaDeFallo(mensaje: string): string | undefined {
+  const m = /waiting for ((?:locator|getBy\w+)\(.*)$/m.exec(mensaje) ?? /^((?:locator|page|frame)\.\w+): Timeout \d+ms/m.exec(mensaje)
+  return m?.[1].trim().slice(0, 300)
+}
+
+const PROYECTO_SLOTH = 'Está en el proyecto de Flow de Sloth: el usuario lo baja en Opciones → Google Flow → Abrir Flow.'
+
+/**
+ * Un pedido que estaba en camino cuando Sloth se apagó. Si su archivo ya está (con su huella), está lista. Si no, falla
+ * diciendo si se pudo cobrar: antes de `enviado`, no; después, un video queda `incierto` (o `cobrado`, si ya acabó) y no
+ * se repite sin permiso (`pagadoSinArchivo`).
+ */
+export function alReiniciar(r: RegistroFlow, hecho: boolean, ahora: number): RegistroFlow {
+  if (r.estado !== 'en-fila' && r.estado !== 'generando') return r
+  const base = { ...r, cambio: ahora, aviso: undefined }
+  if (hecho) return { ...base, estado: 'lista', archivo: r.salida }
+  const enviado = r.estado === 'generando' && (r.fase === 'enviado' || r.fase === 'descargar' || esVids(r.modelo))
+  const cargo: CargoFlow = !enviado || r.tipo === 'imagen' ? 'ninguno' : esVids(r.modelo) ? 'incierto' : cargoDeFallo(r.tipo, r.fase)
+  const error = cargo === 'ninguno'
+    ? `Sloth se reinició antes de acabarlo${enviado ? '' : ' y antes de pedirlo a Flow'}: no se gastó nada. Pídelo otra vez.`
+    : `Sloth se reinició después de pedirlo a ${esVids(r.modelo) ? 'Google Vids' : 'Flow'}${r.cuenta ? ` con ${r.cuenta}` : ''}: ${cargo === 'cobrado' ? 'ya se cobró' : 'pudo cobrarse'} y no se bajó. ${PROYECTO_SLOTH} No lo pidas otra vez sin decírselo al usuario.`
+  return { ...base, estado: 'error', cargo, error }
+}

@@ -21,6 +21,7 @@ test('el MCP de Flow pide el video, dice lo gastado y explica por qué no gener�
     }
     if (req.url === '/api/flow/generar' && cuerpo.includes('imagen')) return res.end(JSON.stringify({ id: 'i', estado: 'lista', tipo: 'imagen', modelo: 'Nano Banana 2.1', archivo: 'C:\\v\\pose.jpg', creditos: 0 }))
     if (req.url === '/api/flow/generar') return res.end(JSON.stringify({ id: 'a', estado: 'en-fila', tipo: 'video', modelo: 'Veo 3.1 - Lite' }))
+    if (req.url?.startsWith('/api/flow/trabajos/dudoso')) return res.end(JSON.stringify({ id: 'dudoso', estado: 'error', tipo: 'video', modelo: 'Veo 3.1 - Lite', cargo: 'incierto', error: 'Flow no acabó en 10 minutos. No se pudo demostrar si Flow lo cobró: no lo pidas otra vez sin decírselo al usuario.', fallo: { fase: 'enviado', mensaje: 'x', etiqueta: "locator('flow-tile-container').first()", cuando: 1 } }))
     if (req.url?.startsWith('/api/flow/trabajos/lento')) return res.end(JSON.stringify({ id: 'lento', estado: 'en-fila', tipo: 'video', modelo: 'Veo 3.1 - Lite', aviso: 'La conexión con Flow va lenta. Sloth lo reintenta solo a las 10:30 (intento 2 de 5), sin gastar créditos: no lo pidas otra vez.' }))
     if (req.url?.startsWith('/api/flow/trabajos/a')) return res.end(JSON.stringify({ id: 'a', estado: 'lista', tipo: 'video', modelo: 'Veo 3.1 - Lite', archivo: 'C:\\v\\clip.mp4', creditos: 10, cuenta: 'otra@gmail.com', quedan: 40 }))
     if (req.url === '/api/flow') {
@@ -62,6 +63,10 @@ test('el MCP de Flow pide el video, dice lo gastado y explica por qué no gener�
   const caro = (await llamar('tools/call', { name: 'generar_video', arguments: { prompt: 'caro', salida: 'C:\\v\\clip.mp4' } })).result
   assert.equal(caro.isError, true)
   assert.match(caro.content[0].text, /Cuesta 24 créditos/)
+  // Uno que pudo cobrarse sin dejar el MP4 (#33): el agente lo ve en mayúsculas, con la fase donde falló.
+  const dudoso = (await llamar('tools/call', { name: 'estado_flow', arguments: { id: 'dudoso' } })).result
+  assert.equal(dudoso.isError, true)
+  assert.match(dudoso.content[0].text, /^No salió \(CARGO INCIERTO\): Flow no acabó .*sin decírselo al usuario\. \[falló en la fase enviado, esperando locator\('flow-tile-container'\)\.first\(\); pedido dudoso\]$/)
   // Uno que espera a que la red se recupere: el agente sabe que Sloth lo reintenta y que no lo pida otra vez.
   const lento = (await llamar('tools/call', { name: 'estado_flow', arguments: { id: 'lento' } })).result
   assert.equal(lento.isError, undefined)

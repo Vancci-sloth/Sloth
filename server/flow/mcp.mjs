@@ -46,7 +46,9 @@ const HERRAMIENTAS = [
         ultimoCuadro: { type: 'string', description: 'La ruta absoluta de la imagen donde acaba; solo con primerCuadro' },
         referencias: { type: 'array', items: { type: 'string' }, description: 'Las rutas absolutas de hasta 3 imágenes de los personajes u objetos que salen; sin primerCuadro. En Google Vids, solo .png o .jpg' },
         salida: { type: 'string', description: 'La ruta absoluta del .mp4 que deja' },
-        tope: { type: 'number', description: 'Lo más que puede costar, en créditos; sin él, 24. Súbelo solo si el usuario lo pidió.' }
+        tope: { type: 'number', description: 'Lo más que puede costar, en créditos; sin él, 24. Súbelo solo si el usuario lo pidió.' },
+        cuenta: { type: 'string', description: 'El correo de la única cuenta de Google con que se hace, si el usuario la eligió; sin ella, la que toque. Con ella no pasa a otra' },
+        repetir: { type: 'boolean', description: 'Solo si el usuario aprobó pedir otra vez un video que quedó con CARGO INCIERTO o cobrado sin MP4: sin esto, Sloth no lo repite' }
       },
       required: ['prompt', 'salida']
     }
@@ -69,7 +71,12 @@ async function pedir(ruta, datos) {
 /** El chat de Sloth lee de vuelta lo de «Lista» (`hechoDeFlow` en shared/flow.ts): si cambia, cambia allá también. */
 function contar(t) {
   if (t.estado === 'lista') return `Lista: ${t.archivo} (${t.modelo}${t.resolucion ? ` en ${t.resolucion}` : ''}, ${t.creditos} créditos gastados${t.cuenta ? `, con ${t.cuenta}` : ''}, pedido ${t.id}).${t.quedan === undefined ? '' : ` Les quedan ${t.quedan} créditos a las cuentas.`}`
-  if (t.estado === 'error') throw new Error(`No salió: ${t.error}`)
+  if (t.estado === 'error') {
+    // Pudo pagarse sin dejar el MP4 (#33): que el agente no lo pida otra vez por su cuenta.
+    const cargo = t.cargo === 'incierto' ? ' (CARGO INCIERTO)' : t.cargo === 'cobrado' ? ' (COBRADO SIN MP4)' : ''
+    const donde = t.fallo ? ` [falló en la fase ${t.fallo.fase}${t.fallo.etiqueta ? `, esperando ${t.fallo.etiqueta}` : ''}; pedido ${t.id}]` : ''
+    throw new Error(`No salió${cargo}: ${t.error}${donde}`)
+  }
   return `Sigue ${t.estado === 'en-fila' ? 'esperando su turno' : 'generándose'} (${t.modelo}).${t.aviso ? ` ${t.aviso}` : ''} Llama a estado_flow con id "${t.id}" para esperarlo; mientras, sigue con lo que no lo necesita.`
 }
 
