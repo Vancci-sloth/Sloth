@@ -58,8 +58,12 @@ export class CodexRpc {
       try {
         m = JSON.parse(line)
       } catch {
-        return this.finalizar(new Error('Codex envió una respuesta que no se pudo leer.'))
+        // Una línea suelta que no es el protocolo (un aviso, un volcado) no cierra Codex a mitad del turno: se salta.
+        // No se vuelca su contenido, que podría traer datos de autenticación.
+        console.warn(`Codex: se ignoró una línea de stdout que no es JSON (${line.length} caracteres).`)
+        continue
       }
+      if (!m || typeof m !== 'object') continue
       if (m.method && m.id !== undefined) {
         // Sloth pregunta con mensajes y botones. Una herramienta interactiva desconocida no queda esperando para siempre.
         this.proc.stdin.write(JSON.stringify({ id: m.id, error: { code: -32601, message: 'Sloth no admite esta petición interactiva. Pregunta al usuario con un mensaje.' } }) + '\n')
