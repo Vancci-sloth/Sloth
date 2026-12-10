@@ -109,7 +109,8 @@ def chunks(model, voice: np.ndarray, report: Callable[[float], None], numerals_i
         if numerals_in_words:
             words = spoken(words)
         done.append({"start": a / SAMPLE_RATE, "end": end, "words": words})
-        report(b / len(voice))
+        # Un video sin sonido da una voz vacía: sin palabras, no un ZeroDivisionError.
+        report(b / len(voice) if len(voice) else 1.0)
     return done
 
 

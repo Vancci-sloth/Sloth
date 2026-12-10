@@ -112,6 +112,15 @@ test('el guion se parte por párrafos en trozos que caben, y una frase larga por
   assert.equal(trozosParaVoz('x'.repeat(25), 10).join(''), 'x'.repeat(25))
 })
 
+test('una frase que no cabe se parte entre palabras, y el punto de una cifra no acaba la frase', () => {
+  // Groq acepta 200 letras: antes cortaba a media palabra («everyone w» y «atches»).
+  const ingles = trozosParaVoz('The quick brown fox jumps over the lazy dog while everyone watches quietly', 30)
+  assert.deepEqual(ingles, ['The quick brown fox jumps over', 'the lazy dog while everyone', 'watches quietly'])
+  // Antes salía «subió a 1.» en un trozo y «5 millones» en otro.
+  const cifra = trozosParaVoz('El precio subió a 1.5 millones de dólares. Nadie lo vio venir en todo el año.', 50)
+  assert.deepEqual(cifra, ['El precio subió a 1.5 millones de dólares.', 'Nadie lo vio venir en todo el año.'])
+})
+
 test('los trozos de PCM se juntan en un WAV entero, con su respiro entre uno y otro', () => {
   const uno = pcmDeWav(wav(24000))!
   assert.deepEqual({ ...uno, datos: uno.datos.length }, { frecuencia: 24000, canales: 1, bits: 16, datos: 48000 })

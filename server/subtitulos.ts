@@ -91,7 +91,9 @@ export function tiempos(renglones: Renglon[]): { inicio: number; fin: number }[]
     const ultima = r.palabras.at(-1)!.end
     const siguiente = renglones[i + 1]?.palabras[0].start ?? Infinity
     const fin = siguiente - ultima < 0.5 ? siguiente : Math.min(siguiente, ultima + 0.3)
-    return { inicio, fin: Math.max(fin, inicio + 0.05) }
+    // Lo menos que dura, sin pisar al siguiente: dos renglones a la vez salen uno encima del otro.
+    const minimo = siguiente > inicio ? Math.min(inicio + 0.05, siguiente) : inicio + 0.05
+    return { inicio, fin: Math.max(fin, minimo) }
   })
 }
 
@@ -198,29 +200,39 @@ function letras(estilo: EstiloSubtitulos): string[] {
 
 // ——— Los programas ———
 
-/** Corre un programa; `linea` recibe cada línea de su salida. Resuelve con el código y lo último que dijo. */
-function correr(programa: string, args: string[], cwd: string, linea: (l: string) => void, env: NodeJS.ProcessEnv = {}, limite?: number) {
+/**
+ * Corre un programa; `linea` recibe cada línea de su salida y si vino de la de errores. Resuelve con el código y lo último
+ * que dijo. Cada salida junta sus propios pedazos (y la letra partida entre dos, con `setEncoding`): con un solo resto,
+ * una línea a medias de la salida se pegaba con la de errores.
+ */
+export function correr(programa: string, args: string[], cwd: string, linea: (l: string, deErrores: boolean) => void, env: NodeJS.ProcessEnv = {}, limite?: number) {
   return new Promise<{ codigo: number; cola: string }>((ok) => {
     let cola = ''
-    let resto = ''
+    const restos = { salida: '', errores: '' }
     const p = spawn(programa, args, { cwd, env: { ...process.env, ...env, PYTHONUTF8: '1' }, windowsHide: true, ...(limite ? { timeout: limite } : {}) })
-    const leer = (d: Buffer) => {
-      const texto = resto + d.toString('utf8')
-      const lineas = texto.split(/\r?\n/)
-      resto = lineas.pop() ?? ''
-      for (const l of lineas) if (l.trim()) (linea(l.trim()), (cola = (cola + '\n' + l).slice(-3000)))
+    const lector = (cual: keyof typeof restos) => (d: string) => {
+      const lineas = (restos[cual] + d).split(/\r?\n/)
+      restos[cual] = lineas.pop() ?? ''
+      for (const l of lineas) if (l.trim()) (linea(l.trim(), cual === 'errores'), (cola = (cola + '\n' + l).slice(-3000)))
     }
-    p.stdout.on('data', leer)
-    p.stderr.on('data', leer)
+    p.stdout.setEncoding('utf8').on('data', lector('salida'))
+    p.stderr.setEncoding('utf8').on('data', lector('errores'))
     p.on('error', (e) => ok({ codigo: -1, cola: e.message }))
-    p.on('close', (codigo) => ok({ codigo: codigo ?? -1, cola: (cola + '\n' + resto).trim() }))
+    p.on('close', (codigo) => {
+      // Lo último, sin salto de línea al final, también es una línea.
+      for (const cual of ['salida', 'errores'] as const) if (restos[cual].trim()) linea(restos[cual].trim(), cual === 'errores')
+      ok({ codigo: codigo ?? -1, cola: [cola, restos.salida, restos.errores].join('\n').trim() })
+    })
   })
 }
 
 /** Ancho, alto y duración del video, con ffprobe; el giro de un celular cambia el ancho por el alto. */
 async function medir(video: string, cwd: string): Promise<Medidas & { duracion: number }> {
   let salida = ''
-  const r = await correr('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:stream_side_data=rotation:format=duration', '-of', 'json', video], cwd, (l) => (salida += l))
+  // Solo la salida: un aviso de un cuadro dañado (va a la de errores aun con `-v error`) rompía el JSON.
+  const r = await correr('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:stream_side_data=rotation:format=duration', '-of', 'json', video], cwd, (l, deErrores) => {
+    if (!deErrores) salida += l + '\n'
+  })
   if (r.codigo !== 0) throw new Error('No pude leer el video: ¿es un archivo de video?')
   const datos = JSON.parse(salida)
   const s = datos.streams?.[0]

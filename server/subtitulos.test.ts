@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { agrupar, ass, corregir, nombreArchivo, srt, tiempoAss, tiempoSrt, tiempos, type Palabra } from './subtitulos.ts'
+import { agrupar, ass, correr, corregir, nombreArchivo, srt, tiempoAss, tiempoSrt, tiempos, type Palabra } from './subtitulos.ts'
 
 const dichas = (texto: string, desde = 0, paso = 0.3): Palabra[] =>
   texto.split(' ').map((text, i) => ({ text, start: desde + i * paso, end: desde + i * paso + 0.25 }))
@@ -61,4 +61,30 @@ test('el nombre de los archivos sale del video subido', () => {
   assert.equal(nombreArchivo('Mi Video (1).MOV'), 'mi-video-1')
   assert.equal(nombreArchivo('Canción ñoña.mp4'), 'cancion-nona')
   assert.equal(nombreArchivo('.mp4'), 'video')
+})
+
+test('un renglón muy corto no pisa al siguiente', () => {
+  // «Sí.» dura 20 ms y la siguiente palabra empieza 30 ms después: antes duraba 50 ms y se veían los dos a la vez.
+  const r = [{ palabras: [{ text: 'Sí.', start: 10, end: 10.02 }] }, { palabras: [{ text: 'Claro', start: 10.03, end: 10.4 }] }]
+  const [uno, dos] = tiempos(r)
+  assert.ok(uno.fin <= dos.inicio)
+  assert.equal(uno.fin, 10.03)
+  // Sin siguiente, dura lo mínimo.
+  assert.equal(tiempos([{ palabras: [{ text: 'a', start: 3, end: 3 }] }])[0].fin, 3.3)
+})
+
+test('correr separa la salida de la de errores y no rompe una letra partida entre dos pedazos', async () => {
+  // La «ó» (dos bytes) llega partida, y la salida deja una línea a medias mientras la de errores escribe la suya.
+  const script = [
+    String.raw`const o = Buffer.from('{"a": "canción"', 'utf8'); const i = o.indexOf(0xc3) + 1`,
+    'process.stdout.write(o.subarray(0, i))',
+    String.raw`setTimeout(() => process.stderr.write('aviso de un cuadro dañado\n'), 50)`,
+    String.raw`setTimeout(() => process.stdout.write(Buffer.concat([o.subarray(i), Buffer.from('}\n')])), 100)`
+  ].join(';')
+  const salida: string[] = []
+  const errores: string[] = []
+  const r = await correr(process.execPath, ['-e', script], process.cwd(), (l, deErrores) => (deErrores ? errores : salida).push(l))
+  assert.equal(r.codigo, 0)
+  assert.deepEqual(salida, ['{"a": "canción"}'])
+  assert.deepEqual(errores, ['aviso de un cuadro dañado'])
 })

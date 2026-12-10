@@ -48,18 +48,37 @@ export function lineaMusica(card: Pick<Card, 'musica'>, encendida: boolean): str
  * que no aceptan un guion entero en un pedido.
  */
 export function trozosParaVoz(texto: string, max: number): string[] {
+  // El punto entre dos cifras («1.5») no acaba la frase: partido ahí, se leía «uno. cinco».
   const piezas = texto
     .split(/\n\s*\n/)
     .map((p) => p.trim())
     .filter(Boolean)
-    .flatMap((p) => (p.length <= max ? [p] : (p.match(/[^.!?…]+(?:[.!?…]+["»”)]*\s*|$)/g) ?? [p]).map((f) => f.trim()).filter(Boolean)))
+    .flatMap((p) => (p.length <= max ? [p] : (p.match(/(?:[^.!?…]|\.(?=\d))+(?:[.!?…]+["»”)]*\s*|$)/g) ?? [p]).map((f) => f.trim()).filter(Boolean)))
   const trozos: string[] = []
   for (const p of piezas) {
     const ultimo = trozos.at(-1)
     if (ultimo && ultimo.length + 2 + p.length <= max) trozos[trozos.length - 1] = `${ultimo}\n\n${p}`
-    else for (let i = 0; i < p.length; i += max) trozos.push(p.slice(i, i + max))
+    else if (p.length <= max) trozos.push(p)
+    else trozos.push(...porPalabras(p, max))
   }
   return trozos
+}
+
+/** Una frase que no cabe, entre palabras; solo una palabra más larga que `max` se parte. */
+function porPalabras(frase: string, max: number): string[] {
+  const salida: string[] = []
+  let actual = ''
+  for (const palabra of frase.split(/\s+/).filter(Boolean)) {
+    if (actual && actual.length + 1 + palabra.length <= max) {
+      actual += ` ${palabra}`
+      continue
+    }
+    if (actual) salida.push(actual)
+    actual = palabra
+    while (actual.length > max) (salida.push(actual.slice(0, max)), (actual = actual.slice(max)))
+  }
+  if (actual) salida.push(actual)
+  return salida
 }
 
 /** El audio de un WAV PCM: su formato y sus muestras. Un WAV de una API que se manda a trozos no dice su tamaño: se toma hasta el final. */
