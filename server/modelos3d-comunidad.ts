@@ -52,6 +52,7 @@ export const PESO = 10 * 1024 * 1024
 const ABIERTO = 40 * 1024 * 1024
 const MAX_ARCHIVOS = 300
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/
+const esId = (id: unknown) => typeof id === 'string' && id.length <= 60 && ID.test(id)
 /** Lo único que un modelo importa, además de ./comun y otros modelos (`PERMITIDOS` de `modelos.py`). */
 const PERMITIDOS = /^(react|react-dom|three|three\/.+|@react-three\/fiber|remotion|@remotion\/.+)$/
 /** Lo que va en `archivos/`: texturas, geometría, letras y sonido. Y el decodificador de Draco, con su nombre (`importar`). */
@@ -141,7 +142,8 @@ function comprobar(p: Pieza, ids: Set<string>, plantilla: Set<string>) {
     if (ruta === `${p.id}.tsx`) continue
     const resto = ruta.slice('archivos/'.length)
     const partes = resto.split('/')
-    if (!ruta.startsWith('archivos/') || ruta.includes('\\') || ruta.includes(':') || partes.some((x) => !x || x === '.' || x === '..') || !(TIPOS.has(extension(resto)) || DRACO.has(resto)))
+    // Con punto o espacio al final, Windows recorta el nombre al abrirlo («.. » acaba en «..»): no entra.
+    if (!ruta.startsWith('archivos/') || ruta.includes('\\') || ruta.includes(':') || partes.some((x) => !x || x === '.' || x === '..' || /[. ]$/.test(x)) || !(TIPOS.has(extension(resto)) || DRACO.has(resto)))
       throw new ModeloMalo(`«${p.id}» trae un archivo que no va en un modelo 3D: ${ruta.slice(0, 120)}`)
   }
   const texto = tsx.toString('utf8')
@@ -289,7 +291,8 @@ const estado = (e: unknown) => (typeof (e as { status?: unknown })?.status === '
 /** Lo público de una publicación de la sección, para guardarlo al instalar. */
 function instaladoDe(p: PublicacionComunidad): Instalado | undefined {
   const a = p.adjuntos.find((x) => x.tipo === 'modelo')
-  if (!a?.modelo) return
+  // Su id y los que usa son nombres de carpeta para `modelos.py` (su foto, su copia en el proyecto): solo los de la biblioteca.
+  if (!a?.modelo || !esId(a.modelo.id) || !(a.modelo.usa ?? []).every(esId)) return
   const video = p.adjuntos.find((x) => x.tipo === 'video')
   return {
     publicacion: p.id,
@@ -353,7 +356,7 @@ export function modelos3dComunidad(o: {
     guardar(archivo, `${JSON.stringify(datos, null, 2)}\n`)
   }
   let instalados = (leerJson<{ instalados?: Instalado[] }>(archivoLista, {}).instalados ?? []).filter(
-    (i) => typeof i?.publicacion === 'string' && typeof i.id === 'string' && typeof i.llave === 'string' && !!i.ficha
+    (i) => typeof i?.publicacion === 'string' && esId(i.id) && typeof i.llave === 'string' && !!i.ficha && (i.ficha.usa ?? []).every(esId)
   )
   const apuntar = () => escribir(archivoLista, { instalados })
   /** En qué publicación compartiste cada modelo tuyo, por su id: al volver a compartirlo se pone al día esa. */

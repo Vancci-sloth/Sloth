@@ -182,6 +182,8 @@ export function comunidad(app: string, o: Opciones) {
     const r = await nube(`/comunidad/archivo/${llave}`)
     if (r.status === 402) throw new Rechazo(402, ((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Los estilos de la comunidad son para quienes apoyan a Sloth.')
     if (!r.ok) throw new Rechazo(r.status === 404 ? 404 : 502, r.status === 404 ? 'El estilo ya no está en la comunidad.' : SIN_CONEXION)
+    // Uno que dice pesar de más no se baja entero a la memoria.
+    if (Number(r.headers.get('content-length')) > PESO_ESTILO) throw new Rechazo(413, 'Ese estilo pesa de más.')
     const paquete = Buffer.from(await r.arrayBuffer())
     if (paquete.length > PESO_ESTILO) throw new Rechazo(413, 'Ese estilo pesa de más.')
     return { p, llave, paquete }
