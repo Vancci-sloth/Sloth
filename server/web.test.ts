@@ -272,6 +272,15 @@ test('una firma no sirve en otro túnel, ni dos veces, ni con una llave que no e
   assert.equal(r.headers['access-control-allow-origin'], 'https://web.sloth.vancci.org')
 })
 
+test('una conexión que pide retos sin parar no tira los retos de otro dispositivo', async () => {
+  // Un dispositivo ya conectado pide su reto desde su conexión.
+  const suyo = (await porElTunel('/api/web/reto', { origen: null, ip: '203.0.113.1' })).json.reto
+  // Otra conexión pide más retos de los que caben en total.
+  for (let i = 0; i < 250; i++) await porElTunel('/api/web/reto', { origen: null, ip: '198.51.100.99' })
+  // El reto del dispositivo sigue valiendo.
+  assert.equal((await entrarCon({ dispositivo: DISPOSITIVO, llave: LLAVE, reto: suyo, ip: '203.0.113.1' })).status, 200)
+})
+
 test('quitar con un id que no es de un dispositivo no toca nada', async () => {
   const { request } = await import('node:http')
   const estado = await new Promise<number>((ok) => {

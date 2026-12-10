@@ -81,6 +81,8 @@ const VENTANA_FALLOS = 10 * 60_000
 /** Lo que dura un reto para entrar, y cuántos se guardan a la vez. */
 const VIDA_RETO = 2 * 60_000
 const RETOS = 200
+/** Los retos sin usar de una sola conexión: con más, se tira el suyo más viejo y no el de otro dispositivo. */
+const RETOS_POR_CONEXION = 10
 /** Lo más que se lee de una petición de entrar, que no trae sesión. */
 const PESO_ENTRAR = 8 * 1024
 /** Cada cuánto se anota a lo más que un dispositivo entró. */
@@ -217,8 +219,8 @@ export function slothWeb(o: OpcionesWeb) {
   const codigos: { hash: string; corto: string; vence: number }[] = []
   /** Los códigos equivocados de cada conexión (`cf-connecting-ip`), con su hora. */
   const fallos = new Map<string, number[]>()
-  /** Los retos para entrar que siguen sin usarse, con cuándo vencen. */
-  const retos = new Map<string, number>()
+  /** Los retos para entrar que siguen sin usarse, con cuándo vencen y qué conexión (`cf-connecting-ip`) los pidió. */
+  const retos = new Map<string, { vence: number; quien: string }>()
   const anotado = new Map<string, number>()
 
   function leer(): Archivo {
@@ -447,9 +449,14 @@ export function slothWeb(o: OpcionesWeb) {
     }
     if (url.pathname === '/api/web/reto') {
       const ahora = Date.now()
-      for (const [r, vence] of retos) if (vence < ahora || retos.size >= RETOS) retos.delete(r)
+      const quien = String(req.headers['cf-connecting-ip'] ?? 'local')
+      for (const [r, x] of retos) if (x.vence < ahora) retos.delete(r)
+      // Una conexión que pide retos sin parar solo tira los suyos (el más viejo primero), no los de otros dispositivos.
+      const suyos = [...retos].filter(([, x]) => x.quien === quien)
+      for (const [r] of suyos.slice(0, Math.max(0, suyos.length - RETOS_POR_CONEXION + 1))) retos.delete(r)
+      for (const r of retos.keys()) if (retos.size >= RETOS) retos.delete(r)
       const reto = aleatorio(24)
-      retos.set(reto, ahora + VIDA_RETO)
+      retos.set(reto, { vence: ahora + VIDA_RETO, quien })
       res.writeHead(200, deLaEntrada)
       return void res.end(JSON.stringify({ reto }))
     }
@@ -471,7 +478,7 @@ export function slothWeb(o: OpcionesWeb) {
       } catch {}
       const id = typeof c.dispositivo === 'string' && ID_EQUIPO.test(c.dispositivo) ? c.dispositivo : null
       const reto = typeof c.reto === 'string' ? c.reto : ''
-      const vence = retos.get(reto)
+      const vence = retos.get(reto)?.vence
       // El reto vale una vez, con o sin acierto.
       retos.delete(reto)
       if (!id || !vence || vence < ahora) return void json(res, 400, { error: 'La entrada llegó incompleta o tardó demasiado. Vuelve a abrir tu Sloth desde la entrada.' })
