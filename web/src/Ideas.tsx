@@ -1787,13 +1787,21 @@ function Propuestas(props: {
 }) {
   const { d, corriendo } = props
   const [vivo, setVivo] = useState<EnVivo | null>(null)
-  const [, tic] = useState(0)
+  // Lo último que se dibujó: lo que hace y los minutos que lleva. Si no cambió, no se vuelve a dibujar.
+  const visto = useRef('')
   // Mientras Claude trabaja, qué hace ahora y cuánto lleva: sin abrir el hilo.
   useEffect(() => {
+    visto.current = ''
     if (!corriendo) return setVivo(null)
-    const leer = () => api<EnVivo | null>(`/api/ideas/${d.canal.id}/hilo`).then(setVivo, () => {})
+    const leer = () =>
+      api<EnVivo | null>(`/api/ideas/${d.canal.id}/hilo`).then((v) => {
+        const clave = v ? `${v.ahora}|${v.desde ? Math.round((Date.now() - v.desde) / 60000) : ''}` : ''
+        if (clave === visto.current) return
+        visto.current = clave
+        setVivo(v)
+      }, () => {})
     leer()
-    const i = setInterval(() => (leer(), tic((n) => n + 1)), 3000)
+    const i = setInterval(leer, 3000)
     return () => clearInterval(i)
   }, [corriendo, d.canal.id])
   const [nota, setNota] = useState('')

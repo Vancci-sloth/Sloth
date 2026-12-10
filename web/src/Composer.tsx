@@ -708,6 +708,12 @@ export function Composer(props: {
   const [dragging, setDragging] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const picker = useRef<HTMLInputElement>(null)
+  // Las vistas previas `blob:` que creó este campo: se sueltan al quitar la imagen, al enviar y al cerrarse.
+  const blobs = useRef(new Set<string>())
+  function liberar(src: string) {
+    if (blobs.current.delete(src)) URL.revokeObjectURL(src)
+  }
+  useEffect(() => () => blobs.current.forEach((src) => URL.revokeObjectURL(src)), [])
   // «Afinar»: lo que había antes (para deshacer y verlo), los huecos que quedan y el que tiene su menú abierto.
   const [afinando, setAfinando] = useState(false)
   const [afinado, setAfinado] = useState<{ antes: string; escrito: string } | null>(null)
@@ -755,7 +761,13 @@ export function Composer(props: {
     const leido = read(el)
     setText(leido)
     const shown = new Set(Array.from(el.querySelectorAll<HTMLElement>('[data-src]'), (c) => c.dataset.src))
-    setImages((list) => list.filter((i) => !i.chip || shown.has(i.src)))
+    setImages((list) =>
+      list.filter((i) => {
+        const queda = !i.chip || shown.has(i.src)
+        if (!queda) liberar(i.src)
+        return queda
+      }),
+    )
     setHuecos(el.querySelectorAll('.hueco-chip').length)
     if (!leido.trim()) setAfinado(null)
   }
@@ -916,6 +928,7 @@ export function Composer(props: {
       await props.onSend(text.trim(), choice, images.map((i) => i.path))
       box.current!.replaceChildren()
       setText('')
+      images.forEach((i) => liberar(i.src))
       setImages([])
       setAfinado(null)
       setAbierto(null)
@@ -956,6 +969,7 @@ export function Composer(props: {
     const chipped = !!read(box.current!).trim()
     // Los demás archivos siempre llevan etiqueta: es lo que el agente recibe como ruta.
     const srcs = files.map((f) => (IMAGE.test(f.type) ? URL.createObjectURL(f) : ''))
+    for (const src of srcs) if (src) blobs.current.add(src)
     const chips = files.map((f, i) => (srcs[i] ? (chipped ? chip(f, srcs[i]) : null) : fileChip(f)))
     insert(...chips.flatMap((c) => (c ? [c, document.createTextNode(' ')] : [])))
     for (const [i, file] of files.entries()) {
@@ -967,7 +981,10 @@ export function Composer(props: {
         if (!res.ok || typeof path !== 'string') throw new Error(`No se pudo subir «${file.name || 'imagen.png'}»: ${error ?? `el servidor respondió ${res.status}`}`)
         const chip = chipped && !!src
         // Si borraron la etiqueta mientras subía, la imagen ya no va.
-        if (chip && !box.current?.querySelector(`[data-src="${src}"]`)) continue
+        if (chip && !box.current?.querySelector(`[data-src="${src}"]`)) {
+          liberar(src)
+          continue
+        }
         if (src) setImages((list) => [...list, { path, src, chip }])
         else {
           chips[i]!.dataset.path = path
@@ -976,6 +993,7 @@ export function Composer(props: {
       } catch (e) {
         // Su etiqueta se va también: a la vista no queda nada que no vaya a llegar.
         chips[i]?.remove()
+        if (src) liberar(src)
         sync()
         setError(e instanceof Error ? e.message : String(e))
       } finally {
@@ -1031,6 +1049,7 @@ export function Composer(props: {
         onRemove={(image) => {
           box.current?.querySelector(`[data-src="${image.src}"]`)?.remove()
           setImages((list) => list.filter((i) => i !== image))
+          liberar(image.src)
           sync()
         }}
       />
