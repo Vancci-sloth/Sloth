@@ -13,7 +13,7 @@ import type { Credencial } from './comunidad.ts'
 import { COBRO } from './licencia.ts'
 import { VENTA } from '../shared/venta.ts'
 import type { Sessions } from './sessions.ts'
-import { errorYoutube, subirYoutube, type SubidaYoutube } from './youtube-subida.ts'
+import { errorYoutube, sesionGoogle, subirYoutube, type SubidaYoutube } from './youtube-subida.ts'
 import { carpetaYoutube, formaYoutube, miniaturasYoutube, propuestaYoutube, validarMiniatura } from './youtube-catalogo.ts'
 import { programarYoutube } from './youtube-publicacion.ts'
 import { textosDeEntrega } from './youtube-entrega.ts'
@@ -513,7 +513,27 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
         if (!datos.cuenta) throw new Error('Conecta el canal para ver su cola.')
         const clave = claveDe(v)
         const s = datos.subidas[clave]
-        if (s?.estado !== 'cola' || s.id) throw new Error('Solo se pueden quitar los videos que esperan y todavía no llegaron a YouTube.')
+        if (s?.estado !== 'cola' || s.id || activa === clave) throw new Error('Solo se pueden quitar los videos que esperan y todavía no llegaron a YouTube.')
+        // Tras un reinicio, una subida a medias vuelve a la cola con su sesión, y pudo terminar en YouTube sin que Sloth se
+        // enterara: el video quedaría ahí, privado, y programarlo otra vez subiría una copia. Se pregunta a la sesión antes
+        // de olvidarla, como en los Shorts (`redes/youtube.ts`).
+        if (s.url) {
+          if (!sesionGoogle(s.url)) throw new Error('La sesión de subida guardada no es válida.')
+          const pedir = async (u: string, init: RequestInit) => fetch(u, { ...init, headers: { ...init.headers, authorization: `Bearer ${await token()}` }, signal: AbortSignal.timeout(30_000) })
+          const r = await pedir(s.url, { method: 'PUT', headers: { 'content-length': '0', 'content-range': `bytes */${s.total}` } })
+          if (r.ok) {
+            const id = ((await r.json().catch(() => ({}))) as { id?: string }).id
+            if (!id) throw new Error('YouTube terminó la subida pero no dijo qué video es. Revisa en YouTube Studio antes de quitarlo.')
+            const borrado = await pedir(`https://www.googleapis.com/youtube/v3/videos?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+            if (!borrado.ok && borrado.status !== 404) {
+              // No se pudo borrar: se guarda su id para no volver a subirlo, y se deja a la vista para reintentar.
+              const e = await errorYoutube(borrado)
+              Object.assign(s, { id, estado: 'error', error: 'Ya estaba en YouTube (privado) y no se pudo borrar. Bórralo en YouTube Studio.' })
+              guardarDatos()
+              throw e
+            }
+          } else if (r.status !== 308 && r.status !== 404 && r.status !== 410) throw await errorYoutube(r)
+        }
         delete datos.subidas[clave]
         guardarDatos()
         return json(res, 200, { ok: true })

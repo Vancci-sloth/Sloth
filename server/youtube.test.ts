@@ -9,6 +9,7 @@ import type { Card } from '../shared/types.ts'
 import { Sessions } from './sessions.ts'
 import { clienteYoutube, youtube } from './youtube.ts'
 import { peticionDeConfianza } from './origen.ts'
+import { huella } from './disco.ts'
 
 test('las credenciales deben ser OAuth de escritorio, nunca la llave de Ideas', () => {
   assert.throws(() => clienteYoutube('llave-de-api'), /Aplicación de escritorio/)
@@ -420,4 +421,79 @@ test('cada 30 días confirma con Google el permiso y el nombre del canal; si se 
   assert.deepEqual(leido().subidas, {})
   assert.equal(reciente.credenciales.has('YOUTUBE_REFRESH_TOKEN'), false)
   assert.deepEqual(revocados, ['refresh'])
+})
+
+test('quitar de la cola un video a medias pregunta a la sesión de subida: si ya terminó en YouTube, lo borra de ahí', async (t) => {
+  const base = resolve('data')
+  mkdirSync(base, { recursive: true })
+  const dir = mkdtempSync(join(base, 'prueba-youtube-quitar-'))
+  const cwd = join(dir, 'trabajo')
+  mkdirSync(join(cwd, 'episodio'), { recursive: true })
+  const ruta = join(cwd, 'episodio', 'video.mp4')
+  writeFileSync(ruta, 'video de prueba')
+  utimesSync(ruta, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000))
+  const cards: Card[] = [{ id: 'prueba', title: 'Prueba', description: '', cwd, etapas: [{ nombre: 'Video', listo: 'video.mp4', muestra: 'video.mp4' }] }]
+  const sessions = new Sessions(join(dir, 'sesiones'), () => {}, () => {}, () => {}, () => {})
+  t.mock.method(sessions, 'list', () => [])
+  const originales = globalThis.fetch
+  // Lo que contesta la sesión de subida guardada: 200 (terminó en YouTube), 308 (a medias) o un error de Google.
+  let sesion = 200
+  const borrados: string[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input)
+    if (url.startsWith('http://127.0.0.1:')) return originales(input, init)
+    if (url === 'https://oauth2.googleapis.com/token') return Response.json({ access_token: 'acceso', expires_in: 3600 })
+    if (init?.method === 'PUT' && url.startsWith('https://www.googleapis.com/upload/youtube/v3/videos?upload_id=')) {
+      assert.equal(new Headers(init.headers).get('content-range'), 'bytes */15')
+      return sesion === 200 ? Response.json({ id: 'ya-subido' }) : new Response(null, { status: sesion })
+    }
+    if (init?.method === 'DELETE' && url.startsWith('https://www.googleapis.com/youtube/v3/videos?id=')) { borrados.push(new URL(url).searchParams.get('id')!); return new Response(null, { status: 204 }) }
+    throw new Error(`fetch inesperado: ${url}`)
+  })
+  const archivo = join(dir, 'data', 'youtube.json')
+  const clave = `canal-1:${huella(ruta)}`
+  // Así queda tras un reinicio a mitad de la subida: de vuelta en la cola, con su sesión y sin id.
+  const abrir = () => {
+    mkdirSync(join(dir, 'data'), { recursive: true })
+    writeFileSync(archivo, JSON.stringify({ cuenta: { id: 'canal-1', nombre: 'Mi canal' }, revisado: Date.now(), borradores: {}, subidas: { [clave]: {
+      estado: 'subiendo', enviados: 8, total: 15, url: 'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=sesion-1', ruta, cardId: 'prueba', huella: huella(ruta),
+      datos: { cuando: new Date(Date.now() + 86_400_000).toISOString() } } } }))
+    // Sin el permiso de programar: la cola no arranca sola y la prueba solo mira «quitar».
+    const credenciales = new Map([['YOUTUBE_CLIENT_ID', 'id'], ['YOUTUBE_CLIENT_SECRET', 'secreto'], ['YOUTUBE_REFRESH_TOKEN', 'refresh']])
+    servicio = youtube(dir, sessions, () => cards, 'http://127.0.0.1/retorno', { leer: (n) => credenciales.get(n) ?? '', escribir: (n, v) => { if (v) credenciales.set(n, v); else credenciales.delete(n) } })
+  }
+  let servicio!: ReturnType<typeof youtube>
+  const server = createServer((req, res) => { void servicio.api(req, res, new URL(req.url!, 'http://localhost')).catch(() => { res.writeHead(500); res.end() }) })
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
+  t.after(async () => {
+    await new Promise<void>((ok) => server.close(() => ok()))
+    sessions.closeAll()
+    assert.ok(dir.startsWith(base + sep))
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
+  const quitar = () => originales(`http://127.0.0.1:${address.port}/api/youtube/quitar`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cardId: 'prueba', ruta }) })
+  const leido = () => JSON.parse(readFileSync(archivo, 'utf8'))
+
+  // Google dice que la subida terminó: el video privado se borra de YouTube antes de olvidarlo.
+  abrir()
+  assert.equal((await quitar()).status, 200)
+  assert.deepEqual(borrados, ['ya-subido'])
+  assert.equal(leido().subidas[clave], undefined)
+
+  // Si Google no contesta bien, no se olvida: se reintenta y no queda una copia huérfana en YouTube.
+  sesion = 500
+  borrados.length = 0
+  abrir()
+  assert.notEqual((await quitar()).status, 200)
+  assert.ok(leido().subidas[clave]?.url, 'la sesión se guarda para volver a preguntar')
+  assert.deepEqual(borrados, [])
+
+  // A medias (308): no llegó a YouTube, se quita sin borrar nada.
+  sesion = 308
+  abrir()
+  assert.equal((await quitar()).status, 200)
+  assert.deepEqual(borrados, [])
+  assert.equal(leido().subidas[clave], undefined)
 })
