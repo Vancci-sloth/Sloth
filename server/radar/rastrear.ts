@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { abrirBase, type Doc } from './base.ts'
 import { CADA, leerFuentes, nombreDe, type Fuente } from './fuentes.ts'
 import { canonica, entidades, traer } from './leer.ts'
+import { docDePost, fechaDe, type Post } from './post.ts'
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const CARPETA = join(APP, 'data', 'radar')
@@ -73,12 +74,6 @@ const meta = (html: string, ...nombres: string[]) => {
     if (v) return entidades(v).trim()
   }
   return null
-}
-
-function fechaDe(s: string | null | undefined): number | null {
-  if (!s) return null
-  const t = Date.parse(s.trim())
-  return Number.isFinite(t) && t > 0 ? t : null
 }
 
 /** El artículo de una página: el `<article>` más grande, o `<main>`, o el cuerpo; con su título y su fecha. */
@@ -173,27 +168,6 @@ async function pagina(f: Extract<Fuente, { tipo: 'pagina' }>): Promise<number> {
   return enParalelo(urls.slice(0, POR_FUENTE), 4, (url) => leerYGuardar({ url, fuente: nombreDe(f) }))
 }
 
-interface Post {
-  url: string
-  id: string
-  text: string
-  raw_text?: { facets?: Array<{ type: string; replacement?: string }> }
-  author: { screen_name: string; name: string }
-  created_timestamp: number
-  likes?: number
-  reposts?: number
-  replies?: number
-  views?: number
-  bookmarks?: number
-  quote?: Post
-  replying_to?: { screen_name: string } | null
-  reposted_by?: { screen_name: string } | null
-}
-
-const cifrasPost = (p: Post) =>
-  [`${p.likes ?? 0} likes`, `${p.reposts ?? 0} reposts`, `${p.replies ?? 0} respuestas`, p.views ? `${p.views} vistas` : '', p.bookmarks ? `${p.bookmarks} guardados` : '']
-    .filter(Boolean).join(' · ')
-
 async function x(f: Extract<Fuente, { tipo: 'x' }>): Promise<number> {
   // FxTwitter a veces responde 404 o sin posts a una cuenta que existe: al segundo o tercer intento los trae.
   let posts: Post[] = []
@@ -209,17 +183,11 @@ async function x(f: Extract<Fuente, { tipo: 'x' }>): Promise<number> {
   if (!posts.length) throw fallo ?? new Error('FxTwitter no trajo posts')
   let nuevos = 0
   const enlaces: Pendiente[] = []
+  const fuente = nombreDe(f)
   for (const p of posts) {
-    const fecha = p.created_timestamp * 1000
-    if (fecha < desde) continue
-    const fuente = nombreDe(f)
-    const fechaTexto = new Date(fecha).toISOString().slice(0, 16).replace('T', ' ')
-    const cita = p.quote?.author ? `\n\n> Cita a @${p.quote.author.screen_name} (${p.quote.author.name}): ${p.quote.text.replace(/\n+/g, '\n> ')}\n> ${p.quote.url}` : ''
-    const respuesta = p.replying_to?.screen_name ? `En respuesta a @${p.replying_to.screen_name}\n` : ''
-    if (!p.author?.screen_name) continue
-    const texto = `@${p.author.screen_name} (${p.author.name}) · ${fechaTexto} UTC · ${cifrasPost(p)}\n${p.url}\n\n${respuesta}${p.text}${cita}`
-    if (!ya(p.url))
-      nuevos += guardar({ url: p.url, fuente, titulo: `Post de @${p.author.screen_name}`, fecha, visto: Date.now(), completo: false, extra: p.reposted_by ? `reposteado por @${p.reposted_by.screen_name}` : null, texto })
+    const doc = docDePost(p, fuente, desde)
+    if (!doc) continue
+    if (!ya(p.url)) nuevos += guardar(doc)
     // Lo que enlaza el post es casi siempre la fuente primaria: el anuncio, el paper, el repo.
     for (const fa of [...(p.raw_text?.facets ?? []), ...(p.quote?.raw_text?.facets ?? [])])
       if (fa.type === 'url' && fa.replacement && !/^https?:\/\/(x|twitter|t)\.(com|co)\//.test(fa.replacement))

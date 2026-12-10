@@ -301,8 +301,7 @@ export function meta(app: string) {
     if (igual) return igual
     const t: Trabajo = { ...d, id: randomBytes(6).toString('hex'), estado: 'en-fila', huella, probadas: [] }
     trabajos.set(t.id, t)
-    // Los de hace rato ya los recogió su agente.
-    for (const id of [...trabajos.keys()].slice(0, -100)) trabajos.delete(id)
+    podarTrabajos(trabajos)
     if (existsSync(d.salida) && existsSync(`${d.salida}.huella`) && readFileSync(`${d.salida}.huella`, 'utf8') === huella) return Object.assign(t, { estado: 'lista' as const, archivo: d.salida, gasto: 0 })
     fila.push(t)
     repartir()
@@ -390,6 +389,20 @@ export function meta(app: string) {
     /** Por qué no se puede reiniciar el servidor: cortaría un pedido a medias o una ventana donde entras a muse.ai. */
     ocupado: () =>
       ocupadas.size || fila.length ? 'Sloth está generando en Meta Muse. Espera a que termine.' : agregando || abiertas.size ? 'Hay una ventana de muse.ai abierta: termina o ciérrala.' : null
+  }
+}
+
+/**
+ * Olvida los pedidos terminados más viejos, dejando `max`: esos ya los recogió su agente. Los que siguen en fila o
+ * generando no se tocan: borrarlos le daba al agente «Sloth se reinició» y, al pedirlo otra vez, Muse lo hacía dos veces.
+ */
+export function podarTrabajos(trabajos: Map<string, Pick<TrabajoMeta, 'estado'>>, max = 100) {
+  let sobran = trabajos.size - max
+  for (const [id, t] of trabajos) {
+    if (sobran <= 0) return
+    if (t.estado === 'en-fila' || t.estado === 'generando') continue
+    trabajos.delete(id)
+    sobran--
   }
 }
 

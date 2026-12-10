@@ -76,7 +76,8 @@ export interface Hallado extends Omit<Doc, 'texto'> {
 /**
  * Lo más pertinente para una consulta: primero lo que trae todas sus palabras y, si no llega a `n`, lo que trae algunas.
  * Dentro de cada grupo, BM25 (el título pesa seis veces el texto y la fuente, tres), bajado según la edad (a los 10 días
- * vale la mitad). `horas`: solo lo publicado en ese tiempo. `textos`: con el texto entero de las páginas completas.
+ * vale la mitad). Una fecha en el futuro (una zona horaria mal dicha, un evento) cuenta como de hoy: con edad negativa
+ * subía al principio, y a los 10 días exactos dividía entre cero. `horas`: solo lo publicado en ese tiempo. `textos`: con el texto entero de las páginas completas.
  */
 export function buscarEn(db: DatabaseSync, consulta: string, { n = 5, horas, textos = false }: { n?: number; horas?: number; textos?: boolean } = {}): Hallado[] {
   const ts = terminos(consulta)
@@ -85,7 +86,7 @@ export function buscarEn(db: DatabaseSync, consulta: string, { n = 5, horas, tex
   const consultar = db.prepare(`
     select d.url, d.fuente, d.titulo, d.fecha, d.visto, d.completo, d.extra, ${textos ? 'd.texto' : "'' as texto"},
       snippet(docs_fts, 1, '', '', ' … ', 40) as fragmento,
-      bm25(docs_fts, 6.0, 1.0, 3.0) / (1 + ((? - coalesce(d.fecha, d.visto)) / 864e5) / 10.0) as puntos
+      bm25(docs_fts, 6.0, 1.0, 3.0) / (1 + (max(0, ? - coalesce(d.fecha, d.visto)) / 864e5) / 10.0) as puntos
     from docs_fts join docs d on d.id = docs_fts.rowid
     where docs_fts match ? and coalesce(d.fecha, d.visto) >= ?
     order by puntos limit ?`)

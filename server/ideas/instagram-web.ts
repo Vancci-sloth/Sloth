@@ -64,7 +64,11 @@ type Llegada = { cursor: string; serp: any } | { aviso: Error }
  * página pide a la vez otras cosas, como su feed, que trae Reels que no son de la búsqueda (con «faceless videos ai» salió
  * uno de humor). Lo demás se ignora, salvo que diga que hay que entrar o verificar la cuenta.
  */
-async function leer(r: Response): Promise<Llegada | null> {
+export async function leer(r: Pick<Response, 'text' | 'request' | 'status'>): Promise<Llegada | null> {
+  // Cuando frena, Instagram responde 429 (a veces sin JSON) o «Please wait a few minutes»: se ignoraba, y al no llegar la
+  // búsqueda se decía «¿cambió su página?».
+  const frenada = () => ({ aviso: new ControlInstagram('Instagram frenó a la cuenta de investigación («Espera unos minutos»): deja de buscar un rato.') })
+  if (r.status() === 429) return frenada()
   const d = await r
     .text()
     .then((t) => JSON.parse(t))
@@ -73,6 +77,7 @@ async function leer(r: Response): Promise<Llegada | null> {
   if (d.require_login || d.message === 'login_required') return { aviso: new SinSesionInstagram() }
   if (d.message === 'checkpoint_required' || d.checkpoint_url) return { aviso: new ControlInstagram() }
   if (d.message === 'feedback_required') return { aviso: new ControlInstagram('Instagram frenó a la cuenta de investigación («Inténtalo más tarde»): deja de buscar unas horas.') }
+  if (d.status === 'fail' && /wait a few minutes|try again later|rate.?limit/i.test(String(d.message ?? ''))) return frenada()
   const serp = d.data?.xdt_fbsearch__top_serp_graphql
   if (!serp) return null
   const vars = new URLSearchParams(r.request().postData() ?? '').get('variables')

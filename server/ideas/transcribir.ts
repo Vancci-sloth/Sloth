@@ -347,7 +347,7 @@ export async function subtitulosYoutube(v: Pick<VideoYT, 'id' | 'titulo'>, tmp: 
   const datos = join(tmp, `${v.id}.info.json`)
   const vtt = join(tmp, `${v.id}.${p.clave}.vtt`)
   try {
-    writeFileSync(datos, JSON.stringify(info))
+    guardar(datos, JSON.stringify(info))
     await conYtdlp(['--load-info-json', datos, '--skip-download', p.manual ? '--write-subs' : '--write-auto-subs', '--sub-langs', p.clave, '--sub-format', 'vtt', '-o', join(tmp, '%(id)s.%(ext)s')], signal)
     if (!existsSync(vtt)) return null
     return { idioma: lengua(p.clave), segmentos: deVtt(readFileSync(vtt, 'utf8')) }

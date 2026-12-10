@@ -136,6 +136,77 @@ export function ajenos(archivos: Map<string, Buffer>, deSloth: DeSloth[]): strin
   return [...new Set(pide.filter((n) => !permitidos.has(n)))].sort()
 }
 
+/** Lo que puede llevar el package.json de un estilo: lo de los de Sloth. Sin `workspaces`, `overrides` ni `bin`. */
+const CAMPOS_NPM = new Set(['name', 'version', 'private', 'type', 'description', 'license', 'author', 'engines', 'scripts', 'dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'allowScripts'])
+const DEPENDENCIAS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']
+/** Un script de su package.json: remotion y sus argumentos, sin nada que la consola lea como otro comando. */
+const SCRIPT_NPM = /^remotion(?: [\w./*=@,-]+)*$/
+const LOCKS = ['package-lock.json', 'npm-shrinkwrap.json']
+const CLAVE_LOCK = /^(?:node_modules\/(?:@[\w.-]+\/)?[\w.-]+\/)*node_modules\/((?:@[\w.-]+\/)?[\w.-]+)$/
+
+/**
+ * Lo que npm haría solo con su plantilla: `npm ci` (`video-base/scripts/espacio.py`) corre los scripts de su package.json
+ * y baja lo que diga su lock, de donde diga. Nada de eso son scripts, así que no pasa por las señales de la revisión
+ * (`server/estilos-requisitos.ts`): se mira aquí. `malos`: lo que no se instala ni se aprueba (un script que no es
+ * remotion, una dependencia de una URL o de git, un lock que baja de otro lado). `nuevos`: paquetes del registro de npm
+ * que ningún lock de Sloth trae; con ellos lo decide una persona.
+ */
+export function npmDe(archivos: Map<string, Buffer>, deSloth: DeSloth[]): { malos: string[]; nuevos: string[] } {
+  const malos: string[] = []
+  const nuevos: string[] = []
+  const leer = (b: Buffer): Record<string, unknown> | undefined => {
+    try {
+      const j = JSON.parse(b.toString('utf8')) as unknown
+      return j && typeof j === 'object' && !Array.isArray(j) ? (j as Record<string, unknown>) : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const conocidos = new Set(
+    deSloth.flatMap((s) => {
+      const p = join(s.carpeta, 'plantilla', 'package-lock.json')
+      const lock = existsSync(p) ? leer(readFileSync(p)) : undefined
+      return Object.keys((lock?.packages as Record<string, unknown> | undefined) ?? {}).flatMap((k) => CLAVE_LOCK.exec(k)?.[1] ?? [])
+    })
+  )
+  for (const [ruta, datos] of archivos) {
+    const nombre = ruta.split('/').at(-1)!
+    if (nombre === 'package.json') {
+      const p = leer(datos)
+      if (!p) {
+        malos.push(`${ruta} no se entiende`)
+        continue
+      }
+      for (const k of Object.keys(p)) if (!CAMPOS_NPM.has(k)) malos.push(`${ruta} lleva «${k}»`)
+      const scripts = p.scripts ?? {}
+      if (typeof scripts !== 'object') malos.push(`${ruta}: sus scripts no son una lista`)
+      else for (const [k, v] of Object.entries(scripts)) if (typeof v !== 'string' || !SCRIPT_NPM.test(v) || /executable/i.test(v)) malos.push(`${ruta}: el script «${k}» no es solo remotion`)
+      for (const campo of DEPENDENCIAS) {
+        const deps = p[campo] ?? {}
+        if (typeof deps !== 'object') malos.push(`${ruta}: «${campo}» no es una lista`)
+        else for (const [n, v] of Object.entries(deps)) if (typeof v !== 'string' || /[:/\\#]/.test(v)) malos.push(`${ruta}: «${n}» no sale del registro de npm (${String(v).slice(0, 60)})`)
+      }
+    } else if (LOCKS.includes(nombre)) {
+      const paquetes = leer(datos)?.packages
+      if (!paquetes || typeof paquetes !== 'object') {
+        malos.push(`${ruta} no es un lock de npm 7 o más nuevo`)
+        continue
+      }
+      for (const [clave, v] of Object.entries(paquetes as Record<string, Record<string, unknown>>)) {
+        if (clave === '') continue
+        const n = CLAVE_LOCK.exec(clave)?.[1]
+        const resuelto = typeof v?.resolved === 'string' ? v.resolved : ''
+        if (!n || clave.split('/').includes('..') || v?.link || (v?.name !== undefined && v.name !== n)) malos.push(`${ruta}: «${clave.slice(0, 80)}» no es un paquete de npm`)
+        else if (!resuelto.startsWith(`https://registry.npmjs.org/${n}/-/`) || resuelto.includes('..') || !resuelto.endsWith('.tgz')) malos.push(`${ruta}: «${n}» se bajaría de ${resuelto.slice(0, 80) || 'otro lado'}, no del registro de npm`)
+        else if (!conocidos.has(n)) nuevos.push(`${ruta}: npm bajaría «${n}», que ningún estilo de Sloth usa${v.hasInstallScript ? ' y corre un script al instalarse' : ''}`)
+      }
+    }
+  }
+  return { malos, nuevos: [...new Set(nuevos)] }
+}
+
+const npmMalo = (malos: string[]) => `Lo que npm haría con su plantilla no es de un estilo: ${malos.slice(0, 5).join('; ')}${malos.length > 5 ? '…' : ''}. Un estilo solo corre remotion y usa los paquetes de npm de Sloth.`
+
 /** Los archivos de video-base que nombra el estilo y que existen en `base`, con su huella. */
 function usaDe(archivos: Map<string, Buffer>, base: string): Record<string, string> {
   const usa: Record<string, string> = {}
@@ -168,10 +239,14 @@ function cardLimpia(card: Partial<Card>): Partial<Card> {
   if (limpia.etapas !== undefined && !Array.isArray(limpia.etapas)) throw new EstiloMalo('Las etapas del estilo no son una lista.')
   // En una copia: la card de su autor no se toca.
   if (limpia.etapas) limpia.etapas = (limpia.etapas as Record<string, unknown>[]).map((e) => (e && typeof e.nombre === 'string' ? { ...e, nombre: acentosBien(e.nombre) } : e))
-  // Lo que `listo` y `muestra` buscan es dentro de la carpeta del video.
+  // Lo que `listo` y `muestra` buscan, y lo que el editor lee (son globs: `server/etapas.ts`), es dentro de la carpeta del video.
+  const fuera = (v: unknown) => typeof v === 'string' && (v.includes('..') || /^!?([a-z]:|[\\/])/i.test(v))
   for (const e of (limpia.etapas ?? []) as Record<string, unknown>[]) {
-    for (const k of ['listo', 'muestra']) if (typeof e[k] === 'string' && ((e[k] as string).includes('..') || /^([a-z]:|[\\/])/i.test(e[k] as string))) throw new EstiloMalo('Una etapa del estilo busca fuera de su carpeta.')
+    for (const k of ['listo', 'muestra']) if (fuera(e?.[k])) throw new EstiloMalo('Una etapa del estilo busca fuera de su carpeta.')
   }
+  const ed = limpia.editor as Record<string, unknown> | undefined
+  if (ed !== undefined && (!ed || typeof ed !== 'object')) throw new EstiloMalo('El editor del estilo no es válido.')
+  if (ed && [ed.guion, ed.linea, ed.video, ed.cuadros, ed.vivo, ...(Array.isArray(ed.entradas) ? ed.entradas : [ed.entradas])].some(fuera)) throw new EstiloMalo('El editor del estilo lee fuera de su carpeta.')
   return limpia as Partial<Card>
 }
 
@@ -190,6 +265,8 @@ export function empaquetar(o: { card: Card; carpeta: string; sloth: string; base
   const archivos = new Map(rutas.map((r) => [r, readFileSync(join(o.carpeta, ...r.split('/')))]))
   const npm = ajenos(archivos, o.deSloth)
   if (npm.length) throw new EstiloMalo(`Usa paquetes de npm que Sloth no trae (${npm.join(', ')}). Un estilo compartido solo usa lo que ya usan los de Sloth.`)
+  const { malos } = npmDe(archivos, o.deSloth)
+  if (malos.length) throw new EstiloMalo(npmMalo(malos))
   const limpia = cardLimpia(card)
   const manifiesto: Manifiesto = {
     formato: FORMATO,
@@ -237,7 +314,8 @@ export function leerPaquete(paquete: Buffer): { manifiesto: Manifiesto; archivos
   for (const a of m.archivos) {
     const ruta = String(a?.ruta ?? '')
     const partes = ruta.split('/')
-    if (!ruta || ruta.includes('\\') || ruta.includes(':') || partes.some((p) => !p || p === '.' || p === '..') || !sirve(ruta))
+    // Con punto o espacio al final, Windows recorta el nombre al abrirlo («.. » acaba en «..»): no entra.
+    if (!ruta || ruta.includes('\\') || ruta.includes(':') || partes.some((p) => !p || p === '.' || p === '..' || /[. ]$/.test(p)) || !sirve(ruta))
       throw new EstiloMalo(`El estilo trae un archivo que no se instala: ${ruta.slice(0, 120)}`)
     if (!Number.isInteger(a.bytes) || a.bytes < 0 || desde + a.bytes > todo.length) throw new EstiloMalo('El estilo está dañado: faltan archivos.')
     archivos.set(ruta, todo.subarray(desde, desde + a.bytes))
@@ -301,7 +379,9 @@ export function instalar(o: {
   if (!o.alDia && compararVersion(o.sloth, m.sloth) < 0) throw new EstiloMalo(`Este estilo se hizo con Sloth ${m.sloth} y tienes la ${o.sloth}: actualiza Sloth para instalarlo.`)
   const npm = ajenos(archivos, o.deSloth)
   if (npm.length) throw new EstiloMalo(`Usa paquetes de npm que Sloth no trae (${npm.join(', ')}). No se instala.`)
-  const ya = o.cards.find((c) => c.id === m.id || c.skill === m.id)
+  const { malos } = npmDe(archivos, o.deSloth)
+  if (malos.length) throw new EstiloMalo(`${npmMalo(malos)} No se instala.`)
+  const ya =o.cards.find((c) => c.id === m.id || c.skill === m.id)
   const mismo = !!ya?.tuya && !!ya.origen && ya.skill === m.id && (ya.origen.publicacion ?? '') === (o.origen?.publicacion ?? '')
   if (ya && !mismo) throw new EstiloMalo(ya.tuya ? `Ya tienes un estilo «${ya.title}» con el nombre ${m.id}. Bórralo o cámbiale el nombre para instalar este.` : `${m.id} es un estilo de Sloth.`)
   const skills = join(o.app, 'skills')
@@ -445,7 +525,7 @@ export function desempacar(paquete: Buffer, destino: string, esta: EstaSloth): A
     mkdirSync(dirname(a), { recursive: true })
     writeFileSync(a, datos)
   }
-  writeFileSync(join(destino, 'estilo.json'), JSON.stringify({ ...m, archivos: undefined }, null, 2) + '\n')
+  guardar(join(destino, 'estilo.json'), JSON.stringify({ ...m, archivos: undefined }, null, 2) + '\n')
 
   const notas = [`Trae ${archivos.size} archivos (${mb([...archivos.values()].reduce((s, b) => s + b.length, 0))}).`]
   const fallas: string[] = []
@@ -462,5 +542,8 @@ export function desempacar(paquete: Buffer, destino: string, esta: EstaSloth): A
     notas.push(`Frente a ${c.frente.de}, el estilo de Sloth del que partió: ${c.frente.iguales} archivos iguales; cambiados, ${lista(c.frente.cambiados)}; nuevos, ${lista(c.frente.nuevos)}. Lo de su autor está en los cambiados y los nuevos.`)
   }
   fallas.push(...c.fallas.map((f) => f.texto))
-  return { manifiesto: m, notas, fallas, riesgos: c.riesgos.slice(0, 40) }
+  // Lo que npm correría o bajaría solo al hacer su primer video: no son scripts, y las señales de `comprobar` no lo ven.
+  const npm = npmDe(archivos, esta.deSloth)
+  if (npm.malos.length) fallas.push(npmMalo(npm.malos))
+  return { manifiesto: m, notas, fallas, riesgos: [...npm.nuevos, ...c.riesgos].slice(0, 40) }
 }

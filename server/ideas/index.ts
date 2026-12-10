@@ -87,6 +87,16 @@ const slug = (s: string) =>
 /** Una lista escrita por el usuario: sin vacíos ni repetidos. */
 const lista = (xs: unknown) => [...new Set((Array.isArray(xs) ? xs : []).map((x) => String(x).trim()).filter(Boolean))]
 
+/**
+ * `ideas.json` lo escribe Claude: si no trae `{ ideas: [...] }` (un arreglo suelto, un campo con otro nombre), es como si
+ * no hubiera, en vez de tumbar la sección entera con `actuales.ideas.some` sobre `undefined`. Las ideas sin id se omiten.
+ */
+export function comoIdeas(x: unknown): Ideas | null {
+  const ideas = (x as Ideas | null)?.ideas
+  if (!Array.isArray(ideas)) return null
+  return { ...(x as Ideas), ideas: ideas.filter((i) => i && typeof i === 'object' && typeof i.id === 'string') }
+}
+
 export function ideas(app: string, sessions: Sessions, avisar: (push: ServerPush) => void, youtube?: CuentaYoutube) {
   const raiz = join(carpetaTrabajo(app), 'ideas')
   mkdirSync(raiz, { recursive: true })
@@ -101,6 +111,7 @@ export function ideas(app: string, sessions: Sessions, avisar: (push: ServerPush
       return null
     }
   }
+  const leerIdeas = (id: string, archivo: string) => comoIdeas(leer(id, archivo))
   const texto = (id: string, archivo: string) => {
     try {
       return readFileSync(join(carpeta(id), archivo), 'utf8')
@@ -263,7 +274,7 @@ export function ideas(app: string, sessions: Sessions, avisar: (push: ServerPush
    * hilo quieto, para no escribir a la vez que Claude.
    */
   function conservarElegidas(id: string, e: Estado) {
-    const actuales = leer<Ideas>(id, 'ideas.json')
+    const actuales = leerIdeas(id, 'ideas.json')
     if (!actuales) return
     const faltan = Object.keys(e.elegidas).filter((i) => e.elegidas[i].estado === 'elegida' && !actuales.ideas.some((idea) => idea.id === i))
     if (!faltan.length) return
@@ -281,7 +292,7 @@ export function ideas(app: string, sessions: Sessions, avisar: (push: ServerPush
     if (!existsSync(dir)) return []
     return readdirSync(dir)
       .map((vuelta) => {
-        const ideas = leer<Ideas>(id, join('anteriores', vuelta, 'ideas.json'))
+        const ideas = leerIdeas(id, join('anteriores', vuelta, 'ideas.json'))
         return ideas && { vuelta, en: statSync(join(dir, vuelta, 'ideas.json')).mtimeMs, ideas: ideas.ideas }
       })
       .filter((v): v is VueltaAnterior => !!v)
@@ -295,7 +306,7 @@ export function ideas(app: string, sessions: Sessions, avisar: (push: ServerPush
       ?.ideas.find((i) => i.id === ideaId)
     if (!idea) throw new Error('No encuentro esa idea en las vueltas anteriores.')
     if (completo(id)?.hilo?.running) throw new Error('Claude está proponiendo ideas ahora: espera a que termine.')
-    const actuales = leer<Ideas>(id, 'ideas.json') ?? { ideas: [] }
+    const actuales = leerIdeas(id, 'ideas.json') ?? { ideas: [] }
     if (actuales.ideas.some((i) => i.titulo === idea.titulo)) throw new Error('Esa idea ya está entre las de ahora.')
     let nuevo = idea.id
     for (let n = 2; actuales.ideas.some((i) => i.id === nuevo); n++) nuevo = `${idea.id}-${n}`
@@ -323,7 +334,7 @@ export function ideas(app: string, sessions: Sessions, avisar: (push: ServerPush
       carpeta: carpeta(id),
       investigacion: investigacion(id),
       trabajo: trabajos.get(id) ?? leer<TrabajoYT>(id, 'registro.json'),
-      ideas: leer<Ideas>(id, 'ideas.json'),
+      ideas: leerIdeas(id, 'ideas.json'),
       anteriores: anteriores(id),
       // Un hilo que borraste ya no se enseña.
       elegidas: Object.fromEntries(Object.entries(e.elegidas).map(([i, el]) => [i, { ...el, hilos: el.hilos.filter((h) => !h.id || sessions.meta(h.id)) }])),
@@ -569,7 +580,7 @@ export function ideas(app: string, sessions: Sessions, avisar: (push: ServerPush
 
   /** «Lo grabo yo». Pedirlo otra vez mientras su hilo trabaja (un doble clic) devuelve ese hilo: no abre otro. */
   function preparar(id: string, ideaId: string, eleccion: Eleccion): SessionMeta {
-    const idea = leer<Ideas>(id, 'ideas.json')?.ideas.find((i) => i.id === ideaId)
+    const idea = leerIdeas(id, 'ideas.json')?.ideas.find((i) => i.id === ideaId)
     if (!idea) throw new Error('No encuentro esa idea en ideas.json.')
     const grabando = estado(id).elegidas[ideaId]?.hilos.filter((h) => h.cardId === 'grabar').map((h) => h.id)
     const enCurso = activos(id).find((s) => grabando?.includes(s.id))

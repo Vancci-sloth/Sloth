@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -116,7 +116,7 @@ export async function vectorizar(carpeta: string, videos: VideoYT[], ctx: Pick<C
       ctx.avance(0, faltan.length, fase)
       const entrada = join(tmp, 'textos.jsonl')
       const salida = join(tmp, 'vectores.bin')
-      writeFileSync(entrada, faltan.map((t) => JSON.stringify({ id: t.v.id, texto: t.texto })).join('\n') + '\n')
+      guardar(entrada, faltan.map((t) => JSON.stringify({ id: t.v.id, texto: t.texto })).join('\n') + '\n')
       const r = await vectoresPy<{ dim: number; modelo: string }>(python, [entrada], { modo: 'vectorizar', salida, modelos: MODELOS }, ctx.signal, {
         avance: (f) => ctx.avance(Math.round(f * faltan.length), faltan.length, fase),
         // La primera vez baja el modelo antes de empezar: unos minutos sin avance.
@@ -139,24 +139,15 @@ export async function vectorizar(carpeta: string, videos: VideoYT[], ctx: Pick<C
         juntas.set(nuevos.subarray(k * r.dim, (k + 1) * r.dim), i * r.dim)
       }
       filas = juntas
-      // Primero los vectores y luego el índice: si se corta en medio, no cuadran y la vuelta siguiente vectoriza todo. Como
-      // `guardar()`, por un temporal; si Windows no deja reemplazarlo (el antivirus lo tiene abierto), va directo.
-      const bin = join(carpeta, 'vectores.bin')
-      const datos = Buffer.from(filas.buffer, filas.byteOffset, filas.byteLength)
-      writeFileSync(`${bin}.tmp`, datos)
-      try {
-        renameSync(`${bin}.tmp`, bin)
-      } catch {
-        writeFileSync(bin, datos)
-        rmSync(`${bin}.tmp`, { force: true })
-      }
+      // Primero los vectores y luego el índice: si se corta en medio, no cuadran y la vuelta siguiente vectoriza todo.
+      guardar(join(carpeta, 'vectores.bin'), Buffer.from(filas.buffer, filas.byteOffset, filas.byteLength))
       guardar(join(carpeta, 'vectores.json'), JSON.stringify(indice))
     }
 
     ctx.avance(0, 1, 'Temas · agrupando')
     const conVector = textos.filter((t) => fila.has(t.v.id))
     const metadatos = join(tmp, 'videos.jsonl')
-    writeFileSync(
+    guardar(
       metadatos,
       conVector.map((t) => JSON.stringify({ fila: fila.get(t.v.id), id: t.v.id, cuenta: t.v.canalId, idioma: t.idioma, outlier: esOutlier(t.v), x: t.v.x, texto: t.texto })).join('\n') + '\n'
     )
@@ -214,7 +205,7 @@ export async function parecidos(
     try {
       const entrada = join(tmp, 'consulta.jsonl')
       const salida = join(tmp, 'consulta.bin')
-      writeFileSync(entrada, JSON.stringify({ id: 'consulta', texto: consulta.texto.trim() }) + '\n')
+      guardar(entrada, JSON.stringify({ id: 'consulta', texto: consulta.texto.trim() }) + '\n')
       await vectoresPy(python, [entrada], { modo: 'vectorizar', tipo: 'query', salida, modelos: MODELOS }, o.signal ?? new AbortController().signal)
       q = floats(salida)
     } finally {

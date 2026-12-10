@@ -75,6 +75,8 @@ async function graph<T>(ruta: string, params: Record<string, string>, token: str
       throw new LimiteMeta(`Meta llegó al límite de llamadas de tu Instagram${usoMeta.minutos ? ` (se recupera en unos ${usoMeta.minutos} min)` : ''}.`)
     throw new Error(`La API de Meta respondió: ${e.error_user_msg || e.message}`)
   }
+  // Un 429 sin su error en JSON (lo corta un proxy o la puerta de Meta) también es ir demasiado rápido, no un fallo.
+  if (res.status === 429) throw new LimiteMeta(`Meta llegó al límite de llamadas de tu Instagram${usoMeta.minutos ? ` (se recupera en unos ${usoMeta.minutos} min)` : ''}.`)
   if (!res.ok || !json) throw new Error(`La API de Meta respondió ${res.status}.`)
   return json
 }
@@ -100,7 +102,7 @@ interface Media {
   like_count?: number
   comments_count?: number
   view_count?: number
-  timestamp: string
+  timestamp?: string
   media_product_type?: string
   media_type?: string
   permalink?: string
@@ -158,7 +160,8 @@ export async function cuentaInstagram(
       vistas: m.view_count ?? 0,
       likes: m.like_count,
       comentarios: m.comments_count,
-      fecha: m.timestamp.slice(0, 10)
+      // Meta lo omite a veces (un Reel recién subido o restringido): sin él, `.slice` tumbaba la cuenta entera.
+      fecha: typeof m.timestamp === 'string' ? m.timestamp.slice(0, 10) : undefined
     },
     autor,
     portada: m.thumbnail_url,

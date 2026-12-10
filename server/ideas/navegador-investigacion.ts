@@ -25,8 +25,10 @@ export const APP_INSTAGRAM = '936619743392459'
 export function dormir(ms: number, signal: AbortSignal) {
   return new Promise<void>((ok, mal) => {
     if (signal.aborted) return mal(new Detenido('Detenida'))
-    const t = setTimeout(ok, ms)
-    signal.addEventListener('abort', () => (clearTimeout(t), mal(new Detenido('Detenida'))), { once: true })
+    // Al despertar se quita su aviso: una investigación duerme miles de veces con la misma señal, y se iban acumulando.
+    const parar = () => (clearTimeout(t), mal(new Detenido('Detenida')))
+    const t = setTimeout(() => (signal.removeEventListener('abort', parar), ok()), ms)
+    signal.addEventListener('abort', parar, { once: true })
   })
 }
 
