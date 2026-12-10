@@ -114,7 +114,9 @@ export function crearRelevo(pagina: PaginaDelRelevo, escribir: (texto: string) =
 
   function deLaPagina(c: Comando): Promise<unknown> {
     const hija = sesiones.get(c.sessionId!) === 'pagina' ? undefined : c.sessionId
-    if (c.method === 'Page.navigate' && ESQUEMAS_BLOQUEADOS.test(String(c.params?.url ?? '').trim())) {
+    // Chromium quita los tabuladores y saltos de línea de una dirección y los espacios de sus orillas: `fi\tle:///` es
+    // `file:///`. Se miran sin ellos.
+    if (c.method === 'Page.navigate' && ESQUEMAS_BLOQUEADOS.test(String(c.params?.url ?? '').replace(/[\u0000- ]/g, ''))) {
       return Promise.reject(new Error(`El navegador de Sloth no abre ${String(c.params?.url).split(':')[0]}: (archivos de la computadora, páginas internas ni scripts).`))
     }
     // La página ya corre; sus marcos hijos no: Playwright se une a ellos con `waitForDebuggerOnStart`, y Chromium los

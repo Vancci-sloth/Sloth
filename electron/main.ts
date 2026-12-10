@@ -28,6 +28,7 @@ import { guardarAnteriores } from '../server/anteriores.ts'
 import { MODELOS_VIEJOS } from './modelos-viejos.ts'
 import { destinoDe, donde, junto, libre, mudar, pesadas, porCopiar, porQueNo, recuperar } from './mudanza.ts'
 import { iniciarNavegador, ventanaDelNavegador } from './navegador.ts'
+import { deLaInterfaz, permitir, propiaDe, salirDeSloth, type Remitente } from './seguridad.ts'
 import type { ActualizacionSloth } from '../shared/types.ts'
 
 /** En el repo: la dirección del servidor que ya levantó `npm start`. */
@@ -122,18 +123,27 @@ else {
     cerrando = true
     detener()
   })
-  ipcMain.on('traer', () => ventana && traer(ventana))
-  ipcMain.on('pintar', (_e, fondo: unknown, claro: unknown) => pintar(fondo, claro === true))
-  ipcMain.handle('actualizacion', async () => {
+  // Solo la interfaz de Sloth (`deSloth`): una página de fuera que llegara a tener el preload no pide nada.
+  ipcMain.on('traer', (e) => deSloth(e) && ventana && traer(ventana))
+  ipcMain.on('pintar', (e, fondo: unknown, claro: unknown) => deSloth(e) && pintar(fondo, claro === true))
+  manejar('actualizacion', async () => {
     await primera
     return actualizacion
   })
-  ipcMain.handle('actualizar', () => actualizar())
-  ipcMain.handle('anclada', () => anclada())
-  ipcMain.handle('anclar', () => anclar())
-  ipcMain.handle('disco:donde', () => (SOLO_VENTANA ? null : donde(APP)))
-  ipcMain.handle('disco:llevar', () => llevar())
+  manejar('actualizar', () => actualizar())
+  manejar('anclada', () => anclada())
+  manejar('anclar', () => anclar())
+  manejar('disco:donde', () => (SOLO_VENTANA ? null : donde(APP)))
+  manejar('disco:llevar', () => llevar())
   void app.whenReady().then(iniciar)
+}
+
+/** Un `ipcMain.handle` que solo contesta a la interfaz de Sloth. */
+function manejar(canal: string, hacer: () => unknown) {
+  ipcMain.handle(canal, (e) => {
+    if (!deSloth(e)) throw new Error('Solo la interfaz de Sloth.')
+    return hacer()
+  })
 }
 
 /** «Actualizar»: baja la versión nueva (o, en un Mac sin firma, abre su descarga). Lo pide la interfaz de la ventana o la web. */
@@ -150,10 +160,14 @@ function actualizar() {
 async function iniciar() {
   permisos()
   Menu.setApplicationMenu(menu())
-  iniciarNavegador(APP, {
-    actualizacion: async () => (await primera, actualizacion),
-    actualizar
-  })
+  iniciarNavegador(
+    APP,
+    {
+      actualizacion: async () => (await primera, actualizacion),
+      actualizar
+    },
+    deSloth
+  )
   abrir()
   if (SOLO_VENTANA) return
   mkdirSync(join(APP, 'data'), { recursive: true })
@@ -314,7 +328,9 @@ function guardarLugar(v: BrowserWindow) {
   }
 }
 
-const propia = (url: string) => url === URL_SLOTH || url.startsWith(`${URL_SLOTH}/`)
+const propia = propiaDe(URL_SLOTH)
+/** Si un mensaje IPC es de la interfaz, en la ventana de Sloth. */
+const deSloth = (e: Remitente) => deLaInterfaz(e, ventana?.webContents, propia)
 
 /** En el navegador predeterminado. Solo http y https: nada de rutas ni programas. */
 function fuera(url: string) {
@@ -350,12 +366,21 @@ function enlaces(wc: WebContents) {
     e.preventDefault()
     fuera(url)
   })
+  // Una redirección del servidor no pasa por `will-navigate`: tampoco deja una página de fuera en la ventana.
+  wc.on('will-redirect', (e) => {
+    if (!salirDeSloth(e.url, e.isMainFrame, propia)) return
+    e.preventDefault()
+    fuera(e.url)
+  })
 }
 
-/** Lo que pide la interfaz (avisos, portapapeles, micrófono) se da sin preguntar: es Sloth. A nadie más. */
+/**
+ * Lo que pide la interfaz (avisos, portapapeles, micrófono) se da sin preguntar: es Sloth. A nadie más. Abrir otro
+ * programa por un esquema (`ms-msdt:`, `search-ms:`…), ni a ella (`permitir`).
+ */
 function permisos() {
-  session.defaultSession.setPermissionRequestHandler((_wc, _permiso, responder, d) => responder(propia(d.requestingUrl)))
-  session.defaultSession.setPermissionCheckHandler((_wc, _permiso, origen) => propia(origen))
+  session.defaultSession.setPermissionRequestHandler((_wc, permiso, responder, d) => responder(permitir(permiso, d.requestingUrl, propia)))
+  session.defaultSession.setPermissionCheckHandler((_wc, permiso, origen) => permitir(permiso, origen, propia))
 }
 
 /**

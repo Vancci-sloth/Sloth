@@ -36,6 +36,16 @@ export function leerEnlace(texto: string): Destino | null {
   return llave && direcciones.length ? { direcciones, llave } : null
 }
 
+/**
+ * Si un enlace que llega de fuera (el QR leído con la cámara, pero también cualquier página, mensaje u otra app) conecta
+ * sin preguntar: solo si es la computadora con la que ya estás, con su misma llave. Si no, un enlace ajeno cambiaba en
+ * silencio tu computadora por la de otro, y tu voz, tus fotos y lo que pides le llegaban a él.
+ */
+export const conectaSinPreguntar = (destino: Destino, actual: { llave: string } | null | undefined) => !!actual && actual.llave === destino.llave
+
+/** Las direcciones de un enlace, para decir a dónde se va a conectar: `192.168.1.20:4849, 100.64.0.7:4849`. */
+export const lugaresDe = (destino: Destino) => destino.direcciones.map((d) => d.replace(/^https?:\/\//, '')).join(', ')
+
 /** La dirección del WebSocket de Sloth desde la de la API. */
 export const wsDe = (base: string, llave: string) => `${base.replace(/^http/, 'ws')}/ws?llave=${encodeURIComponent(llave)}`
 

@@ -33,6 +33,7 @@ import { join } from 'node:path'
 import { app, ipcMain, Menu, session, shell, WebContentsView, type BrowserWindow, type Session, type WebContents } from 'electron'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { guardar } from '../server/disco.ts'
+import type { Remitente } from './seguridad.ts'
 import { crearRelevo, type Relevo } from './relevo.ts'
 import { actividadNavegador } from './actividad-navegador.ts'
 import { audioNavegador } from './audio-navegador.ts'
@@ -147,19 +148,22 @@ export interface DeLaVentana {
 }
 let deLaVentana: DeLaVentana | undefined
 
-/** Pone el navegador: lo que pide la interfaz, el perfil de las páginas y el relevo para el agente. */
-export function iniciarNavegador(appDir: string, ventana?: DeLaVentana) {
+/**
+ * Pone el navegador: lo que pide la interfaz, el perfil de las páginas y el relevo para el agente. `deSloth` dice si un
+ * mensaje IPC es de la interfaz de Sloth (`seguridad.ts`): lo de cualquier otra página se ignora.
+ */
+export function iniciarNavegador(appDir: string, ventana?: DeLaVentana, deSloth: (e: Remitente) => boolean = () => true) {
   carpeta = appDir
   deLaVentana = ventana
   for (const p of [PARTICION, PARTICION_REDES, PARTICION_VOZ]) prepararPerfil(session.fromPartition(p))
 
-  ipcMain.on('navegador:ver', (_e, hilo: string | null, caja?: Caja, pantalla?: PantallaNavegador | null) => ver(hilo, caja, pantalla))
-  ipcMain.on('navegador:ir', (_e, hilo: string, url: string) => {
-    if (!/^https?:\/\//i.test(url)) return
+  ipcMain.on('navegador:ver', (e, hilo: string | null, caja?: Caja, pantalla?: PantallaNavegador | null) => deSloth(e) && ver(hilo, caja, pantalla))
+  ipcMain.on('navegador:ir', (e, hilo: string, url: string) => {
+    if (!deSloth(e) || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return
     llevar(hojas.get(hilo) ?? abrir(hilo), url)
   })
-  ipcMain.on('navegador:hacer', (_e, hilo: string, accion: AccionNavegador) => hacer(hilo, accion))
-  ipcMain.handle('navegador:estados', () => [...hojas.values()].map(estado))
+  ipcMain.on('navegador:hacer', (e, hilo: string, accion: AccionNavegador) => deSloth(e) && hacer(hilo, accion))
+  ipcMain.handle('navegador:estados', (e) => (deSloth(e) ? [...hojas.values()].map(estado) : []))
   setInterval(() => {
     for (const h of hojas.values()) if (vista?.hilo !== h.hilo && !h.conexiones.size && !h.actividad.ocupada() && Date.now() - h.usada > OCIOSA) cerrar(h)
   }, 60_000).unref()
@@ -489,9 +493,11 @@ function relevar(archivo: string) {
   )
   // El WebSocketServer repite los errores de `http`; sin este oyente tumbaban la app (los atiende `http.on('error')`).
   new WebSocketServer({ server: http, maxPayload: 64 * 1024 * 1024 }).on('error', () => {}).on('connection', (ws, req) => {
-    const [, s, hilo] = new URL(req.url ?? '/', 'http://x').pathname.split('/')
-    if (s !== secreto || !hilo || req.headers.origin) return ws.close(1008)
-    void conectar(ws, decodeURIComponent(hilo))
+    const [, s, ruta] = new URL(req.url ?? '/', 'http://x').pathname.split('/')
+    // Un `%` suelto en la ruta hacía tronar `decodeURIComponent` aquí, fuera de toda promesa: un error del proceso principal.
+    const hilo = s === secreto && ruta && !req.headers.origin ? decodificar(ruta) : null
+    if (!hilo) return ws.close(1008)
+    void conectar(ws, hilo)
   })
   let puerto = typeof antes.puerto === 'number' ? antes.puerto : 0
   http.on('error', (e: NodeJS.ErrnoException) => {
@@ -562,6 +568,15 @@ async function conectar(ws: WebSocket, hilo: string) {
   avisar(h)
 }
 
+/** Un pedazo de la ruta, o `null` si no se deja decodificar. */
+function decodificar(pedazo: string): string | null {
+  try {
+    return decodeURIComponent(pedazo)
+  } catch {
+    return null
+  }
+}
+
 /** Lo más que se espera una captura para la web. */
 const CAPTURA_TOPE = 8000
 /** El depurador de la página, el mismo que comparte con el agente (`conectar`). */
@@ -609,8 +624,8 @@ async function remoto(req: IncomingMessage, res: ServerResponse, secreto: string
   }
   if (que !== 'remoto') return responder(404)
   if (uno === 'estados' && req.method === 'GET') return responder(200, [...hojas.values()].map(estado))
-  const hilo = decodeURIComponent(uno)
-  if (!/^[\w~-]+$/.test(hilo)) return responder(400)
+  const hilo = decodificar(uno)
+  if (!hilo || !/^[\w~-]+$/.test(hilo)) return responder(400)
 
   if (accion === 'captura' && req.method === 'GET') {
     const h = hojas.get(hilo) ?? (ultimas.has(hilo) ? reabrir(hilo) : undefined)

@@ -8,6 +8,7 @@
  * apoyan Sloth, pide la clave.
  */
 import { useEffect, useState } from 'react'
+import { Alert, Platform } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import * as Linking from 'expo-linking'
 import { createNavigationContainerRef, DarkTheme, NavigationContainer, type Theme } from '@react-navigation/native'
@@ -17,7 +18,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { cargarCandado, cerrada, revisarCandado, useCandado } from './candado'
 import { cargarCredencial, recordarCredencial } from './comunidadApi'
 import { cargarConexion, conectar, conexion as conexionGuardada, motivoDeSalida, useConexion } from './conexion'
-import { leerEnlace } from './enlace'
+import { conectaSinPreguntar, leerEnlace, lugaresDe } from './enlace'
 import { Icono, type NombreIcono } from './Icono'
 import { cargarHilos } from './local/hilos'
 import { cargarLlave } from './local/llave'
@@ -187,13 +188,23 @@ export default function App() {
     })
   }, [])
 
-  // El QR leído con la cámara del celular abre la app con su enlace: conecta con esa computadora y trabaja con ella.
+  // El QR leído con la cámara del celular abre la app con su enlace: conecta con esa computadora y trabaja con ella. El
+  // mismo enlace lo puede abrir cualquier página u otra app: si no es la computadora con la que ya estás, se pregunta.
   useEffect(() => {
     const destino = enlace ? leerEnlace(enlace) : null
     if (!listo || !destino) return
-    setErrorEnlace('')
-    elegirModo('computadora')
-    conectar(destino).catch((e) => setErrorEnlace(e instanceof Error ? e.message : String(e)))
+    const seguir = () => {
+      setErrorEnlace('')
+      elegirModo('computadora')
+      conectar(destino).catch((e) => setErrorEnlace(e instanceof Error ? e.message : String(e)))
+    }
+    if (conectaSinPreguntar(destino, conexionGuardada())) return seguir()
+    const aviso = `Se conectará a ${lugaresDe(destino)}. Hazlo solo si acabas de escanear el código de Opciones → Tu celular en tu computadora.`
+    if (Platform.OS === 'web') return void (globalThis.confirm?.(aviso) && seguir())
+    Alert.alert('¿Conectar con esta computadora?', aviso, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Conectar', onPress: seguir }
+    ])
   }, [enlace, listo])
 
   return (

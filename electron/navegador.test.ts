@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { EventEmitter, once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { registerHooks } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
 import test from 'node:test'
+import { WebSocket } from 'ws'
 
 /** Electron simulado: ninguna página real se abre. */
 class Pagina extends EventEmitter {
@@ -96,4 +97,32 @@ test('la página a la vista descansa con Sloth minimizada o escondida y despiert
   assert.equal(pagina.url, 'https://ejemplo.test/formulario')
   assert.equal(pagina.destruida, false)
   assert.equal(paginas.length, 1)
+})
+
+test('lo que no manda la interfaz de Sloth no mueve el navegador, y un relevo con la ruta rota se cierra sin tronar', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sloth-navegador-'))
+  const antes = servidores.length
+  const ya = paginas.length
+  t.after(async () => {
+    paginas.forEach((p) => p.close())
+    await Promise.all(servidores.slice(antes).map((s) => new Promise<void>((ok) => s.close(() => ok()))))
+    rmSync(dir, { recursive: true, force: true })
+  })
+  ipcMain.removeAllListeners()
+  iniciarNavegador(dir, undefined, (e) => (e as { deSloth?: boolean }).deSloth === true)
+  await once(servidores[antes], 'listening')
+  ipcMain.emit('navegador:ir', { deSloth: false }, 'ajeno', 'https://ejemplo.test/')
+  await avanzar()
+  assert.equal(paginas.length, ya)
+  ipcMain.emit('navegador:ir', { deSloth: true }, 'propio', 'https://ejemplo.test/')
+  await avanzar()
+  assert.equal(paginas.length, ya + 1)
+
+  const { puerto, secreto } = JSON.parse(readFileSync(join(dir, 'data', 'navegador-integrado.json'), 'utf8'))
+  const truena = (e: unknown) => assert.fail(`tronó el proceso principal: ${e}`)
+  process.on('uncaughtException', truena)
+  t.after(() => void process.off('uncaughtException', truena))
+  const ws = new WebSocket(`ws://127.0.0.1:${puerto}/${secreto}/%E0%A4%A`)
+  const [codigo] = await once(ws, 'close')
+  assert.equal(codigo, 1008)
 })
