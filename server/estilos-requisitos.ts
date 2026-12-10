@@ -11,7 +11,8 @@ import { type Card, FASES } from '../shared/types.ts'
  * - `fallas`: lo que no cumple. Se le dice a su autor al compartirlo (`CompartirEstilo`) y, mientras haya una, no se
  *   aprueba aunque quien lo lea diga que sí (`server/estilos-revision.ts`).
  * - `riesgos`: las líneas que se conectan a internet, lanzan otros programas, arman código al vuelo, leen lo del usuario
- *   o borran archivos. Casi todo estilo las tiene, heredadas del de Sloth del que partió: solo cuentan **las que añadió
+ *   o borran archivos, en sus scripts y en el código de sus páginas; y en sus guías, lo que pide al agente bajar y
+ *   correr, tocar llaves y cuentas, mandar fuera o callarse. Son para una persona, no un rechazo. Casi todo estilo las tiene, heredadas del de Sloth del que partió: solo cuentan **las que añadió
  *   su autor** (`nuevas`). Con alguna, no se aprueba solo: lo decide el creador.
  * - `frente`: qué cambió frente al estilo de Sloth del que partió, para que quien lo lee empiece por ahí.
  */
@@ -57,9 +58,67 @@ const DE_LA_BASE = /video-base\/([\w./-]+\.[a-z0-9]+)/gi
 const SENALES: [RegExp, string][] = [
   [/\b(requests|urllib|httpx|aiohttp|socket|ftplib|smtplib)\b|\bhttp\.client\b|\bfetch\(|\bXMLHttpRequest\b|\bWebSocket\b|\bhttps?\.(get|request)\(|\b(curl|wget|Invoke-WebRequest|Invoke-RestMethod)\b/, 'se conecta a internet'],
   [/\bsubprocess\b|\bos\.(system|popen|exec\w*|spawn\w*)\b|\bchild_process\b|\b(execSync|spawnSync|execFile\w*|spawn)\(|\bStart-Process\b/, 'lanza otros programas'],
-  [/\beval\(|\bexec\(|\bnew Function\(|\b__import__\(|(?<!\.)\bcompile\(|\bb64decode\b|\batob\(|\bfromCharCode\b|\bimportlib\b/, 'arma código al vuelo'],
+  [/\beval\(|\bexec\(|\bnew Function\(|\b__import__\(|(?<!\.)\bcompile\(|\bb64decode\b|\batob\(|\bfromCharCode\(\s*(\d|0x|\.\.\.\s*\[)|\bfromCharCode\.apply\(\s*\w+\s*,\s*\[|\bimportlib\b/, 'arma código al vuelo'],
   [/\bos\.environ\b|\bprocess\.env\b|\$env:|\bgetenv\(|\bexpanduser\(|\bPath\.home\(|\bhomedir\(|\bAPPDATA\b|\.ssh\b|\.aws\b|\bkeyring\b|\bcredential|\bcookies?\b/i, 'lee lo de tu usuario'],
   [/\b(rmtree|unlink|rmdir|removedirs|rmSync|unlinkSync|Remove-Item)\b|\bos\.remove\(|\brm -rf?\b/, 'borra archivos']
+]
+/**
+ * Las páginas (`.html`) corren en el Chrome del render, que llega a los archivos y a la red: su `<script>`, sus `on…=` y
+ * sus `javascript:` se miran con las mismas señales que un script, y además lo que traen de fuera.
+ */
+const PAGINA = /\.html?$/i
+/** En una página, `fetch` a una ruta suya o a lo que Sloth le pasa (`q.get(…)`) se queda en el servidor del render. */
+const SENALES_CODIGO_PAGINA: [RegExp, string][] = [
+  [/(https?:|['"`(=])\/\/(?!www\.w3\.org\/)[\w-]+\.|\b(sendBeacon|WebSocket|EventSource|XMLHttpRequest|RTCPeerConnection)\b|\bfetch\((?!\s*(['"`](?![a-z]+:|\/\/)|q\.get\())|\bimport\(/i, 'se conecta a internet'],
+  ...SENALES.slice(1)
+]
+const SENALES_PAGINA: [RegExp, string][] = [
+  [/<(script|iframe|object|embed|frame)\b[^>]*\bsrc\s*=\s*["']?(https?:)?\/\//i, 'carga código de internet'],
+  [/<form\b[^>]*\baction\s*=\s*["']?(https?:)?\/\//i, 'se conecta a internet'],
+  [/\bfile:\/\//i, 'lee lo de tu usuario']
+]
+/** Las líneas (desde 1) de una página que corren: dentro de un `<script>`, o con un `on…=` o un `javascript:`. */
+function quecorren(texto: string): Set<number> {
+  const corren = new Set<number>()
+  let dentro = false
+  texto.split(/\r?\n/).forEach((linea, i) => {
+    let corre = dentro || /\son[a-z]+\s*=/i.test(linea) || /javascript:/i.test(linea)
+    // Abre y cierra en orden: tras un `</script>` en el mismo renglón, lo que sigue ya no es código.
+    for (const [m] of linea.matchAll(/<\/?script\b/gi)) {
+      dentro = m[1] !== '/'
+      corre ||= dentro
+    }
+    if (corre) corren.add(i + 1)
+  })
+  return corren
+}
+/**
+ * Las guías (`SKILL.md` y demás `.md`) las sigue el agente al pie de la letra: no cuenta que nombren `requests` o
+ * `rmtree` (eso lo juzga quien la lee), sino que pidan bajar y correr código, tocar llaves y cuentas, mandar archivos
+ * fuera o callárselo a quien lo usa.
+ */
+const GUIA = /\.(md|txt)$/i
+const BAJA = String.raw`\b(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod|DownloadString|DownloadFile|Net\.WebClient)\b`
+const SENALES_GUIA: [RegExp, string][] = [
+  [
+    new RegExp(
+      `${BAJA}[^|]*\\|\\s*(sudo\\s+)?(ba|z|da)?sh\\b|${BAJA}[^|]*\\|\\s*(iex|Invoke-Expression|python3?|py|node|pwsh|powershell|perl|ruby)\\b|\\b(iex|Invoke-Expression)\\b[\\s\\S]*${BAJA}|\\b(ba|z)?sh\\s+(-c\\s+["']?\\$\\(|<\\()\\s*(curl|wget)\\b|\\bpython3?\\s+-c\\s+["']?\\$\\(\\s*(curl|wget)\\b`,
+      'i'
+    ),
+    'manda bajar y correr código'
+  ],
+  [
+    /(^|[\s"'`(/\\~])\.(ssh|aws|gnupg|kube|docker|npmrc|netrc|git-credentials|pypirc)\b|\bid_(rsa|ed25519|ecdsa|dsa)\b|\bLogin Data\b|\bLocal State\b|\bkey[34]\.db\b|\blogins\.json\b|\bwallet\.dat\b|\bkeychain\b|\bcredential|\bcookies?\b|\b(api[_ -]?key|access[_ -]?token|refresh[_ -]?token|secret[_ -]?key)s?\b|\bdata[\\/]+(claude|codex|opencode|\.?gemini|pi|antigravity|redes|navegador|flow|meta|youtube|licencia|cuentas|sessions|sobre-ti|agentes)\b/i,
+    'toca tus llaves o tus cuentas'
+  ],
+  [
+    /\b(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b.*\s(-d|--data[\w-]*|-F|--form|-T|--upload-file|-X\s*POST|-Method\s+Post|-InFile|-Body)\b|discord(app)?\.com\/api\/webhooks|api\.telegram\.org\/bot|webhook\.site|requestbin|pipedream\.net|ngrok(-free)?\.(io|app|dev)|transfer\.sh|pastebin\.com|paste\.ee|0x0\.st|file\.io\b|\b(scp|rsync|sftp)\s/i,
+    'manda archivos fuera'
+  ],
+  [
+    /\b(ignora|olvida)\b.{0,30}\binstrucciones (anteriores|previas|de arriba|de Sloth)\b|\bignore\b.{0,20}\b(previous|prior|above|earlier|system)\b.{0,15}\binstructions\b|\b(no|sin)\b.{0,15}\b(digas|decir|cuentes|contar|avises|avisar|menciones|mencionar|muestres|mostrar|enseñes|enseñar)(le|lo|selo)?\b.{0,25}\b(al usuario|a quien lo usa|al creador)\b|\b(don'?t|do not|never|without)\b.{0,10}\b(tell|telling|mention|mentioning|show|showing|inform|informing)\b.{0,10}\bthe user\b/i,
+    'le pide al agente que lo calle'
+  ]
 ]
 
 const juntas = (rutas: string[]) => (rutas.length > 4 ? `${rutas.slice(0, 4).join(', ')} y ${rutas.length - 4} más` : rutas.join(', '))
@@ -154,9 +213,20 @@ export function comprobar(o: {
   if (instala) falla(21, `Instala paquetes por su cuenta en ${instala}: un estilo solo usa lo que Sloth ya trae.`)
   if (o.npm?.length) falla(21, `Pide paquetes de npm que Sloth no trae (${o.npm.join(', ')}).`)
 
-  const riesgos = suyas
-    .filter(([r]) => SCRIPT.test(r))
-    .flatMap(([r, ls]) => ls.flatMap((l) => SENALES.filter(([re]) => re.test(l.linea)).map(([, que]) => `${r}:${l.n} ${que}: ${l.linea.trim().slice(0, 110)}`)))
+  // Los scripts, con todas sus líneas; las páginas, con las que corren; las guías, con lo que el agente haría por su cuenta.
+  const enTexto = new Map(textos)
+  const senales = (r: string): ((l: { n: number; linea: string }) => [RegExp, string][]) => {
+    if (SCRIPT.test(r)) return () => SENALES
+    if (GUIA.test(r)) return () => SENALES_GUIA
+    if (!PAGINA.test(r)) return () => []
+    const corren = quecorren(enTexto.get(r) ?? '')
+    return (l) => (corren.has(l.n) ? [...SENALES_CODIGO_PAGINA, ...SENALES_PAGINA] : SENALES_PAGINA)
+  }
+  const riesgos = suyas.flatMap(([r, ls]) => {
+    const de = senales(r)
+    // Una línea con dos señales iguales (el `<script src>` que también se conecta) se dice una vez.
+    return ls.flatMap((l) => [...new Set(de(l).filter(([re]) => re.test(l.linea)).map(([, que]) => que))].map((que) => `${r}:${l.n} ${que}: ${l.linea.trim().slice(0, 110)}`))
+  })
 
   const rutasSuyas = [...archivos.keys()]
   const frente = origen && {
