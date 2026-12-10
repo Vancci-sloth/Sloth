@@ -5,8 +5,8 @@ Fecha: 2026-11-13 (el reparto, quién entra a Estilos y el primer cierre: 2026-1
 ## Contexto
 
 El creador quiere que quienes suben estilos a la comunidad, y que la gente usa, se lleven parte de lo que entra, para
-que se compartan más estilos y para que más gente apoye. Sloth cobra con PayPal, Mercado Pago, Stripe (tarjeta) y cripto,
-y no medía nada de lo que se hace con un estilo compartido (ADR 0017).
+que se compartan más estilos y para que más gente apoye. Sloth cobra con PayPal, Mercado Pago, Stripe (tarjeta) y cripto
+(PayPal se quitó en diciembre de 2026), y no medía nada de lo que se hace con un estilo compartido (ADR 0017).
 
 ## Decisión
 

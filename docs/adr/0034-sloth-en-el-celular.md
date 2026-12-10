@@ -17,7 +17,7 @@ ahí, con el teléfono caliente y la batería en minutos, y solo en Android.
 - **En este celular** (`movil/src/local/`): el agente es Claude por la API de Anthropic, con la llave de quien usa Sloth
   (en el llavero del teléfono; Opus 5.5 por defecto, Sonnet 5.5 o Haiku 5.5 a elegir), corriendo en el teléfono con el
   SDK oficial y un bucle propio con streaming (`agente.ts`). Los estilos de video viajan dentro de la app con su SKILL.md
-  entero (`local/estilos.json`, de `scripts/estilos.mjs`; un test avisa si se quedó atrás). El agente sigue la skill en
+  entero (`local/estilos.json`, de `movil/scripts/estilos.mjs`; un test avisa si se quedó atrás). El agente sigue la skill en
   lo que no necesita programas: entiende el pedido, investiga con la búsqueda y la lectura web del servidor de
   Anthropic, y escribe el guion y lo demás en la carpeta del hilo, en el teléfono; adjuntas fotos (las ve) y tu voz
   grabada. Lo que pide correr scripts, renderizar o generar voz e imágenes lo dice y se detiene: «Seguir en la

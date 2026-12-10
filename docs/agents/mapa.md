@@ -1,10 +1,12 @@
 # Mapa de Sloth
 
-Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una card están en `Card` (`shared/types.ts`).
-Este es el mapa:
+Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una card están en `Card`
+(`shared/tipos/sesiones.ts`; `shared/types.ts` reexporta todo `shared/tipos/`, por dominio). Este es el mapa:
 
 - `server/index.ts`: un solo servidor Node (en `$PORT`; 4848 en la app instalada) con la API en `/api/*`, el WebSocket en `/ws` y Vite como
-  middleware para la interfaz.
+  middleware para la interfaz. Las rutas van por dominio: `rutas-sesiones.ts` (hilos, lotes, adjuntos), `rutas-cards.ts`
+  (series, marcas, afinar, cambios, borrar), `rutas-agentes.ts` (cuentas, llaves, límites, requisitos) y el `index.ts`
+  de cada carpeta (`redes/`, `flow/`, `voz/`…).
 - `server/claude.ts`: Claude con `@anthropic-ai/claude-agent-sdk`, en streaming; la sesión sigue viva entre turnos y
   carga las skills y el CLAUDE.md del usuario. Lo traduce todo a `AgentEvent`, lo único que conoce la interfaz; otro
   proveedor sería otro adaptador que cumpla `AgentRun` (`server/agent.ts`).
@@ -149,6 +151,11 @@ Este es el mapa:
   apagada. La nube se despliega con `npm run nube -- deploy`, no con «Reiniciar backend». Cuando todo un video quedó
   programado, se borra lo regenerable de su carpeta (`out/partes`, `_bundle_rev`). Para mirar o mover la cola:
   `docs/agents/redes.md`.
+- YouTube, los largos (`server/youtube.ts`, `web/src/Youtube*.tsx`, ADR 0033): aparte de los verticales, con su ritmo
+  y su calendario. El canal se conecta con la app de Google de Sloth (quien apoya; el cobro canjea el permiso,
+  `licencias/src/youtube.ts`) o con la propia; la subida es reanudable (`youtube-subida.ts`) y la miniatura y la fecha
+  van después (`youtube-publicacion.ts`). «Recomendar título» y «Recomendar miniatura» proponen con un agente el título,
+  la descripción con capítulos y la miniatura (`youtube-recomendar.ts`, con Ideas y referencias). La verificación de Google: `docs/agents/verificacion-youtube.md`.
 - El piloto (`server/piloto.ts`, `shared/piloto.ts`, `web/src/Piloto.tsx`, Redes → Piloto; idea de tazkore, #36): videos
   verticales de una marca con su brief (`data/piloto/piloto.json`), un hilo por video (`crearLote`). Dos modos aparte:
   el manual los hace al pulsar y quedan por revisar (se programan en Publicaciones, como cualquiera); el automático,
@@ -181,7 +188,9 @@ Este es el mapa:
   Lee el costo antes de generar y no pasa del tope. «Ayudar a mejorar Flow» se apaga para todos y se cambia en Opciones →
   Google Flow. El menú «Imágenes» del compositor manda la línea `Imágenes:` (ChatGPT o un modelo de Flow). ADR 0014, 0015 y 0016.
   Google Vids es un modelo más de video (`vids.ts`, «Google Vids · Omni»): misma fila y cuentas, su propio cupo y descanso
-  (`descansosVids`). ADR 0027.
+  (`descansosVids`). ADR 0027. Cada pedido queda con su fase y su cargo en `data/flow/trabajos.json` (`registro.ts`): lo
+  que pudo cobrarse sin MP4 (`incierto`) no se pide otra vez sin `repetir`; `/api/flow/diagnostico` revisa las cuentas
+  sin generar. ADR 0035.
 - `server/meta/` y `web/src/Meta.tsx`: imágenes y videos de 10 s de Meta Muse (muse.ai), con las cuentas de Meta que se
   agregan en Opciones → Meta Muse, cada una en su Edge (`edgeDe` de `flow/cuentas.ts`). El reparto (a la de menos uso de
   la semana) está en `shared/meta.ts`. `pagina.ts` le pide en un chat nuevo y saca el archivo de la página; lee el uso
@@ -206,9 +215,12 @@ Este es el mapa:
   transcribe lo dicho (`transcribir.ts`) y agrupa temas con vectores locales (`vectores.ts`); en vertical busca con
   cuentas desechables (`data/investigacion/perfil`, nunca las que publican) y mide Instagram con la API de Meta.
   «Proponer» abre `ideas-youtube` o `ideas-vertical` (con
-  `mcp.ts`); «Hacer con…», un borrador de un estilo con la línea `Idea: <canal>/<idea>`.
-- `server/radar/`: buscador propio de noticias tech, cada 5 minutos (`POST /api/radar/buscar`).
-- La comunidad (`web/src/Comunidad.tsx`, `server/comunidad.ts`): un feed como el de Skool que vive en el Worker del cobro
+  `mcp.ts`); «Hacer con…», un borrador de un estilo con la línea `Idea: <canal>/<idea>`. «Tus videos» mide los largos
+  del canal conectado (`rendimiento.ts`, YouTube Analytics).
+- `server/radar/`: buscador propio de noticias tech, cada 5 minutos en su propio proceso (`rastrear.ts`), con las
+  fuentes de Opciones → Radar (`fuentes.ts`, `web/src/RadarOpciones.tsx`); `POST /api/radar/buscar`.
+- La comunidad (`web/src/Comunidad.tsx`, con `ComunidadAbierta.tsx`, `ComunidadPaneles.tsx`, `ComunidadInstalar.tsx` y
+  `ComunidadBase.tsx`; `server/comunidad.ts`): un feed como el de Skool que vive en el Worker del cobro
   (`licencias/src/comunidad.ts`); cada quien entra con su cuenta gratis (o la clave de su apoyo) y tú, como creador, con la llave de `admin.txt`.
   El feed se ordena por actividad, por lo más reciente o, solo el creador, por «Sin contestar» (`consultaFeed`). Lo ya
   pedido y lo que se adelanta (secciones, comentarios, la página siguiente) vive en `web/src/comunidadDatos.ts`; el
@@ -287,7 +299,8 @@ Este es el mapa:
 - `python/procesos/`: lo que las skills corren con el Python de Sloth (transcribir la voz o un video ajeno), lanzado por
   `proceso()` de `sloth.py` o `comun.py`. Con NVIDIA transcribe Whisper, ya cargado en `video-base/scripts/voz_viva.py`
   (ADR 0008); sin ella, Parakeet y `alineador.py` (`parakeet.py` dice cuál y por qué).
-- `server/cuenta.ts`, `server/version.ts` y `server/opciones.ts`: la cuenta de Claude, la versión de Claude y de Codex
+- `server/cuenta.ts`, `server/version.ts` y `server/opciones.ts`: la cuenta de Claude (la de ChatGPT, en
+  `server/cuenta-codex.ts`, con sus límites de `limites-codex.ts`), la versión de Claude y de Codex
   (la que trae Sloth: se ponen al día al subirlas en package.json y publicar) y las credenciales de YouTube e Instagram (en las variables de entorno del usuario).
   `server/acceso.ts`: si Claude y Codex pagan con la suscripción o con una llave de API (Opciones → Agentes), guardada en
   `data/agentes.json`.
@@ -303,16 +316,19 @@ Este es el mapa:
   puede importar paquetes. Pestañas: Inicio (estilos y hilo nuevo con las líneas del compositor), Hilos (el chat en vivo
   y «Cómo va el video»), Mis videos (ver, guardar en la galería, compartir), Comunidad y Más. Compilar: `publicacion.md`.
 - Los temas (`web/src/temas.ts`, Opciones → Apariencia): «Sloth», el de siempre, «Claro», de día, y «Cristal», grises y
-  cristal. Cada uno es `data-tema` en la raíz y su archivo `web/src/temas/<id>.css`, que cambia variables y estilos solo
+  cristal. Cada uno es `data-tema` en la raíz y, salvo el de siempre, su archivo `web/src/temas/<id>.css`, que cambia variables y estilos solo
   bajo su atributo; los colores de los demás .css van en variables. Un tema puede encender los fondos de signos
   (`CampoAscii.tsx`) y el movimiento (`Movimiento.tsx`), quietos con «reducir movimiento». Se guarda en el navegador, y
   la ventana de Electron pinta su barra de título con el fondo del tema (`pintar`, `electron/main.ts`).
 - Los proyectos de la barra lateral (`web/src/Proyectos.tsx`): carpetas que se arman a mano con `proyecto` de cada hilo
   (`POST /api/sessions/<id>/proyecto`). Van arriba de las fechas; lo de dentro se agrupa igual (los lotes juntos).
 - `web/src`: React. `api.ts` habla con el servidor; `eventos.ts` guarda los eventos fuera de `App`, `items.ts` los junta
-  en bloques y `Timeline.tsx` los dibuja; `Composer.tsx` es el campo de texto. Un desplegable es siempre `Desplegable`
+  en bloques y `Timeline.tsx` los dibuja; `Composer.tsx` es el campo de texto. `App.tsx` lleva la vista, la lista y el
+  WebSocket; el hilo abierto es `VistaHilo.tsx`, cada fila de la barra lateral `MenuHilo.tsx` (su avance, `Barra.tsx` con
+  `server/avances.ts`). Opciones se reparte en `Opciones.tsx`, `OpcionesCuentas.tsx`, `OpcionesOtrosAgentes.tsx`,
+  `OpcionesRequisitos.tsx` y `OpcionesBase.tsx`. Un desplegable es siempre `Desplegable`
   (`Desplegable.tsx`, sobre el `Picker` del compositor), nunca un `<select>`: un test lo para.
-- «Nuevo chat» (`NewSession` en `App.tsx`): los carteles de los estilos caben enteros en cualquier ventana
+- «Nuevo chat» (`NewSession` en `HiloNuevo.tsx`): los carteles de los estilos caben enteros en cualquier ventana
   (`encajar.ts`), `/` en el campo cambia de estilo (`menu-estilos.ts`), Alt+N (Cmd+N en Mac) o Ctrl+Mayús+O abren uno
   desde cualquier parte, y lo que llega del servidor arranca con lo último sabido (`recordado.ts`) para que nada salte.
   «Afinar», junto a enviar (`server/afinar.ts`, `POST /api/afinar`): el agente elegido reescribe el pedido con la card, su

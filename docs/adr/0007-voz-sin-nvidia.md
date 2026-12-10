@@ -37,7 +37,7 @@ sabía cuánto iba a tardar, y la app de Mac, que es de Intel, no podía instala
 - **El renderizador web** (`@remotion/web-renderer`, el de El Diff: Edge con HTML-in-canvas y H.264 por la tarjeta, 5,6
   veces más rápido allí) sí sirve para el 3D. El que fallaba era el `<Audio>` de remotion: truena en el render web, React
   desmonta el árbol y el `delayRender` del `<ThreeCanvas>` se queda esperando. El prototipo
-  (`video-explicativo/scripts/render_web.mjs`) lo cambia al empaquetar y pega la voz con FFmpeg. Con el video entero de
+  (`video-explicativo/scripts/render_web.mjs`, ya borrado: ver `docs/plan-videos-rapidos.md`) lo cambia al empaquetar y pega la voz con FFmpeg. Con el video entero de
   nuevo-4 tardó 38 s contra 120 de `render.cjs` (3,2 veces) y, con solo 4 hilos, 59 contra 213 (3,6), sin cuadros corridos
   y más parecido a los cuadros sin pérdida que el render de siempre (que pierde en sus capturas JPEG). Aún no lo usa
   `final.py`.

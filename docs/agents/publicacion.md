@@ -152,7 +152,9 @@ máquina real: una prueba de arranque debe usar datos y carpeta de usuario apart
 ## Cobro y comunidad: licencias/
 
 El Worker `sloth-licencias` sirve el apoyo (las suscripciones), las cuentas gratis, la comunidad, los instaladores y las
-actualizaciones.
+actualizaciones. `licencias/src/index.ts` (su cabecera cuenta el cobro) reparte las rutas; los tipos y ayudantes van en
+`base.ts`, los avisos de pago en `webhooks.ts` (Stripe en `stripe.ts`), los instaladores en `descargas.ts` y las páginas
+sueltas en `paginas.ts`. En la app, la clave la revisa `server/licencia.ts` y se ve en `web/src/Licencia.tsx`.
 Su configuración está en `licencias/wrangler.jsonc`. Desde la raíz de este repo:
 
 ```powershell
