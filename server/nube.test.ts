@@ -22,6 +22,12 @@ test('deLaNube atiende la página de Sloth por su dirección y nada más', () =>
   assert.equal(pide({ host: HOST, 'sec-fetch-site': 'cross-site' }), false)
   assert.equal(pide({ host: HOST, 'sec-fetch-site': 'same-site' }), false)
   assert.equal(pide({ host: 'otro-4848.app.github.dev' }), false)
+  // `X-Forwarded-Host` la pone cualquiera: solo cuenta si el `Host` es de esta máquina (un proxy local). Por el túnel de
+  // la web (su host de trycloudflare) o con DNS rebinding (el host de otra página), no abre la puerta.
+  assert.equal(pide({ host: '127.0.0.1:4848', 'x-forwarded-host': HOST }), true)
+  assert.equal(pide({ host: 'prueba.trycloudflare.com', 'x-forwarded-host': HOST }), false)
+  assert.equal(pide({ host: 'malo.example:4848', 'x-forwarded-host': HOST, 'sec-fetch-site': 'same-origin' }), false)
+  assert.equal(pide({ host: 'localhost.malo.example', 'x-forwarded-host': HOST }), false)
   // En una computadora (sin SLOTH_NUBE) no hay nube.
   assert.equal(deLaNube({ headers: { host: HOST } }, null), false)
 })

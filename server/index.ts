@@ -704,6 +704,9 @@ server.on('request', async (req, res) => {
   // Por la web (server/web.ts) solo entra un dispositivo con su sesión; sin ella, la página de entrada.
   const porWeb = deConfianza(req) ? null : web.confianza(req)
   if (porWeb === null && !deConfianza(req)) return send(res, 403, { error: 'Sloth solo atiende a su propia ventana.' })
+  // Lo que sale por el túnel no se guarda en la caché de Cloudflare: un adjunto con `max-age` largo se serviría ahí a quien
+  // pida la misma dirección, sin sesión y sin llegar aquí. Esta cabecera es solo de Cloudflare: los handlers no la tocan.
+  if (porWeb) res.setHeader('cloudflare-cdn-cache-control', 'no-store')
   let url: URL
   try {
     url = new URL(req.url ?? '/', `http://${req.headers.host}`)

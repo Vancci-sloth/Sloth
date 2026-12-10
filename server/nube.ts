@@ -20,10 +20,16 @@ export function nubeDe(valor: string | undefined): string | null {
   return v && /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/.test(v) ? v : null
 }
 
+/** Un `Host` de esta misma máquina (`localhost`, `127.0.0.1` o `[::1]`, con su puerto): el de un proxy local. */
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/
+
 /** Si la petición llega por la dirección de la nube, de la propia página de Sloth (no de otro sitio). */
 export function deLaNube(req: Pick<IncomingMessage, 'headers'>, host: string | null = NUBE): boolean {
-  // GitHub la pasa con su `Host`; un proxy que la reescriba, en `X-Forwarded-Host`.
-  if (!host || (req.headers.host !== host && req.headers['x-forwarded-host'] !== host)) return false
+  // GitHub la pasa con su `Host`; un proxy que la reescriba, en `X-Forwarded-Host`. Esa cabecera la puede poner
+  // cualquiera: solo vale si el `Host` es de esta máquina (el proxy). Si no, con el túnel de la web encendido o una
+  // página con DNS rebinding, bastaba mandarla con la dirección de la nube para entrar sin sesión.
+  const proxy = LOCAL.test(req.headers.host ?? '') && req.headers['x-forwarded-host'] === host
+  if (!host || (req.headers.host !== host && !proxy)) return false
   const origen = req.headers.origin
   if (origen && origen !== `https://${host}`) return false
   const sitio = req.headers['sec-fetch-site']
