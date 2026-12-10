@@ -43,11 +43,20 @@ jobs:
       - name: Instalar FFmpeg en Windows
         if: runner.os == 'Windows'
         run: choco install ffmpeg --yes --no-progress
+      # Los mismos que baja la app (`instalarFfmpeg`, server/requisitos.ts). Con Homebrew no: desde septiembre de 2026 ya
+      # no da FFmpeg compilado para Intel, y armarlo en el runner pasaba de la hora del job.
       - name: Instalar FFmpeg en Mac
         if: runner.os == 'macOS'
-        run: brew install ffmpeg
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
+        timeout-minutes: 10
+        run: |
+          arq=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo amd64)
+          mkdir -p "$RUNNER_TEMP/ffmpeg"
+          for f in ffmpeg ffprobe; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$f.zip" "https://ffmpeg.martin-riedl.de/redirect/latest/macos/$arq/release/$f.zip"
+            unzip -o -q "$RUNNER_TEMP/$f.zip" -d "$RUNNER_TEMP/ffmpeg"
+          done
+          chmod +x "$RUNNER_TEMP/ffmpeg/ffmpeg" "$RUNNER_TEMP/ffmpeg/ffprobe"
+          echo "$RUNNER_TEMP/ffmpeg" >> "$GITHUB_PATH"
       - name: Instalar FFmpeg en Linux
         if: runner.os == 'Linux'
         # Si los servidores de Ubuntu se atoran, falla en minutos en vez de colgarse horas; reintenta cada descarga.
@@ -55,7 +64,7 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=3 update
           sudo apt-get -o Acquire::Retries=3 install --yes ffmpeg
-      - run: ffmpeg -version
+      - run: ffmpeg -version && ffprobe -version
       - run: npm test
       # La sintaxis de los scripts de las skills; sin videos hechos, las plantillas se saltan.
       - run: npm run comprobar-skills
