@@ -20,8 +20,9 @@ on:
         options: [actualizacion, apk]
         default: actualizacion
 
+# Solo leer: subir al release (y nada más) lo pide el job apk.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: celular-${{ github.event.pull_request.number || github.ref }}
@@ -58,6 +59,8 @@ jobs:
   apk:
     if: github.event_name == 'pull_request' || inputs.publicar == 'apk'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5

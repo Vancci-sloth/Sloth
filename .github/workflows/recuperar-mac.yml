@@ -10,6 +10,10 @@ on:
         required: true
         type: string
         default: '0.4.0'
+      para_todos:
+        description: 'Para todos de inmediato, como salió la de Windows si llevaba [para todos]'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,6 +48,7 @@ jobs:
         env:
           SLOTH_MAC12: ${{ matrix.mac12 }}
           SLOTH_TUYO: ${{ secrets.SLOTH_TUYO }}
+          SLOTH_EXIGIR_TUYO: '1'
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -53,4 +58,6 @@ jobs:
         env:
           SLOTH_MAC12: ${{ matrix.mac12 }}
           PUBLICAR: ${{ secrets.PUBLICAR }}
+          # Cada Mac es nueva en el cobro: sin esto, una versión urgente esperaría 7 días aquí y no en Windows.
+          PARA_TODOS: ${{ inputs.para_todos && '1' || '' }}
           FIRMADA: ${{ secrets.CSC_LINK != '' && '1' || '' }}

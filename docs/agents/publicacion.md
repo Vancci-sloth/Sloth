@@ -9,6 +9,12 @@ comprueba sus paquetes, falla si la ventana de Electron (CJS) trae un módulo co
 abrir por uno que llegó de paso: `scripts/electron.mjs`), revisa que lo que se vende no lleve nada del creador ni React en modo desarrollo y empaqueta
 Electron. También prueba el caso de secretos de Apple vacíos: Mac usa firma ad hoc.
 
+Qué skills y archivos van en la app lo decide `scripts/vender.mjs`: las de cada card y la base, sin lo que ignora
+`.gitignore` (poses, huellas, modelos 3D, los memes de El Diff, llaves) aunque exista en tu copia. Para ver la lista
+sin compilar: `node scripts/vender.mjs`; su prueba, `node --import tsx --test scripts/vender.test.mjs`. La revisión de
+lo del creador usa el secreto `SLOTH_TUYO`; al publicar (`venta.yml`, `recuperar-mac.yml`) `SLOTH_EXIGIR_TUYO=1` no
+deja compilar sin él.
+
 No cambia la versión, no arranca la app ni sube archivos al cobro. En Windows ejecuta además el NSIS real dos veces
 en una carpeta temporal del runner y comprueba que actualice conservando los datos (`scripts/comprobar-instalacion.mjs`).
 Ese script solo permite el Windows desechable de GitHub: registra y desinstala Sloth y no se debe correr donde ya se usa.

@@ -19,6 +19,7 @@ import { Arch, build as empaquetar, Platform } from 'electron-builder'
 import { armarVentana } from './electron.mjs'
 import { notarizar } from './notarizar.mjs'
 import { compresionInstalador } from './instalador-config.ts'
+import { filtroVenta, skillsQueSeVenden } from './vender.mjs'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = join(REPO, 'dist')
@@ -54,33 +55,21 @@ const NOMBRE_MAC = MAC12 ? 'Sloth-${version}-mac12-${arch}.${ext}' : 'Sloth-${ve
 const COBRO = 'https://api.sloth.vancci.org'
 const VERSION = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')).version
 const SIN_INSTALADOR = process.argv.includes('--sin-instalador')
+// Al publicar (venta.yml), sin SLOTH_TUYO no se revisaría lo que se vende (abajo): mejor no compilar.
+if (process.env.SLOTH_EXIGIR_TUYO === '1' && !process.env.SLOTH_TUYO) throw new Error('Falta SLOTH_TUYO: no se publica sin revisar si lo que se vende lleva algo tuyo.')
 /** Lo que trae esta versión, en un renglón (`novedad.txt`): va en latest.yml y la app lo enseña sobre «Actualizar». */
 const NOVEDAD = readFileSync(join(REPO, 'novedad.txt'), 'utf8').split(/\r?\n/)[0].trim()
 
-/** Además de las de cada card: la base común de los estilos y la biblioteca de modelos 3D. */
-const SKILLS_BASE = ['video-base', 'modelos-3d']
 /**
  * Los paquetes que el servidor carga o lanza. Lo demás ya va dentro de server/index.mjs o de la interfaz. De los agentes
  * van solo su SDK y su lanzador: su programa (cientos de MB cada uno) se baja al elegirlo (`server/agentes.ts`).
  */
 const PAQUETES = ['@anthropic-ai/claude-agent-sdk', '@openai/codex', '@opencode/client', '@playwright/mcp', 'playwright-core', 'ws']
-/** Lo que no se copia de las skills ni de los procesos de Python. */
-const BASURA = new Set(['__pycache__', 'node_modules', '.git', '.cache'])
 /**
- * Lo tuyo dentro de las skills, que se llena solo con los videos de cada cliente: tus huellas, tus poses y el banco de
- * temas de las series, que cada estilo guarda en su `series/banco`.
+ * Lo que se copia de las skills y de los procesos de Python, sin lo tuyo (tus huellas, tus poses, tus modelos 3D, lo
+ * que ignora .gitignore y las llaves): scripts/vender.mjs, que también lo lista sin compilar.
  */
-const TUYO = ['video-explicativo/huellas/registro.jsonl', 'video-explicativo/huellas/hojas', 'reel-collage/personaje'].map((r) => join(REPO, 'skills', r))
-const esBanco = (ruta) => basename(ruta) === 'banco' && basename(dirname(ruta)) === 'series'
-/**
- * Tus modelos 3D también son tuyos: cada cliente empieza con la biblioteca vacía y hace los suyos. La moneda que trae de
- * protagonista la plantilla del explicativo va aparte (`modelos-3d/plantilla`), sin enseñarse. Los que llevaban las
- * versiones de antes los quita la app al actualizarse (electron/modelos-viejos.ts).
- */
-const MODELOS = join(REPO, 'skills', 'modelos-3d', 'modelos')
-/** Su visor 3D también (y lo que deja un armado a medias): se arma de la biblioteca de cada quien (`modelos.py visor`). */
-const esVisor = (ruta) => dirname(ruta) === join(REPO, 'skills', 'modelos-3d') && /^visor($|\.nuevo-|\.viejo-)/.test(basename(ruta))
-const limpio = (ruta) => !BASURA.has(basename(ruta)) && !TUYO.includes(ruta) && !esBanco(ruta) && dirname(ruta) !== MODELOS && !esVisor(ruta)
+const limpio = filtroVenta()
 
 /** Ideas no se vende: `VENTA` nunca la abre, y aquí su código se cambia por nada para que no viaje en la app. */
 const IDEAS = /[\\/](server[\\/]ideas[\\/](index|mcp)\.ts|web[\\/]src[\\/]Ideas\.tsx)$/
@@ -165,31 +154,33 @@ for (const f of readdirSync(join(APP, 'node_modules'), { recursive: true, withFi
 // Las skills van aparte, en resources: la app las pone en app\skills al estrenar cada versión sin pisar lo que llevan de
 // tus videos (`prepararSkills` en electron/main.ts).
 paso('Copiando las cards, sus skills y los procesos de Python')
-const cards = JSON.parse(readFileSync(join(REPO, 'cards.json'), 'utf8'))
 cpSync(join(REPO, 'cards.json'), join(APP, 'cards.json'))
-const skills = [...new Set([...SKILLS_BASE, ...cards.flatMap((c) => (c.skill ? [c.skill] : []))])]
-for (const s of skills) cpSync(join(REPO, 'skills', s), join(SALIDA, 'skills', s), { recursive: true, filter: limpio })
+for (const s of skillsQueSeVenden()) cpSync(join(REPO, 'skills', s), join(SALIDA, 'skills', s), { recursive: true, filter: limpio })
 cpSync(join(REPO, 'python', 'procesos'), join(APP, 'python', 'procesos'), { recursive: true, filter: limpio })
 cpSync(join(REPO, 'scripts', 'start.mjs'), join(APP, 'scripts', 'start.mjs'))
 
 // Lo que se vende no lleva nada tuyo ni React en modo desarrollo: antes se buscaba a mano y siempre quedaba algo.
-paso('Revisando lo que se vende')
 // Las palabras que delatan al dueño (su usuario, sus cuentas) no van en el código: son SLOTH_TUYO, una expresión
-// regular en sus variables y en los secretos del repo. Sin ella, esta parte no se revisa.
+// regular en sus variables y en los secretos del repo. Sin ella, esta parte no se revisa (al publicar, ni se compila).
 const TUYO_EN_TEXTO = process.env.SLOTH_TUYO ? new RegExp(process.env.SLOTH_TUYO, 'i') : null
 if (!TUYO_EN_TEXTO) console.warn('Sin SLOTH_TUYO: no reviso si lo que se vende lleva algo tuyo.')
 const REACT_DEV = /react-dom-client\.development|react\.development/
-const hallazgos = [APP, join(SALIDA, 'skills')].flatMap((raiz) =>
-  readdirSync(raiz, { recursive: true, withFileTypes: true })
-    .filter((f) => f.isFile() && !join(f.parentPath, f.name).slice(raiz.length).split(/[\\/]/).includes('node_modules'))
-    .flatMap((f) => {
-      const ruta = join(f.parentPath, f.name)
-      const texto = readFileSync(ruta, 'latin1')
-      const tuyo = TUYO_EN_TEXTO?.exec(texto)
-      return [...(tuyo ? [`${ruta.slice(DIST.length + 1)}: «${tuyo[0]}»`] : []), ...(REACT_DEV.test(texto) ? [`${ruta.slice(DIST.length + 1)}: React en modo desarrollo`] : [])]
-    })
-)
-if (hallazgos.length) throw new Error(`Lo que se vende lleva algo que no debe:\n${hallazgos.join('\n')}`)
+/** Falla si algo de `raices` (sin sus node_modules) lleva algo tuyo o React en modo desarrollo. */
+function revisar(...raices) {
+  const hallazgos = raices.flatMap((raiz) =>
+    readdirSync(raiz, { recursive: true, withFileTypes: true })
+      .filter((f) => f.isFile() && !join(f.parentPath, f.name).slice(raiz.length).split(/[\\/]/).includes('node_modules'))
+      .flatMap((f) => {
+        const ruta = join(f.parentPath, f.name)
+        const texto = readFileSync(ruta, 'latin1')
+        const tuyo = TUYO_EN_TEXTO?.exec(texto)
+        return [...(tuyo ? [`${ruta.slice(DIST.length + 1)}: «${tuyo[0]}»`] : []), ...(REACT_DEV.test(texto) ? [`${ruta.slice(DIST.length + 1)}: React en modo desarrollo`] : [])]
+      })
+  )
+  if (hallazgos.length) throw new Error(`Lo que se vende lleva algo que no debe:\n${hallazgos.join('\n')}`)
+}
+paso('Revisando lo que se vende')
+revisar(APP, join(SALIDA, 'skills'))
 
 paso('Copiando Node')
 if (WINDOWS) {
@@ -279,6 +270,8 @@ const ventana = {
 }
 writeFileSync(join(VENTANA, 'package.json'), `${JSON.stringify(ventana, null, 2)}\n`)
 execSync('npm install --omit=dev --no-audit --no-fund --prefer-offline', { cwd: VENTANA, stdio: 'inherit' })
+// La ventana (main.cjs y preload.cjs) va en app.asar: se revisa igual que lo demás.
+revisar(VENTANA)
 
 /**
  * Lo que va fuera de app.asar. En Windows, junto a Sloth.exe, como hasta la 0.2: tus videos y tus hilos se quedan en app

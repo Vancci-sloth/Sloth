@@ -22,6 +22,10 @@ on:
         type: boolean
         default: false
 
+# Solo leer el repo: lo de npm corre con este token. La release lo pide aparte (abajo).
+permissions:
+  contents: read
+
 # Una a la vez: dos publicaciones juntas se pisarían la versión.
 concurrency:
   group: venta
@@ -89,6 +93,7 @@ jobs:
         env:
           SLOTH_MAC12: ${{ matrix.mac12 }}
           SLOTH_TUYO: ${{ secrets.SLOTH_TUYO }}
+          SLOTH_EXIGIR_TUYO: '1'
           # Solo a las de Mac: con el certificado de Apple, electron-builder también firmaba el de Windows, que no confía
           # en él, y la 0.4.0 y la 0.4.1 de Windows se quedaron sin poder actualizarse solas (scripts/compilar.mjs).
           CSC_LINK: ${{ runner.os == 'macOS' && secrets.CSC_LINK || '' }}

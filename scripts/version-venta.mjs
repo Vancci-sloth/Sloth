@@ -23,11 +23,16 @@ let version = process.env.VERSION
 if (!version) {
   // Con la llave de publicar, la última de verdad: sin ella, durante sus 7 días de quien apoya, daría la anterior.
   const r = await fetch(`${COBRO}/version`, { headers: process.env.PUBLICAR ? { authorization: `Bearer ${process.env.PUBLICAR.trim()}` } : {} })
-  const publicada = r.ok ? (await r.json()).version : '0.0.0'
+  // Sin la publicada no se adivina: con 0.0.0 saldría la de package.json, que suele ir atrás (0.5.4 con la 0.5.9 ya
+  // publicada), y el cobro la pondría de última.
+  if (!r.ok) throw new Error(`El cobro no dio la versión publicada (${COBRO}/version respondió ${r.status}): vuelve a correr el flujo.`)
+  const publicada = (await r.json()).version
   const [a, b, c] = cifras(publicada)
   version = masNueva(propia, publicada) ? propia : `${a}.${b}.${c + 1}`
   console.error(`Publicada: ${publicada}. Esta sale como ${version}.`)
 }
+// La escrita a mano en «Completar Mac de Sloth» también: otra cosa iría tal cual a package.json y a los nombres.
+if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`Versión inválida: «${version}» (debe ser como 0.5.9).`)
 writeFileSync(PAQUETE, texto.replace(/"version": "[^"]+"/, `"version": "${version}"`))
 // Para $GITHUB_OUTPUT: los tres sistemas salen con la misma.
 console.log(`version=${version}`)
