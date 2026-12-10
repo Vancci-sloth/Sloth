@@ -199,7 +199,11 @@ const usoAgente = actividadAgentes(join(APP, 'data', 'sessions'), () => sessions
 sessions.esVideo = (meta) => !!cards().find((c) => c.id === meta.cardId)?.etapas?.some((e) => e.fase)
 // Al volver a entrar en una cuenta de Claude o de ChatGPT, sus hilos quietos sueltan su agente: el siguiente mensaje ya va con ella.
 alEntrarClaude((id) => sessions.soltarQuietos('claude', id))
-alEntrarCodex((id) => sessions.soltarQuietos('codex', id))
+// Y los modelos de ChatGPT dependen del plan de la cuenta: al terminar de entrar se vuelven a pedir (al empezar aún no valía).
+alEntrarCodex((id) => {
+  sessions.soltarQuietos('codex', id)
+  pedirModelos()
+})
 sessions.sinHerramientas = (meta) => cards().find((c) => c.id === meta.cardId)?.sinHerramientas
 // Quien lee un estilo de la comunidad por aprobar solo puede leer.
 sessions.soloLeer = (meta) => meta.cardId === REVISION_CARD.id

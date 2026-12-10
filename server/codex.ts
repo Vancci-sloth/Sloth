@@ -13,6 +13,7 @@ import { mcpVoz } from './voz/index.ts'
 import { mcpFlow } from './flow/index.ts'
 import { mcpMeta } from './meta/index.ts'
 import { costoCodex } from './precios.ts'
+import { perfilActivo } from './perfiles-agentes.ts'
 import { rutaSkill, SKILLS } from './skills.ts'
 
 /** Codex conserva los hilos en su almacén; Sloth conserva su id y traduce el protocolo al mismo AgentEvent de Claude. */
@@ -321,11 +322,15 @@ const resta = (a: Tokens, b: Tokens): Tokens => ({ input: a.input - b.input, out
 const suma = (a: Tokens, b: Tokens): Tokens => ({ input: a.input + b.input, output: a.output + b.output, cacheRead: a.cacheRead + b.cacheRead })
 type Conectar = (notify: (method: string, params: unknown) => void, exit: (error?: Error) => void, config: Record<string, unknown>, llave: CodexLlave | null) => Pick<CodexRpc, 'ready' | 'request' | 'close'>
 
-/** El catálogo viene de Codex, con sus esfuerzos: no se fija una lista de GPT en Sloth. */
+/**
+ * El catálogo viene de Codex, con sus esfuerzos: no se fija una lista de GPT en Sloth. Codex da los del plan de la cuenta
+ * (una gratis ve menos), así que se pide con la que usan los hilos nuevos, no con la original. Sin `includeHidden`, como
+ * el menú del propio Codex: los ocultos son internos (su revisor) o no van con ese plan.
+ */
 export async function codexModels(): Promise<Model[]> {
   // Sin el programa de Codex (aún no se bajó) no hay catálogo: pedirlo no lo baja.
   if (!rutaAgente('codex')) return []
-  const rpc = new CodexRpc()
+  const rpc = new CodexRpc(undefined, undefined, {}, undefined, perfilActivo('codex'))
   try {
     await rpc.ready
     const lista: Model[] = []

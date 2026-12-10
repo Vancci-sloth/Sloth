@@ -1,1 +1,1 @@
-Ya puedes cambiar o quitar tu clave de apoyo: en Opciones → Apoyo, junto a tu clave, «Cambiar clave» y «Quitar de esta computadora». Al quitarla, esa computadora deja libre su lugar para otra, y la clave la vuelves a poner cuando quieras con «Ya apoyo».
+Actualización express: el menú de modelos de ChatGPT ya enseña todos los de tu plan. Antes, al conectar tu cuenta de ChatGPT, o al usar otra que agregaste, se quedaba con los modelos de la cuenta de antes hasta cerrar Sloth.
