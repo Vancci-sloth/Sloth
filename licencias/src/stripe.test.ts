@@ -25,6 +25,13 @@ test('rechaza un aviso sin firma, con otro cuerpo, viejo o sin el secreto', asyn
   assert.equal(await firmaDeStripe(`v1=${firmar(t)}`, cuerpo, SECRETO, ahora), false)
 })
 
+test('un `t` que no es un número no se salta la ventana de tiempo', async () => {
+  // NaN > TOLERANCIA es falso: antes, un aviso firmado con un `t` así valía para siempre.
+  const t = 'nunca'
+  const firma = createHmac('sha256', SECRETO).update(`${t}.${cuerpo}`).digest('hex')
+  assert.equal(await firmaDeStripe(`t=${t},v1=${firma}`, cuerpo, SECRETO, Date.now()), false)
+})
+
 test('lee la suscripción de Stripe en los estados que entiende Sloth', () => {
   const fin = Date.parse('2026-12-06T12:00:00Z') / 1000
   const hasta = '2026-12-06T12:00:00.000Z'

@@ -142,6 +142,18 @@ export function cancelarStripe(env: Env, id: string): Promise<SuscripcionStripe>
   return stripe(env, 'POST', `/v1/subscriptions/${encodeURIComponent(id)}`, { cancel_at_period_end: 'true' })
 }
 
+/**
+ * Que se acabe ya: para una suscripción con el cobro sin pasar (`past_due`, `unpaid`, `paused`). Cancelarla al final
+ * del periodo no basta ahí: Stripe seguiría reintentando la factura que no pasó y cobraría después de cancelar. Al
+ * cancelarla del todo, Stripe deja de cobrar sus facturas abiertas. Lo ya pagado sigue valiendo hasta su fecha.
+ */
+export function cancelarYaStripe(env: Env, id: string): Promise<SuscripcionStripe> {
+  return stripe(env, 'DELETE', `/v1/subscriptions/${encodeURIComponent(id)}`)
+}
+
+/** Los estados de una suscripción de Stripe con un cobro que no pasó y que Stripe sigue reintentando o retiene. */
+export const SIN_COBRAR = new Set<SuscripcionStripe['status']>(['past_due', 'unpaid', 'paused'])
+
 /** El modo de la llave: con `sk_live_` (o `rk_live_`) cobra de verdad. */
 export const modoStripe = (env: Pick<Env, 'STRIPE_SECRET_KEY'>) => (/^[sr]k_live_/.test(env.STRIPE_SECRET_KEY ?? '') ? 'produccion' : 'prueba')
 
@@ -171,7 +183,8 @@ export async function firmaDeStripe(cabecera: string | null, cuerpo: string, sec
   const partes = cabecera.split(',').map((p) => p.trim().split('='))
   const t = partes.find(([k]) => k === 't')?.[1]
   const firmas = partes.filter(([k]) => k === 'v1').map(([, v]) => v)
-  if (!t || !firmas.length || Math.abs(ahora - Number(t) * 1000) > TOLERANCIA) return false
+  // Un `t` que no es número daría NaN, y NaN > TOLERANCIA es falso: sin esto, pasaría la ventana de tiempo.
+  if (!t || !/^\d+$/.test(t) || !firmas.length || !(Math.abs(ahora - Number(t) * 1000) <= TOLERANCIA)) return false
   const llave = await crypto.subtle.importKey('raw', new TextEncoder().encode(secreto), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
   const firma = [...new Uint8Array(await crypto.subtle.sign('HMAC', llave, new TextEncoder().encode(`${t}.${cuerpo}`)))].map((b) => b.toString(16).padStart(2, '0')).join('')
   return firmas.some((v) => iguales(firma, v))

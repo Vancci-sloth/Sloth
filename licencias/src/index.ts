@@ -136,7 +136,7 @@ import {
 } from './descargas.ts'
 import { guardado } from './guardado.ts'
 import { gracias, renovacion } from './paginas.ts'
-import { cancelarStripe, leerStripe, modoStripe, pagoDeSesion, sesion, sesionStripe, suscripcionStripe, type PagoStripe } from './stripe.ts'
+import { SIN_COBRAR, cancelarStripe, cancelarYaStripe, leerStripe, modoStripe, pagoDeSesion, sesion, sesionStripe, suscripcionStripe, type PagoStripe } from './stripe.ts'
 import { olvidarRegistroVoz, voz } from './voz.ts'
 import { dictado, olvidarDictado } from './dictado.ts'
 import { entregarRifas } from './rifa.ts'
@@ -754,9 +754,13 @@ async function cancelar(env: Env, c: Record<string, unknown>): Promise<Response>
     throw new Rechazo(409, `Esta clave ya se usa en ${EQUIPOS} computadoras. Quítala en una (Opciones → Apoyo → Quitar clave) o, si ya no tienes esa computadora, escríbenos y la liberamos.`)
   if (fila.stripe?.startsWith('sub_') && fila.estado !== 'cancelled') {
     // Ya cancelada del todo, Stripe contesta 400 o 404: basta con volver a leerla.
-    await cancelarStripe(env, fila.stripe).catch((e) => {
+    const yaCancelada = (e: unknown) => {
       if (!(e instanceof Rechazo) || (e.status !== 400 && e.status !== 404)) throw e
-    })
+      return undefined
+    }
+    const sub = await cancelarStripe(env, fila.stripe).catch(yaCancelada)
+    // Con el cobro sin pasar, cancelar al final del periodo no detiene los reintentos de esa factura: se cancela ya.
+    if (sub && SIN_COBRAR.has(sub.status)) await cancelarYaStripe(env, fila.stripe).catch(yaCancelada)
     fila = await refrescar(env, fila)
     if (fila.estado !== 'cancelled') throw new Rechazo(502, 'Stripe no pudo cancelar la suscripción. Intenta otra vez en un momento.')
   } else if (fila.preapproval && fila.estado !== 'cancelled') {
