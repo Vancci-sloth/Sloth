@@ -56,7 +56,7 @@ export const tiktok: ModuloRed = {
       if (p.reintento) {
         await page.goto(LISTA, { waitUntil: 'domcontentloaded' })
         if (page.url().includes('/login')) throw new SinSesion(SESION)
-        const fila = await buscar(page, p.texto, diaDeHoy())
+        const fila = await buscar(page, p.texto, desdeCuando(p.desde, diaDeHoy()))
         const cuando = fila && horaDe(fila)
         if (cuando) return { cuando }
       }
@@ -297,6 +297,12 @@ function horaDe(fila: string): string | null {
   const anio = hoy.getFullYear() + (mes - (hoy.getMonth() + 1) > 6 ? -1 : mes - (hoy.getMonth() + 1) < -6 ? 1 : 0)
   return `${anio}-${dos(mes)}-${dos(Number(m[1]))} ${m[3]}`
 }
+
+/**
+ * Hasta qué día busca un reintento en la lista: el del primer intento, si fue antes de hoy. Antes era solo hoy, y un
+ * reintento días después dejaba de buscar antes de llegar a la fila del primero y subía el video otra vez.
+ */
+export const desdeCuando = (desde: string | undefined, hoy: string) => (desde && /^\d{4}-\d\d-\d\d$/.test(desde) && desde < hoy ? desde : hoy)
 
 /** Hoy, como `'2026-10-11'`. */
 const diaDeHoy = () => {

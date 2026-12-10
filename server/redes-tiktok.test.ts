@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { chromiumDelSistema } from './chromium.ts'
-import { buscar } from './redes/tiktok.ts'
+import { buscar, desdeCuando } from './redes/tiktok.ts'
 
 const MESES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic']
 const dos = (n: number) => String(n).padStart(2, '0')
@@ -37,4 +37,12 @@ test('buscar: encuentra la fila con su hora aunque TikTok le meta la zona y la p
   } finally {
     await b.close()
   }
+})
+
+test('un reintento busca desde el día del primer intento, no solo desde hoy', () => {
+  assert.equal(desdeCuando('2026-12-01', '2026-12-09'), '2026-12-01')
+  // Sin el dato (publicaciones de antes) o con uno raro, se queda en hoy, como antes.
+  assert.equal(desdeCuando(undefined, '2026-12-09'), '2026-12-09')
+  assert.equal(desdeCuando('basura', '2026-12-09'), '2026-12-09')
+  assert.equal(desdeCuando('2026-12-10', '2026-12-09'), '2026-12-09')
 })

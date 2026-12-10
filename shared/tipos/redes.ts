@@ -82,6 +82,8 @@ export interface Publicacion extends Borrador {
   huella: string
   cuando?: string
   ref?: string
+  /** El día del primer intento con esta `ref` (`'2026-10-16'`): un reintento busca en la red desde ese día, no solo hoy. */
+  desde?: string
   estado: 'cola' | 'subiendo' | 'programado' | 'publicado' | 'error' | 'descartado'
   error?: string
   captura?: string
