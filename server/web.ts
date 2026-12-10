@@ -23,7 +23,7 @@
  */
 import { spawn, execFile, type ChildProcess } from 'node:child_process'
 import { createHash, createPublicKey, randomBytes, randomInt, timingSafeEqual, verify } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
@@ -637,11 +637,24 @@ function carpetaCloudflared() {
   return join(process.env.APPDATA ?? '', 'sloth', 'piezas', 'cloudflared', CLOUDFLARED.version)
 }
 
+/** La bajada en curso: dos encendidos a la vez esperan la misma en vez de borrarse la carpeta uno al otro. */
+let bajandoCloudflared: Promise<string> | null = null
+
 /** El programa de cloudflared, bajado y comprobado la primera vez. */
-export async function asegurarCloudflared(alBajar?: () => void): Promise<string> {
+export function asegurarCloudflared(alBajar?: () => void): Promise<string> {
+  const exe = join(carpetaCloudflared(), process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared')
+  if (existsSync(exe)) return Promise.resolve(exe)
+  return (bajandoCloudflared ??= bajarCloudflared(alBajar).finally(() => (bajandoCloudflared = null)))
+}
+
+/**
+ * Se desempaca en `<versión>.bajando` y la carpeta se renombra al final: antes se escribía directo en la de la versión,
+ * y si Sloth se cerraba a la mitad (o en Mac antes del chmod) quedaba un programa cortado o sin permiso de correr que
+ * `existsSync` daba por bueno para siempre.
+ */
+async function bajarCloudflared(alBajar?: () => void): Promise<string> {
   const dir = carpetaCloudflared()
-  const exe = join(dir, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared')
-  if (existsSync(exe)) return exe
+  const nombreExe = process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared'
   const pieza = CLOUDFLARED.archivos[`${process.platform}-${process.arch}`]
   if (!pieza) throw new Error(`Sloth en la web aún no funciona en esta computadora (${process.platform} ${process.arch}).`)
   alBajar?.()
@@ -649,17 +662,20 @@ export async function asegurarCloudflared(alBajar?: () => void): Promise<string>
   if (!r.ok) throw new Error(`No se pudo bajar el programa del túnel (GitHub respondió ${r.status}).`)
   const datos = Buffer.from(await r.arrayBuffer())
   if (createHash('sha256').update(datos).digest('hex') !== pieza.sha256) throw new Error('El programa del túnel llegó dañado. Se vuelve a intentar.')
-  rmSync(dir, { recursive: true, force: true })
-  mkdirSync(dir, { recursive: true })
+  const temp = `${dir}.bajando`
+  rmSync(temp, { recursive: true, force: true })
+  mkdirSync(temp, { recursive: true })
   if (pieza.nombre.endsWith('.tgz')) {
-    const tgz = join(dir, pieza.nombre)
+    const tgz = join(temp, pieza.nombre)
     writeFileSync(tgz, datos)
-    await new Promise<void>((ok, falla) => execFile('tar', ['-xzf', tgz, '-C', dir], (e) => (e ? falla(e) : ok())))
+    await new Promise<void>((ok, falla) => execFile('tar', ['-xzf', tgz, '-C', temp], (e) => (e ? falla(e) : ok())))
     rmSync(tgz, { force: true })
-  } else writeFileSync(exe, datos)
-  if (process.platform !== 'win32') chmodSync(exe, 0o755)
-  if (!existsSync(exe)) throw new Error('El programa del túnel no se pudo desempacar.')
-  return exe
+  } else writeFileSync(join(temp, nombreExe), datos)
+  if (!existsSync(join(temp, nombreExe))) throw new Error('El programa del túnel no se pudo desempacar.')
+  if (process.platform !== 'win32') chmodSync(join(temp, nombreExe), 0o755)
+  rmSync(dir, { recursive: true, force: true })
+  renameSync(temp, dir)
+  return join(dir, nombreExe)
 }
 
 /**
