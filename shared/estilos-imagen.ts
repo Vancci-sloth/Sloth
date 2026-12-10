@@ -66,9 +66,27 @@ export interface MarcaImagen {
   contorno?: PuntoImagen[]
 }
 
+/**
+ * El área de la envolvente convexa de un contorno. Solo sirve para descartar zonas diminutas: el área con signo (fórmula
+ * del cordón) da 0 en un trazo a mano que se cruza, como un ocho, porque sus lóbulos se restan.
+ */
 export function areaDeContorno(puntos: PuntoImagen[]): number {
-  return Math.abs(puntos.reduce((suma, p, i) => {
-    const siguiente = puntos[(i + 1) % puntos.length]
+  if (puntos.length < 3) return 0
+  // Cadena monótona de Andrew: los puntos ordenados por x y luego por y, y las dos mitades de la envolvente.
+  const orden = [...puntos].sort((a, b) => a.x - b.x || a.y - b.y)
+  const giro = (o: PuntoImagen, a: PuntoImagen, b: PuntoImagen) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+  const mitad = (lista: PuntoImagen[]) => {
+    const h: PuntoImagen[] = []
+    for (const p of lista) {
+      while (h.length >= 2 && giro(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop()
+      h.push(p)
+    }
+    h.pop()
+    return h
+  }
+  const envolvente = [...mitad(orden), ...mitad([...orden].reverse())]
+  return Math.abs(envolvente.reduce((suma, p, i) => {
+    const siguiente = envolvente[(i + 1) % envolvente.length]
     return suma + p.x * siguiente.y - siguiente.x * p.y
   }, 0)) / 2
 }

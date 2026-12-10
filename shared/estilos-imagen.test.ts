@@ -16,7 +16,7 @@ test('areaDeContorno: una zona de menos de tres puntos o en línea no tiene áre
   assert.equal(areaDeContorno([{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2 }]), 0)
 })
 
-test('areaDeContorno de un trazo a mano que se cruza (un ocho) no da cero', { todo: 'shared/estilos-imagen.ts:69 usa el área con signo (fórmula del cordón): en un ocho los dos lóbulos se restan y da 0, así que LienzoZonas.tsx:59 y server/flow/index.ts:186 descartan una zona que se ve grande' }, () => {
+test('areaDeContorno de un trazo a mano que se cruza (un ocho) no da cero', () => {
   const ocho = [{ x: 0, y: 0 }, { x: 10, y: 10 }, { x: 10, y: 0 }, { x: 0, y: 10 }]
   assert.ok(areaDeContorno(ocho) >= 0.5)
 })

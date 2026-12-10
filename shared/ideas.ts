@@ -87,10 +87,17 @@ export const compartidosPorMil = (v: Pick<VideoYT, 'vistas' | 'compartidos'>) =>
  * `tiktok.com/@cuenta`), de TikTok.
  */
 export const redDeReferencia = (ref: string): 'tiktok' | 'instagram' => (/instagram\.com\/|^ig:/i.test(ref.trim()) ? 'instagram' : 'tiktok')
-/** El usuario de una referencia o un handle, sin `@` y en minúsculas: `https://www.tiktok.com/@Tu.Cuenta?lang=es` → `tu.cuenta`. */
+/** Rutas de Instagram que no son cuentas: un enlace a un reel o a una publicación no dice de quién es. */
+const RUTAS_INSTAGRAM = new Set(['reel', 'reels', 'p', 'tv', 'stories', 'explore'])
+/**
+ * El usuario de una referencia o un handle, sin `@` y en minúsculas: `https://www.tiktok.com/@Tu.Cuenta?lang=es` → `tu.cuenta`.
+ * Un enlace a un video de Instagram (`instagram.com/reel/…`, `/p/…`) da `''`: ahí no viene la cuenta.
+ */
 export function usuarioDe(ref: string): string {
   const r = ref.trim().replace(/^ig:/i, '')
-  const m = /(?:tiktok\.com\/@|instagram\.com\/)([\w.]+)/i.exec(r)
+  const ig = /instagram\.com\/([\w.]+)/i.exec(r)
+  if (ig) return RUTAS_INSTAGRAM.has(ig[1].toLowerCase()) ? '' : ig[1].toLowerCase()
+  const m = /tiktok\.com\/@([\w.]+)/i.exec(r)
   return (m ? m[1] : r.replace(/^@/, '').replace(/[/?#].*$/, '')).toLowerCase()
 }
 /** Palabras que casi solo salen en un idioma: bastan para decir si una frase o una descripción es español o inglés. */

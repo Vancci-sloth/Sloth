@@ -62,7 +62,7 @@ test('usuarioDe saca el usuario en minúsculas de enlaces y handles', () => {
   assert.equal(usuarioDe('cuenta/extra?x=1'), 'cuenta')
 })
 
-test('usuarioDe no toma «reel» o «p» de un enlace a un video de Instagram como usuario', { todo: 'shared/ideas.ts:91 usuarioDe: con https://www.instagram.com/reel/ABC/ devuelve «reel» (y «p» con /p/XYZ/), una cuenta que no existe' }, () => {
+test('usuarioDe no toma «reel» o «p» de un enlace a un video de Instagram como usuario', () => {
   assert.notEqual(usuarioDe('https://www.instagram.com/reel/ABC/'), 'reel')
   assert.notEqual(usuarioDe('https://www.instagram.com/p/XYZ/'), 'p')
 })
