@@ -117,6 +117,7 @@ class Rpc {
   private n = 0
   private esperas = new Map<string, (r: { success: boolean; data?: any; error?: string }) => void>()
   private resto = ''
+  private terminado = false
   errores = ''
 
   constructor(args: string[], cwd: string, env: NodeJS.ProcessEnv, oir: (e: any) => void, alCerrar: (code: number | null) => void) {
@@ -146,6 +147,7 @@ class Rpc {
     this.proc.stderr.setEncoding('utf8')
     this.proc.stderr.on('data', (d: string) => (this.errores = (this.errores + d).slice(-2000)))
     this.proc.on('exit', (code) => {
+      this.terminado = true
       for (const ok of this.esperas.values()) ok({ success: false, error: 'Se cerró Pi.' })
       this.esperas.clear()
       alCerrar(code)
@@ -155,6 +157,8 @@ class Rpc {
   }
 
   orden(type: string, datos: Record<string, unknown> = {}, espera = 60_000): Promise<any> {
+    // Con Pi ya cerrado nadie contestaría, y una orden sin plazo (`prompt`) dejaba el hilo trabajando para siempre.
+    if (this.terminado) return Promise.reject(new Error('Se cerró Pi.'))
     const id = `sloth-${++this.n}`
     return new Promise((ok, mal) => {
       const reloj = espera ? setTimeout(() => (this.esperas.delete(id), mal(new Error(`Pi no contestó a tiempo (${type}).`))), espera) : undefined

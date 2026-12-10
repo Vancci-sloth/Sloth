@@ -144,6 +144,8 @@ export function startCursor(opts: AgentOptions): AgentRun {
       return alAbrir()
     }
     if (m.type === 'update') return oir(m.update)
+    // El SDK ya cerró lo suyo: se termina el árbol con el puente vivo, que si sale antes deja huérfanos a sus hijos.
+    if (m.type === 'cerrado') return void matarArbol(proc)
     if (m.type === 'fin') {
       // Si no se abrió, el error es de abrir.
       alFallar(new Error(m.error ?? 'Cursor no pudo abrir la sesión.'))

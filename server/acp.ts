@@ -488,9 +488,10 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
     escuchar()
     try {
       const res = await con!.rpc.request('session/prompt', { sessionId: sesion, prompt: bloques(text, images) }, 0)
-      pidiendo = false
-      // Uno que se dio por detenido sin que el agente cortara (`interrupt`): lo de ahora ya es de otro turno.
+      // Uno que se dio por detenido sin que el agente cortara (`interrupt`, `escuchar`): lo de ahora ya es de otro turno,
+      // y su `pidiendo` es del `session/prompt` de ese turno. Apagarlo aquí dejaba a `vigilar` cerrar el turno nuevo a medias.
       if (turno !== mio) return
+      pidiendo = false
       contar(res?._meta?.usage ?? res?.usage)
       // Antes que lo pendiente: mandárselo a una sesión que acaba de fallar es lo que la deja colgada.
       if (cerrarConError()) return
@@ -499,8 +500,8 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
       const fin = res?.stopReason
       terminar(fin !== 'refusal' && fin !== 'cancelled' && fin !== 'error', fin === 'cancelled' ? 'lo detuviste' : fin === 'refusal' ? `${sabor.nombre} se negó a seguir.` : fin === 'rate_limit' ? `Llegaste al límite de uso de ${sabor.nombre}. Espera o revisa tu plan.` : undefined)
     } catch (e: any) {
-      pidiendo = false
       if (turno !== mio) return
+      pidiendo = false
       pendiente = []
       const mensaje = e instanceof Error ? e.message : String(e)
       terminar(false, detenido ? 'lo detuviste' : (sabor.traducir?.(mensaje) ?? (e?.code === -32000 ? sabor.sinCuenta : mensaje)))
@@ -541,8 +542,11 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
       const mio = turno
       setTimeout(() => {
         if (!busy || turno !== mio || cerrado) return
-        if (sabor.compartido) terminar(false, 'lo detuviste', { relevo: 'espera' })
-        else c.rpc.close()
+        if (!sabor.compartido) return c.rpc.close()
+        // Como en `escuchar`: lo que conteste tarde ese `session/prompt` ya no es de ningún turno.
+        turno++
+        pidiendo = false
+        terminar(false, 'lo detuviste', { relevo: 'espera' })
       }, 15_000).unref()
     },
     close() {

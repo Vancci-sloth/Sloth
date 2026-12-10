@@ -9,9 +9,14 @@ class Proceso extends EventEmitter {
   stdout = new EventEmitter()
   stderr = new EventEmitter()
   muerto = false
+  // Como un ChildProcess sin pid: `matarArbol` lo cierra con kill().
+  pid: number | undefined = undefined
+  exitCode: number | null = null
+  signalCode: NodeJS.Signals | null = null
   kill() {
     if (this.muerto) return false
     this.muerto = true
+    this.exitCode = 0
     this.emit('exit', 0)
     if (!tubosAbiertos) this.emit('close', 0)
     return true

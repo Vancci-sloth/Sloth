@@ -34,10 +34,15 @@ export class RpcLineas {
     this.proc.stdout.setEncoding('utf8')
     this.proc.stdout.on('data', (d: string) => this.leer(d))
     this.proc.stderr.setEncoding('utf8')
+    // Por líneas enteras: una que llega en dos trozos (el enlace de inicio de sesión, largo) se partía en dos.
+    let restoErr = ''
     this.proc.stderr.on('data', (d: string) => {
       this.errores = (this.errores + d).slice(-4000)
-      for (const linea of d.split('\n')) if (linea.trim()) this.eventos.alTexto?.(linea.trim())
+      const lineas = (restoErr + d).split('\n')
+      restoErr = lineas.pop()!.slice(-64 * 1024)
+      for (const linea of lineas) if (linea.trim()) this.eventos.alTexto?.(linea.trim())
     })
+    this.proc.stderr.on('end', () => restoErr.trim() && this.eventos.alTexto?.(restoErr.trim()))
     this.proc.on('error', (e) => this.finalizar(e))
     this.proc.on('exit', (code) => this.finalizar(new Error(`${this.nombre} se cerró (código ${code})${this.ultimoError()}.`), false))
     this.proc.stdin.on('error', (e) => this.finalizar(e))
@@ -131,8 +136,9 @@ export class RpcLineas {
 
 /** En Windows, kill() deja vivos los MCP y los comandos hijos: se termina el árbol entero. */
 export function matarArbol(proc: { pid?: number; exitCode: number | null; signalCode: NodeJS.Signals | null; kill(): boolean }, esperar = false) {
-  if (!proc.pid || proc.exitCode !== null || proc.signalCode !== null) return
-  if (process.platform !== 'win32') return void proc.kill()
+  if (proc.exitCode !== null || proc.signalCode !== null) return
+  // Sin pid (no llegó a arrancar) no hay árbol que buscar: kill() basta y no hace daño.
+  if (!proc.pid || process.platform !== 'win32') return void proc.kill()
   const args = ['/PID', String(proc.pid), '/T', '/F']
   if (esperar) spawnSync('taskkill', args, { windowsHide: true, stdio: 'ignore', timeout: 5000 })
   else spawn('taskkill', args, { windowsHide: true, stdio: 'ignore' }).on('error', () => proc.kill())

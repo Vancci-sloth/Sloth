@@ -8,6 +8,7 @@ import type { Model, Tokens } from '../shared/types.ts'
 import type { AgentOptions, AgentRun, SkillRef } from './agent.ts'
 import { asegurarAgente, rutaAgente } from './agentes.ts'
 import { instrucciones } from './instrucciones.ts'
+import { matarArbol } from './rpc-lineas.ts'
 import { navegadorAgente } from './navegador-agente.ts'
 import { mcpVoz } from './voz/index.ts'
 import { mcpFlow } from './flow/index.ts'
@@ -97,7 +98,8 @@ export function soltarConexion(s: Servidor) {
   if (--s.usos || s.cerrado) return
   s.reloj = setTimeout(() => {
     s.cerrado = true
-    s.proc.kill()
+    // El árbol entero: en Windows, kill() dejaba vivos sus MCP y los comandos que lanzó.
+    matarArbol(s.proc)
   }, SIN_HILOS)
   s.reloj.unref()
 }
@@ -143,7 +145,8 @@ async function abrir(): Promise<Servidor> {
     await client.server.info()
     const s: Servidor = { client, proc, oyentes: new Map(), raiz: new Map(), usos: 0, cerrado: false, fin }
     const corte = new AbortController()
-    const cerrar = () => proc.kill()
+    // Al salir Sloth se espera a `taskkill`: lanzado sin esperar no alcanza a terminar el árbol.
+    const cerrar = () => matarArbol(proc, true)
     process.once('exit', cerrar)
     proc.once('exit', () => {
       s.cerrado = true
@@ -159,11 +162,11 @@ async function abrir(): Promise<Servidor> {
       } catch {
         // Se cerró el servidor o se cortó la conexión: `exit` avisa a las sesiones.
       }
-      proc.kill()
+      matarArbol(proc)
     })()
     return s
   } catch (error) {
-    proc.kill()
+    matarArbol(proc)
     await fin
     throw error
   }

@@ -424,6 +424,59 @@ test('ACP: si se calla, el turno acaba con relevo en vez de esperar para siempre
   assert.deepEqual([finDe()?.ok, finDe()?.error, finDe()?.relevo], [false, 'Antigravity dejó de contestar.', 'sigue'])
 })
 
+/** Uno que no contesta el primer `session/prompt` hasta que le llega el segundo, y entonces contesta los dos. */
+const TARDE = `
+let resto = '', primero
+const decir = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n')
+const u = (update) => decir({ method: 'session/update', params: { sessionId: 's1', update } })
+process.stdin.on('data', (d) => {
+  resto += d
+  let i
+  while ((i = resto.indexOf('\\n')) >= 0) {
+    const m = JSON.parse(resto.slice(0, i))
+    resto = resto.slice(i + 1)
+    if (m.method === 'initialize') decir({ id: m.id, result: { protocolVersion: 1 } })
+    else if (m.method === 'session/new') decir({ id: m.id, result: { sessionId: 's1' } })
+    else if (m.method === 'session/prompt' && primero === undefined) primero = m.id
+    else if (m.method === 'session/prompt') {
+      decir({ id: primero, result: { stopReason: 'cancelled' } })
+      setTimeout(() => u({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'uno' } }), 20)
+      setTimeout(() => {
+        u({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'fin' } })
+        decir({ id: m.id, result: { stopReason: 'end_turn' } })
+      }, 200)
+    } else if (m.id !== undefined && m.method) decir({ id: m.id, result: {} })
+  }
+})
+`
+const SCRIPT_TARDE = join(dirname(SCRIPT), 'tarde.mjs')
+writeFileSync(SCRIPT_TARDE, TARDE)
+
+test('ACP: la respuesta tardía del turno que se dio por perdido no cierra a medias el turno siguiente', async () => {
+  const events: AgentEvent[] = []
+  const run = startAcp({
+    nombre: 'Antigravity',
+    prefijo: 'antigravity',
+    lanzar: () => ({ command: process.execPath, args: [SCRIPT_TARDE], env: process.env }),
+    sinCuenta: 'Conecta tu cuenta.',
+    mudo: { sin: 400, con: 1000 },
+    silencio: 60
+  }, { cwd: tmpdir(), model: 'antigravity:x', onEvent: (e) => events.push(e), onProviderSession() {} })
+  const fines = () => events.filter((e) => e.t === 'turn_end').length
+  run.send('hola')
+  while (fines() < 1) await new Promise((ok) => setTimeout(ok, 5))
+  run.send('otra vez')
+  while (fines() < 2) await new Promise((ok) => setTimeout(ok, 5))
+  await new Promise((ok) => setTimeout(ok, 150))
+  run.close()
+  // El segundo turno acaba con su respuesta, después de todo su texto, y nada abre un turno suelto.
+  const fin = events.findIndex((e) => e.t === 'text' && e.delta === 'fin')
+  const segundo = events.map((e, i) => (e.t === 'turn_end' ? i : -1)).filter((i) => i >= 0)[1]
+  assert.ok(fin >= 0 && fin < segundo, JSON.stringify(events))
+  assert.ok(!events.some((e) => e.t === 'turn_start'))
+  assert.equal(fines(), 2)
+})
+
 test('ACP: sin `mudo` no hay plazo, y `/compact` de Antigravity es pasar a otra sesión', async () => {
   const { run, listo, finDe } = colgado('mudo')
   run.compact!()

@@ -49,7 +49,8 @@ if (modo === 'estado') {
       Promise.resolve(ordenes[o.type]?.(o)).catch((e) => decir({ type: 'fin', status: 'error', error: mensajeDe(e) }))
     }
   })
-  process.stdin.on('end', () => cerrar())
+  // Sin Sloth del otro lado, nadie va a terminar el árbol: sale solo.
+  process.stdin.on('end', () => void cerrar().finally(() => process.exit(0)))
 
   async function abrir({ opciones, resume }) {
     agente = resume ? await Agent.resume(resume, opciones).catch(() => Agent.create(opciones)) : await Agent.create(opciones)
@@ -82,11 +83,16 @@ if (modo === 'estado') {
     await run?.cancel().catch(() => {})
   }
 
-  function cerrar() {
+  /**
+   * Deja que el SDK cierre lo suyo (con tope) y avisa, sin salir: Sloth termina el árbol del puente mientras sigue vivo.
+   * En Windows, los hijos de un proceso que ya salió (los MCP, los comandos del agente) quedan huérfanos y `taskkill /T`
+   * ya no los alcanza. Si nadie lo termina, sale solo al rato.
+   */
+  async function cerrar() {
     try {
-      agente?.close()
-    } finally {
-      process.exit(0)
-    }
+      await Promise.race([Promise.resolve(agente?.close()), new Promise((ok) => setTimeout(ok, 3000))])
+    } catch {}
+    decir({ type: 'cerrado' })
+    setTimeout(() => process.exit(0), 10_000).unref()
   }
 }
