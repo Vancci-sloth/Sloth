@@ -18,6 +18,8 @@ test('una dirección escrita a mano lleva el puerto del celular si no dice otro'
   assert.equal(normalizarDireccion('192.168.1.5'), 'http://192.168.1.5:4849')
   assert.equal(normalizarDireccion(' http://192.168.1.5:5000/ '), 'http://192.168.1.5:5000')
   assert.equal(normalizarDireccion(''), '')
+  assert.equal(normalizarDireccion('host:80'), 'http://host:80')
+  assert.equal(normalizarDireccion('https://host:443/'), 'https://host:443')
 })
 
 test('los videos y el WebSocket llevan la llave en la dirección', () => {

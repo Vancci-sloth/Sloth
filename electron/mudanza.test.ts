@@ -45,6 +45,8 @@ test('no se lleva dentro de lo que se mueve, ni a la instalación, ni encima de 
   const { base, app, lista } = sloth(t)
   assert.match(porQueNo(join(app, 'trabajo', 'Sloth'), lista, []) ?? '', /dentro de lo que se va a mover/)
   assert.match(porQueNo(join(base, 'Programs', 'Sloth', 'Sloth'), lista, [join(base, 'Programs', 'Sloth')]) ?? '', /instalación/)
+  // Una carpeta llamada `..algo` sigue estando dentro.
+  assert.match(porQueNo(join(base, 'Programs', '..algo', 'Sloth'), lista, [join(base, 'Programs')]) ?? '', /instalación/)
   const ocupada = join(base, 'F', 'Sloth')
   mkdirSync(join(ocupada, 'trabajo', 'otra'), { recursive: true })
   assert.match(porQueNo(ocupada, lista, []) ?? '', /Ya hay una carpeta «trabajo»/)

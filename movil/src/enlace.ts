@@ -17,7 +17,9 @@ export function normalizarDireccion(texto: string, puerto = 4849): string {
   try {
     const u = new URL(t)
     if (!u.hostname) return ''
-    return `${u.protocol}//${u.hostname}:${u.port || puerto}`
+    // URL quita el puerto por defecto (80 en http, 443 en https): si venía escrito, se respeta.
+    const escrito = /^[^/?#]*:(\d+)$/.exec(t.replace(/^https?:\/\//i, '').split(/[/?#]/)[0])?.[1]
+    return `${u.protocol}//${u.hostname}:${u.port || (escrito ? Number(escrito) : puerto)}`
   } catch {
     return ''
   }

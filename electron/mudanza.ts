@@ -41,7 +41,8 @@ export const donde = (app: string) => real(join(app, 'trabajo'))
 
 const dentro = (hijo: string, padre: string) => {
   const r = relative(resolve(padre), resolve(hijo))
-  return !r || (!r.startsWith('..') && !isAbsolute(r))
+  // Fuera es subir un nivel (`..` como tramo entero), no una carpeta que se llame `..algo`.
+  return !r || (r.split(/[\\/]/)[0] !== '..' && !isAbsolute(r))
 }
 
 /** La carpeta `Sloth` en la que se eligió (o la elegida, si ya se llama así). */

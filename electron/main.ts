@@ -115,7 +115,8 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else {
   mudarPerfil()
   app.on('second-instance', () => abrir())
-  app.on('activate', () => abrir())
+  // En Mac, `activate` puede llegar antes de `ready`: ahí aún no se puede crear la ventana.
+  app.on('activate', () => app.isReady() && abrir())
   // Cerrar la ventana cierra Sloth entera, también en Mac: el servidor y lo que lanzó se detienen (`before-quit`).
   app.on('window-all-closed', () => app.quit())
   app.on('before-quit', (e) => {
