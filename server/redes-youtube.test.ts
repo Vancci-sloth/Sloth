@@ -77,6 +77,12 @@ test('sube el Short privado con su hora, y al moverlo solo cambia la hora', asyn
   await red.programar(nav, { ...p, cuando: '2099-01-03 18:00', reintento: true })
   assert.deepEqual(llamadas, ['GET videos', 'PUT videos'])
   assert.equal(Date.parse(publishAt), new Date('2099-01-03T18:00').getTime())
+  // Con el archivo ya en la Papelera (salió en todas las redes), moverlo otra vez tampoco lo pide.
+  rmSync(ruta)
+  llamadas.length = 0
+  await red.programar(nav, { ...p, cuando: '2099-01-04 12:00', reintento: true })
+  assert.deepEqual(llamadas, ['GET videos', 'PUT videos'])
+  assert.equal(Date.parse(publishAt), new Date('2099-01-04T12:00').getTime())
   assert.ok(existsSync(join(app, 'data', 'redes', 'youtube.json')))
 })
 
@@ -124,4 +130,80 @@ test('lo subido a un canal se borra al perder su permiso, o si el conectado es o
   // Sin canal conectado al abrir (lo dejó una versión anterior al desconectar), no queda nada.
   youtubeShorts(app, { cuenta: () => null, token: canal.token })
   assert.deepEqual(guardadas(), [])
+})
+
+test('el título y la descripción caben en YouTube aunque el texto sea larguísimo o traiga emojis', () => {
+  const titulo = tituloShort('😀'.repeat(150))
+  assert.ok([...titulo].length <= 100)
+  // Sin medio emoji suelto: cada unidad alta de UTF-16 va con su pareja.
+  assert.doesNotMatch(titulo, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/)
+  const descripcion = descripcionShort('ñ'.repeat(4000) + ' <b>', ['IA', 'Claude'])
+  assert.ok(Buffer.byteLength(descripcion) <= 5000, `${Buffer.byteLength(descripcion)} bytes`)
+  assert.match(descripcion, /…\n\n#IA #Claude #Shorts$/)
+  assert.doesNotMatch(descripcion, /[<>]/)
+  assert.ok(Buffer.byteLength(descripcionShort('x', Array.from({ length: 900 }, (_, i) => `Etiqueta${i}`))) <= 5000)
+})
+
+test('un reintento que abre otra sesión de subida lleva la hora nueva, no la del intento que falló', async (t) => {
+  const { app, ruta } = preparar(t)
+  const red = youtubeShorts(app, canal)
+  await red.token!('si')
+  let caido = true
+  const horas: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit = {}) => {
+    if (init.method === 'POST') {
+      horas.push(JSON.parse(String(init.body)).status.publishAt)
+      // El primer intento no llega a abrir la sesión.
+      if (caido) return Response.json({}, { status: 503 })
+      return new Response(null, { headers: { location: URL_SUBIDA } })
+    }
+    if (url === URL_SUBIDA) return Response.json({ id: 'short-1' })
+    throw new Error(`Petición inesperada: ${init.method} ${url}`)
+  })
+  const p = { ruta, huella: huella(ruta), texto: 'Texto', tags: [], cuando: '2099-01-02 12:00', ref: 'r1', reintento: false }
+  await assert.rejects(red.programar(nav, p), /503/)
+  caido = false
+  // «Reintentar» le da otro hueco: esa es la hora con que YouTube lo tiene que publicar.
+  await red.programar(nav, { ...p, cuando: '2099-01-05 16:00', reintento: true })
+  assert.equal(horas.length, 2)
+  assert.equal(Date.parse(horas[1]), new Date('2099-01-05T16:00').getTime())
+})
+
+test('quitar una subida cortada que sí llegó a YouTube borra el video del canal', async (t) => {
+  const { app, ruta } = preparar(t)
+  const red = youtubeShorts(app, canal)
+  await red.token!('si')
+  let quitando = false
+  const borrados: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit = {}) => {
+    if (init.method === 'POST') return new Response(null, { headers: { location: URL_SUBIDA } })
+    if (url === URL_SUBIDA) {
+      // El último bloque llega a Google, pero la respuesta se pierde, y también al comprobarlo: la red se cayó.
+      if (!quitando) throw new TypeError('fetch failed')
+      return Response.json({ id: 'short-perdido' })
+    }
+    if (init.method === 'DELETE') return borrados.push(new URL(url).searchParams.get('id')!), new Response(null, { status: 204 })
+    throw new Error(`Petición inesperada: ${init.method} ${url}`)
+  })
+  const p = { ruta, huella: huella(ruta), texto: 'Texto', tags: [], cuando: '2099-01-02 12:00', ref: 'r1', reintento: false }
+  await assert.rejects(red.programar(nav, p))
+  quitando = true
+  await red.quitar!('r1')
+  assert.deepEqual(borrados, ['short-perdido'])
+  assert.deepEqual(JSON.parse(readFileSync(join(app, 'data', 'redes', 'youtube.json'), 'utf8')).subidas, {})
+})
+
+test('quitar una subida que no terminó no borra nada del canal', async (t) => {
+  const { app } = preparar(t)
+  mkdirSync(join(app, 'data', 'redes'), { recursive: true })
+  writeFileSync(join(app, 'data', 'redes', 'youtube.json'), JSON.stringify({ activo: true, subidas: { r1: { canal: 'UC1', url: URL_SUBIDA, estado: 'subiendo', enviados: 100, total: 300, datos: { titulo: 'x', descripcion: '', privacidad: 'private', infantil: false, sintetico: false } } } }))
+  const pedidas: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit = {}) => {
+    pedidas.push(`${init.method} ${url}`)
+    if (url === URL_SUBIDA) return new Response(null, { status: 308, headers: { range: 'bytes=0-99' } })
+    throw new Error(`Petición inesperada: ${init.method} ${url}`)
+  })
+  await youtubeShorts(app, canal).quitar!('r1')
+  assert.deepEqual(pedidas, [`PUT ${URL_SUBIDA}`])
+  assert.deepEqual(JSON.parse(readFileSync(join(app, 'data', 'redes', 'youtube.json'), 'utf8')).subidas, {})
 })

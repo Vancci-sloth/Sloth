@@ -174,6 +174,17 @@ export function textosDelVideo(carpeta: string) {
   return contexto
 }
 
+/**
+ * Antes de subir, la cola mira que el archivo sea el que se puso en ella. Lo que ya tuvo un intento (`ref`) en una red que
+ * guarda el video fuera (`enLaNube`) no lo necesita: si hay que subirlo otra vez, lo mira el módulo. Tampoco lo ya
+ * programado en una red que `mueve` (YouTube) y vuelve a la cola para cambiar de hora: su archivo pudo irse a la Papelera
+ * al salir, y sin esto quedaba en «error» sin que se viera, a su hora vieja en la red y con su hueco libre para otro
+ * video. Esos módulos miran la huella ellos mismos antes de subir nada.
+ */
+export function pideElArchivo(p: Pick<Publicacion, 'ref'>, red: Pick<ModuloRed, 'enLaNube' | 'mueve'>) {
+  return !(p.ref && (red.enLaNube || red.mueve))
+}
+
 export function sinTagsEnTexto(texto: string, tags: string[]) {
   const sueltos: string[] = []
   const limpio = texto
@@ -547,8 +558,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     try {
       for (let p = siguiente(red); p; p = siguiente(red)) {
         // Lo que cambió desde que entró en la cola no se sube: su texto era de la otra versión, y puede estar a medio escribir.
-        // Lo que ya está en la nube no necesita el archivo: si hay que subirlo otra vez, lo mira el módulo.
-        if (!sinDisco(p) && huella(p.ruta) !== p.huella) {
+        if (pideElArchivo(p, red) && huella(p.ruta) !== p.huella) {
           Object.assign(p, { estado: 'error', error: 'El video cambió (o ya no está) después de ponerlo en la cola: no se subió.', t: Date.now() })
           guardar()
           continue

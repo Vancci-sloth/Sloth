@@ -27,6 +27,20 @@ export const hayNube = () => !!leer(NUBE)
 const PARTE = 50 * 1024 * 1024
 
 const execFileP = promisify(execFile)
+
+/**
+ * El texto del Reel: el texto y sus hashtags. Instagram no acepta más de 2200 caracteres ni más de 30 hashtags, y lo
+ * descubría la nube a la hora de publicarlo: el video no salía y el hueco se perdía. Se avisa al programarlo, con el
+ * video todavía en el disco, para corregir el texto.
+ */
+export function captionInstagram(texto: string, tags: string[]) {
+  const caption = [texto, tags.map((x) => `#${x}`).join(' ')].filter(Boolean).join('\n\n')
+  const largo = [...caption].length
+  if (largo > 2200) throw new Error(`El texto para Instagram tiene ${largo} caracteres con sus hashtags, y no acepta más de 2200: quítala y prográmala otra vez con un texto más corto.`)
+  const hashtags = caption.match(/(^|\s)#[\p{L}\p{N}_]+/gu)?.length ?? 0
+  if (hashtags > 30) throw new Error(`El texto para Instagram lleva ${hashtags} hashtags, y no acepta más de 30: quítala y prográmala otra vez con menos.`)
+  return caption
+}
 const enFecha = (s: string) => new Date(s.replace(' ', 'T')).getTime()
 
 export const instagram: ModuloRed = {
@@ -50,7 +64,7 @@ export const instagram: ModuloRed = {
     // Un reintento puede ser de algo que ya llegó (se perdió la respuesta, o Sloth se cerró a la mitad). Si la nube lo
     // tiene y no falló, está programado o ya salió: subirlo y dejarlo otra vez lo publicaría dos veces. Con `media` ya
     // salió, aunque diga que falló (lo de después de publicar).
-    const caption = [p.texto, p.tags.map((x) => `#${x}`).join(' ')].filter(Boolean).join('\n\n')
+    const caption = captionInstagram(p.texto, p.tags)
     if (p.reintento) {
       const ya = (await nube<{ ref: string; estado: string; media?: string; cuando: number }[]>('/publicaciones')).find((i) => i.ref === p.ref)
       if (ya && (ya.estado !== 'error' || ya.media)) {

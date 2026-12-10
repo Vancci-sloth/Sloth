@@ -124,7 +124,8 @@ export async function subirYoutube(ruta: string, subida: SubidaYoutube, token: (
   }
 }
 
-function sesionGoogle(url: string) {
+/** La URL de una sesión de subida de YouTube, y no otra: lleva la autorización. */
+export function sesionGoogle(url: string) {
   try {
     const u = new URL(url)
     return u.protocol === 'https:' && u.hostname === 'www.googleapis.com' && u.pathname === '/upload/youtube/v3/videos' && !u.username && !u.password

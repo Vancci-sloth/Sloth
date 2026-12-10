@@ -43,6 +43,8 @@ están en la cabecera de `scripts/redes.ts`: `nube` (lo que espera en el Worker 
 ## Dónde mirar cuando algo falla
 
 - `data/redes/redes.json`: cada publicación, con su `estado` y su `error`.
+- Instagram no acepta más de 2200 caracteres ni más de 30 hashtags: falla al programarlo (`captionInstagram`), no a su
+  hora en la nube. En YouTube Shorts, el título se corta a 100 letras y la descripción a 5000 bytes, sin `<` ni `>`.
 - `data/redes/fallos/*.png`: la captura de la página de TikTok en el momento del fallo. Cuando TikTok cambia su página,
   se rompen los selectores de `server/redes/tiktok.ts`: empieza por la captura. TikTok alterna dos páginas de fecha y
   hora, y `ponerHora` usa la que le toque: `ponerEnCampos` (`14:30` y `2026-10-30`) o `ponerEnMenus` (`13:00` y

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fechaRitmo } from '../../shared/ritmo.ts'
 import { guardar, huella } from '../disco.ts'
-import { errorYoutube, subirYoutube, type SubidaYoutube } from '../youtube-subida.ts'
+import { errorYoutube, sesionGoogle, subirYoutube, type SubidaYoutube } from '../youtube-subida.ts'
 import type { ModuloRed } from './index.ts'
 import { SinSesion } from './navegador.ts'
 
@@ -40,13 +40,31 @@ export function tituloShort(texto: string) {
   if (letras.length <= 100) return limpio || 'Short'
   const corto = letras.slice(0, 100).join('')
   const frase = /^(.{20,}[.!?])\s/.exec(corto)?.[1]
-  return frase ?? `${corto.slice(0, corto.lastIndexOf(' ') > 40 ? corto.lastIndexOf(' ') : 99).trim()}…`
+  // Se corta por letras, no por unidades de UTF-16: a la mitad de un emoji quedaba un carácter roto.
+  const espacio = corto.lastIndexOf(' ')
+  return frase ?? `${(espacio > 40 ? corto.slice(0, espacio) : letras.slice(0, 99).join('')).trim()}…`
 }
 
-/** La descripción: el texto y sus hashtags, con #Shorts al final. Sin < ni >, que YouTube rechaza. */
+/** YouTube no acepta una descripción de más de 5000 bytes: el video se quedaba sin subir. */
+const DESCRIPCION_BYTES = 5000
+
+/**
+ * La descripción: el texto y sus hashtags, con #Shorts al final. Sin < ni >, que YouTube rechaza. Si no cabe en sus 5000
+ * bytes, se acorta el texto (los hashtags se quedan), y si ni así, sobran los últimos hashtags.
+ */
 export function descripcionShort(texto: string, tags: string[]) {
-  const etiquetas = [...tags.filter((t) => t.toLowerCase() !== 'shorts'), 'Shorts'].map((t) => `#${t}`).join(' ')
-  return [texto.replace(/[<>]/g, '').trim(), etiquetas].filter(Boolean).join('\n\n')
+  const bytes = (s: string) => Buffer.byteLength(s)
+  const lista = [...tags.filter((t) => t.toLowerCase() !== 'shorts').map((t) => t.replace(/[<>]/g, '')), 'Shorts'].map((t) => `#${t}`)
+  while (lista.length > 1 && bytes(lista.join(' ')) > DESCRIPCION_BYTES - 200) lista.splice(-2, 1)
+  const etiquetas = lista.join(' ')
+  let cuerpo = texto.replace(/[<>]/g, '').trim()
+  const cabe = DESCRIPCION_BYTES - bytes(etiquetas) - 2
+  if (bytes(cuerpo) > cabe) {
+    const letras = [...cuerpo]
+    while (letras.length && bytes(letras.join('')) > cabe - bytes('…')) letras.length -= Math.max(1, Math.floor((bytes(letras.join('')) - cabe) / 4))
+    cuerpo = `${letras.join('').trim()}…`
+  }
+  return [cuerpo, etiquetas].filter(Boolean).join('\n\n')
 }
 
 export function youtubeShorts(app: string, canal: CanalYoutube): ModuloRed {
@@ -148,6 +166,16 @@ export function youtubeShorts(app: string, canal: CanalYoutube): ModuloRed {
         s = undefined
       }
       if (huella(p.ruta) !== p.huella) throw new Error('El video cambió (o ya no está) desde que se puso en la cola.')
+      // Sin sesión de subida abierta (el intento anterior falló antes de abrirla, o venció), lo que se manda a YouTube es
+      // nuevo: va con la hora y el texto de ahora. Con la hora del intento de antes, ya pasada, YouTube lo publicaba al
+      // terminar de procesarlo, o rechazaba cada reintento.
+      if (s && s.canal === c.id && !s.url) {
+        s.publicarAl = publishAt
+        s.datos = { ...s.datos, titulo: tituloShort(p.texto), descripcion: descripcionShort(p.texto, p.tags), infantil: p.infantil === true, sintetico: p.sintetico === true }
+        s.total = statSync(p.ruta).size
+        s.enviados = 0
+        guardarDatos()
+      }
       if (!s || s.canal !== c.id) {
         s = {
           canal: c.id,
@@ -172,6 +200,15 @@ export function youtubeShorts(app: string, canal: CanalYoutube): ModuloRed {
     // Si ya está en YouTube, se borra de ahí: aún no salía (solo se quita lo que espera o falló).
     async quitar(ref) {
       const s = datos.subidas[ref]
+      // Una subida que se cortó (o un reinicio a la mitad) pudo terminar en YouTube sin que Sloth se enterara: el video
+      // está ahí, privado y con su hora, y saldría aunque lo quites. Se pregunta a la sesión antes de olvidarla.
+      if (s?.url && !s.id && s.canal === canal.cuenta()?.id) {
+        if (!sesionGoogle(s.url)) throw new Error('La sesión de subida guardada no es válida.')
+        const res = await pedir(s.url, { method: 'PUT', headers: { 'content-length': '0', 'content-range': `bytes */${s.total}` } })
+        if (res.ok) s.id = ((await res.json().catch(() => ({}))) as { id?: string }).id
+        else if (res.status !== 308 && res.status !== 404 && res.status !== 410) throw await errorYoutube(res)
+        if (res.ok && !s.id) throw new Error('YouTube terminó la subida pero no dijo qué video es. Revisa en YouTube Studio antes de quitarlo.')
+      }
       if (s?.id && s.canal === canal.cuenta()?.id) {
         const res = await pedir(`${API}?id=${encodeURIComponent(s.id)}`, { method: 'DELETE' })
         if (!res.ok && res.status !== 404) throw await errorYoutube(res)

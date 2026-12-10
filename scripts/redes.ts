@@ -51,7 +51,7 @@ if (orden === 'estado') {
     console.log(`${new Date(i.cuando).toLocaleString('sv').slice(0, 16)}  ${i.estado.padEnd(10)} ${i.ref}  ${i.caption.replace(/\s+/g, ' ').slice(0, 60)}${i.error ? `\n    ${i.error}` : ''}`)
 } else if (['quitar', 'reintentar', 'deshacer'].includes(orden)) {
   const [red, ref] = resto
-  if (!red || !ref) fallar(`Uso: npm run redes -- ${orden} <tiktok|instagram> <ref>`)
+  if (!red || !ref) fallar(`Uso: npm run redes -- ${orden} <tiktok|instagram|youtube> <ref>`)
   const res = await fetch(`http://127.0.0.1:${PORT}/api/redes/${orden}`, { method: 'POST', body: JSON.stringify({ red, ref, ruta: '' }) }).catch(() => fallar(`Sloth no responde en el puerto ${PORT} (el de este servidor está en $PORT).`))
   console.log(res.status, await res.text())
   if (!res.ok) process.exitCode = 1

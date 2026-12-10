@@ -196,6 +196,12 @@ test('OAuth comprueba el estado y el canal; solo sube finales y evita repetir un
   assert.equal(calendarioParcial.publicaciones.length, 1)
   assert.equal(calendarioParcial.publicaciones.some((p: { id: string }) => p.id === conError.subida.id), false)
   assert.equal(insertados, 3)
+  // Ya está en YouTube aunque su programación falló: subirlo directo no borra su registro ni lo sube otra vez.
+  const directo = await pedir('/subida', { ...datos, ruta: conError.ruta })
+  assert.equal(directo.status, 200)
+  assert.equal(JSON.parse(directo.texto).id, conError.subida.id)
+  await esperarCola()
+  assert.equal(insertados, 3)
   assert.equal((await pedir('/programar', { borradores: [conError.borrador] })).status, 200)
   await esperarCola()
   assert.equal(insertados, 3)

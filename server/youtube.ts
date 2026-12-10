@@ -598,7 +598,9 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
         const clave = `${datos.cuenta.id}:${huella(video.ruta)}`
         let s = datos.subidas[clave]
         if (!post) return json(res, 200, s ? publico(s) : null)
-        if (s && ['terminado', 'programado', 'subiendo', 'cola', 'preparando'].includes(s.estado)) return json(res, 200, publico(s))
+        // Con `id` ya está en YouTube (p. ej. una programada que falló al poner la miniatura o la fecha): empezar otra subida
+        // borraba ese registro y subía el video otra vez. Se retoma con «Reintentar» de su programación.
+        if (s && (s.id || ['terminado', 'programado', 'subiendo', 'cola', 'preparando'].includes(s.estado))) return json(res, 200, publico(s))
         if (activa || procesando || permiso || autorizando) return json(res, 409, { error: 'Espera a que termine la otra subida o la conexión del canal.' })
         if (sessions.list().some((m) => m.cardId === card!.id && (m.running || m.background?.length || m.pendiente)))
           return json(res, 409, { error: 'Espera a que el agente termine de trabajar en este estilo antes de subir el video.' })
