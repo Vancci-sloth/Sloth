@@ -95,10 +95,11 @@ export function usuarioDe(ref: string): string {
 }
 /** Palabras que casi solo salen en un idioma: bastan para decir si una frase o una descripción es español o inglés. */
 const PALABRAS: Record<'es' | 'en' | 'pt', Set<string>> = {
-  es: new Set('que de la el los las con para por una uno como cómo qué esto este esta tu tus mi mis sin más pero hacer hice crear gratis dinero vídeos hoy así aquí también ia contenido negocio negocios canal crecer editar herramientas consejos'.split(' ')),
+  es: new Set('que de la el los las con para por una uno como cómo qué esto este esta tu tus mi mis sin más pero hacer hice crear gratis dinero vídeos hoy así aquí aqui está porque también ia contenido negocio negocios canal crecer editar herramientas consejos'.split(' ')),
   en: new Set('the and to how with for this that you your my is are of make made free money today here what why best new get from without ai generator channel content creator business editing tools tips grow'.split(' ')),
-  // El portugués comparte acentos y muchas palabras con el español: solo cuentan las que no tiene el español.
-  pt: new Set('você vocês não mais muito isso isto também uma um com seu sua seus suas aqui agora fazer criar dinheiro conteúdo vídeo grátis então porque quando onde ainda já tem são está estão vai'.split(' '))
+  // El portugués comparte acentos y muchas palabras con el español: solo cuentan las que no tiene el español («está»,
+  // «porque» y «aqui», que en TikTok se escribe sin tilde, también son español).
+  pt: new Set('você vocês não mais muito isso isto também uma um com seu sua seus suas agora fazer criar dinheiro conteúdo vídeo grátis então quando onde ainda já tem são estão vai'.split(' '))
 }
 
 /**

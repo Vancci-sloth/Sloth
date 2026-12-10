@@ -47,7 +47,7 @@ test('idiomaDe: con una pista de portugués, los acentos compartidos ya no suman
   assert.equal(idiomaDe('você não sabe'), 'pt')
 })
 
-test('idiomaDe no confunde una frase española con portugués por «está», «porque» o «aqui»', { todo: 'shared/ideas.ts:101 PALABRAS.pt incluye «está», «porque» y «aqui», que también son español (aqui, sin tilde, como se escribe en TikTok): «Está aquí porque sí» y «ven aqui ya» dan pt en vez de es' }, () => {
+test('idiomaDe no confunde una frase española con portugués por «está», «porque» o «aqui»', () => {
   assert.equal(idiomaDe('Está aquí porque sí'), 'es')
   assert.equal(idiomaDe('ven aqui ya'), 'es')
   assert.equal(idiomaDe('Esto está increíble'), 'es')
