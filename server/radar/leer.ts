@@ -14,8 +14,34 @@ export async function traer(url: string, tipo: 'texto' | 'json' = 'texto', ms = 
   if (!r.ok) throw new Error(`${r.status} en ${url}`)
   const tipoDe = r.headers.get('content-type') ?? ''
   if (tipo === 'texto' && !/html|xml|text|rss|atom/.test(tipoDe)) throw new Error(`no es una página (${tipoDe})`)
-  const texto = await r.text()
-  return texto.length > 5_000_000 ? texto.slice(0, 5_000_000) : texto
+  return leerHasta(r, TOPE)
+}
+
+/** Lo más que se lee de una página: lo que pase de aquí no se descarga. */
+const TOPE = 5_000_000
+
+/** Lee el cuerpo por trozos y corta (y cancela la descarga) al llegar a `tope` bytes, sin guardarlo entero en memoria. */
+export async function leerHasta(r: Response, tope: number): Promise<string> {
+  if (!r.body) return ''
+  const lector = r.body.getReader()
+  const dec = new TextDecoder()
+  let texto = ''
+  let leidos = 0
+  try {
+    while (leidos < tope) {
+      const { done, value } = await lector.read()
+      if (done) break
+      const trozo = value.byteLength > tope - leidos ? value.subarray(0, tope - leidos) : value
+      leidos += trozo.byteLength
+      texto += dec.decode(trozo, { stream: true })
+    }
+    texto += dec.decode()
+  } finally {
+    // Lo que falta del cuerpo ya no se baja.
+    if (leidos >= tope) await lector.cancel().catch(() => {})
+    else lector.releaseLock()
+  }
+  return texto
 }
 
 const NOMBRADAS: Record<string, string> = {

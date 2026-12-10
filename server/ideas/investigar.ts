@@ -39,6 +39,24 @@ export interface Ctx {
   carpeta: string
 }
 
+/** Lo hecho hace menos de `RECIENTE` y entero (sin `cortado`) no se repite. */
+export function esReciente(x: { visto: number; cortado?: boolean } | undefined, ahora: number) {
+  return !!x && !x.cortado && ahora - x.visto < RECIENTE
+}
+
+/**
+ * Lo que deja una búsqueda de yt-dlp. Si no trajo ni un video con sus vistas (un fallo pasajero, o yt-dlp sin
+ * `view_count`), es `vacia`: el término queda `cortado` para que la vuelta siguiente lo repita en vez de darlo por hecho
+ * tres días. Una búsqueda con videos, aunque ninguno sea largo, sí cuenta.
+ */
+export function leerBusqueda(termino: string, vecino: boolean, d: any) {
+  const entradas = ((d?.entries ?? []) as any[]).filter((e) => e?.id && typeof e.view_count === 'number')
+  const largos = entradas.filter((e) => (e.duration ?? 0) >= LARGO)
+  // Queda `cortado` hasta abrir sus canales: si algo lo corta antes, la vuelta siguiente la repite.
+  const t: TerminoYT = { termino, ...(vecino ? { vecino } : {}), largos: largos.length, mediana: mediana(largos.map((e) => e.view_count)), ids: largos.slice(0, 12).map((e) => e.id), visto: Date.now(), cortado: true }
+  return { t, largos, vacia: entradas.length === 0 }
+}
+
 /** Lo que dice yt-dlp de un video que ya no está: no hay fecha que leer, y no se vuelve a intentar. */
 const NO_ESTA = /unavailable|private video|has been removed|no longer available|not available/i
 
@@ -53,7 +71,7 @@ export async function investigar(canal: Canal, previa: Investigacion | null, ctx
   const ahora = Date.now()
   const actuales = origenes(canal)
   const toca = (o: string) => !solo || solo.includes(o)
-  const reciente = (x?: { visto: number; cortado?: boolean }) => !!x && !x.cortado && ahora - x.visto < RECIENTE
+  const reciente = (x?: { visto: number; cortado?: boolean }) => esReciente(x, ahora)
   /** Los videos que salieron en una búsqueda: se transcriben después de los outliers. */
   const buscados = new Set(inv.terminos.flatMap((t) => t.ids))
   let hecho = 0
@@ -198,9 +216,7 @@ export async function investigar(canal: Canal, previa: Investigacion | null, ctx
       continue
     }
     hecho++
-    const largos = ((d.entries ?? []) as any[]).filter((e) => e?.id && typeof e.view_count === 'number' && (e.duration ?? 0) >= LARGO)
-    // Queda `cortado` hasta abrir sus canales: si algo lo corta antes, la vuelta siguiente la repite.
-    const t: TerminoYT = { termino, ...(vecino ? { vecino } : {}), largos: largos.length, mediana: mediana(largos.map((e) => e.view_count)), ids: largos.slice(0, 12).map((e) => e.id), visto: Date.now(), cortado: true }
+    const { t, largos, vacia } = leerBusqueda(termino, vecino, d)
     inv.terminos = [...inv.terminos.filter((x) => x.termino !== termino), t]
     for (const e of largos) {
       anotar({ id: e.id, titulo: e.title ?? '', canal: e.channel ?? '', canalId: e.channel_id ?? '', vistas: e.view_count, segundos: e.duration ?? undefined, de: [termino], visto: Date.now() })
@@ -230,7 +246,8 @@ export async function investigar(canal: Canal, previa: Investigacion | null, ctx
       leidos++
       if (!(await leerCanal({ url: `https://www.youtube.com/channel/${e.channel_id}/videos`, de: termino }))) cortado = true
     }
-    if (!cortado) delete t.cortado
+    // Una búsqueda vacía no cuenta como hecha: sigue `cortado` y se repite la vuelta siguiente.
+    if (!cortado && !vacia) delete t.cortado
     guardar()
   }
 
