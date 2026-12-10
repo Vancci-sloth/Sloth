@@ -157,8 +157,9 @@ test('la respuesta que el agente escribe justo antes de salir no se pierde, y se
   writeFileSync(fugaz, String.raw`
 process.stdin.once('data', (d) => {
   const m = JSON.parse(String(d).split('\n')[0])
-  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { ultima: 'palabra'.repeat(20000) } }) + '\n')
-  process.exit(5)
+  // Sale en cuanto su salida llegó al tubo: en Mac y Linux escribir a un tubo es asíncrono, y un exit() directo la
+  // cortaba en el propio hijo. 'exit' aún puede llegarle al padre antes de que lea lo que quedó en el tubo.
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { ultima: 'palabra'.repeat(20000) } }) + '\n', () => process.exit(5))
 })
 `)
   let veces = 0
