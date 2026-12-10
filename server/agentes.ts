@@ -1,6 +1,6 @@
 import { execFile, type ExecFileException } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, constants, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, constants, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { access, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
@@ -599,6 +599,7 @@ async function bajarVersion(p: Programa, n: Publicada) {
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, BAJANDO), '')
+  bajandoAhora.add(dir)
   try {
     await npm(dir, AGENTES[p].paquete!(n.version))
     let exe = AGENTES[p].exe(dir)
@@ -614,16 +615,37 @@ async function bajarVersion(p: Programa, n: Publicada) {
   } catch (e) {
     rmSync(dir, { recursive: true, force: true })
     throw e
+  } finally {
+    bajandoAhora.delete(dir)
   }
   soltarViejas(p)
   if (p === 'codex') caminoDeAgentes()
 }
 
+/** Las carpetas de versión que este proceso está bajando ahora (`bajarVersion`). */
+const bajandoAhora = new Set<string>()
 /**
- * Borra las versiones bajadas que ya no se usan. Una que algún hilo tiene abierta (Windows no deja mover un programa que
- * corre) se queda para la próxima: primero se mueve aparte, para no borrar a medias la que sigue en uso.
+ * Una versión con `.bajando` más vieja que esto quedó de una descarga cortada (Sloth se cerró a media actualización), y
+ * se borra. Antes no: puede estar bajándola otra Sloth que comparte la carpeta.
  */
-function soltarViejas(p: Programa) {
+export const BAJANDO_VIEJA = 60 * 60_000
+
+/** Si la carpeta de una versión es una descarga cortada: con `.bajando`, sin bajarse aquí y de hace más de `BAJANDO_VIEJA`. */
+function cortada(dir: string): boolean {
+  if (bajandoAhora.has(dir)) return false
+  try {
+    return Date.now() - statSync(join(dir, BAJANDO)).mtimeMs > BAJANDO_VIEJA
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Borra las versiones bajadas que ya no se usan, y las descargas cortadas (`cortada`), que pesan cientos de MB. Una que
+ * algún hilo tiene abierta (Windows no deja mover un programa que corre) se queda para la próxima: primero se mueve
+ * aparte, para no borrar a medias la que sigue en uso.
+ */
+export function soltarViejas(p: Programa) {
   // La que queda es la más nueva de las bajadas, no la de la app: en el repo, la Sloth instalada usa estas mismas.
   const queda = elegido(p, true)?.raiz
   const viejas = queda === carpeta(p) ? [] : [join(carpeta(p), 'node_modules')]
@@ -633,7 +655,7 @@ function soltarViejas(p: Programa) {
     // No hay.
   }
   for (const vieja of viejas) {
-    if (vieja === queda || !existsSync(vieja) || existsSync(join(vieja, BAJANDO))) continue
+    if (vieja === queda || !existsSync(vieja) || (existsSync(join(vieja, BAJANDO)) && !cortada(vieja))) continue
     const aparte = vieja.endsWith(APARTE) ? vieja : `${vieja}${APARTE}`
     try {
       if (aparte !== vieja) renameSync(vieja, aparte)

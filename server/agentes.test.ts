@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -99,6 +99,24 @@ test('de Claude Code va el más nuevo: el de la app o el que se actualizó', () 
   const nueva = bajar('99.0.0')
   assert.equal(rutaAgente('claude'), nueva)
   assert.equal(versionVisible('claude'), '2.99.0.0')
+  rmSync(versiones, { recursive: true, force: true })
+})
+
+test('una actualización cortada (con .bajando de hace más de una hora) se borra; la reciente no', async () => {
+  const { soltarViejas, BAJANDO_VIEJA } = await import('./agentes.ts')
+  const versiones = join(appdata, 'sloth', 'piezas', arm ? 'agentes-arm64' : 'agentes', 'claude', 'versiones')
+  const cortada = join(versiones, '0.0.7')
+  const reciente = join(versiones, '0.0.8')
+  for (const dir of [cortada, reciente]) {
+    mkdirSync(join(dir, 'node_modules'), { recursive: true })
+    writeFileSync(join(dir, '.bajando'), '')
+  }
+  const antes = new Date(Date.now() - BAJANDO_VIEJA - 60_000)
+  utimesSync(join(cortada, '.bajando'), antes, antes)
+  soltarViejas('claude')
+  assert.equal(existsSync(cortada), false)
+  // Otra Sloth que comparte la carpeta puede estar bajándola.
+  assert.equal(existsSync(reciente), true)
   rmSync(versiones, { recursive: true, force: true })
 })
 
