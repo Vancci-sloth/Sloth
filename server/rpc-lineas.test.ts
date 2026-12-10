@@ -152,6 +152,30 @@ test('si el agente se cae, lo pendiente falla con su código y su última línea
   await assert.rejects(rpc.request('eco'), /Prueba ya está cerrado/)
 })
 
+test('la respuesta que el agente escribe justo antes de salir no se pierde, y se cierra una sola vez', async () => {
+  const fugaz = join(dir, 'fugaz.cjs')
+  writeFileSync(fugaz, String.raw`
+process.stdin.once('data', (d) => {
+  const m = JSON.parse(String(d).split('\n')[0])
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { ultima: 'palabra'.repeat(20000) } }) + '\n')
+  process.exit(5)
+})
+`)
+  let veces = 0
+  let error: Error | undefined
+  const rpc = new RpcLineas('Prueba', process.execPath, [fugaz], { cwd: dir, env: process.env }, {
+    alAvisar() {},
+    alPedir: () => null,
+    alCerrar: (e) => (veces++, (error = e))
+  })
+  const r = await rpc.request<{ ultima: string }>('hola', {}, 10_000)
+  assert.equal(r.ultima.length, 'palabra'.length * 20000)
+  while (!rpc.terminado) await new Promise((ok) => setTimeout(ok, 20))
+  assert.match(error?.message ?? '', /código 5/)
+  await new Promise((ok) => setTimeout(ok, 100))
+  assert.equal(veces, 1)
+})
+
 test('close rechaza lo pendiente y avisa una sola vez', async () => {
   let veces = 0
   const rpc = new RpcLineas('Prueba', process.execPath, [script], { cwd: dir, env: process.env }, {

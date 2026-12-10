@@ -44,7 +44,12 @@ export class RpcLineas {
     })
     this.proc.stderr.on('end', () => restoErr.trim() && this.eventos.alTexto?.(restoErr.trim()))
     this.proc.on('error', (e) => this.finalizar(e))
-    this.proc.on('exit', (code) => this.finalizar(new Error(`${this.nombre} se cerró (código ${code})${this.ultimoError()}.`), false))
+    // Se cierra en 'close', no en 'exit': 'exit' puede llegar antes de leer todo stdout, y la respuesta que el agente
+    // escribió justo antes de salir se perdía. Si un nieto hereda la salida y la deja abierta, 'close' no llega: se
+    // cierra igual un momento después de 'exit'.
+    const cerrado = (code: number | null) => this.finalizar(new Error(`${this.nombre} se cerró (código ${code})${this.ultimoError()}.`), false)
+    this.proc.on('exit', (code) => setTimeout(() => cerrado(code), 2000).unref())
+    this.proc.on('close', (code) => cerrado(code))
     this.proc.stdin.on('error', (e) => this.finalizar(e))
   }
 
