@@ -5,6 +5,7 @@ import { generateKeyPairSync } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
+import { apoya } from './base.ts'
 import worker from './index.ts'
 
 const ctx = { waitUntil: () => {}, passThroughOnException: () => {} } as never
@@ -57,6 +58,19 @@ test('quien apoyó desde la tienda sigue con la clave de su cuenta gratis: apoya
   // Dejó de pagar y lo pagado se acabó.
   c.db.prepare("UPDATE licencias SET estado = 'cancelled', pagado_hasta = ? WHERE clave = 'SLOTH-HHHH-HHHH-HHHH-HHHH'").run(ayer)
   assert.equal((await c.firmado('SLOTH-GGGG-GGGG-GGGG-GGGG')).apoya, false)
+})
+
+test('un pago de prueba no abre lo de quien apoya (descargas anticipadas, YouTube, dictado)', async () => {
+  const c = cobro()
+  c.fila('SLOTH-MMMM-MMMM-MMMM-MMMM', 'prueba@x.com', 'cuenta', 'gratis', null)
+  c.fila('SLOTH-NNNN-NNNN-NNNN-NNNN', 'prueba@x.com', 'mensual', 'authorized', manana)
+  // Registra la computadora con la clave de la cuenta gratis.
+  await c.firmado('SLOTH-MMMM-MMMM-MMMM-MMMM')
+  const pide = () => new Request('https://cobro.x/x', { headers: { 'x-sloth-clave': 'SLOTH-MMMM-MMMM-MMMM-MMMM', 'x-sloth-equipo': EQUIPO } })
+  assert.equal(await apoya(pide(), c.env as never), true, 'el apoyo de verdad abre')
+  // El mismo apoyo, pagado en modo de prueba (Stripe con `sk_test_`): ya no abre.
+  c.db.prepare("UPDATE licencias SET modo = 'prueba' WHERE clave = 'SLOTH-NNNN-NNNN-NNNN-NNNN'").run()
+  assert.equal(await apoya(pide(), c.env as never), false)
 })
 
 test('cancelar también respeta el tope de computadoras y no firma para un tercer equipo', async () => {

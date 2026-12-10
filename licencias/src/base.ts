@@ -295,7 +295,8 @@ export async function apoya(req: Request, env: Env): Promise<boolean> {
     .bind(clave, equipo)
     .first<Pick<Fila, 'email' | 'estado' | 'pagado_hasta'>>()
   if (!suya || !vigencia(suya, ahora).activa) return false
-  const { results } = await env.DB.prepare(`SELECT estado, pagado_hasta FROM licencias WHERE email = ? AND plan IN (${DE_APOYO}, 'gratis')`)
+  // Solo los apoyos de verdad, como `apoyaHoy`: un pago de prueba (Stripe con `sk_test_`) no abre nada.
+  const { results } = await env.DB.prepare(`SELECT estado, pagado_hasta FROM licencias WHERE email = ? AND plan IN (${DE_APOYO}, 'gratis') AND modo = 'produccion'`)
     .bind(suya.email)
     .all<Pick<Fila, 'estado' | 'pagado_hasta'>>()
   return results.some((f) => vigencia(f, ahora).activa)
