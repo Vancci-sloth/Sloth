@@ -470,13 +470,15 @@ function Panel(props: { voz: UsoVoz; valor: string; propia?: string; ancho?: num
     setRemotas([])
     if (!conFish || q.length < 3 || (filtro !== 'todas' && filtro !== 'fish')) return
     setBuscandoFuera(true)
+    // Una búsqueda vieja que contesta tarde no pisa las voces de la que se escribió después.
+    let vigente = true
     const t = setTimeout(() => {
       api<{ motor: ProveedorVoz; voces: VozApi[] }[]>(`/api/voz/buscar?q=${encodeURIComponent(q)}`)
-        .then((r) => setRemotas(r.flatMap((g) => g.voces.slice(0, 8).map((v) => itemDeApi(g.motor, v, true)))))
+        .then((r) => vigente && setRemotas(r.flatMap((g) => g.voces.slice(0, 8).map((v) => itemDeApi(g.motor, v, true)))))
         .catch(() => {})
-        .finally(() => setBuscandoFuera(false))
+        .finally(() => vigente && setBuscandoFuera(false))
     }, 350)
-    return () => (clearTimeout(t), setBuscandoFuera(false))
+    return () => ((vigente = false), clearTimeout(t), setBuscandoFuera(false))
   }, [busqueda, filtro, conFish])
 
   /** «23 voces funcionan con tu plan gratis · te quedan 9.800 letras este mes», sobre las de ElevenLabs que sí sirven. */

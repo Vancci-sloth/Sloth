@@ -47,7 +47,7 @@ import { api } from './api'
 import { Desplegable } from './Desplegable'
 import { Icon, type Choice } from './Composer'
 import { Confirm } from './Confirm'
-import { Icono } from './Iconos'
+import { Icono, type NombreIcono } from './Iconos'
 import { Logo } from './Logos'
 import { Segmento } from './Segmento'
 import './Ideas.css'
@@ -951,7 +951,18 @@ function Pasos({ d, corriendo }: { d: CanalCompleto; corriendo: boolean }) {
   )
 }
 
-const ICONO: Record<PasoYT['tipo'], string> = { buscar: '🔎', canal: '📺', fecha: '📅', comentarios: '💬', transcribir: '🎙', temas: '🧭', pausa: '⏸', error: '⚠', info: '·' }
+/** El icono de trazo de cada paso del registro; `info` va con un punto. */
+const ICONO: Record<PasoYT['tipo'], NombreIcono | null> = {
+  buscar: 'buscar',
+  canal: 'video',
+  fecha: 'calendario',
+  comentarios: 'hilo',
+  transcribir: 'microfono',
+  temas: 'mira',
+  pausa: 'pausa',
+  error: 'alerta',
+  info: null
+}
 
 /**
  * Las cuentas con que se investiga (buscan y leen comentarios), nunca las que publican: una de TikTok y una de Instagram,
@@ -1126,7 +1137,7 @@ function Investigacion({
       {vertical && <CuentasInvestigacion canal={d.canal} trabajando={trabajando} />}
       {vertical && !d.meta && (
         <p className="muted small">
-          Sin el token de Meta, las cuentas de Instagram no se miden: sus Reels no tienen vistas ni salen como outliers. Ponlo en ⚙ Opciones → Llaves de API →
+          Sin el token de Meta, las cuentas de Instagram no se miden: sus Reels no tienen vistas ni salen como outliers. Ponlo en Opciones → Llaves de API →
           «Instagram (Meta)».
         </p>
       )}
@@ -1153,7 +1164,7 @@ function Investigacion({
       )}
       {!vertical && !d.api && (toda || t) && (
         <p className="muted small">
-          Sin la llave de la API de YouTube, la fecha y los comentarios salen solo de los 30 mejores outliers, uno por uno. Con ella, de todos y en segundos: ⚙
+          Sin la llave de la API de YouTube, la fecha y los comentarios salen solo de los 30 mejores outliers, uno por uno. Con ella, de todos y en segundos:
           Opciones → API de YouTube.
         </p>
       )}
@@ -1181,7 +1192,7 @@ function Investigacion({
           <ol className="registro" ref={lista}>
             {pasos.map((p, i) => (
               <li key={`${p.at}-${i}`} className={p.tipo}>
-                <span className="registro-icono">{ICONO[p.tipo]}</span>
+                <span className="registro-icono">{ICONO[p.tipo] ? <Icono de={ICONO[p.tipo]!} className="icon-trazo" /> : '·'}</span>
                 <span className="registro-texto">
                   {p.texto}
                   {p.detalle && <small>{p.detalle}</small>}
@@ -1443,7 +1454,7 @@ function Outliers({
                 )}
                 {!!v.destacados?.length && (
                   <details className="destacados small">
-                    <summary className="muted">💬 Lo que más se comenta</summary>
+                    <summary className="muted"><Icono de="hilo" className="icon-trazo" /> Lo que más se comenta</summary>
                     <ul>
                       {v.destacados.map((c, i) => (
                         <li key={i}>
@@ -1586,7 +1597,7 @@ function Canales({ inv, vertical }: { inv: Investigacion; vertical: boolean }) {
         <p className="muted small">
           Cada video largo se compara con la <strong>mediana</strong> de los últimos videos largos de su canal: lo que ese canal saca normalmente. Es outlier si
           saca {OUTLIER} veces eso y al menos {mil(MIN_VISTAS)} vistas. Con menos de {MIN_MUESTRA} videos largos, el canal no se mide. Los suscriptores no entran en la cuenta
-          {conSubs ? '.' : ': solo dan contexto, y salen con la llave de la API de YouTube (⚙ Opciones).'}
+          {conSubs ? '.' : ': solo dan contexto, y salen con la llave de la API de YouTube (Opciones).'}
         </p>
       )}
       <table className="tabla">
@@ -2090,10 +2101,12 @@ function IdeaVista(props: {
             .map((h) => (
               <div key={h.id ?? `${h.cardId}-${h.en}`} className="idea-estado">
                 {h.cardId === 'grabar' ? (
-                  '🎙 Para grabar tú'
+                  <span>
+                    <Icono de="microfono" className="icon-trazo" /> Para grabar tú
+                  </span>
                 ) : (
                   <span>
-                    <Icon icon={cardDe(h.cardId)?.icon ?? '🎬'} /> Con {cardDe(h.cardId)?.title ?? h.cardId}
+                    <Icon icon={cardDe(h.cardId)?.icon ?? 'claqueta'} /> Con {cardDe(h.cardId)?.title ?? h.cardId}
                   </span>
                 )}
                 {h.id ? (
@@ -2115,7 +2128,7 @@ function IdeaVista(props: {
             if (!v)
               return (
                 <div key={id} className="evidencia falta" title="Claude citó un video que no está en la investigación">
-                  ⚠ {id}: no está en la investigación
+                  <Icono de="alerta" className="icon-trazo" /> {id}: no está en la investigación
                 </div>
               )
             return <VideoFila key={id} v={v} canalId={d.canal.id} propio={propios.has(v.canalId)} />
@@ -2190,7 +2203,7 @@ function IdeaVista(props: {
               onClick={grabar}
               title="Claude prepara el esquema, el gancho escrito, los títulos y la miniatura para que lo grabes tú"
             >
-              {preparando ? 'Abriendo…' : '🎙 Lo grabo yo'}
+              {preparando ? 'Abriendo…' : <><Icono de="microfono" className="icon-trazo" /> Lo grabo yo</>}
             </button>
             {conQue.map((c) => (
               <button

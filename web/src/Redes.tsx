@@ -394,7 +394,7 @@ export function usePublicar(card: Card | null, videos: VideoHecho[] | null): { b
       {!estado || !a ? (
         <span className="muted small">{error || 'Mirando qué hay en redes…'}</span>
       ) : !conectadas.length ? (
-        <span className="muted small">Para programar estos videos en TikTok o Instagram, conecta tu cuenta en ⚙ Opciones → Redes.</span>
+        <span className="muted small">Para programar estos videos en TikTok o Instagram, conecta tu cuenta en Opciones → Redes.</span>
       ) : (
         <>
           <div className="publicar-fila">

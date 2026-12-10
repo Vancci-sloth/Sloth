@@ -126,7 +126,12 @@ export function Dictado({ onTexto, onFin, onActivo }: { onTexto(texto: string, f
       let cierreEsperado = false
       // Los trozos van en orden: cada uno espera al anterior.
       let envio = Promise.resolve()
+      // Una vez por dictado: tras «fin» o un error el socket aún se cierra, y ese cierre tardío no debe cortar el
+      // reloj ni el estado de un dictado que ya empezó después.
+      let terminado = false
       const terminar = () => {
+        if (terminado) return
+        terminado = true
         clearTimeout(r.reloj)
         stream.getTracks().forEach((t) => t.stop())
         if (grabador.state === 'recording') grabador.stop()

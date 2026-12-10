@@ -212,7 +212,8 @@ export function Timeline({ running, background, sessionId, proveedor = 'claude',
   const [desplegados, setDesplegados] = useState<ReadonlySet<string>>(new Set())
   const desde = Math.max(0, filas.length - visibles)
 
-  useEffect(() => { setVisibles(60); stick.current = true; setCita(null) }, [sessionId])
+  // Otro hilo sin volver a montar (el editor 3D cambia de chat así): lo abierto y la vuelta eran del de antes.
+  useEffect(() => { setVisibles(60); stick.current = true; setCita(null); setDesplegados((d) => (d.size ? new Set() : d)); vuelta.current = null }, [sessionId])
   // Si el subagente abierto ya no está en el hilo, vuelve el hilo (y con él, el compositor).
   useEffect(() => { if (subagente && !sub) onSubagente?.(null) }, [subagente, sub, onSubagente])
 
@@ -723,7 +724,7 @@ function Tool({ item, nested, sessionId }: { item: Extract<Item, { kind: 'tool' 
   return (
     <div className={`tool ${state} ${nested}`}>
       <button className="tool-row" onClick={() => setOpen(!open)}>
-        <span className="tool-icon">{ICONS[item.name] ?? '⚙'}</span>
+        <span className="tool-icon">{ICONS[item.name] ?? '◇'}</span>
         <span className="tool-verb">{verb}</span>
         <span className="tool-detail">{detail}</span>
         {flow && <FlowHecho h={flow} />}
