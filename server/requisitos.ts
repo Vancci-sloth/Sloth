@@ -2,8 +2,8 @@ import { execFile, execFileSync, spawn } from 'node:child_process'
 import { chmodSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { copyFile, cp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { Readable } from 'node:stream'
+import { basename, dirname, join } from 'node:path'
+import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { setTimeout as esperar } from 'node:timers/promises'
 import type { MotorVoz as Motor, Requisito } from '../shared/types.ts'
@@ -397,10 +397,7 @@ export async function instalarFfmpeg(app: string) {
       await bajar(await urlDeBtbN(ARQUITECTURA === 'arm64' ? 'linuxarm64' : 'linux64'), tar)
       await ejecutar('tar', ['-xJf', tar, '-C', aparte, '--strip-components=2', '--wildcards', '*/bin/ffmpeg', '*/bin/ffprobe'], app)
     }
-    for (const f of ['ffmpeg', 'ffprobe']) {
-      await copyFile(join(aparte, f + exe), join(BAJADAS_BIN, f + exe))
-      if (!WINDOWS) chmodSync(join(BAJADAS_BIN, f), 0o755)
-    }
+    for (const f of ['ffmpeg', 'ffprobe']) await ponerPrograma(join(aparte, f + exe), join(BAJADAS_BIN, f + exe))
   } finally {
     rmSync(aparte, { recursive: true, force: true, ...REINTENTOS })
   }
@@ -444,10 +441,56 @@ export async function moverPython(de: string, a: string, espera = 500) {
   await copyFile(exe, join(a, EXE_PY))
 }
 
-async function bajar(url: string, destino: string) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(15 * 60_000) })
-  if (!res.ok || !res.body) throw new Error(`No se pudo bajar ${url} (${res.status})`)
-  await pipeline(Readable.fromWeb(res.body as never), createWriteStream(destino))
+/**
+ * Cuánto puede pasar una descarga sin que llegue nada. Antes era un tope de 15 minutos para todo: el FFmpeg de Windows
+ * pesa ~200 MB, y con una conexión lenta se cortaba siempre a la mitad, sin decir por qué.
+ */
+const QUIETO = 2 * 60_000
+
+/**
+ * Baja `url` a `destino`. Solo por https, también después de las redirecciones (GitHub manda a otro dominio): por http,
+ * cualquiera en la red podría cambiar el programa. Lo que se corta a medias lo borra quien llama (va a una carpeta aparte).
+ */
+export async function bajar(url: string, destino: string, { quieto = QUIETO, pedir = fetch }: { quieto?: number; pedir?: typeof fetch } = {}) {
+  const corte = new AbortController()
+  const reloj = setTimeout(() => corte.abort(), quieto)
+  const vigilar = new Transform({ transform: (trozo, _c, listo) => (reloj.refresh(), listo(null, trozo)) })
+  try {
+    const res = await pedir(url, { signal: corte.signal })
+    if (!res.ok || !res.body) throw new Error(`No se pudo bajar ${url} (${res.status})`)
+    if (new URL(res.url || url).protocol !== 'https:') throw new Error(`No se bajó ${url}: el servidor la mandó a una dirección sin cifrar (http).`)
+    await pipeline(Readable.fromWeb(res.body as never), vigilar, createWriteStream(destino), { signal: corte.signal })
+  } catch (e) {
+    if (!corte.signal.aborted) throw e
+    throw new Error(`La descarga de ${new URL(url).hostname} se quedó parada (${quieto / 1000} s sin recibir nada). Revisa tu conexión y vuelve a intentarlo.`)
+  } finally {
+    clearTimeout(reloj)
+  }
+}
+
+/**
+ * Pone el programa `de` en `a` sin dejarlo a medias: se copia al lado (`.nuevo`) y se cambia de nombre. En Windows no se
+ * puede sobrescribir un programa que corre (un render de otro hilo con FFmpeg), pero sí cambiarle el nombre: el viejo se
+ * aparta (`.viejo-…`) y se borra otra vez que se instale, cuando ya nadie lo use.
+ */
+export async function ponerPrograma(de: string, a: string) {
+  const nuevo = `${a}.nuevo`
+  await copyFile(de, nuevo)
+  if (!WINDOWS) chmodSync(nuevo, 0o755)
+  try {
+    renameSync(nuevo, a)
+  } catch (e) {
+    if (!['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e
+    renameSync(a, `${a}.viejo-${Date.now()}`)
+    renameSync(nuevo, a)
+  }
+  for (const f of readdirSync(dirname(a)))
+    if (f.startsWith(`${basename(a)}.viejo-`))
+      try {
+        rmSync(join(dirname(a), f))
+      } catch {
+        // Aún corre.
+      }
 }
 
 /** Como `correr`, sin shell: las rutas con espacios (el nombre del usuario) van tal cual. `alLeer` recibe cada línea. */
@@ -625,7 +668,9 @@ export async function instalar(app: string, ids?: string[], skill?: string) {
   const estado = await requisitos(app, true, skill)
   const nuevas = piezas(app, skill).filter((p) => {
     const r = estado.find((r) => r.id === p.id)!
-    return p.instalar && !r.listo && !r.estado && (!ids || ids.includes(p.id))
+    // El estado de ahora, no el de `estado`: mirarlo tarda segundos, y dos clics seguidos ponían dos veces lo mismo en la
+    // cola (y bajaban dos veces FFmpeg).
+    return p.instalar && !r.listo && !instalacionDe(p.id).estado && (!ids || ids.includes(p.id))
   })
   for (const p of nuevas) delete fallos[p.id]
   cola.push(...nuevas)

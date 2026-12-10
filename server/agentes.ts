@@ -181,7 +181,10 @@ const AGENTES: Record<Programa, Agente> = {
     exe(r) {
       const dir = join(r, 'muse')
       if (!existsSync(dir)) return null
-      const bins = readdirSync(dir).filter((f) => /^muse-bin-[\d.]+-R[\d.]+(\.exe)?$/.test(f)).sort()
+      // Por cifras, no por letras: si Muse se puso al día solo y dejó dos, la 1.10 va después de la 1.9.
+      const bins = readdirSync(dir)
+        .filter((f) => /^muse-bin-[\d.]+-R[\d.]+(\.exe)?$/.test(f))
+        .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
       const lanzador = join(dir, WINDOWS ? 'muse.cmd' : 'muse')
       return bins.length ? join(dir, bins[bins.length - 1]) : existsSync(lanzador) ? lanzador : null
     },
@@ -374,12 +377,13 @@ export function masNueva(a: string, b: string): boolean {
 
 /**
  * Si `v` es más nueva que `base` sin cambiar sus primeras `fijas` cifras: con `fijas` 2, de 0.3.311 a 0.3.317 sí, a 0.4.0
- * no.
+ * no. Una de prueba (`0.3.318-beta.1`) tampoco: `cifras` no ve el `-beta`, y con ella puesta la 0.3.318 de verdad ya no
+ * contaría como más nueva.
  */
 export function cabe(v: string, base: string, fijas: number): boolean {
   const x = cifras(v)
   const y = cifras(base)
-  return !!x && !!y && x.slice(0, fijas).every((c, i) => c === y[i]) && masNueva(v, base)
+  return !!x && !!y && !/^\d+\.\d+\.\d+-/.test(v) && x.slice(0, fijas).every((c, i) => c === y[i]) && masNueva(v, base)
 }
 
 /** La versión de un agente que no trae la app: la que fija Sloth o, la de Muse, la que dejó su instalador. */
@@ -461,8 +465,9 @@ export function asegurarAgente(proveedor: Proveedor): Promise<string> {
       if (suyo) return suyo
     }
     const dir = carpeta(p)
-    // Lo que quedó de otra versión, o de una descarga cortada, se va: npm daría por instalado un paquete a medias.
-    rmSync(join(PIEZAS, p), { recursive: true, force: true })
+    // Lo que quedó de otra versión, o de una descarga cortada, se va: npm daría por instalado un paquete a medias. Con
+    // reintentos: en Windows el antivirus deja abierto un momento lo recién escrito, y borrarlo sale con EBUSY.
+    rmSync(join(PIEZAS, p), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, BAJANDO), '')
     await (a.instalar ? a.instalar(p === 'muse' ? join(dir, 'muse') : dir) : npm(dir, a.paquete!()))

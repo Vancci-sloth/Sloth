@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { aguantaCuda, descargaDanada, elegirPython, ffmpegDeBtbN, motorDe, moverPython, noAbre, pasoDePip, sinRueda } from './requisitos.ts'
+import { aguantaCuda, bajar, descargaDanada, elegirPython, ffmpegDeBtbN, motorDe, moverPython, noAbre, pasoDePip, ponerPrograma, sinRueda } from './requisitos.ts'
 
 function carpetas() {
   const raiz = mkdtempSync(join(tmpdir(), 'sloth-mover-'))
@@ -92,6 +93,72 @@ test('de BtbN se baja la rama estable más nueva que tenga hoy, y si no hay ning
   // Sin lista (GitHub no contestó) o sin ramas: el de master, que siempre está.
   assert.equal(ffmpegDeBtbN([], 'linux64'), 'ffmpeg-master-latest-linux64-gpl.tar.xz')
   assert.equal(ffmpegDeBtbN(['checksums.sha256'], 'winarm64'), 'ffmpeg-master-latest-winarm64-gpl.zip')
+})
+
+/** Un `fetch` de prueba: contesta desde `url` con `trozos` y, si `cierra`, acaba; si no, se queda callado. */
+const respuesta = (url: string, trozos: string[], cierra = true) =>
+  (async () => ({
+    ok: true,
+    status: 200,
+    url,
+    body: new ReadableStream({
+      start(c) {
+        for (const t of trozos) c.enqueue(new TextEncoder().encode(t))
+        if (cierra) c.close()
+      }
+    })
+  })) as unknown as typeof fetch
+
+test('baja por https, y no si una redirección lo manda a http', async (t) => {
+  const raiz = mkdtempSync(join(tmpdir(), 'sloth-bajar-'))
+  t.after(() => rmSync(raiz, { recursive: true, force: true }))
+  const destino = join(raiz, 'x.zip')
+  await bajar('https://github.com/a/b.zip', destino, { pedir: respuesta('https://objects.githubusercontent.com/b.zip', ['ho', 'la']) })
+  assert.equal(readFileSync(destino, 'utf8'), 'hola')
+  await assert.rejects(bajar('https://github.com/a/b.zip', destino, { pedir: respuesta('http://espejo.example/b.zip', ['malo']) }), /sin cifrar/)
+})
+
+test('una descarga que se queda parada falla diciéndolo; una lenta que sigue llegando, no', async (t) => {
+  const raiz = mkdtempSync(join(tmpdir(), 'sloth-bajar-'))
+  t.after(() => rmSync(raiz, { recursive: true, force: true }))
+  await assert.rejects(bajar('https://github.com/a/b.zip', join(raiz, 'x'), { quieto: 50, pedir: respuesta('https://github.com/a/b.zip', ['a'], false) }), /se quedó parada/)
+  // Tarda más que `quieto` en total, pero nunca pasa tanto sin recibir nada.
+  const lenta = (async () => ({
+    ok: true,
+    status: 200,
+    url: 'https://github.com/a/b.zip',
+    body: new ReadableStream({
+      async start(c) {
+        for (let i = 0; i < 6; i++) {
+          await new Promise((r) => setTimeout(r, 30))
+          c.enqueue(new TextEncoder().encode('x'))
+        }
+        c.close()
+      }
+    })
+  })) as unknown as typeof fetch
+  await bajar('https://github.com/a/b.zip', join(raiz, 'y'), { quieto: 100, pedir: lenta })
+  assert.equal(readFileSync(join(raiz, 'y'), 'utf8'), 'xxxxxx')
+})
+
+test('cambia el FFmpeg aunque el viejo esté corriendo (Windows no deja sobrescribirlo)', { skip: process.platform !== 'win32' }, async (t) => {
+  const raiz = mkdtempSync(join(tmpdir(), 'sloth-poner-'))
+  // Un programa pequeño del sistema hace de FFmpeg viejo, y corre mientras se pone el nuevo.
+  const viejo = join(raiz, 'ffmpeg.exe')
+  copyFileSync(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'ping.exe'), viejo)
+  const corriendo = spawn(viejo, ['-n', '30', '127.0.0.1'], { windowsHide: true, stdio: 'ignore' })
+  await new Promise((r) => corriendo.once('spawn', r))
+  t.after(async () => {
+    const salio = new Promise((r) => corriendo.once('exit', r))
+    corriendo.kill()
+    await salio
+    rmSync(raiz, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+  })
+  const nuevo = join(raiz, 'nuevo.exe')
+  writeFileSync(nuevo, 'nuevo')
+  await ponerPrograma(nuevo, viejo)
+  assert.equal(readFileSync(viejo, 'utf8'), 'nuevo')
+  assert.ok(!existsSync(`${viejo}.nuevo`))
 })
 
 test('un FFprobe que Windows no deja abrir lo dice, y manda a ver qué lo bloqueó', () => {

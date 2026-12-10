@@ -64,9 +64,21 @@ test('«Actualizar los agentes» solo sube dentro de las cifras que fija Sloth',
   assert.equal(cabe('0.4.0', '0.3.311', 2), false)
   assert.equal(cabe('0.166.0', '0.164.0', 1), true)
   assert.equal(cabe('0.3.311', '0.3.311', 2), false)
+  // Una de prueba no se ofrece: con ella puesta, la 0.3.318 de verdad ya no contaría como más nueva.
+  assert.equal(cabe('0.3.318-beta.1', '0.3.311', 2), false)
+  assert.equal(cabe('0.167.0-alpha.3', '0.164.0', 1), false)
   assert.equal(masNueva('0.3.10', '0.3.9'), true)
   assert.equal(masNueva('', '0.3.9'), false)
   assert.equal(masNueva('0.3.9', ''), true)
+})
+
+test('de Muse va el programa más nuevo por cifras: la 1.10 después de la 1.9', () => {
+  const dir = join(appdata, 'sloth', 'piezas', arm ? 'agentes-arm64' : 'agentes', 'muse', 'muse')
+  mkdirSync(dir, { recursive: true })
+  const ext = process.platform === 'win32' ? '.exe' : ''
+  for (const v of ['1.9.0-R2', '1.10.0-R1']) writeFileSync(join(dir, `muse-bin-${v}${ext}`), '')
+  assert.equal(rutaAgente('muse'), join(dir, `muse-bin-1.10.0-R1${ext}`))
+  rmSync(join(dir, '..'), { recursive: true, force: true })
 })
 
 test('de Claude Code va el más nuevo: el de la app o el que se actualizó', () => {
