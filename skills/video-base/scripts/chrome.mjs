@@ -244,29 +244,38 @@ async function abrirUno({ ancho, alto, gpu = false, extra = [] } = {}) {
 
   // Lo pregunta mientras abre la pestaña: Chrome contesta cuando arrancó su proceso de la tarjeta.
   const conTarjeta = gpu === 'si-hay' && crudo('SystemInfo.getInfo').then((r) => r.gpu?.featureStatus?.gpu_compositing === 'enabled', () => false)
-  // Si en 30 s no contesta, no arrancó: se mata, y la primera orden falla con lo que haya dicho.
-  const arranque = setTimeout(() => proc.kill(), 30000).unref()
-  const { targetId } = await crudo('Target.createTarget', { url: 'about:blank', enableBeginFrameControl: marcos })
-  clearTimeout(arranque)
-  const { sessionId } = await crudo('Target.attachToTarget', { targetId, flatten: true })
+  let sessionId
+  let cola = Promise.resolve()
+  let reloj = null
   const enviar = (metodo, params) => crudo(metodo, params, sessionId)
   // Los fotogramas, de uno en uno. Un reloj da uno sin dibujar cada 16 ms, como el vsync de siempre: así
   // requestAnimationFrame, los estilos y la carga de fuentes e imágenes siguen igual. Solo la captura dibuja.
-  let cola = Promise.resolve()
   const fotograma = (params) => (cola = cola.catch(() => {}).then(() => enviar('HeadlessExperimental.beginFrame', params)))
-  let latiendo = false
-  const reloj = marcos && setInterval(() => {
-    if (latiendo) return
-    latiendo = true
-    fotograma({ noDisplayUpdates: true }).catch(() => {}).finally(() => (latiendo = false))
-  }, 16)
-  await enviar('Page.enable')
-  await enviar('Runtime.enable')
-  if (conTarjeta && !(await conTarjeta)) {
+  try {
+    // Si en 30 s no contesta, no arrancó: se mata, y la primera orden falla con lo que haya dicho.
+    const arranque = setTimeout(() => proc.kill(), 30000).unref()
+    const { targetId } = await crudo('Target.createTarget', { url: 'about:blank', enableBeginFrameControl: marcos })
+    clearTimeout(arranque)
+    ;({ sessionId } = await crudo('Target.attachToTarget', { targetId, flatten: true }))
+    let latiendo = false
+    reloj = marcos && setInterval(() => {
+      if (latiendo) return
+      latiendo = true
+      fotograma({ noDisplayUpdates: true }).catch(() => {}).finally(() => (latiendo = false))
+    }, 16)
+    await enviar('Page.enable')
+    await enviar('Runtime.enable')
+    if (conTarjeta && !(await conTarjeta)) {
+      await apagar()
+      return abrirUno({ ancho, alto, gpu: false, extra })
+    }
+    if (ancho && alto) await enviar('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: false })
+  } catch (e) {
+    // Sin esto, si Chrome se caía al abrir, el reloj seguía latiendo cada 16 ms y el script no terminaba nunca, con su
+    // perfil en %TEMP% y, si no se cayó del todo, el proceso vivo.
     await apagar()
-    return abrirUno({ ancho, alto, gpu: false, extra })
+    throw e
   }
-  if (ancho && alto) await enviar('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: false })
   let anterior = null
 
   return {

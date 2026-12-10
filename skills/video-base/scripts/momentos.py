@@ -248,6 +248,21 @@ def hoja(video: Path, salida: Path, cada: float = 1.5, columnas: int = 6, ancho:
     return salida
 
 
+def letra_drawtext() -> str:
+    """
+    `fontfile='…':` para el `drawtext` de FFmpeg, con Arial o la que se le parece en Mac y Linux (como FUENTE de
+    ffmpeg.mjs). Sin `fontfile`, drawtext pide fontconfig, y un FFmpeg ya compilado (el que baja Sloth en Mac) puede no
+    traerlo: «Cannot find a valid font». Vacío si no hay ninguna (que lo intente fontconfig).
+    """
+    windows = os.environ.get("SystemRoot", "C:/Windows").replace("\\", "/")
+    fuente = next((f for f in (f"{windows}/Fonts/arial.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf",
+                               "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+                               "/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf",
+                               "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf") if Path(f).exists()), None)
+    # En Windows, los dos puntos de la unidad rompen el filtro si no se escapan.
+    return "fontfile='" + re.sub(r"^([A-Za-z]):", r"\1\\:", fuente) + "':" if fuente else ""
+
+
 def tiras(video: Path, carpeta: Path, fps: float = 2, columnas: int = 8, filas: int = 4, ancho: int = 240) -> list[Path]:
     """
     Para juzgar un video: los cuadros seguidos, a `fps` por segundo, en tiras `tira-N.jpg` con su segundo en cada uno.
@@ -256,9 +271,7 @@ def tiras(video: Path, carpeta: Path, fps: float = 2, columnas: int = 8, filas: 
     carpeta.mkdir(parents=True, exist_ok=True)
     for vieja in carpeta.glob("tira-*.jpg"):
         vieja.unlink()
-    rotulo = (f"drawtext=text='%{{pts\\:hms}}':x=6:y=6:fontsize=18:fontcolor=white:box=1:boxcolor=black@0.6,"
-              if sys.platform != "win32" else
-              "drawtext=fontfile='C\\:/Windows/Fonts/arial.ttf':text='%{pts\\:hms}':x=6:y=6:fontsize=18:fontcolor=white:box=1:boxcolor=black@0.6,")
+    rotulo = f"drawtext={letra_drawtext()}text='%{{pts\\:hms}}':x=6:y=6:fontsize=18:fontcolor=white:box=1:boxcolor=black@0.6,"
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(video), "-vf",
                     f"fps={fps},scale={ancho}:-2,{rotulo}tile={columnas}x{filas}:padding=3", "-q:v", "4",
                     str(carpeta / "tira-%d.jpg")], check=True)

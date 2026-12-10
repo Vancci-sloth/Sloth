@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -109,9 +110,11 @@ class Vectores:
         self.cache = registro.carpeta / ".cache" / "vectores.npz"
         self.modo = "vectores"
         self.v: dict[str, np.ndarray] = {}
-        if self.cache.exists():
-            d = np.load(self.cache)
-            self.v = dict(zip(d["claves"].tolist(), d["v"]))
+        try:
+            with np.load(self.cache) as d:
+                self.v = dict(zip(d["claves"].tolist(), d["v"]))
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile):
+            pass  # sin caché o dañada: se vuelven a sacar los vectores que falten
 
     @staticmethod
     def clave(t: str) -> str:
@@ -134,7 +137,15 @@ class Vectores:
         for t, fila in zip(faltan, filas):
             self.v[self.clave(t)] = fila
         self.cache.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(self.cache, claves=np.array(list(self.v.keys())), v=np.stack(list(self.v.values())))
+        # Temporal y reemplazo: `buscar` corre sin turno, y los videos de un lote empiezan juntos; escribir encima a la
+        # vez dejaba la caché a medias y el siguiente `np.load` caía.
+        fd, tmp = tempfile.mkstemp(dir=self.cache.parent, suffix=".tmp")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                np.savez(f, claves=np.array(list(self.v.keys())), v=np.stack(list(self.v.values())))
+            os.replace(tmp, self.cache)
+        except OSError:
+            Path(tmp).unlink(missing_ok=True)  # otro la está leyendo en Windows: la caché se guarda la próxima vez
 
     def parecido(self, a: str, b: str) -> float:
         if not a.strip() or not b.strip():

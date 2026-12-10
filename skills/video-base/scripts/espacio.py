@@ -112,7 +112,12 @@ def _compartidos(estilo: str, plantilla: Path, vecinos: list[Path], casa: Path |
                            and _arbol((v.parent / "package-lock.json").read_bytes()) == arbol), None)
             if origen:
                 print(f"copiando node_modules de {origen.parent.name} a {nm} (una sola vez) ...")
-                _copiar(origen, nm)
+                # A una carpeta aparte y luego en su sitio: una copia cortada a medias ya traía `remotion` y
+                # `@remotion/cli`, pasaba por completa (`_completo`) y los renders fallaban por los paquetes que faltaban.
+                copiando = casa / "node_modules.copiando"
+                shutil.rmtree(copiando, ignore_errors=True)
+                _copiar(origen, copiando)
+                os.replace(copiando, nm)
             else:
                 print(f"instalando node_modules en {nm} (una sola vez, tarda unos minutos) ...")
                 subprocess.run("npm ci --no-audit --no-fund --loglevel=error", cwd=casa, shell=True, check=True)

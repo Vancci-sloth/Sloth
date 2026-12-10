@@ -187,9 +187,9 @@ def mira(ref: str) -> None:
         sys.exit("✗ De YouTube no se mira desde aquí: da `desde` con el segundo que ya conoces del video.")
     salida = Path("revision") / "mira.jpg"
     salida.parent.mkdir(exist_ok=True)
-    fuente = "fontfile='C\\:/Windows/Fonts/arial.ttf':" if sys.platform == "win32" else ""
+    from momentos import letra_drawtext  # de video-base, que material.py pone en sys.path
     r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-t", "60", "-i", url, "-vf",
-                        f"fps=1,scale=240:-2,drawtext={fuente}text='%{{pts\\:flt}}':x=6:y=6:fontsize=20:fontcolor=white:box=1:boxcolor=black@0.6,tile=10x6:padding=3",
+                        f"fps=1,scale=240:-2,drawtext={letra_drawtext()}text='%{{pts\\:flt}}':x=6:y=6:fontsize=20:fontcolor=white:box=1:boxcolor=black@0.6,tile=10x6:padding=3",
                         "-frames:v", "1", "-q:v", "4", str(salida)], capture_output=True, text=True)
     if r.returncode or not salida.exists():
         sys.exit(f"✗ No pude abrir {ref}: {r.stderr.strip()[-200:]}")

@@ -24,13 +24,16 @@ if (!salida || salida.startsWith("--") || !fs.existsSync(path.join(raiz, "remoti
   console.error("Uso: node render.cjs <salida.mp4> --id=<composición> [opciones], desde la raíz del proyecto.");
   process.exit(1);
 }
-const op = Object.fromEntries(resto.map((a) => { const [k, v] = a.replace(/^--/, "").split("="); return [k, v ?? "1"]; }));
+// Se corta en el primer «=»: un JSON de `--props` o una ruta de `--antes` pueden llevar otros.
+const op = Object.fromEntries(resto.map((a) => { const [k, v] = a.replace(/^--/, "").split(/=(.*)/s); return [k, v ?? "1"]; }));
 const desde = createRequire(path.join(raiz, "package.json"));
 const { empaquetar } = require(path.join(__dirname, "remotion.cjs"));
 const equipo = require(path.join(__dirname, "equipo.cjs"));
 const { openBrowser, renderMedia, selectComposition } = desde("@remotion/renderer");
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Lo que se deshace si el render falla (ver abajo). */
+let fallo = null;
 
 /** Pone `nuevo` en lugar de `destino`. Si el destino está abierto, lo aparta (`_viejo-…`, que Sloth no enseña). */
 async function reemplaza(nuevo, destino) {
@@ -67,6 +70,13 @@ async function reemplaza(nuevo, destino) {
   const empaquetado = (Date.now() - t0) / 1000;
   const chromiumOptions = { gl: "angle" };
   const navegador = await openBrowser("chrome", { chromiumOptions, logLevel: "error" });
+  // Si el render falla, su Chrome se cierra y el mp4 a medias se borra: antes quedaban los dos (el Chrome con su GB de
+  // memoria, en Windows, tras el process.exit) y `_render-<pid>.mp4` en la carpeta del video.
+  let temporal = null;
+  fallo = async () => {
+    await navegador.close({ silent: true }).catch(() => {});
+    if (temporal) fs.rmSync(temporal, { force: true });
+  };
   const base = { serveUrl, chromiumOptions, logLevel: "error", puppeteerInstance: navegador };
   if (op["3d"]) await equipo.tarjeta3D(navegador, desde);
   const composition = await selectComposition({ ...base, id: op.id || "Video", inputProps });
@@ -74,7 +84,7 @@ async function reemplaza(nuevo, destino) {
   const cuadros = frames ? frames[1] - frames[0] + 1 : composition.durationInFrames;
   const destino = path.resolve(raiz, salida);
   fs.mkdirSync(path.dirname(destino), { recursive: true });
-  const temporal = path.join(path.dirname(destino), `_render-${process.pid}.mp4`);
+  temporal = path.join(path.dirname(destino), `_render-${process.pid}.mp4`);
   console.log(`Render: ${cuadros} cuadros (empaquetado en ${empaquetado.toFixed(0)} s).`);
   const inicio = Date.now();
   let aviso = 0;
@@ -103,10 +113,12 @@ async function reemplaza(nuevo, destino) {
   });
   const segundos = (Date.now() - inicio) / 1000;
   console.log(`Render: ${cuadros} cuadros en ${segundos.toFixed(0)} s (${(cuadros / segundos).toFixed(1)} por segundo).`);
+  fallo = null;
   await navegador.close({ silent: true });
   soltar();
   await reemplaza(temporal, destino);
-})().catch((e) => {
+})().catch(async (e) => {
   console.error(e);
+  if (fallo) await fallo().catch(() => {});
   process.exit(1);
 });

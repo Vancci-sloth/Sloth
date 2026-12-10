@@ -94,7 +94,9 @@ function sinRecodificar(salida, dir) {
   const resto = join(dir, 'resto.mp4')
   ffmpeg(['-v', 'error', '-i', video, '-map', '0:v', '-c', 'copy', ...(yaTenia ? ['-bsf:v', 'noise=drop=eq(n\\,0)'] : []), resto])
   const lista = join(dir, 'lista.txt')
-  writeFileSync(lista, `file '${portada.replaceAll('\\', '/')}'\nfile '${resto.replaceAll('\\', '/')}'\n`)
+  // Entre comillas simples; una comilla de la ruta (la carpeta de un usuario O'Brien) se cierra, se escapa y se reabre.
+  const entre = (ruta) => `'${ruta.replaceAll('\\', '/').replaceAll("'", "'\\''")}'`
+  writeFileSync(lista, `file ${entre(portada)}\nfile ${entre(resto)}\n`)
   const unido = join(dir, 'unido.mp4')
   ffmpeg(['-v', 'error', '-f', 'concat', '-safe', '0', '-i', lista, '-c', 'copy', unido])
   // El audio ya venía corrido si tenía portada; si no, se corre un fotograma (sin recodificarlo).

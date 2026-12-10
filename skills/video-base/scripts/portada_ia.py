@@ -112,9 +112,11 @@ def con_flow(modelo: str, prompt: str, refs: list[Path], horizontal: bool, crudo
 
 
 def con_chatgpt(prompt: str, refs: list[Path], horizontal: bool, carpeta: Path) -> tuple[Path, str]:
-    if not shutil.which("codex"):
+    # La ruta entera: en Windows Codex es `codex.cmd` (de npm), y `subprocess` con solo «codex» busca un .exe y no lo halla.
+    codex = shutil.which("codex")
+    if not codex:
         raise Falla("no está Codex (la cuenta de ChatGPT se conecta en Opciones → Agentes)")
-    if subprocess.run(["codex", "login", "status"], capture_output=True).returncode:
+    if subprocess.run([codex, "login", "status"], capture_output=True).returncode:
         raise Falla("no hay cuenta de ChatGPT conectada (Opciones → Agentes)")
     tam = "3:2 (1536x1024)" if horizontal else "2:3 (1024x1536)"
     texto = ("Use your built-in image_gen tool (do not draw with code). Generate exactly one image with image_gen. "
@@ -122,7 +124,7 @@ def con_chatgpt(prompt: str, refs: list[Path], horizontal: bool, carpeta: Path) 
     inicio = time.time()
     # El PNG lo deja Codex en $CODEX_HOME/generated_images/<hilo>/: se toma de ahí. Pedirle que lo copie fallaba en
     # Windows («setup refresh had errors», 25 de octubre) y lo dejaba solo ahí.
-    cmd = ["codex", "exec", "--skip-git-repo-check", "--json", "-s", "read-only", "-C", str(carpeta), "-"]
+    cmd = [codex, "exec", "--skip-git-repo-check", "--json", "-s", "read-only", "-C", str(carpeta), "-"]
     for r in refs:
         cmd += ["-i", str(r)]
     try:

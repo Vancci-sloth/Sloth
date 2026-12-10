@@ -7,8 +7,8 @@ own picture live?** Write the answer into `PLAN.md` as a table (line → thing �
 licence → device) before building. `ejemplo/PLAN.md` shows the format.
 
 ## Moving footage first
-`scripts/find-footage.py "<idea>" <outdir> --src archive,nasa,commons,mixkit,yt` writes a
-numbered thumbnail sheet per idea — choose by LOOKING. Then `scripts/ev1_clip.py` cuts, fills
+`scripts/buscar.py "<idea>" "foto:<idea>" "archivo:<idea>" "nasa:<idea>"` (from the project root) writes
+`revision/busca.jpg`, a numbered thumbnail row per idea — choose by LOOKING. Then `scripts/ev1_clip.py` cuts, fills
 16:9, grades (natural/mono/teal/warm/cold/archive) and normalises (30fps CFR, -g 30).
 What has worked:
 - **Mixkit tag pages** (`/free-stock-video/<tag>/`, 1080/720 mp4 at assets.mixkit.co): drips,
@@ -20,7 +20,7 @@ What has worked:
   (a keynote: the logo, the room) — flag as commentary use.
 - Mixkit search pages are client-rendered (no results over curl); NASA SVS's API ignores its
   query; Pexels returns 403.
-- Pick the moment with a 2-3 fps scan of the clip (`scripts/clipsheet.py out.jpg clip1 clip2 …`),
+- Pick the moment with a scan of the clip (`scripts/buscar.py --mira <clip ref>`: one frame per second in `revision/mira.jpg`),
   never the middle of the file: a tumbleweed may only roll in its first second, a tap only
   drips every 0.4 s.
 

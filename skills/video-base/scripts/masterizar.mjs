@@ -54,20 +54,25 @@ let ganancia = objetivo - antes.lufs
 let limite = techo - 0.3
 let medida
 const tmp = salida + '.tmp.wav'
-for (let i = 0; i < 6; i++) {
-  const lin = Math.min(1, Math.max(0.0625, 10 ** (limite / 20)))
-  ffmpeg(['-v', 'error', '-i', entrada, '-vn', '-af',
-    `highpass=f=30,volume=${ganancia.toFixed(2)}dB,aresample=192000,alimiter=limit=${lin.toFixed(4)}:attack=1:release=60:level=false,aresample=48000${conSoxr ? ':resampler=soxr' : ''}`,
-    '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s24le', tmp])
-  medida = sonoridad(tmp)
-  const faltan = objetivo - medida.lufs
-  const sobra = medida.pico - techo
-  if (Math.abs(faltan) <= 0.3 && sobra <= 0) break
-  // El limitador se come volumen: se sube la ganancia lo que falte; si el pico se pasa, se baja el techo.
-  ganancia += faltan
-  if (sobra > 0) limite -= sobra + 0.1
+try {
+  for (let i = 0; i < 6; i++) {
+    const lin = Math.min(1, Math.max(0.0625, 10 ** (limite / 20)))
+    ffmpeg(['-v', 'error', '-i', entrada, '-vn', '-af',
+      `highpass=f=30,volume=${ganancia.toFixed(2)}dB,aresample=192000,alimiter=limit=${lin.toFixed(4)}:attack=1:release=60:level=false,aresample=48000${conSoxr ? ':resampler=soxr' : ''}`,
+      '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s24le', tmp])
+    medida = sonoridad(tmp)
+    const faltan = objetivo - medida.lufs
+    const sobra = medida.pico - techo
+    if (Math.abs(faltan) <= 0.3 && sobra <= 0) break
+    // El limitador se come volumen: se sube la ganancia lo que falte; si el pico se pasa, se baja el techo.
+    ganancia += faltan
+    if (sobra > 0) limite -= sobra + 0.1
+  }
+  reemplazar(tmp, salida)
+} finally {
+  // Si FFmpeg falló a medias, el WAV temporal (cientos de MB en un video largo) no se queda junto a la salida.
+  rmSync(tmp, { force: true })
 }
-reemplazar(tmp, salida)
 const ok = Math.abs(objetivo - medida.lufs) <= 0.5 && medida.pico <= techo + 0.05
 console.log(`${salida}`)
 console.log(`antes ${antes.lufs.toFixed(1)} LUFS, pico ${antes.pico.toFixed(1)} dBTP → ahora ${medida.lufs.toFixed(1)} LUFS, pico ${medida.pico.toFixed(1)} dBTP`)

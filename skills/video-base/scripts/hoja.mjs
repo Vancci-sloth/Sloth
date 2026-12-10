@@ -71,8 +71,15 @@ function main() {
         const n = Number(o.n ?? 16)
         tiempos = Array.from({ length: n }, (_, i) => desde + ((i + 0.5) * (hasta - desde)) / n)
       }
+      // Un tiempo en el último cuadro o después (un `--t` del final, la duración del archivo, que cuenta el audio) no da
+      // imagen: FFmpeg sale bien sin escribirla y la hoja se cortaba ahí sin decirlo. Se toma el último cuadro.
+      const [fn, fd] = String(v.r_frame_rate || v.avg_frame_rate || '30/1').split('/').map(Number)
+      const ultimo = Math.max(0, Number(v.duration || dur) - 1.5 / ((fn / fd) || 30))
       const rotulos = o.rotulos ? String(o.rotulos).split('|') : []
-      celdas = tiempos.map((t, i) => ({ archivo: video, t, etiqueta: `${t.toFixed(2)} s${rotulos[i] ? ` ${rotulos[i]}` : ''}` }))
+      celdas = tiempos.map((t0, i) => {
+        const t = Math.min(Math.max(0, t0), ultimo)
+        return { archivo: video, t, etiqueta: `${t.toFixed(2)} s${rotulos[i] ? ` ${rotulos[i]}` : ''}` }
+      })
     } else {
       const archivos = entradas.flatMap((p) =>
         statSync(p).isDirectory()
@@ -107,8 +114,10 @@ function main() {
     ]
     celdas.forEach((c, i) => {
       const rotulo = `drawbox=x=0:y=0:w=iw:h=${letra + 10}:color=black@0.85:t=fill,drawtext=fontfile='${FUENTE}':text='${texto(c.etiqueta)}':x=6:y=5:fontsize=${letra}:fontcolor=yellow`
+      const png = join(tmp, `c${String(i).padStart(4, '0')}.png`)
       ffmpeg(['-v', 'error', ...(c.t !== undefined ? ['-ss', String(c.t)] : []), '-i', c.archivo, '-frames:v', '1', '-update', '1',
-        '-vf', [...filtros, rotulo].join(','), join(tmp, `c${String(i).padStart(4, '0')}.png`)])
+        '-vf', [...filtros, rotulo].join(','), png])
+      if (!existsSync(png)) throw new Error(`FFmpeg no sacó el cuadro ${c.etiqueta} de ${c.archivo}`)
     })
     const filas = Math.ceil(celdas.length / columnas)
     ffmpeg(['-v', 'error', '-framerate', '1', '-i', join(tmp, 'c%04d.png'), '-vf', `tile=${columnas}x${filas}:padding=4:color=black`, '-frames:v', '1', '-update', '1', salida])
