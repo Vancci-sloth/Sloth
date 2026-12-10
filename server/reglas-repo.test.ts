@@ -12,13 +12,10 @@ test('AGENTS.md no pasa de 1.000 palabras: entra en cada hilo que programa Sloth
   assert.ok(palabras <= 1000, `AGENTS.md tiene ${palabras} palabras. Lo que entra, saca otra cosa (a docs/ con un puntero).`)
 })
 
-/**
- * Los iconos son de trazo (`web/src/Iconos.tsx`), nunca emojis. Las flechas (↗) son texto y valen. Lo que ya había es
- * deuda: no crece, y al quitarlo se quita también de aquí.
- */
-const DEUDA: Record<string, string> = { 'Ideas.tsx': '💡💬🔎📺📅🎙🧭⏸⚠⚙🎬', 'Redes.tsx': '⚙', 'Timeline.tsx': '⚙' }
+/** Los iconos son de trazo (`web/src/Iconos.tsx`), nunca emojis. Las flechas (↗) son texto y valen. */
+const DEUDA: Record<string, string> = {}
 
-test('la interfaz no suma emojis', () => {
+test('la interfaz no usa emojis', () => {
   const web = join(REPO, 'web', 'src')
   for (const f of readdirSync(web).filter((f) => /\.tsx?$/.test(f))) {
     const nuevos = [...readFileSync(join(web, f), 'utf8').matchAll(/\p{Extended_Pictographic}/gu)]
@@ -59,4 +56,32 @@ test('la etapa «Video» de cada card cuenta solo el video final, no los borrado
   for (const card of cards)
     for (const e of (card.etapas ?? []).filter((e) => e.nombre === 'Video'))
       for (const ruta of intermedios) assert.equal(matchesGlob(ruta, e.listo), false, `${card.id}: «${e.listo}» cuenta ${ruta} como terminado`)
+})
+
+/**
+ * Los JSON se escriben con `guardar()` (`server/disco.ts`): por un temporal que se cambia por el bueno, con reintentos si
+ * Windows lo tiene ocupado. Con `writeFileSync`, un corte a la mitad (se apaga la computadora, el disco se llena) dejaba
+ * el archivo a medias, y lo que guardaba ya no se podía leer.
+ */
+test('el servidor escribe los JSON con guardar(), no con writeFileSync', () => {
+  const malos: string[] = []
+  const mirar = (carpeta: string) => {
+    for (const e of readdirSync(carpeta, { withFileTypes: true })) {
+      const ruta = join(carpeta, e.name)
+      if (e.isDirectory()) mirar(ruta)
+      else if (/\.ts$/.test(e.name) && !/\.test\.ts$/.test(e.name)) {
+        const texto = readFileSync(ruta, 'utf8')
+        for (const m of texto.matchAll(/\bwriteFile(?:Sync)?\(/g)) {
+          // Los argumentos de la llamada, hasta su paréntesis de cierre.
+          let fin = m.index + m[0].length
+          for (let abiertos = 1; fin < texto.length && abiertos; fin++) abiertos += texto[fin] === '(' ? 1 : texto[fin] === ')' ? -1 : 0
+          if (/JSON\.stringify\(|\.json['"`]/.test(texto.slice(m.index, fin)))
+            malos.push(`${ruta.slice(REPO.length + 1)}:${texto.slice(0, m.index).split('\n').length}`)
+        }
+      }
+    }
+  }
+  mirar(join(REPO, 'server'))
+  mirar(join(REPO, 'shared'))
+  assert.deepEqual(malos, [], 'escribe un JSON con writeFileSync: usa guardar() de server/disco.ts')
 })

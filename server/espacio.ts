@@ -1,10 +1,11 @@
-import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statfsSync, statSync, symlinkSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statfsSync, statSync, symlinkSync } from 'node:fs'
 import { lstat, readdir, readFile, rm } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { Card, Espacio, GrupoEspacio, IdEspacio } from '../shared/types.ts'
+import { renombrar } from './disco.ts'
 import { carpetasDe, folderOf, terminados } from './etapas.ts'
 import type { Sessions } from './sessions.ts'
 import { carpetaTrabajo, TRABAJO_DEV } from './trabajo.ts'
@@ -363,14 +364,26 @@ export function mismoArbol(a: string, b: string): boolean {
 /** Cambia el node_modules propio de un video por un enlace al compartido. Si aún no hay compartido, el propio pasa a serlo. */
 export async function compartir(nm: string, casa: string, plantilla: string): Promise<void> {
   const compartido = join(casa, 'node_modules')
-  if (completo(compartido)) await rm(nm, { recursive: true, force: true, maxRetries: 2 })
-  else {
+  if (completo(compartido)) {
+    // Se aparta entero antes de borrarlo. Borrado en su sitio, un archivo en uso (un render que arranca) lo cortaba a la
+    // mitad: el video se quedaba con un node_modules roto y sin el enlace. Una carpeta con algo abierto no se deja mover
+    // en Windows: entonces no se toca nada.
+    const aparte = join(dirname(nm), `.sloth-borrando-${randomUUID()}`)
+    renombrar(nm, aparte)
+    try {
+      symlinkSync(compartido, nm, process.platform === 'win32' ? 'junction' : 'dir')
+    } catch (error) {
+      renombrar(aparte, nm)
+      throw error
+    }
+    await rm(aparte, { recursive: true, force: true, maxRetries: 2 }).catch((e) => console.log(`espacio: no pude borrar ${aparte}: ${e instanceof Error ? e.message : e}`))
+  } else {
     await rm(compartido, { recursive: true, force: true })
     mkdirSync(casa, { recursive: true })
     for (const f of ['package.json', 'package-lock.json']) copyFileSync(join(plantilla, f), join(casa, f))
-    renameSync(nm, compartido) // el mismo disco: no copia nada
+    renombrar(nm, compartido) // el mismo disco: no copia nada
+    symlinkSync(compartido, nm, process.platform === 'win32' ? 'junction' : 'dir')
   }
-  symlinkSync(compartido, nm, process.platform === 'win32' ? 'junction' : 'dir')
   for (const c of cachesViejas(compartido)) await rm(c, { recursive: true, force: true })
 }
 

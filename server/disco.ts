@@ -22,11 +22,37 @@ export function guardar(archivo: string, texto: string | Uint8Array) {
   const tmp = `${archivo}.tmp`
   writeFileSync(tmp, texto)
   try {
-    renameSync(tmp, archivo)
+    renombrar(tmp, archivo)
   } catch {
-    // Windows no deja reemplazar un archivo que otro programa tiene abierto (el antivirus, el indexador): va directo.
-    writeFileSync(archivo, texto)
-    rmSync(tmp, { force: true })
+    // Windows no deja reemplazar un archivo que otro programa tiene abierto un buen rato (un editor, otro proceso que lo
+    // lee): va directo. Si tampoco se puede, el temporal no se queda y el error llega a quien guardaba.
+    try {
+      writeFileSync(archivo, texto)
+    } finally {
+      rmSync(tmp, { force: true })
+    }
+  }
+}
+
+/** Los errores con que Windows dice que otro programa tiene abierto el archivo: suelen pasar en un momento. */
+const OCUPADO = new Set(['EPERM', 'EACCES', 'EBUSY'])
+/** Lo que se espera entre un intento y el siguiente: medio segundo en total, lo que suele tardar el antivirus. */
+const ESPERAS = [10, 20, 40, 80, 150, 200]
+const reloj = new Int32Array(new SharedArrayBuffer(4))
+
+/**
+ * `renameSync` que reintenta si el archivo o la carpeta está ocupado. En Windows, el antivirus o el indexador abren lo
+ * recién escrito (un JSON, un video recién hecho) y mientras tanto no se deja reemplazar ni mover: falla con EPERM, EBUSY o
+ * EACCES, y al momento ya se puede. En Mac y Linux no pasa, y el primer error vale.
+ */
+export function renombrar(de: string, a: string) {
+  for (let intento = 0; ; intento++) {
+    try {
+      return renameSync(de, a)
+    } catch (error) {
+      if (intento >= ESPERAS.length || process.platform !== 'win32' || !OCUPADO.has((error as NodeJS.ErrnoException).code ?? '')) throw error
+      Atomics.wait(reloj, 0, 0, ESPERAS[intento])
+    }
   }
 }
 

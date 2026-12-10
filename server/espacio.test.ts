@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync, type RmOptions } from 'node:fs'
+import fsp from 'node:fs/promises'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -86,6 +88,28 @@ test('una copia propia de node_modules pasa a ser la compartida y luego se enlaz
   }
   assert.equal(readFileSync(join(raiz, 'dos/node_modules/remotion/index.js'), 'utf8'), 'uno')
   assert.ok(existsSync(join(casa, 'package-lock.json')))
+})
+
+test('si la copia propia no se deja borrar entera, el video sigue con node_modules que sirve', async (t) => {
+  const { raiz, poner } = carpeta(t)
+  for (const f of ['package.json', 'package-lock.json']) poner(`plantilla/${f}`, '{}')
+  for (const v of ['uno', 'dos']) {
+    poner(`${v}/node_modules/remotion/index.js`, v)
+    poner(`${v}/node_modules/@remotion/cli/index.js`)
+  }
+  const casa = join(raiz, 'casa')
+  await compartir(join(raiz, 'uno', 'node_modules'), casa, join(raiz, 'plantilla'))
+  // Borrar se corta a la mitad: un archivo en uso (un render que arranca).
+  const original = fsp.rm
+  const borra = t.mock.method(fsp, 'rm', async (ruta: string, opciones?: RmOptions) => {
+    await original(join(ruta, 'remotion'), opciones)
+    throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' })
+  })
+  syncBuiltinESMExports()
+  t.after(() => (borra.mock.restore(), syncBuiltinESMExports()))
+  t.mock.method(console, 'log', () => {})
+  await compartir(join(raiz, 'dos', 'node_modules'), casa, join(raiz, 'plantilla')).catch(() => {})
+  assert.equal(readFileSync(join(raiz, 'dos/node_modules/remotion/index.js'), 'utf8'), 'uno')
 })
 
 test('los adjuntos viejos que ningún hilo nombra son los sueltos', async (t) => {

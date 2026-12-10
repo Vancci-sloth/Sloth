@@ -1,4 +1,4 @@
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeSync } from 'node:fs'
+import { appendFileSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statfsSync, statSync, writeSync } from 'node:fs'
 import { cpus, freemem, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { historialLigero } from '../shared/historial.ts'
@@ -666,11 +666,19 @@ export class Sessions {
     this.cerrar(id)
     this.cerrarRegistro(id)
     borrarArchivos?.()
+    // Primero lo que lo hace existir, con reintentos (en Windows, el antivirus lo abre un momento). Si no se deja, el hilo
+    // se queda entero y el error llega a quien lo borraba, que devuelve sus carpetas. Antes se quitaba de la memoria sin
+    // avisar a la pantalla, y volvía al reiniciar.
+    rmSync(join(this.dir, `${id}.json`), { force: true, recursive: true, maxRetries: 3 })
     this.metas.delete(id)
     this.events.delete(id)
-    rmSync(join(this.dir, `${id}.json`), { force: true })
-    rmSync(join(this.dir, `${id}.jsonl`), { force: true })
-    rmSync(join(this.dir, 'vistas', `${id}.json`), { force: true })
+    for (const resto of [`${id}.jsonl`, join('vistas', `${id}.json`)]) {
+      try {
+        rmSync(join(this.dir, resto), { force: true, recursive: true, maxRetries: 3 })
+      } catch (error) {
+        console.error(`No se pudo borrar ${resto} del hilo eliminado: ${error instanceof Error ? error.message : error}`)
+      }
+    }
     this.pushRemoved(id)
   }
 
@@ -1002,10 +1010,19 @@ export class Sessions {
   private anotar(id: string, linea: string) {
     escribir(() => {
       let r = this.registros.get(id)
-      if (!r) this.registros.set(id, (r = { fd: openSync(join(this.dir, `${id}.jsonl`), 'a'), ultimo: 0 }))
+      if (!r) {
+        const file = join(this.dir, `${id}.jsonl`)
+        // Si lo último que se escribió quedó a medias (el disco se llenó a la mitad de una línea), se cierra antes: pegada a
+        // ella, la línea nueva también se perdía al leer el hilo.
+        const cortado = sinSaltoFinal(file)
+        this.registros.set(id, (r = { fd: openSync(file, 'a'), ultimo: 0 }))
+        if (cortado) linea = '\n' + linea
+      }
       r.ultimo = Date.now()
       try {
-        writeSync(r.fd, linea)
+        // `writeSync` puede escribir menos de lo pedido (el disco lleno) sin fallar: se sigue hasta acabar la línea.
+        const datos = Buffer.from(linea)
+        for (let hecho = 0; hecho < datos.length; ) hecho += writeSync(r.fd, datos, hecho)
       } catch (error) {
         // Un descriptor que dejó de valer no se reintenta: el siguiente evento abre otro.
         this.cerrarRegistro(id)
@@ -1034,6 +1051,23 @@ export class Sessions {
   private save(meta: SessionMeta) {
     escribir(() => guardar(join(this.dir, `${meta.id}.json`), JSON.stringify(meta, null, 2)))
     this.pushMeta(meta)
+  }
+}
+
+/** Si el archivo existe, no está vacío y su último byte no es un salto de línea. */
+function sinSaltoFinal(file: string): boolean {
+  let fd: number
+  try {
+    fd = openSync(file, 'r')
+  } catch {
+    return false
+  }
+  try {
+    const { size } = fstatSync(fd)
+    const ultimo = Buffer.alloc(1)
+    return size > 0 && readSync(fd, ultimo, 0, 1, size - 1) === 1 && ultimo[0] !== 10
+  } finally {
+    closeSync(fd)
   }
 }
 

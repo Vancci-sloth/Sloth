@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import fs, { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { join, resolve } from 'node:path'
 import test from 'node:test'
 import type { AgentOptions } from './agent.ts'
@@ -39,4 +40,54 @@ test('el registro abierto escribe cada evento en el disco al momento, y el hilo 
   emitir({ t: 'info', text: 'algo' })
   a.remove(meta.id)
   assert.equal(existsSync(registro), false)
+})
+
+test('una línea que quedó a medias (el disco lleno) no se come el evento siguiente', (t) => {
+  const base = resolve('data')
+  mkdirSync(base, { recursive: true })
+  const dir = mkdtempSync(join(base, 'prueba-sesiones-registro-'))
+  let emitir!: AgentOptions['onEvent']
+  const crear = () => new Sessions(dir, () => {}, () => {}, () => {}, () => {}, (opts) => {
+    emitir = opts.onEvent
+    return { send() {}, steer() {}, async interrupt() {}, close() {} }
+  })
+  const a = crear()
+  t.after(() => {
+    a.closeAll()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const meta = a.create({ cardId: 'prueba', title: 'Prueba', model: 'codex:prueba', cwd: dir })
+  a.send(meta.id, 'Hola')
+  // La escritura se cortó a la mitad de una línea, y el registro se cerró (como tras el error).
+  a.cerrarRegistros(true)
+  appendFileSync(join(dir, `${meta.id}.jsonl`), '{"t":"text","id":"x","del')
+  emitir({ t: 'turn_end', at: Date.now(), ok: true })
+  a.closeAll()
+  const otra = crear()
+  assert.deepEqual(otra.get(meta.id)!.events.map((e) => e.t), ['user', 'turn_start', 'turn_end'])
+  otra.closeAll()
+})
+
+test('si Windows no deja borrar el archivo del hilo, el hilo se queda entero', (t) => {
+  const base = resolve('data')
+  mkdirSync(base, { recursive: true })
+  const dir = mkdtempSync(join(base, 'prueba-sesiones-registro-'))
+  const quitados: string[] = []
+  const a = new Sessions(dir, () => {}, () => {}, (id) => quitados.push(id), () => {}, () => ({ send() {}, steer() {}, async interrupt() {}, close() {} }))
+  t.after(() => {
+    a.closeAll()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const meta = a.create({ cardId: 'prueba', title: 'Prueba', model: 'codex:prueba', cwd: dir })
+  const original = fs.rmSync
+  const borra = t.mock.method(fs, 'rmSync', (ruta: string, opciones?: fs.RmOptions) => {
+    if (ruta === join(dir, `${meta.id}.json`)) throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' })
+    return original(ruta, opciones)
+  })
+  syncBuiltinESMExports()
+  t.after(() => (borra.mock.restore(), syncBuiltinESMExports()))
+  assert.throws(() => a.remove(meta.id), /EBUSY/)
+  assert.ok(a.meta(meta.id), 'sigue en la lista')
+  assert.ok(existsSync(join(dir, `${meta.id}.json`)))
+  assert.deepEqual(quitados, [])
 })

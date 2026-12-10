@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { lstatSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs'
+import { lstatSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import type { SessionMeta } from '../shared/types.ts'
-import { guardar } from './disco.ts'
+import { guardar, renombrar } from './disco.ts'
 
 /** El nombre de lo apartado para borrarse (`moverProyectos`). */
 const PREFIJO = '.sloth-borrando-'
@@ -42,17 +42,27 @@ export function carpetasDelHilo(meta: SessionMeta, hilos: SessionMeta[], primero
 /** Retira las carpetas de la galería al instante. El trabajo recursivo queda fuera del hilo principal. */
 export function moverProyectos(carpetas: string[]) {
   const movidas: { ruta: string; temporal: string }[] = []
+  // Cada una vuelve aunque otra no pueda: un error a la mitad dejaba las demás apartadas, fuera de la galería.
   const restaurar = () => {
-    for (const { ruta, temporal } of movidas.reverse()) renameSync(temporal, ruta)
+    for (const { ruta, temporal } of movidas.splice(0).reverse()) {
+      try {
+        renombrar(temporal, ruta)
+      } catch (error) {
+        console.error(`No se pudo devolver ${ruta}: sigue en ${temporal}. ${error instanceof Error ? error.message : error}`)
+      }
+    }
   }
   try {
     for (const ruta of carpetas) {
       const temporal = join(dirname(ruta), `${PREFIJO}${randomUUID()}`)
-      renameSync(ruta, temporal)
+      renombrar(ruta, temporal)
       movidas.push({ ruta, temporal })
     }
   } catch (error) {
     restaurar()
+    // En Windows, una carpeta no se deja mover con un archivo suyo abierto (el video en el reproductor, una terminal ahí).
+    const codigo = (error as NodeJS.ErrnoException).code
+    if (codigo === 'EPERM' || codigo === 'EBUSY' || codigo === 'EACCES') throw new Error('Un archivo de sus carpetas está abierto en otro programa (un reproductor, el Explorador, una terminal). Ciérralo y vuelve a intentarlo.')
     throw error
   }
   return {
@@ -85,8 +95,11 @@ export function pendientes(archivo: string) {
       if (rutas.length) escribir([...new Set([...leer(), ...rutas])])
     },
     async reintentar() {
-      const quedan: string[] = []
-      for (const ruta of leer()) await rm(ruta, { recursive: true, force: true, maxRetries: 3 }).catch(() => quedan.push(ruta))
+      const borradas = new Set<string>()
+      for (const ruta of leer()) await rm(ruta, { recursive: true, force: true, maxRetries: 3 }).then(() => borradas.add(ruta), () => {})
+      // Se vuelve a leer: mientras borraba, otro borrado pudo anotar lo suyo (o otro reintento quitar algo), y escribir
+      // la lista de antes lo perdía. Lo apartado y olvidado se quedaba para siempre, gigas de video sin nombre.
+      const quedan = leer().filter((r) => !borradas.has(r))
       escribir(quedan)
       return quedan
     }

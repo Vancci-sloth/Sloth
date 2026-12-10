@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -44,4 +44,21 @@ test('lo que no se pudo borrar se anota y se borra al reintentar; lo que no apar
   assert.equal(existsSync(apartada), false)
   assert.equal(existsSync(ajena), true)
   assert.equal(existsSync(lista), false, 'sin pendientes, la lista se va')
+})
+
+test('lo que se anota mientras se reintenta el borrado no se pierde de la lista', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sloth-pendientes-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const lista = join(dir, 'por-borrar.json')
+  const p = pendientes(lista)
+  const viejo = join(dir, '.sloth-borrando-viejo')
+  mkdirSync(viejo)
+  p.anotar([viejo])
+  // Un reintento (al arrancar) sigue borrando cuando otro borrado anota lo que no pudo.
+  const reintento = p.reintentar()
+  const nuevo = join(dir, '.sloth-borrando-nuevo')
+  p.anotar([nuevo])
+  assert.deepEqual(await reintento, [nuevo])
+  assert.equal(existsSync(viejo), false)
+  assert.deepEqual(JSON.parse(readFileSync(lista, 'utf8')), [nuevo])
 })
