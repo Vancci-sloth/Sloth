@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Env } from './index.ts'
-import { MAX_LETRAS, datosDe, errorDe, idDe, juntas, laDeMasSaldo, llavesDe, mensajeDe, pedidoTts } from './voz.ts'
+import { MAX_LETRAS, datosDe, errorDe, estadoVoz, idDe, juntas, laDeMasSaldo, llavesDe, mensajeDe, pedidoTts, vigilarVoz } from './voz.ts'
 
 test('la Administrador de antes ve todas las llaves como una sola cuenta', () => {
   const r = (datos: Record<string, unknown>, status = 200) => ({ status, datos })
@@ -65,12 +65,14 @@ test('cada error de las voces se dice en español y con qué hacer', () => {
   assert.match(de(504), /no se cobró/)
   assert.match(de(401), /no aceptaron su llave/)
   assert.match(de(403), /suspendido/)
-  assert.match(de(500), /respondieron 500/)
+  // Un 5xx suyo es que están caídas, sin cobrar; lo que dijeron va en `detalle`, no en el mensaje.
+  assert.match(de(500), /están caídas ahora.*no se cobró/)
+  assert.match(mensajeDe({ status: 520, datos: { texto: 'error code: 520' } }), /están caídas ahora/)
   // Lo suyo va en el mensaje aunque no lo llame `error`.
-  assert.match(mensajeDe({ status: 500, datos: { message: 'Upstream TTS failed' } }), /respondieron 500: Upstream TTS failed/)
+  assert.match(mensajeDe({ status: 409, datos: { message: 'Voice busy' } }), /respondieron 409: Voice busy/)
   // Una voz clonada con la que no puede hablar (502) pide clonarla otra vez; otra voz, o sin conexión, no.
   assert.match(mensajeDe({ status: 502, datos: {} }, 'clone_2746891'), /clónala otra vez/)
-  assert.match(mensajeDe({ status: 502, datos: {} }, 'elevenlabs_abc'), /respondieron 502\./)
+  assert.match(mensajeDe({ status: 502, datos: {} }, 'elevenlabs_abc'), /están caídas ahora/)
   assert.match(mensajeDe({ status: 502, datos: { code: 'sin_conexion' } }, 'clone_1'), /No hubo conexión/)
 })
 
@@ -140,6 +142,66 @@ test('una voz clonada que da 502 dice que la clones otra vez, y el registro guar
     await pendiente()
     const fila = db.prepare("SELECT voz, status, error FROM voz_registro WHERE accion = 'tts'").get()
     assert.deepEqual({ ...fila }, { voz: 'clone_1', status: 502, error: '{"texto":"<html>502 Bad Gateway</html>"}' })
+  } finally {
+    globalThis.fetch = antes
+  }
+})
+
+test('las voces se dan por caídas con 5 fallos y casi nada bueno, y por vueltas cuando sale más de lo que falla', () => {
+  assert.equal(estadoVoz(12, 0), 'caida')
+  assert.equal(estadoVoz(8, 2), 'caida')
+  assert.equal(estadoVoz(4, 0), undefined) // poco para saber
+  assert.equal(estadoVoz(4, 1), undefined) // a medias: sigue como estaba
+  assert.equal(estadoVoz(9, 3), undefined)
+  assert.equal(estadoVoz(1, 1), 'bien')
+  assert.equal(estadoVoz(0, 0), undefined)
+})
+
+test('al caerse las voces le llega un correo al creador, una sola vez, y otro cuando vuelven', async () => {
+  const { db, env } = await cobro()
+  const r2 = new Map<string, string>()
+  const DESCARGAS = {
+    get: async (k: string) => (r2.has(k) ? { json: async () => JSON.parse(r2.get(k)!) } : null),
+    put: async (k: string, v: string) => void r2.set(k, v),
+    delete: async (k: string) => void r2.delete(k)
+  }
+  const e = { ...env, DESCARGAS } as unknown as Env
+  const correos: { para: string; asunto: string; texto: string }[] = []
+  const antes = globalThis.fetch
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    const c = JSON.parse(String(init.body))
+    correos.push({ para: c.to[0], asunto: c.subject, texto: c.text })
+    return new Response('{}')
+  }) as typeof fetch
+  const t0 = Date.parse('2026-12-10T04:00:00Z')
+  const fila = (min: number, externo: string, voz: string, status: number, error: string | null = null) =>
+    db
+      .prepare("INSERT INTO voz_registro (cuando, externo, accion, llave, voz, status, error, ms) VALUES (?, ?, 'tts', 'k', ?, ?, ?, 100)")
+      .run(new Date(t0 + min * 60_000).toISOString(), externo, voz, status, error)
+  try {
+    // Una voz clonada rota y una tarea que tarda (504) no son caída.
+    for (let i = 0; i < 6; i++) fila(i, 'ana', 'clone_1', 502)
+    fila(1, 'ana', 'edge_x', 504)
+    await vigilarVoz(e, t0 + 10 * 60_000)
+    assert.equal(correos.length, 0)
+    // Cinco fallos del proveedor, de dos personas, y nada bueno: caída.
+    for (let i = 0; i < 5; i++) fila(10 + i, i % 2 ? 'beto' : 'caro', 'elevenlabs_a', 502, '{"texto":"error code: 502"}')
+    await vigilarVoz(e, t0 + 20 * 60_000)
+    await vigilarVoz(e, t0 + 30 * 60_000) // sigue caída: no se repite
+    assert.equal(correos.length, 1)
+    assert.deepEqual([correos[0].para, correos[0].asunto], ['soporte@x.com', 'Las voces de Sloth están caídas'])
+    assert.match(correos[0].texto, /fallaron 5 de 5 voces, a 2 personas/)
+    assert.match(correos[0].texto, /error code: 502/)
+    // Vuelven a salir: el segundo correo, con cuánto duró.
+    fila(150, 'beto', 'elevenlabs_a', 200)
+    fila(151, 'caro', 'elevenlabs_a', 200)
+    await vigilarVoz(e, t0 + 160 * 60_000)
+    await vigilarVoz(e, t0 + 170 * 60_000)
+    assert.equal(correos.length, 2)
+    assert.equal(correos[1].asunto, 'Las voces de Sloth volvieron')
+    assert.match(correos[1].texto, /unas 3 horas/)
+    assert.match(correos[1].texto, /fallaron 5 voces a 2 personas/)
+    assert.equal(r2.size, 0)
   } finally {
     globalThis.fetch = antes
   }

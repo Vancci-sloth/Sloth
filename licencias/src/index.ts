@@ -137,7 +137,7 @@ import {
 import { guardado } from './guardado.ts'
 import { gracias, renovacion } from './paginas.ts'
 import { SIN_COBRAR, cancelarStripe, cancelarYaStripe, leerStripe, modoStripe, pagoDeSesion, sesion, sesionStripe, suscripcionStripe, type PagoStripe } from './stripe.ts'
-import { olvidarRegistroVoz, voz } from './voz.ts'
+import { olvidarRegistroVoz, vigilarVoz, voz } from './voz.ts'
 import { dictado, olvidarDictado } from './dictado.ts'
 import { entregarRifas } from './rifa.ts'
 import { avisoCorreo } from './aviso-correo.ts'
@@ -259,12 +259,13 @@ export default {
     return r
   },
 
-  /** Cada 10 minutos, las claves que no salieron y los premios de la rifa; cada mañana, el aviso de los cobros que vienen. */
+  /** Cada 10 minutos, las claves que no salieron, los premios de la rifa y si se cayeron las voces; cada mañana, el aviso de los cobros que vienen. */
   async scheduled(evento: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (evento.cron === '*/10 * * * *') {
       ctx.waitUntil(reenviarClaves(env).catch((e) => console.error('Claves sin mandar', e instanceof Error ? e.message : e)))
       ctx.waitUntil(entregarRifas(env, ctx).catch((e) => console.error('Premios de la rifa', e instanceof Error ? e.message : e)))
       ctx.waitUntil(reanudarPausadas(env).catch((e) => console.error('Reanudar pausadas', e instanceof Error ? e.message : e)))
+      ctx.waitUntil(vigilarVoz(env).catch((e) => console.error('Vigilar la voz', e instanceof Error ? e.message : e)))
       return
     }
     ctx.waitUntil(avisarCobros(env).catch((e) => console.error('Avisos de cobro', e instanceof Error ? e.message : e)))

@@ -41,7 +41,8 @@
  *
  * Cada llamada queda en `voz_registro` (migración 0020), con su llave: quién, qué, cuántas letras y créditos, y si
  * falló, por qué: su `error` o, si no lo dio, lo que respondió tal cual (`{}` si llegó vacío, `texto` si no era JSON).
- * El cron borra lo de más de `GUARDAR_DIAS`.
+ * El cron borra lo de más de `GUARDAR_DIAS` y, cada 10 minutos, lo mira (`vigilarVoz`): si las voces se cayeron, le llega
+ * un correo al creador, y otro cuando vuelven. A quien la pide, un 5xx suyo se le dice como caída, no como un número.
  *
  * Una voz clonada (`clone_…`) que responde 502 es casi siempre una grabación con la que no puede hablar: se guardó al
  * clonar, pero falla cada vez. El mensaje dice que la clone otra vez (`mensajeDe` con la voz).
@@ -635,6 +636,8 @@ export function mensajeDe(r: Pick<Respuesta, 'status' | 'datos' | 'espera'>, voz
   if (codigo === 'sin_conexion') return 'No hubo conexión con las voces de Sloth. Intenta otra vez en un momento.'
   if (r.status === 502 && voz?.startsWith('clone_'))
     return 'Las voces de Sloth no pueden hablar con tu voz clonada (no se gastaron créditos). Suele ser la grabación con que se clonó: clónala otra vez en el menú «Voz», de 30 s a un minuto, tú solo, sin música ni ruido, o usa otra voz.'
+  // Lo suyo (casi siempre una página de error en inglés) queda en `detalle`: a quien la pidió le sirve saber qué hacer.
+  if (r.status >= 500) return 'Las voces de Sloth están caídas ahora: es una falla de su servidor, no de tu cuenta, y no se cobró. Intenta otra vez en un rato o usa otra voz.'
   return `Las voces de Sloth respondieron ${r.status}${suyo ? `: ${suyo}` : '.'}`
 }
 
@@ -664,6 +667,70 @@ function anotar(env: Env, ctx: ExecutionContext, a: Anotacion) {
       .catch((e) => console.error('Registro de la voz', e instanceof Error ? e.message : e))
   )
 }
+
+// ── Si se caen ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Cuánto atrás mira `vigilarVoz` en el registro. */
+export const VENTANA_CAIDA = 30 * 60_000
+/** La marca en R2 de una caída ya avisada: `{desde}`. */
+const MARCA_CAIDA = 'voz-caida.json'
+/**
+ * Lo que en `voz_registro` dice que las voces no salen para nadie: un 5xx suyo (no el 504 de una tarea que tarda), su
+ * 401 (no aceptó la llave) o el saldo del socio agotado. Las voces clonadas no cuentan: su 502 suele ser la grabación.
+ */
+const FALLO_CAIDA = "((status >= 500 AND status <> 504) OR status = 401 OR codigo = 'partner_balance_empty')"
+const DE_VOZ = "accion = 'tts' AND (voz IS NULL OR voz NOT LIKE 'clone%')"
+
+/**
+ * Con lo que se pidió en la ventana: `caida` si fallaron 5 o más y casi nada salió (cuatro fallos por cada uno bueno);
+ * `bien` si salieron más de los que fallaron; si no (poco uso, o a medias), no se sabe y sigue como estaba.
+ */
+export function estadoVoz(fallos: number, bien: number): 'caida' | 'bien' | undefined {
+  if (fallos >= 5 && bien * 4 <= fallos) return 'caida'
+  if (bien > 0 && bien >= fallos) return 'bien'
+}
+
+/**
+ * Cada 10 minutos (el cron): si las voces se cayeron, un correo al creador (`CORREO_RESPUESTA`) con lo que respondió el
+ * proveedor; cuando vuelven a salir, otro con cuánto duró y a cuántos les falló. Cada caída se avisa una sola vez.
+ */
+export async function vigilarVoz(env: Env, ahora = Date.now()): Promise<void> {
+  const desde = new Date(ahora - VENTANA_CAIDA).toISOString()
+  const v = await env.DB.prepare(
+    `SELECT SUM(CASE WHEN ${FALLO_CAIDA} THEN 1 ELSE 0 END) AS fallos, SUM(CASE WHEN status < 400 THEN 1 ELSE 0 END) AS bien, COUNT(DISTINCT CASE WHEN ${FALLO_CAIDA} THEN externo END) AS personas, MAX(CASE WHEN ${FALLO_CAIDA} THEN error END) AS error FROM voz_registro WHERE ${DE_VOZ} AND cuando > ?`
+  )
+    .bind(desde)
+    .first<{ fallos: number | null; bien: number | null; personas: number; error: string | null }>()
+  const fallos = v?.fallos ?? 0
+  const bien = v?.bien ?? 0
+  const estado = estadoVoz(fallos, bien)
+  const marca = await env.DESCARGAS.get(MARCA_CAIDA)
+  const caida = marca ? ((await marca.json()) as { desde: string }) : undefined
+  if (estado === 'caida' && !caida) {
+    const empezo = await env.DB.prepare(`SELECT MIN(cuando) AS cuando FROM voz_registro WHERE ${DE_VOZ} AND ${FALLO_CAIDA} AND cuando > ?`).bind(desde).first<{ cuando: string }>()
+    const inicio = empezo?.cuando ?? desde
+    const enviado = await correo(env, env.CORREO_RESPUESTA, 'Las voces de Sloth están caídas', [
+      `Desde el ${hora(inicio)} fallaron ${fallos} de ${fallos + bien} voces, a ${v?.personas ?? 0} ${(v?.personas ?? 0) === 1 ? 'persona' : 'personas'}.`,
+      `Lo que respondió el proveedor: ${v?.error ?? 'nada'}`,
+      'A quien la pide le decimos que están caídas y que no se le cobró. Te aviso cuando vuelvan a salir.'
+    ], `voz-caida-${inicio}`)
+    if (enviado) await env.DESCARGAS.put(MARCA_CAIDA, JSON.stringify({ desde: inicio }))
+  }
+  if (estado === 'bien' && caida) {
+    const total = await env.DB.prepare(`SELECT COUNT(*) AS fallos, COUNT(DISTINCT externo) AS personas FROM voz_registro WHERE ${DE_VOZ} AND ${FALLO_CAIDA} AND cuando >= ?`)
+      .bind(caida.desde)
+      .first<{ fallos: number; personas: number }>()
+    const enviado = await correo(env, env.CORREO_RESPUESTA, 'Las voces de Sloth volvieron', [
+      `Estuvieron caídas desde el ${hora(caida.desde)}, unas ${duracion(ahora - Date.parse(caida.desde))}.`,
+      `En ese tiempo fallaron ${total?.fallos ?? 0} voces a ${total?.personas ?? 0} ${total?.personas === 1 ? 'persona' : 'personas'}. Ya están saliendo otra vez.`
+    ], `voz-volvio-${caida.desde}`)
+    if (enviado) await env.DESCARGAS.delete(MARCA_CAIDA)
+  }
+}
+
+/** «10 de diciembre, 21:32», en la hora de la Ciudad de México. */
+const hora = (iso: string) => new Date(iso).toLocaleString('es-MX', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Mexico_City' })
+const duracion = (ms: number) => (ms < 90 * 60_000 ? `${Math.max(1, Math.round(ms / 60_000))} minutos` : `${Math.round(ms / 3600_000)} horas`)
 
 /** Lo del registro que ya pasó de `GUARDAR_DIAS`. Lo llama el cron. */
 export const olvidarRegistroVoz = (env: Env) => env.DB.prepare('DELETE FROM voz_registro WHERE cuando < ?').bind(new Date(Date.now() - GUARDAR_DIAS * 86400_000).toISOString()).run()
