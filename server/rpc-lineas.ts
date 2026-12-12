@@ -6,6 +6,9 @@ import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:chil
  *
  * Las líneas se parten solo en `\n`: `readline` también parte en U+2028 y U+2029, que llegan dentro del texto del modelo
  * (T3 Code, `provider-pi/rpc.ts`). Lo que no es JSON (avisos del programa) va a `alTexto`.
+ *
+ * En Mac y Linux se lanza a la cabeza de su propio grupo de procesos (`detached`), para poder cerrar con él lo que
+ * lanzó (`matarArbol`). En Windows eso lo hace `taskkill /T`.
  */
 export class RpcLineas {
   readonly proc: ChildProcessWithoutNullStreams
@@ -30,9 +33,16 @@ export class RpcLineas {
       alTexto?(linea: string): void
     }
   ) {
-    this.proc = spawn(command, args, { ...opciones, windowsHide: true, stdio: 'pipe' })
+    this.proc = spawn(command, args, { ...opciones, windowsHide: true, stdio: 'pipe', detached: process.platform !== 'win32' })
+    enGrupo(this.proc)
     this.proc.stdout.setEncoding('utf8')
     this.proc.stdout.on('data', (d: string) => this.leer(d))
+    // Lo último que escribió, si no acabó en salto de línea: sin esto se perdía su respuesta de justo antes de salir.
+    this.proc.stdout.on('end', () => {
+      const ultima = this.resto
+      this.resto = ''
+      this.linea(ultima)
+    })
     this.proc.stderr.setEncoding('utf8')
     // Por líneas enteras: una que llega en dos trozos (el enlace de inicio de sesión, largo) se partía en dos.
     let restoErr = ''
@@ -50,7 +60,11 @@ export class RpcLineas {
     const cerrado = (code: number | null) => this.finalizar(new Error(`${this.nombre} se cerró (código ${code})${this.ultimoError()}.`), false)
     this.proc.on('exit', (code) => setTimeout(() => cerrado(code), 2000).unref())
     this.proc.on('close', (code) => cerrado(code))
-    this.proc.stdin.on('error', (e) => this.finalizar(e))
+    // No poder escribirle (EPIPE) casi siempre es que ya murió: se espera un momento a saber cómo, que dice más que
+    // «write EPIPE» (T3 Code).
+    this.proc.stdin.on('error', (e) => {
+      setTimeout(() => (this.proc.exitCode !== null || this.proc.signalCode !== null ? cerrado(this.proc.exitCode) : this.finalizar(e)), 250).unref()
+    })
   }
 
   /** La última línea de stderr, para el mensaje de error. */
@@ -60,29 +74,36 @@ export class RpcLineas {
   }
 
   private leer(trozo: string) {
+    // El salto se busca solo en lo nuevo: una línea larga que llega en muchos trozos no se recorre entera con cada uno.
+    let desde = this.resto.length
     this.resto += trozo
+    let inicio = 0
     let i
-    while ((i = this.resto.indexOf('\n')) >= 0) {
-      const linea = this.resto.slice(0, i).replace(/\r$/, '')
-      this.resto = this.resto.slice(i + 1)
-      if (!linea.trim()) continue
-      let m: { id?: number | string; method?: string; params?: unknown; result?: unknown; error?: { code?: number; message: string; data?: unknown } }
-      try {
-        m = JSON.parse(linea)
-      } catch {
-        this.eventos.alTexto?.(linea.trim())
-        continue
-      }
-      if (m.method && m.id !== undefined) void this.contestar(m.id, m.method, m.params)
-      else if (m.method) this.eventos.alAvisar(m.method, m.params)
-      else if (typeof m.id === 'number') {
-        const p = this.pendientes.get(m.id)
-        if (!p) continue
-        clearTimeout(p.reloj)
-        this.pendientes.delete(m.id)
-        if (m.error) p.mal(Object.assign(new Error(m.error.message + (typeof m.error.data === 'string' ? ` (${m.error.data})` : '')), { code: m.error.code }))
-        else p.ok(m.result)
-      }
+    while ((i = this.resto.indexOf('\n', desde)) >= 0) {
+      this.linea(this.resto.slice(inicio, i))
+      inicio = desde = i + 1
+    }
+    if (inicio) this.resto = this.resto.slice(inicio)
+  }
+
+  private linea(cruda: string) {
+    const linea = cruda.replace(/\r$/, '')
+    if (!linea.trim() || this.terminado) return
+    let m: { id?: number | string; method?: string; params?: unknown; result?: unknown; error?: { code?: number; message: string; data?: unknown } }
+    try {
+      m = JSON.parse(linea)
+    } catch {
+      return void this.eventos.alTexto?.(linea.trim())
+    }
+    if (m.method && m.id !== undefined) void this.contestar(m.id, m.method, m.params)
+    else if (m.method) this.eventos.alAvisar(m.method, m.params)
+    else if (typeof m.id === 'number') {
+      const p = this.pendientes.get(m.id)
+      if (!p) return
+      clearTimeout(p.reloj)
+      this.pendientes.delete(m.id)
+      if (m.error) p.mal(Object.assign(new Error(m.error.message + (typeof m.error.data === 'string' ? ` (${m.error.data})` : '')), { code: m.error.code }))
+      else p.ok(m.result)
     }
   }
 
@@ -125,7 +146,6 @@ export class RpcLineas {
   close(esperar = false) {
     this.finalizar(undefined, true, esperar)
   }
-
   private finalizar(error?: Error, matar = true, esperar = false) {
     if (this.terminado) return
     this.terminado = true
@@ -139,11 +159,55 @@ export class RpcLineas {
   }
 }
 
-/** En Windows, kill() deja vivos los MCP y los comandos hijos: se termina el árbol entero. */
+/** Los agentes vivos que van a la cabeza de su propio grupo (Mac y Linux), por su pid. */
+const grupos = new Set<number>()
+
+/**
+ * Apunta un proceso lanzado `detached` para cerrarlo al salir Sloth. Al quitar la app, la señal va al grupo del servidor
+ * (`detener` en `electron/main.ts`) y un agente con grupo propio no la recibe: seguiría trabajando y gastando con la
+ * app cerrada. Con la primera se ponen los avisos: al salir, o al llegar la señal, se termina cada grupo.
+ */
+export function enGrupo(proc: { pid?: number; once(evento: 'exit', f: () => void): unknown }) {
+  if (process.platform === 'win32' || !proc.pid) return
+  const pid = proc.pid
+  if (!grupos.size && !avisado) {
+    avisado = true
+    process.once('exit', cerrarGrupos)
+    // Sin esto la señal mata al servidor sin pasar por `exit`. El código es el de costumbre: 128 más el número de la señal.
+    for (const [senal, numero] of [['SIGHUP', 1], ['SIGINT', 2], ['SIGTERM', 15]] as const) process.once(senal, () => process.exit(128 + numero))
+  }
+  grupos.add(pid)
+  proc.once('exit', () => grupos.delete(pid))
+}
+let avisado = false
+
+function cerrarGrupos() {
+  for (const pid of grupos) {
+    try {
+      process.kill(-pid, 'SIGTERM')
+    } catch {
+      // Ya había salido.
+    }
+  }
+}
+
+/**
+ * kill() deja vivos los MCP y los comandos hijos: se termina el árbol entero. En Windows, con `taskkill /T`. En Mac y
+ * Linux la señal va al grupo del proceso, si es la cabeza de uno (los de `RpcLineas`, lanzados `detached`); si no lo es,
+ * ese grupo no existe y va solo a él.
+ */
 export function matarArbol(proc: { pid?: number; exitCode: number | null; signalCode: NodeJS.Signals | null; kill(): boolean }, esperar = false) {
   if (proc.exitCode !== null || proc.signalCode !== null) return
   // Sin pid (no llegó a arrancar) no hay árbol que buscar: kill() basta y no hace daño.
-  if (!proc.pid || process.platform !== 'win32') return void proc.kill()
+  if (!proc.pid) return void proc.kill()
+  if (process.platform !== 'win32') {
+    try {
+      process.kill(-proc.pid, 'SIGTERM')
+    } catch {
+      proc.kill()
+    }
+    return
+  }
   const args = ['/PID', String(proc.pid), '/T', '/F']
   if (esperar) spawnSync('taskkill', args, { windowsHide: true, stdio: 'ignore', timeout: 5000 })
   else spawn('taskkill', args, { windowsHide: true, stdio: 'ignore' }).on('error', () => proc.kill())

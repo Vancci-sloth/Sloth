@@ -14,6 +14,7 @@ const puente: PuenteSloth = {
   actualizar: () => ipcRenderer.invoke('actualizar'),
   traer: () => ipcRenderer.send('traer'),
   pintar: (fondo, claro) => ipcRenderer.send('pintar', fondo, claro),
+  arrastrar: (ruta) => ipcRenderer.send('arrastrar', ruta),
   anclada: () => ipcRenderer.invoke('anclada'),
   anclar: () => ipcRenderer.invoke('anclar'),
   disco: {
@@ -34,6 +35,17 @@ const puente: PuenteSloth = {
       const oir = (_e: IpcRendererEvent, hilo: string, url: string) => cb(hilo, url)
       ipcRenderer.on('navegador:pestana', oir)
       return () => void ipcRenderer.off('navegador:pestana', oir)
+    },
+    oirTecla: (cb) => {
+      const oir = (_e: IpcRendererEvent, hilo: string, tecla: 'direccion' | 'buscar') => cb(hilo, tecla)
+      ipcRenderer.on('navegador:tecla', oir)
+      return () => void ipcRenderer.off('navegador:tecla', oir)
+    },
+    buscar: (hilo, texto, adelante, seguir) => ipcRenderer.send('navegador:buscar', hilo, texto, adelante, seguir),
+    oirHallados: (cb) => {
+      const oir = (_e: IpcRendererEvent, hilo: string, va: number, hay: number) => cb(hilo, va, hay)
+      ipcRenderer.on('navegador:hallados', oir)
+      return () => void ipcRenderer.off('navegador:hallados', oir)
     },
     estados: () => ipcRenderer.invoke('navegador:estados')
   }

@@ -47,6 +47,40 @@ try {
 let direccionPuesta: string | undefined
 aplicar()
 
+/**
+ * El entorno sin lo que deja el arranque de un AppImage (Linux): `APPIMAGE`, `APPDIR`, `ARGV0`, `OWD` y los tramos de
+ * `PATH`, `LD_LIBRARY_PATH`, `XDG_DATA_DIRS` y `GSETTINGS_SCHEMA_DIR` que apuntan a su montaje. Con ellos, el python, el
+ * ffmpeg o el Chrome que lanza un agente cargan las librerías de la app en vez de las del sistema (T3 Code). Del `PATH`
+ * se queda la carpeta de `node`, el Node de Sloth: va dentro de la app y `scripts/start.mjs` lo pone ahí a propósito,
+ * para los agentes y los scripts de las skills. Sin AppImage devuelve el mismo objeto.
+ */
+export function sinAppImage(env: NodeJS.ProcessEnv, node = process.execPath): NodeJS.ProcessEnv {
+  if (env.APPIMAGE === undefined && env.APPDIR === undefined) return env
+  const limpio = { ...env }
+  for (const clave of ['APPIMAGE', 'APPDIR', 'ARGV0', 'OWD']) delete limpio[clave]
+  const montaje = env.APPDIR?.replace(/\/+$/, '')
+  if (!montaje) return limpio
+  const suyo = node.slice(0, node.lastIndexOf('/'))
+  for (const clave of ['PATH', 'LD_LIBRARY_PATH', 'XDG_DATA_DIRS', 'GSETTINGS_SCHEMA_DIR']) {
+    const valor = limpio[clave]
+    if (valor === undefined) continue
+    const quedan = valor.split(':').filter((tramo) => tramo && ((clave === 'PATH' && tramo === suyo) || (tramo !== montaje && !tramo.startsWith(`${montaje}/`))))
+    if (quedan.length) limpio[clave] = quedan.join(':')
+    else delete limpio[clave]
+  }
+  return limpio
+}
+
+// El servidor corre con su Node, no con Electron: nada de lo que lanza (agentes, Python, FFmpeg, el túnel, `xdg-open`)
+// necesita el entorno del AppImage, y todo lo heredaría. Se quita una vez, del propio proceso.
+if (process.platform === 'linux') {
+  const limpio = sinAppImage(process.env)
+  if (limpio !== process.env) {
+    for (const clave of Object.keys(process.env)) if (!(clave in limpio)) delete process.env[clave]
+    for (const [clave, valor] of Object.entries(limpio)) if (process.env[clave] !== valor) process.env[clave] = valor
+  }
+}
+
 function aplicar() {
   for (const p of ['claude', 'codex'] as const) {
     const llave = llaveEnUso(p)
@@ -180,13 +214,20 @@ export async function cambiarAcceso(p: Proveedor, api: boolean, llave?: string |
   let dir = p !== 'claude' && !local ? undefined : llave === undefined ? datos[p]?.direccion : normalizarDireccion(direccion, local)
   if (llave && nueva) {
     if (p === 'ollama') dir = await buscarOllama(dir)
-    else if (local && !dir) dir = await buscarFreeLLMAPI(nueva)
-    else await probar(p, nueva, dir)
+    else {
+      // FreeLLMAPI lo explica en su 401, en inglés, y aquí se taparía con «no aceptó esa llave».
+      if (p === 'freellmapi' && /^fla_/i.test(nueva)) throw new Error(LLAVE_DE_LICENCIA)
+      if (local && !dir) dir = await buscarFreeLLMAPI(nueva)
+      else await probar(p, nueva, dir)
+    }
   }
   datos = { ...datos, [p]: { ...(nueva ? { llave: nueva, api, ...(dir ? { direccion: dir } : {}) } : {}), prestar: datos[p]?.prestar } }
   escribir()
   aplicar()
 }
+
+/** La llave de licencia de FreeLLMAPI (`fla_…`) abre su Premium: no es la de su API, y es la que más se pega por error. */
+export const LLAVE_DE_LICENCIA = 'Esa es la llave de licencia de FreeLLMAPI (fla_…), no la de su API. Pega la llave única, que empieza con «freellmapi-»: está en su icono de la bandeja («Copiar clave») o en su página Keys.'
 
 /**
  * «https://proxy.com/v1/» → «https://proxy.com»: Claude Code le añade `/v1/messages`. Vacía o la de Anthropic, nada.

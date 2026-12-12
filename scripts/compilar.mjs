@@ -47,7 +47,7 @@ const MAC_FIRMADA = MAC && !!process.env.CSC_LINK
  */
 const MAC12 = MAC && process.env.SLOTH_MAC12 === '1'
 /** El último Electron que abre en macOS 12. Sin parches de seguridad desde el 5 de enero de 2027. */
-const ELECTRON_MAC12 = '43.8.7'
+const ELECTRON_MAC12 = '43.9.2'
 if (MAC12 && (process.arch !== 'x64' || process.versions.node.split('.')[0] !== '22')) throw new Error('La de macOS 12 se compila en un Mac con Intel y con Node 22 (su Node viaja dentro de la app).')
 /** El nombre de sus archivos, `-mac12-` en la de macOS 12: el cobro los tiene juntos. */
 const NOMBRE_MAC = MAC12 ? 'Sloth-${version}-mac12-${arch}.${ext}' : 'Sloth-${version}-mac-${arch}.${ext}'

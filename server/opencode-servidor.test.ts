@@ -25,6 +25,10 @@ class Proceso extends EventEmitter {
 const procesos: Proceso[] = []
 let tubosAbiertos = false
 let anunciar = true
+/** Lo que anuncia al arrancar, en los trozos en que llega. */
+let anuncio = ['listening on http://127.0.0.1:9999\n']
+/** El latido que OpenCode manda por el flujo de eventos mientras está sano. */
+let latido = true
 let fallaInfo = false
 let fallaInstruccion = false
 let estadoOAuth = 'pending'
@@ -32,9 +36,17 @@ let intentos = 0
 let esperarModelo: Promise<unknown> | undefined
 let esperarRetiro: Promise<void> | undefined
 let agregados = 0
+let promptAtascado = false
+let interrumpidas = 0
 const cliente = {
   server: { info: async () => { if (fallaInfo) throw new Error('No respondió') } },
-  event: { async *subscribe({ signal }: { signal: AbortSignal }) { await new Promise<void>((ok) => signal.addEventListener('abort', () => ok(), { once: true })) } },
+  event: {
+    async *subscribe({ signal, onActivity }: { signal: AbortSignal; onActivity?: () => void }) {
+      const pulso = setInterval(() => { if (latido) onActivity?.() }, 10_000)
+      await new Promise<void>((ok) => signal.addEventListener('abort', () => ok(), { once: true }))
+      clearInterval(pulso)
+    }
+  },
   credential: { list: async () => [{ integrationID: 'opencode', active: true, value: { metadata: {} } }] },
   integration: {
     get: async () => ({ data: { methods: [{ id: 'device' }] } }),
@@ -48,16 +60,18 @@ const cliente = {
   session: {
     get: async () => ({ id: 'guardada' }), create: async () => ({ id: 'nueva' }),
     instructions: { entry: { put: async () => { if (fallaInstruccion) throw new Error('No se pudo preparar') } } },
-    prompt: async () => {}, interrupt: async () => {}, remove: async () => {}
+    prompt: async () => { if (promptAtascado) await new Promise(() => {}) }, interrupt: async () => { interrumpidas++ }, remove: async () => {}, switchModel: async () => {}
   },
   mcp: { add: async () => { agregados++ }, remove: async () => { if (esperarRetiro) await esperarRetiro } }
 }
+const OpenCodeFalso = { make: (_o: { baseUrl: string }) => cliente }
 const entorno = {
   cliente,
+  OpenCode: OpenCodeFalso,
   spawn: () => {
     const p = new Proceso()
     procesos.push(p)
-    if (anunciar) queueMicrotask(() => p.stdout.emit('data', Buffer.from('listening on http://127.0.0.1:9999')))
+    if (anunciar) queueMicrotask(() => { for (const trozo of anuncio) p.stdout.emit('data', Buffer.from(trozo)) })
     return p
   }
 }
@@ -65,7 +79,7 @@ const entorno = {
 const modulos: Record<string, string> = {
   'node:child_process': 'export const spawn = (...args) => globalThis.__slothOpenCodePrueba.spawn(...args)',
   'node:fs': 'export const existsSync = () => true; export const mkdirSync = () => {}',
-  '@opencode/client': 'export const OpenCode = { make: () => globalThis.__slothOpenCodePrueba.cliente }',
+  '@opencode/client': 'export const OpenCode = { make: (o) => globalThis.__slothOpenCodePrueba.OpenCode.make(o) }',
   './agentes.ts': 'export const asegurarAgente = async () => "opencode"; export const rutaAgente = () => "opencode"',
   './instrucciones.ts': 'export const instrucciones = () => "Prueba"',
   './navegador-agente.ts': 'export const navegadorAgente = () => ({playwright:{command:"node",args:[]}})',
@@ -85,10 +99,12 @@ const avanzar = async () => { for (let i = 0; i < 8; i++) await setImmediate() }
 test.beforeEach((t) => {
   assert.ok('mock' in t)
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
-  anunciar = true
+  anunciar = latido = true
+  anuncio = ['listening on http://127.0.0.1:9999\n']
   fallaInfo = fallaInstruccion = tubosAbiertos = false
   esperarModelo = undefined
   esperarRetiro = undefined
+  promptAtascado = false
   estadoOAuth = 'pending'
   t.after(() => { procesos.forEach((p) => p.kill()) })
 })
@@ -212,6 +228,47 @@ test('un agente que falla al prepararse se descarta para poder reintentarlo', as
   run.send('Hola')
   await avanzar()
   assert.equal(salidas, 1)
+  t.mock.timers.tick(60_000)
+  assert.equal(procesos.at(-1)!.muerto, true)
+})
+
+test('la dirección se lee con su línea entera: un trozo que acaba a mitad del puerto no vale', async () => {
+  const direcciones: string[] = []
+  const hacer = OpenCodeFalso.make
+  OpenCodeFalso.make = (o: { baseUrl: string }) => (direcciones.push(o.baseUrl), cliente)
+  try {
+    anuncio = ['listening on http://127.0.0.1:40', '961\r\n']
+    const s = await conexion()
+    assert.deepEqual(direcciones, ['http://127.0.0.1:40961'])
+    soltarConexion(s)
+  } finally {
+    OpenCodeFalso.make = hacer
+  }
+})
+
+test('un flujo de eventos sin latido cierra el servidor y avisa a sus hilos, en vez de dejarlos trabajando', async (t) => {
+  const s = await conexion()
+  const p = procesos.at(-1)!
+  let caidas = 0
+  s.oyentes.set('ses', (e: { type: string }) => { if (e.type === 'sloth.caida') caidas++ })
+  // Con latido, ni un minuto de silencio de eventos lo cierra.
+  t.mock.timers.tick(60_000)
+  assert.equal(p.muerto, false)
+  latido = false
+  t.mock.timers.tick(60_000)
+  assert.equal(p.muerto, true)
+  assert.equal(caidas, 1)
+})
+
+test('un redactor cuyo mensaje se queda atascado vence a los 3 minutos, corta al modelo y libera el servidor', async (t) => {
+  promptAtascado = true
+  const antes = interrumpidas
+  const respuesta = redactarOpenCode('opencode:opencode/prueba', 'prueba', 'Hola', [], 'Prueba')
+  const rechazo = assert.rejects(respuesta, /tardó demasiado/)
+  await avanzar()
+  t.mock.timers.tick(180_000)
+  await rechazo
+  assert.equal(interrumpidas, antes + 1)
   t.mock.timers.tick(60_000)
   assert.equal(procesos.at(-1)!.muerto, true)
 })

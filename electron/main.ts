@@ -17,12 +17,14 @@ import { createHash } from 'node:crypto'
 import { cpSync, createWriteStream, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, type WriteStream } from 'node:fs'
 import { cp } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, screen, session, shell, type WebContents } from 'electron'
+import { dirname, extname, join } from 'node:path'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, powerSaveBlocker, screen, session, shell, type WebContents } from 'electron'
 import { autoUpdater, CancellationToken } from 'electron-updater'
 import { guardar } from '../server/disco.ts'
+import { arrastrable } from './arrastre.ts'
 import { anclada, anclar } from './barra.ts'
 import { opcionesClicDerecho } from './clic-derecho.ts'
+import { mantenerDespierta } from './despierta.ts'
 import { archivos, huella, huellas, nombreCopia, quitarViejos, respaldar } from '../server/originales.ts'
 import { guardarAnteriores } from '../server/anteriores.ts'
 import { MODELOS_VIEJOS } from './modelos-viejos.ts'
@@ -127,6 +129,7 @@ else {
   // Solo la interfaz de Sloth (`deSloth`): una página de fuera que llegara a tener el preload no pide nada.
   ipcMain.on('traer', (e) => deSloth(e) && ventana && traer(ventana))
   ipcMain.on('pintar', (e, fondo: unknown, claro: unknown) => deSloth(e) && pintar(fondo, claro === true))
+  ipcMain.on('arrastrar', (e, ruta: unknown) => deSloth(e) && arrastrar(e.sender, ruta))
   manejar('actualizacion', async () => {
     await primera
     return actualizacion
@@ -146,6 +149,36 @@ function manejar(canal: string, hacer: () => unknown) {
     return hacer()
   })
 }
+
+/**
+ * Empieza a arrastrar un archivo fuera de Sloth (electron/arrastre.ts), con el icono que le pone el sistema; donde no
+ * hay (un Linux sin tema de iconos), con el de Sloth. Si no se puede, no pasa nada: el botón sigue bajándolo.
+ */
+function arrastrar(wc: WebContents, pedida: unknown) {
+  const file = arrastrable(pedida)
+  if (!file) return
+  try {
+    // Empieza en el acto, con el botón aún pulsado: esperar al icono del sistema lo dejaba empezar ya soltado. El de su
+    // tipo se pide aparte y sirve desde la siguiente vez; la primera va con el de Sloth.
+    const tipo = extname(file).toLowerCase()
+    const icon = iconosDeArrastre.get(tipo) ?? nativeImage.createFromPath(app.isPackaged ? join(process.resourcesPath, 'icon.png') : join(APP, 'assets', 'icon.png'))
+    if (!iconosDeArrastre.has(tipo)) void app.getFileIcon(file, { size: 'normal' }).then((i) => !i.isEmpty() && iconosDeArrastre.set(tipo, i), () => {})
+    if (!wc.isDestroyed()) wc.startDrag({ file, icon })
+  } catch (e) {
+    anotar(`No se pudo arrastrar ${file}: ${e instanceof Error ? e.message : e}`)
+  }
+}
+
+/** El icono que el sistema le pone a cada tipo de archivo, ya pedido (`arrastrar`). */
+const iconosDeArrastre = new Map<string, Electron.NativeImage>()
+
+/** Si algo trabaja ahora (lo que no deja reiniciar el servidor): para no dejar que la computadora se suspenda. */
+const algoTrabaja = () =>
+  net
+    .fetch(`${URL_SLOTH}/api/ocupado`)
+    .then((r) => r.json() as Promise<{ ocupado: string | null; espera?: boolean }>)
+    // `espera`: un hilo que sigue solo cuando se reinicie su límite; dormida, la computadora no lo retomaría a su hora.
+    .then((r) => !!r.ocupado || !!r.espera)
 
 /** «Actualizar»: baja la versión nueva (o, en un Mac sin firma, abre su descarga). Lo pide la interfaz de la ventana o la web. */
 function actualizar() {
@@ -170,6 +203,8 @@ async function iniciar() {
     deSloth
   )
   abrir()
+  // En la nube no hay quien se duerma.
+  if (!NUBE) mantenerDespierta(algoTrabaja, powerSaveBlocker)
   if (SOLO_VENTANA) return
   mkdirSync(join(APP, 'data'), { recursive: true })
   registro = createWriteStream(REGISTRO)

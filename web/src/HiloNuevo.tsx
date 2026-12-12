@@ -399,14 +399,12 @@ const Carteles = memo(function Carteles({ cards, activa, sessions, acciones }: {
   const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(espera.current), [])
   const dejar = () => { clearTimeout(espera.current); setMirando('') }
+  // previas: el servidor las da todas juntas (`server/previas.ts`), así que se piden una vez, al abrir el inicio.
   useEffect(() => {
-    if (!mirando || previas[mirando]) return
     let vivo = true
-    api<Previa | null>(`/api/previas?card=${encodeURIComponent(mirando)}`).then((p) => {
-      if (vivo && p) setPrevias((anteriores) => ({ ...anteriores, [mirando]: p }))
-    }, () => {})
+    api<Record<string, Previa>>('/api/previas').then((p) => { if (vivo && p) setPrevias(p) }, () => {})
     return () => { vivo = false }
-  }, [mirando, previas])
+  }, [])
   const indice = Math.max(0, cards.findIndex((c) => c.id === activa))
   const desplazar = (direccion: number) => {
     if (cards.length > 1) acciones.elegir(cards[(indice + direccion + cards.length) % cards.length])

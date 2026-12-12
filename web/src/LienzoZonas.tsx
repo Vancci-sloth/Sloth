@@ -3,10 +3,14 @@ import { areaDeContorno, LIMITE_PUNTOS_MARCA, type PuntoImagen } from '../../sha
 
 export const puntosSvg = (puntos: PuntoImagen[]) => puntos.map(({ x, y }) => `${x},${y}`).join(' ')
 
-/** La línea abierta sigue al puntero. Solo al soltarlo se entrega un contorno al editor. */
-export function LienzoZonas({ className, etiqueta, herramienta, habilitado, libre, onZona, onPunto, children }: {
+/**
+ * La línea abierta sigue al puntero. Solo al soltarlo se entrega un contorno al editor. Con `abierta` lo dibujado no es
+ * una zona sino una marca sobre la imagen (`Anotar.tsx`): se entrega la línea tal cual, sin cerrarla ni pedirle área; y
+ * con `recta`, solo su principio y su final (una flecha), que es también lo que se ve mientras se arrastra.
+ */
+export function LienzoZonas({ className, etiqueta, herramienta, habilitado, libre, abierta, recta, onZona, onPunto, children }: {
   className: string; etiqueta: string; herramienta?: string; habilitado: boolean; children?: ReactNode
-  libre?: boolean; onZona(puntos: PuntoImagen[]): void; onPunto?(punto: PuntoImagen): void
+  libre?: boolean; abierta?: boolean; recta?: boolean; onZona(puntos: PuntoImagen[]): void; onPunto?(punto: PuntoImagen): void
 }) {
   const linea = useRef<SVGPolylineElement>(null)
   const dibujo = useRef<{ id: number; marco: DOMRect; puntos: PuntoImagen[]; arrastre: boolean } | null>(null)
@@ -22,11 +26,11 @@ export function LienzoZonas({ className, etiqueta, herramienta, habilitado, libr
       const anterior = actual.puntos[actual.puntos.length - 1]
       const distanciaPx = (p: PuntoImagen) => Math.hypot((nuevo.x - p.x) * actual.marco.width / 100, (nuevo.y - p.y) * actual.marco.height / 100)
       if (distanciaPx(actual.puntos[0]) >= 3) actual.arrastre = true
-      if (libre ? distanciaPx(anterior) < 1 : Math.hypot(nuevo.x - anterior.x, nuevo.y - anterior.y) < .35) continue
+      if (libre || abierta ? distanciaPx(anterior) < 1 : Math.hypot(nuevo.x - anterior.x, nuevo.y - anterior.y) < .35) continue
       if (actual.puntos.length >= 1024) actual.puntos = actual.puntos.filter((_, i) => i % 2 === 0)
       actual.puntos.push(nuevo)
     }
-    linea.current?.setAttribute('points', puntosSvg(actual.puntos))
+    linea.current?.setAttribute('points', puntosSvg(recta ? [actual.puntos[0], actual.puntos[actual.puntos.length - 1]] : actual.puntos))
     return actual
   }
   function cancelar(e: PointerEvent<SVGSVGElement>) {
@@ -52,6 +56,7 @@ export function LienzoZonas({ className, etiqueta, herramienta, habilitado, libr
       if (!habilitado || !gesto) return
       const { puntos, arrastre } = gesto
       if (!arrastre) { onPunto?.(puntos[0]); return }
+      if (abierta) { onZona(recta ? [puntos[0], puntos[puntos.length - 1]] : puntos); return }
       // El visor 3D guarda el cierre como un punto más del mismo contorno.
       const limite = libre ? LIMITE_PUNTOS_MARCA - 1 : LIMITE_PUNTOS_MARCA
       const zona = puntos.length <= limite ? puntos : Array.from({ length: limite }, (_, i) =>

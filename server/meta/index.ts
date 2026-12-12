@@ -15,9 +15,12 @@ import {
   MAX_CUENTAS_META,
   MAX_IMAGENES_META,
   type MotivoMeta,
+  motivoDeMuse,
+  POR_QUE_META,
   type TrabajoMeta,
   URL_MUSE,
-  type UsoMeta
+  type UsoMeta,
+  soloVideoMeta
 } from '../../shared/meta.ts'
 import { VENTA } from '../../shared/venta.ts'
 import { guardar } from '../disco.ts'
@@ -35,6 +38,8 @@ import { correoEnMeta, generarEnMuse, leerUso, paginaMuse, SinArchivoMeta, SinSe
  * nuevo. Cada pedido va a la cuenta libre con menos usado de la semana (`elegirCuentaMeta`). Muse no cobra por pedido
  * sino por semana: cada pedido lee lo usado antes de pedir, y si la cuenta ya gastó su semana (o se le fue la sesión) no
  * pidió nada, así que descansa y el pedido pasa a otra que no lo haya probado. Si ninguna puede, falla diciendo por qué.
+ * Un video que Muse no hizo porque la cuenta llegó a su tope de videos de 24 h, o porque Meta le apagó el video en su
+ * país (`motivoDeMuse`), tampoco gastó: esa cuenta descansa solo de videos y el pedido pasa a otra.
  * Si nada cambió desde el último archivo de esa ruta (`.huella`), no pide nada, y uno igual que ya está en fila no se
  * repite.
  *
@@ -57,7 +62,6 @@ const PLAZO_ENTRAR = 10 * 60_000
 const ENTRE_PEDIDOS = 5000
 const SESION = { dominio: /(^|\.)muse\.ai$/, nombre: /^hatch_sess$/ }
 const SIN_CUENTA = 'No hay cuenta de Meta conectada: que el usuario agregue una en Opciones → Meta Muse.'
-const POR_QUE: Record<MotivoMeta, string> = { uso: 'gastó su semana', sesion: 'sin sesión' }
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const mensaje = (e: unknown) => String(e instanceof Error ? e.message : e).split('\n')[0]
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
@@ -94,11 +98,11 @@ export function meta(app: string) {
     guardarLista()
   }
 
-  /** Apunta lo leído. Con semana de sobra o la sesión comprobada, deja de descansar. */
+  /** Apunta lo leído. Con semana de sobra o la sesión comprobada, deja de descansar; de los videos, no: eso no lo dice el uso. */
   function apuntarUso(c: Guardada, uso: UsoMeta | null) {
     if (!uso) return
     c.uso = uso
-    if (uso.porcentaje < 100) c.descansa = undefined
+    if (uso.porcentaje < 100 && !soloVideoMeta(c.descansa?.motivo)) c.descansa = undefined
     guardarLista()
   }
 
@@ -152,10 +156,25 @@ export function meta(app: string) {
         t.estado = 'en-fila'
         t.cuenta = undefined
         fila.unshift(t)
+      } else if (e instanceof SinArchivoMeta && t.tipo === 'video' && motivoDeMuse(e.texto)) {
+        // Esta cuenta no hace videos por ahora (su tope de 24 h, o su país): no generó nada, y el pedido pasa a otra.
+        apuntarUso(c, e.despues)
+        descansar(c, motivoDeMuse(e.texto)!)
+        t.probadas.push(c.correo)
+        t.ultimo = `${c.correo}: ${mensaje(e)}`
+        t.estado = 'en-fila'
+        t.cuenta = undefined
+        fila.unshift(t)
+      } else if (e instanceof SinArchivoMeta) {
+        apuntarUso(c, e.despues)
+        t.estado = 'error'
+        // Sin el archivo, lo que diga el uso: si no subió, no gastó; si no se leyó, pudo gastar y el agente no lo repite solo.
+        const subio = e.antes && e.despues ? e.despues.porcentaje - e.antes.porcentaje : undefined
+        const gasto = subio === undefined ? 'Puede que haya gastado de la semana: no lo pidas otra vez sin cambiarlo.' : subio > 0 ? `Gastó ${subio} % de la semana: no lo pidas otra vez sin cambiarlo.` : 'El uso de la semana no subió: cambia lo que Muse no aceptó y pídelo otra vez.'
+        t.error = `${e.message} ${gasto}`
       } else {
         t.estado = 'error'
-        // Sin el archivo, Muse pudo haber gastado: el agente no lo repite solo.
-        t.error = e instanceof SinArchivoMeta ? `${e.message} Puede que haya gastado de la semana: no lo pidas otra vez sin cambiarlo.` : mensaje(e)
+        t.error = mensaje(e)
       }
     } finally {
       acabo.set(c.correo, Date.now())
@@ -165,7 +184,7 @@ export function meta(app: string) {
   function porQueNinguna(t: Trabajo): string {
     if (!lista.length) return SIN_CUENTA
     const ahora = Date.now()
-    const renglones = lista.map((c) => (c.descansa && c.descansa.hasta > ahora ? `${c.correo}: ${POR_QUE[c.descansa.motivo]}, vuelve a probar a las ${hora(c.descansa.hasta)}` : `${c.correo}: no pudo`))
+    const renglones = lista.map((c) => (c.descansa && c.descansa.hasta > ahora ? `${c.correo}: ${POR_QUE_META[c.descansa.motivo]}, vuelve a probar a las ${hora(c.descansa.hasta)}` : `${c.correo}: no pudo`))
     return `Ninguna cuenta de Meta puede ahora. ${renglones.join('; ')}.${t.ultimo ? ` Lo último: ${t.ultimo}` : ''} No se gastó nada.`
   }
 
@@ -182,7 +201,7 @@ export function meta(app: string) {
       }
       const t = fila[i]
       const usos = lista.map((c) => ({ correo: c.correo, ocupada: !libre(c), porcentaje: c.uso?.porcentaje, descansa: c.descansa, acabo: acabo.get(c.correo) ?? 0 }))
-      const elegida = elegirCuentaMeta(usos, Date.now(), t.probadas)
+      const elegida = elegirCuentaMeta(usos, Date.now(), t.probadas, t.tipo)
       if (elegida === 'esperar') {
         i++
         continue

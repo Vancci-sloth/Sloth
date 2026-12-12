@@ -17,6 +17,10 @@
  * (`persist:redes`): la sesión con la que publicas no la tiene ningún agente. La de la voz (`NAVEGADOR_VOZ`), donde Sloth
  * genera las voces en AI Studio con tu cuenta de Google (`server/voz/`), también (`persist:voz`).
  *
+ * A los sitios se presentan como el Chrome que llevan dentro (`identidad-navegador.ts`). Lo que baja el agente va a la
+ * carpeta que pidió su Playwright, solo mientras está conectado; lo tuyo, donde elijas (con él conectado va a esa carpeta y
+ * además a tus Descargas).
+ *
  * El relevo escucha en 127.0.0.1, con un secreto en la ruta, y anota dónde en `data/navegador-integrado.json` (con el
  * pid de este proceso, para que el servidor sepa si sigue vivo). La próxima vez repite puerto y secreto: el agente de un
  * hilo que siguió abierto vuelve a encontrarlo.
@@ -26,10 +30,11 @@
  * pasa a la web (`server/navegador-remoto.ts`).
  */
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { copyFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { join } from 'node:path'
+import { extname, join } from 'node:path'
 import { app, ipcMain, Menu, session, shell, WebContentsView, type BrowserWindow, type Session, type WebContents } from 'electron'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { guardar } from '../server/disco.ts'
@@ -37,6 +42,7 @@ import type { Remitente } from './seguridad.ts'
 import { crearRelevo, type Relevo } from './relevo.ts'
 import { actividadNavegador } from './actividad-navegador.ts'
 import { audioNavegador } from './audio-navegador.ts'
+import { agenteChrome, cabecerasConMarcas, marcasChrome } from './identidad-navegador.ts'
 import { type EnGoogle, vigilarGoogle } from './google.ts'
 import { type AccionNavegador, type EntradaNavegador, type EstadoNavegador, NAVEGADOR_REDES, NAVEGADOR_VOZ, type PantallaNavegador } from '../shared/types.ts'
 import { entradaCdp } from '../shared/entrada-cdp.ts'
@@ -55,6 +61,16 @@ const frenable = (hilo: string) => !PERFILES.has(hilo)
 const OCIOSA = 20 * 60_000
 /** --bg de web/src/styles.css: lo que se ve mientras la página pinta. */
 const FONDO = '#0f0e0c'
+/** Lo más que una conexión del agente espera a que una página a media carga tenga documento. */
+const TOPE_CARGA = 5000
+/** Lo más que se espera a que una página conteste antes de darla por colgada (`soltarColgada`). */
+const SONDA = 3000
+/** Una captura del agente sin contestar: cada cuánto se empuja a la página a pintar, de menos a más. */
+const EMPUJE = [250, 2000]
+/** Después de algo que hizo el agente en la página, lo que baje en este rato es suyo y no tuyo. */
+const RATO_DEL_AGENTE = 5000
+/** Lo que hace el agente en la página (no lo que Playwright manda por su cuenta). */
+const DEL_AGENTE = /^(?:Input\.|Page\.navigate$|Runtime\.(?:evaluate|callFunctionOn)$)/
 /** Los escalones del zoom de una página. */
 const ZOOMS = [0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 2]
 
@@ -88,6 +104,12 @@ interface Hoja {
   /** Lo que baja el agente: dónde, y el nombre que le puso Chromium a la descarga en curso. */
   descargas: string | null
   guid: string | null
+  /** La última vez que el agente hizo algo en ella. */
+  agenteEn: number
+  /** Se tumbó su proceso a propósito, para salir de una página colgada: no se vuelve a abrir sola. */
+  tumbada?: boolean
+  /** La carga que se le pidió ya arrancó (`llevar`). */
+  llevada: Promise<unknown>
   /** Su id en CDP: no cambia mientras viva. */
   id?: Promise<string>
   /** Ya cargó su primera página: antes, Chromium no tiene en qué depurarla. */
@@ -155,7 +177,15 @@ let deLaVentana: DeLaVentana | undefined
 export function iniciarNavegador(appDir: string, ventana?: DeLaVentana, deSloth: (e: Remitente) => boolean = () => true) {
   carpeta = appDir
   deLaVentana = ventana
-  for (const p of [PARTICION, PARTICION_REDES, PARTICION_VOZ]) prepararPerfil(session.fromPartition(p))
+  // Los workers de una página leen el User-Agent de toda la app, no el de su sesión: si no coincide con el de la página,
+  // Cloudflare Turnstile falla (600010). Va en el de la app, y la interfaz de Sloth se queda con el suyo de siempre.
+  const nativo = app.userAgentFallback
+  const chrome = agenteChrome(nativo, process.versions.chrome ?? '')
+  if (chrome !== nativo) {
+    session.defaultSession.setUserAgent(nativo)
+    app.userAgentFallback = chrome
+  }
+  for (const p of [PARTICION, PARTICION_REDES, PARTICION_VOZ]) prepararPerfil(session.fromPartition(p), chrome)
 
   ipcMain.on('navegador:ver', (e, hilo: string | null, caja?: Caja, pantalla?: PantallaNavegador | null) => deSloth(e) && ver(hilo, caja, pantalla))
   ipcMain.on('navegador:ir', (e, hilo: string, url: string) => {
@@ -163,6 +193,7 @@ export function iniciarNavegador(appDir: string, ventana?: DeLaVentana, deSloth:
     llevar(hojas.get(hilo) ?? abrir(hilo), url)
   })
   ipcMain.on('navegador:hacer', (e, hilo: string, accion: AccionNavegador) => deSloth(e) && hacer(hilo, accion))
+  ipcMain.on('navegador:buscar', (e, hilo: string, texto: string, adelante?: boolean, seguir?: boolean) => deSloth(e) && buscar(hilo, texto, adelante !== false, seguir === true))
   ipcMain.handle('navegador:estados', (e) => (deSloth(e) ? [...hojas.values()].map(estado) : []))
   setInterval(() => {
     for (const h of hojas.values()) if (vista?.hilo !== h.hilo && !h.conexiones.size && !h.actividad.ocupada() && Date.now() - h.usada > OCIOSA) cerrar(h)
@@ -173,11 +204,18 @@ export function iniciarNavegador(appDir: string, ventana?: DeLaVentana, deSloth:
 }
 
 /** Un perfil de las páginas: cómo se presenta a los sitios, qué permisos da y dónde van las descargas. */
-function prepararPerfil(perfil: Session) {
+function prepararPerfil(perfil: Session, agente: string) {
   // Sin «Electron» ni el nombre de la app: algunos sitios no dejan entrar a un navegador que no conocen.
-  perfil.setUserAgent(perfil.getUserAgent().replace(/ Electron\/\S+/, '').replace(new RegExp(` ${app.getName().replace(/\W/g, '\\$&')}/\\S+`, 'i'), ''))
-  // Ningún permiso que pida una página (cámara, ubicación, avisos), salvo copiar y la pantalla completa.
-  const permitidos = new Set(['clipboard-sanitized-write', 'fullscreen'])
+  perfil.setUserAgent(agente)
+  // Al abrir una página o un marco, las mismas marcas que el motor ya manda en sus `fetch` (`identidad-navegador.ts`).
+  const marcas = marcasChrome(process.versions.chrome ?? '', process.platform)
+  perfil.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*'] }, (d, seguir) => {
+    const cabeceras = cabecerasConMarcas(d, marcas)
+    seguir(cabeceras ? { requestHeaders: cabeceras } : {})
+  })
+  // Ningún permiso que pida una página (cámara, ubicación, avisos), salvo copiar, la pantalla completa, atrapar el ratón
+  // (visores 3D, juegos) y esta computadora (`loopback-network`: ya se podía, pero hay páginas que antes preguntan).
+  const permitidos = new Set(['clipboard-sanitized-write', 'fullscreen', 'pointerLock', 'loopback-network'])
   perfil.setPermissionRequestHandler((_wc, permiso, responder) => responder(permitidos.has(permiso)))
   perfil.setPermissionCheckHandler((_wc, permiso) => permitidos.has(permiso))
   // Lo que pidió bajar el agente va a la carpeta que dijo, con el nombre que espera Playwright (el `guid` de CDP); lo
@@ -186,12 +224,27 @@ function prepararPerfil(perfil: Session) {
   perfil.on('will-download', (_e, item, wc) => {
     const h = [...hojas.values()].find((x) => x.vista.webContents === wc)
     if (h?.descargas) item.setSavePath(join(h.descargas, h.guid ?? `${Date.now()}-${item.getFilename().replace(/[^\w.-]+/g, '-')}`))
+    // Con el agente conectado todo va a su carpeta, también lo que bajas tú en la página que ves: eso además se copia a
+    // tus Descargas, o no lo encontrarías.
+    if (h?.descargas && frenable(h.hilo) && vista?.hilo === h.hilo && Date.now() - h.agenteEn > RATO_DEL_AGENTE) {
+      item.once('done', (_d, como) => como === 'completed' && void copiarADescargas(item.getSavePath(), item.getFilename()))
+    }
     if (h) h.guid = null
     if (h) {
       const terminada = new Promise<void>((ok) => item.once('done', () => ok()))
       void h.actividad.usar(() => terminada)
     }
   })
+}
+
+/** Copia a Descargas, con su nombre (o `nombre (2).ext` si ya hay uno), lo que bajaste con el agente conectado. */
+async function copiarADescargas(archivo: string, nombre: string) {
+  const limpio = nombre.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-') || 'descarga'
+  const ext = extname(limpio)
+  const base = limpio.slice(0, limpio.length - ext.length)
+  let destino = join(app.getPath('downloads'), limpio)
+  for (let n = 2; existsSync(destino) && n < 100; n++) destino = join(app.getPath('downloads'), `${base} (${n})${ext}`)
+  await copyFile(archivo, destino).catch((e) => console.error('No se pudo copiar la descarga a Descargas:', e instanceof Error ? e.message : e))
 }
 
 /** La ventana de Sloth, cada vez que se abre: las páginas van dentro de ella. */
@@ -243,7 +296,7 @@ function abrir(hilo: string): Hoja {
     wc.once('did-navigate', () => r())
     wc.once('did-stop-loading', () => r())
   })
-  const h: Hoja = { hilo, vista: v, conexiones: new Map(), actividad, audio, usada: Date.now(), zoom: 1, escala: 1, emulada: '', caidas: [], descargas: null, guid: null, lista }
+  const h: Hoja = { hilo, vista: v, conexiones: new Map(), actividad, audio, usada: Date.now(), zoom: 1, escala: 1, emulada: '', caidas: [], descargas: null, guid: null, agenteEn: 0, llevada: lista, lista }
   hojas.set(hilo, h)
   void wc.loadURL('about:blank')
   wc.setWindowOpenHandler(({ url, disposition, postBody }) => {
@@ -260,19 +313,27 @@ function abrir(hilo: string): Hoja {
         return { action: 'deny' }
       }
     }
-    llevar(h, url)
+    // Un formulario con `target=_blank` (un pago, 3DS, una exportación) llega con su cuerpo: sin él abriría un error.
+    llevar(h, url, postBody ? { postData: postBody.data, extraHeaders: `content-type: ${postBody.contentType}${postBody.boundary ? `; boundary=${postBody.boundary}` : ''}` } : undefined)
     return { action: 'deny' }
   })
   // El «¿Salir del sitio?» de una página: la ventana no lo enseña, y sin esto cancelaría cada navegación (la del agente,
   // la de las redes y la tuya). Se sale sin preguntar.
   wc.on('will-prevent-unload', (e) => e.preventDefault())
-  // Con el foco en la página, Ctrl+R es suyo: el menú de Sloth recargaría la interfaz.
+  // Con el foco en la página, Ctrl+R (Cmd+R en Mac) es suyo: el menú de Sloth recargaría la interfaz. Ctrl+L lleva a su
+  // barra de direcciones y Ctrl+F busca en ella (`web/src/Navegador.tsx`). En Mac, Ctrl+tecla es de la página.
   wc.on('before-input-event', (e, t) => {
-    if (t.type !== 'keyDown' || !(t.control || t.meta) || t.alt || t.key.toLowerCase() !== 'r') return
+    const atajo = teclaDelPanel(t, process.platform)
+    if (!atajo) return
     e.preventDefault()
-    if (t.shift) wc.reloadIgnoringCache()
-    else wc.reload()
+    if (atajo === 'recargar') return void soltarColgada(h).then(() => wc.isDestroyed() || wc.reload())
+    if (atajo === 'recargarTodo') return void soltarColgada(h).then(() => wc.isDestroyed() || wc.reloadIgnoringCache())
+    if (!ventana || ventana.isDestroyed()) return
+    ventana.webContents.focus()
+    ventana.webContents.send('navegador:tecla', hilo, atajo)
   })
+  // Cuántas veces está lo buscado, para la fila de buscar.
+  wc.on('found-in-page', (_e, r) => r.finalUpdate && ventana && !ventana.isDestroyed() && ventana.webContents.send('navegador:hallados', hilo, r.activeMatchOrdinal, r.matches))
   wc.on('did-start-navigation', (d) => {
     if (!d.isMainFrame || d.isSameDocument) return
     h.error = h.fallida = undefined
@@ -289,6 +350,7 @@ function abrir(hilo: string): Hoja {
   wc.on('did-navigate', () => {
     // Cambiar de sitio estrena proceso: sin esto perdería su tamaño y su zoom.
     h.emulada = ''
+    h.tumbada = false
     h.actividad.refrescar()
     if (h.zoom !== 1) wc.setZoomFactor(h.zoom)
     h.icono = undefined
@@ -303,6 +365,7 @@ function abrir(hilo: string): Hoja {
   // Se cayó su proceso: se vuelve a abrir, cada vez más despacio. Si cae una y otra vez, se avisa y no se insiste.
   wc.on('render-process-gone', (_e, d) => {
     if (d.reason === 'clean-exit') return
+    if (h.tumbada) return void (h.tumbada = false)
     h.caidas = [...h.caidas.filter((t) => Date.now() - t < 30_000), Date.now()]
     h.emulada = ''
     if (h.caidas.length <= 3) setTimeout(() => wc.isDestroyed() || wc.reload(), 250 * 2 ** h.caidas.length)
@@ -313,7 +376,7 @@ function abrir(hilo: string): Hoja {
     }
   })
   wc.debugger.on('message', (_e, metodo, params, sesion) => {
-    if (metodo === 'Browser.downloadWillBegin') h.guid = typeof params?.guid === 'string' ? params.guid : null
+    if (metodo === 'Page.downloadWillBegin' || metodo === 'Browser.downloadWillBegin') h.guid = typeof params?.guid === 'string' ? params.guid : null
     for (const relevo of h.conexiones.values()) relevo.evento(metodo, params, sesion || undefined)
   })
   // Se soltó el depurador (se cerró la página o se cayó): el agente se entera al cortarse su conexión.
@@ -336,9 +399,75 @@ function abrir(hilo: string): Hoja {
  * Lleva una página a una dirección. Espera a que esté lista: en una recién nacida, su `about:blank` ganaba a esta carga y
  * la página se quedaba en blanco. El error llega por did-fail-load.
  */
-function llevar(h: Hoja, url: string) {
+function llevar(h: Hoja, url: string, opciones?: Electron.LoadURLOptions) {
   const wc = h.vista.webContents
-  void h.lista.then(() => (wc.isDestroyed() ? undefined : h.actividad.usar(() => wc.loadURL(url)))).catch(() => {})
+  h.llevada = h.lista
+    .then(() => soltarColgada(h))
+    .then(
+      () =>
+        new Promise<void>((arranco) => {
+          if (wc.isDestroyed()) return arranco()
+          void h.actividad
+            .usar(() => {
+              const carga = wc.loadURL(url, opciones)
+              arranco()
+              return carga
+            })
+            .catch(() => {})
+            .finally(arranco)
+        })
+    )
+    .catch(() => {})
+}
+
+/**
+ * Antes de sacar una página de donde está (ir a otra, atrás, recargar): si un script suyo no cede, la navegación al
+ * mismo sitio reusa su proceso y nunca llega, ni con la barra ni recargando. Se tumba el proceso y la navegación
+ * estrena otro. Solo en las páginas de los hilos y sin el agente: él sale por su lado, y con él un diálogo de la página
+ * tampoco contesta.
+ */
+async function soltarColgada(h: Hoja) {
+  const wc = h.vista.webContents
+  if (wc.isDestroyed() || h.conexiones.size || !frenable(h.hilo) || wc.isCrashed() || wc.isLoadingMainFrame() || !/^https?:/i.test(wc.getURL())) return
+  let reloj: ReturnType<typeof setTimeout> | undefined
+  const contesto = await Promise.race([
+    wc.executeJavaScript('0').then(() => true, () => true),
+    new Promise<false>((r) => (reloj = setTimeout(() => r(false), SONDA)))
+  ])
+  clearTimeout(reloj)
+  if (contesto || wc.isDestroyed() || wc.isCrashed()) return
+  h.tumbada = true
+  wc.forcefullyCrashRenderer()
+}
+
+/** Espera, sin pasar de `TOPE_CARGA`, a que la página que está cargando tenga documento. */
+async function asentada(h: Hoja) {
+  await h.lista
+  await h.llevada
+  const wc = h.vista.webContents
+  if (wc.isDestroyed() || !wc.isLoadingMainFrame()) return
+  await new Promise<void>((ok) => {
+    const fin = () => {
+      clearTimeout(reloj)
+      wc.off('dom-ready', fin)
+      wc.off('did-stop-loading', fin)
+      wc.off('destroyed', fin)
+      ok()
+    }
+    const reloj = setTimeout(fin, TOPE_CARGA)
+    wc.once('dom-ready', fin)
+    wc.once('did-stop-loading', fin)
+    wc.once('destroyed', fin)
+  })
+}
+
+/** El atajo del panel que es esa tecla con el foco en la página, si lo es. En Mac manda Cmd: Ctrl+tecla es de la página. */
+export function teclaDelPanel(t: { type: string; key: string; control: boolean; meta: boolean; alt: boolean; shift: boolean }, sistema: NodeJS.Platform): 'recargar' | 'recargarTodo' | 'direccion' | 'buscar' | null {
+  if (t.type !== 'keyDown' || t.alt || !(sistema === 'darwin' ? t.meta && !t.control : t.control && !t.meta)) return null
+  const tecla = t.key.toLowerCase()
+  if (tecla === 'r') return t.shift ? 'recargarTodo' : 'recargar'
+  if (t.shift) return null
+  return tecla === 'l' ? 'direccion' : tecla === 'f' ? 'buscar' : null
 }
 
 /** Cierra la página de un hilo, que vuelve a su última dirección la próxima vez que se vea. */
@@ -441,6 +570,15 @@ function emular(h: Hoja, pantalla: PantallaNavegador | null) {
   wc.enableDeviceEmulation({ screenPosition: 'desktop', screenSize: tamano, viewPosition: { x: 0, y: 0 }, deviceScaleFactor: 0, viewSize: tamano, scale: h.escala })
 }
 
+/** Busca `texto` en la página (`seguir`: la siguiente o la anterior de lo ya buscado); vacío, deja de buscar. */
+function buscar(hilo: string, texto: string, adelante: boolean, seguir: boolean) {
+  const wc = hojas.get(hilo)?.vista.webContents
+  if (!wc || wc.isDestroyed() || typeof texto !== 'string') return
+  if (!texto) return wc.stopFindInPage('clearSelection')
+  // `findNext` es «empieza otra búsqueda», al revés de lo que dice su nombre.
+  wc.findInPage(texto.slice(0, 500), { forward: adelante, findNext: !seguir })
+}
+
 function hacer(hilo: string, accion: AccionNavegador) {
   const h = hojas.get(hilo)
   if (!h) return
@@ -449,9 +587,14 @@ function hacer(hilo: string, accion: AccionNavegador) {
     h.audio.alternar()
     mandar(estado(h))
   }
-  if (accion === 'atras') wc.navigationHistory.goBack()
-  if (accion === 'adelante') wc.navigationHistory.goForward()
-  if (accion === 'recargar') void (h.fallida ? wc.loadURL(h.fallida).catch(() => {}) : wc.reload())
+  if (accion === 'atras' || accion === 'adelante' || accion === 'recargar') {
+    void soltarColgada(h).then(() => {
+      if (wc.isDestroyed()) return
+      if (accion === 'atras') wc.navigationHistory.goBack()
+      else if (accion === 'adelante') wc.navigationHistory.goForward()
+      else void (h.fallida ? wc.loadURL(h.fallida).catch(() => {}) : wc.reload())
+    })
+  }
   if (accion === 'parar') wc.stop()
   if (accion === 'fuera' && /^https?:\/\//i.test(wc.getURL())) void shell.openExternal(wc.getURL())
   if (accion === 'acercar' || accion === 'alejar' || accion === 'zoomNormal') {
@@ -463,7 +606,7 @@ function hacer(hilo: string, accion: AccionNavegador) {
   // Un menú de la ventana, no de la interfaz: la página va encima de todo y taparía uno de HTML.
   if (accion === 'menu')
     Menu.buildFromTemplate([
-      { label: 'Recargar sin caché', click: () => wc.reloadIgnoringCache() },
+      { label: 'Recargar sin caché', click: () => void soltarColgada(h).then(() => wc.isDestroyed() || wc.reloadIgnoringCache()) },
       { label: 'Herramientas de desarrollo', click: () => wc.openDevTools({ mode: 'detach' }) }
     ]).popup(ventana ? { window: ventana } : {})
   // La primera pestaña es la del hilo y no se cierra.
@@ -521,7 +664,9 @@ async function conectar(ws: WebSocket, hilo: string) {
   ws.on('message', guardarlo)
   const h = hojas.get(hilo) ?? reabrir(hilo)
   const wc = h.vista.webContents
-  await h.lista
+  // A media carga (la página que vuelve a su última dirección, o tú navegando), Playwright se uniría a un documento que
+  // se va: sus snapshots y clics se quedaban colgados.
+  await asentada(h)
   ws.off('message', guardarlo)
   if (ws.readyState !== ws.OPEN || wc.isDestroyed()) return ws.close()
   try {
@@ -535,12 +680,18 @@ async function conectar(ws: WebSocket, hilo: string) {
   const relevo = crearRelevo(
     {
       // Cerrar la página la deja en blanco: es la del hilo, y el panel la sigue enseñando.
-      enviar: (metodo, params, sesion) => h.actividad.usar(async () => {
+      enviar: (metodo, params, sesion, abandono) => h.actividad.usar(async () => {
         h.usada = Date.now()
+        if (DEL_AGENTE.test(metodo)) h.agenteEn = Date.now()
         if (metodo === 'Page.close' && !sesion) return wc.loadURL('about:blank').then(() => ({}), () => ({}))
         // Con la página encogida, Chromium toma los clics en píxeles de la caja; el agente los manda en los de la página.
         const clic = metodo === 'Input.dispatchMouseEvent' && h.escala !== 1
-        return wc.debugger.sendCommand(metodo, clic ? { ...params, x: Number(params.x) * h.escala, y: Number(params.y) * h.escala } : params, sesion)
+        const respuesta = wc.debugger.sendCommand(metodo, clic ? { ...params, x: Number(params.x) * h.escala, y: Number(params.y) * h.escala } : params, sesion)
+        // Chromium contesta una captura cuando la página pinta un cuadro, y una que no se ve (Sloth minimizada, tapada,
+        // otro hilo) puede no pintar ninguno: se la empuja hasta que conteste.
+        const empuje = metodo === 'Page.captureScreenshot' && !sesion ? empujarPintura(wc) : undefined
+        // Lo que ya nadie espera (`abandono`) deja de contar como uso: la página no se quedaría despierta para siempre.
+        return Promise.race(abandono ? [respuesta, abandono] : [respuesta]).finally(empuje)
       }),
       id: () => h.id!,
       url: () => wc.getURL(),
@@ -554,8 +705,11 @@ async function conectar(ws: WebSocket, hilo: string) {
   for (const d of antes) relevo.recibir(d)
   ws.on('message', (d) => relevo.recibir(String(d)))
   ws.on('close', () => {
+    relevo.cerrar()
     h.conexiones.delete(ws)
     h.usada = Date.now()
+    // Sin agente, lo que bajes va donde elijas: su carpeta era de la conexión.
+    if (!h.conexiones.size) h.descargas = h.guid = null
     if (h.conexiones.size || wc.isDestroyed()) return
     try {
       wc.debugger.detach()
@@ -566,6 +720,26 @@ async function conectar(ws: WebSocket, hilo: string) {
     avisar(h)
   })
   avisar(h)
+}
+
+/** Empuja a la página a pintar mientras una captura espera, cada vez más espaciado. Devuelve con qué parar. */
+function empujarPintura(wc: WebContents): () => void {
+  let espera = EMPUJE[0]
+  let enCurso = 0
+  let reloj: ReturnType<typeof setTimeout>
+  const empujar = () => {
+    if (wc.isDestroyed()) return
+    // `capturePage` no tiene tope y en una página fría puede tardar: nunca más de dos a la vez.
+    if (enCurso < 2) {
+      enCurso++
+      const fin = () => void enCurso--
+      wc.capturePage().then(fin, fin)
+    }
+    espera = Math.min(espera * 2, EMPUJE[1])
+    reloj = setTimeout(empujar, espera)
+  }
+  reloj = setTimeout(empujar, espera)
+  return () => clearTimeout(reloj)
 }
 
 /** Un pedazo de la ruta, o `null` si no se deja decodificar. */

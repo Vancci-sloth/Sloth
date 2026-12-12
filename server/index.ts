@@ -54,7 +54,7 @@ import { espacio } from './espacio.ts' // espacio en disco
 import { equipo } from './equipo.ts' // tu equipo
 import { celular } from './celular.ts' // tu celular
 import { licencia } from './licencia.ts' // suscripción
-import { Sessions, ultimoTexto } from './sessions.ts'
+import { Sessions, ultimoTexto, vuelveLimite } from './sessions.ts'
 import { imagenCodex } from './imagen-codex.ts' // estudio de Imágenes
 import { redactar } from './redactar.ts'
 import { pendientes } from './borrar-hilo.ts'
@@ -197,6 +197,7 @@ const conEtapas = (id: string) => !!cards().find((c) => c.id === sessions.meta(i
 /** La actividad de cada agente, de los historiales de los hilos (Opciones). */
 const usoAgente = actividadAgentes(join(APP, 'data', 'sessions'), () => sessions.list())
 sessions.esVideo = (meta) => !!cards().find((c) => c.id === meta.cardId)?.etapas?.some((e) => e.fase)
+sessions.vuelveLimite = vuelveLimite
 // Al volver a entrar en una cuenta de Claude o de ChatGPT, sus hilos quietos sueltan su agente: el siguiente mensaje ya va con ella.
 alEntrarClaude((id) => sessions.soltarQuietos('claude', id))
 // Y los modelos de ChatGPT dependen del plan de la cuenta: al terminar de entrar se vuelven a pedir (al empezar aún no valía).
@@ -631,7 +632,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (await atenderSesiones.resto(req, res, url)) return true
 
   // La ventana lo pregunta antes de parar el servidor para llevar lo pesado a otro disco (electron/mudanza.ts).
-  if (path === '/api/ocupado' && method === 'GET') return send(res, 200, { ocupado: ocupado() }), true
+  if (path === '/api/ocupado' && method === 'GET') return send(res, 200, { ocupado: ocupado(), espera: sessions.list().some((h) => h.sigueA) }), true
 
   if (path === '/api/restart' && method === 'POST') {
     if (ocupado()) return send(res, 409, { error: ocupado() }), true

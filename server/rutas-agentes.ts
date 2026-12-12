@@ -9,6 +9,7 @@ import { conectarCodex, cuentaCodex, limitesCodex, quitarPerfilCodex, salirCodex
 import { cancelarOpenCode, conectarOpenCode, cuentaOpenCode, limitesOpenCode, quitarCuentaOpenCode, usarCuentaOpenCode } from './cuenta-opencode.ts'
 import { conectarClaude, cuentaClaude, limitesClaude, quitarPerfilClaude, salirClaude, usarPerfilClaude } from './cuenta.ts'
 import { cuerpo as body, json as send } from './http.ts'
+import { limitesMuse } from './muse.ts'
 import { guardarMeta, guardarYoutube, opciones } from './opciones.ts'
 import { ORIGINAL, perfilesAgente } from './perfiles-agentes.ts'
 import { OTROS, sinLimites } from './proveedores.ts'
@@ -215,7 +216,7 @@ export function rutasAgentes(ctx: CtxAgentes) {
       try {
         // Los de Claude, de la cuenta del hilo si se pide (`?hilo=`): un hilo puede ir con otra que la activa.
         const hilo = lim[1] === 'claude' ? sessions.meta(url.searchParams.get('hilo') ?? '') : undefined
-        send(res, 200, await (lim[1] === 'codex' ? limitesCodex() : lim[1] === 'opencode' ? limitesOpenCode() : lim[1] === 'claude' ? limitesClaude(hilo ? (hilo.perfilClaude ?? ORIGINAL) : undefined) : sinLimites()))
+        send(res, 200, await (lim[1] === 'codex' ? limitesCodex() : lim[1] === 'opencode' ? limitesOpenCode() : lim[1] === 'claude' ? limitesClaude(hilo ? (hilo.perfilClaude ?? ORIGINAL) : undefined) : lim[1] === 'muse' ? limitesMuse() : sinLimites()))
       } catch (error) {
         send(res, 500, { error: error instanceof Error ? error.message : String(error) })
       }

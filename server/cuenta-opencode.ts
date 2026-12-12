@@ -161,8 +161,9 @@ export function limitesOpenCode(): Promise<LimitesClaude> {
           const fecha = (n: number) => new Date(n < 1e12 ? n * 1000 : n).toISOString()
           return {
             ventanas: [
-              { nombre: 'Sesión de 5 horas', uso: go.rolling.percent, reinicia: fecha(go.rolling.resetsAt) },
-              { nombre: 'Semana', uso: go.weekly.percent, reinicia: fecha(go.weekly.resetsAt) },
+              // `dura`, en minutos, para el ritmo. El mes no la lleva: no todos duran lo mismo.
+              { nombre: 'Sesión de 5 horas', uso: go.rolling.percent, reinicia: fecha(go.rolling.resetsAt), dura: 300 },
+              { nombre: 'Semana', uso: go.weekly.percent, reinicia: fecha(go.weekly.resetsAt), dura: 7 * 24 * 60 },
               { nombre: 'Mes', uso: go.monthly.percent, reinicia: fecha(go.monthly.resetsAt) }
             ]
           }

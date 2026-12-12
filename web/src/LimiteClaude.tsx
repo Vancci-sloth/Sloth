@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CuentaClaude, LimitesClaude } from '../../shared/types'
+import { ritmoLimite, textoRitmo } from '../../shared/ritmo-limite'
 import { api } from './api'
 import { reinicio } from './LimitesContexto'
 import { Picker } from './Composer'
@@ -76,12 +77,17 @@ export function LimiteClaude({ hilo, onSeguir, ocupado }: { hilo?: string; onSeg
 
   return (
     <>
-      {ventanas.map((v) => (
-        <span key={v.nombre} className="turn-ayuda-linea">
-          {v.nombre}: <b className={v.queda <= LLENO ? 'bad' : ''}>{v.queda} % disponible</b>
-          {v.reinicia && ` · se restablece en ${reinicio(v.reinicia, Date.now())}`}
-        </span>
-      ))}
+      {ventanas.map((v) => {
+        // El ritmo solo si aún queda: del que se llenó ya no hay nada que calcular.
+        const paso = v.queda > LLENO ? ritmoLimite(v, Date.now()) : undefined
+        return (
+          <span key={v.nombre} className="turn-ayuda-linea">
+            {v.nombre}: <b className={v.queda <= LLENO ? 'bad' : ''}>{v.queda} % disponible</b>
+            {v.reinicia && ` · se restablece en ${reinicio(v.reinicia, Date.now())}`}
+            {paso && ` · ${textoRitmo(paso)}`}
+          </span>
+        )
+      })}
       {conectando ? (
         <span className="turn-ayuda-linea">
           Autoriza la otra cuenta en la pestaña que se abrió. Si entra sola con {cuenta?.quien ?? 'la de antes'}, cierra sesión en

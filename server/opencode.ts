@@ -9,6 +9,7 @@ import type { AgentOptions, AgentRun, SkillRef } from './agent.ts'
 import { asegurarAgente, rutaAgente } from './agentes.ts'
 import { instrucciones } from './instrucciones.ts'
 import { matarArbol } from './rpc-lineas.ts'
+import { aTiempo } from './silencio.ts'
 import { navegadorAgente } from './navegador-agente.ts'
 import { mcpVoz } from './voz/index.ts'
 import { mcpFlow } from './flow/index.ts'
@@ -51,9 +52,13 @@ const REGLAS = [
 /**
  * La configuración del servidor: sin formateadores ni LSP que toquen o bajen nada, y sin copias de la carpeta del video.
  * Sin búsqueda web: sin cuenta, OpenCode no tiene buscador («Web search provider is required»), y el modelo perdía turnos
- * en ella; lee la web con WebFetch y el navegador.
+ * en ella; lee la web con WebFetch y el navegador. Sin automatizaciones (OpenCode 2.4 las trae encendidas: tareas que
+ * corren solas en un servidor que nadie mira) ni compactación de fondo (2.3.1: gasta uso aunque el hilo esté quieto).
  */
-const CONFIG = { permissions: REGLAS, skills: [SKILLS], share: 'disabled', snapshots: false, lsp: false, formatter: false, websearch: false }
+const CONFIG = {
+  permissions: REGLAS, skills: [SKILLS], share: 'disabled', snapshots: false, lsp: false, formatter: false, websearch: false,
+  automations: false, compaction: { background: false }
+}
 
 interface Servidor {
   client: OpenCodeClient
@@ -70,6 +75,26 @@ interface Servidor {
 
 let servidor: Promise<Servidor> | null = null
 const SIN_HILOS = 60_000
+/** OpenCode manda un latido cada 10 a 15 s por el flujo de eventos: tres vistazos seguidos sin nada es un flujo atascado. */
+const VISTAZO = 15_000
+const VISTAZOS = 3
+/** Lo más que se espera a que OpenCode conteste a «Detener» o al cerrar un hilo (lo mismo que T3 Code). */
+const TOPE_DETENER = 10_000
+/** Lo más que se espera a que retire los MCP de un hilo que se cierra. */
+const TOPE_RETIRO = 90_000
+
+/** `pedir` con un tope: si OpenCode no contesta en `ms`, se corta la petición y falla. */
+function conTope<T>(ms: number, pedir: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const corte = new AbortController()
+  let reloj: ReturnType<typeof setTimeout> | undefined
+  const tope = new Promise<never>((_, mal) => {
+    reloj = setTimeout(() => {
+      corte.abort()
+      mal(new Error('OpenCode no contestó.'))
+    }, ms)
+  })
+  return Promise.race([pedir(corte.signal), tope]).finally(() => clearTimeout(reloj))
+}
 /** Un hilo que se retoma espera a que su proceso anterior retire sus MCP, que llevan el mismo nombre. */
 const cierres = new Map<string, Promise<void>>()
 
@@ -129,7 +154,8 @@ async function abrir(): Promise<Servidor> {
         // Solo hasta saber la dirección: luego se drena sin guardar, para que no se llenen los tubos.
         if (salida === null) return
         salida = (salida + d).slice(-64 * 1024)
-        const m = /listening on\s+(https?:\/\/\S+)/i.exec(salida)
+        // Con su salto de línea: un trozo puede acabar a mitad del puerto (T3 Code, `parseServerUrlFromOutput`).
+        const m = /listening on\s+(https?:\/\/\S+)\r?\n/i.exec(salida)
         if (m) {
           clearTimeout(reloj)
           salida = null
@@ -145,12 +171,18 @@ async function abrir(): Promise<Servidor> {
     await client.server.info()
     const s: Servidor = { client, proc, oyentes: new Map(), raiz: new Map(), usos: 0, cerrado: false, fin }
     const corte = new AbortController()
+    // Un flujo atascado dejaba los hilos «trabajando» para siempre: sin latido ni eventos, se cierra el servidor y
+    // `exit` avisa a las sesiones, que lo retoman. Por vistazos y no por reloj: al abrir la laptop cuenta uno solo.
+    let quietos = 0
+    const vigia = setInterval(() => { if (++quietos >= VISTAZOS) matarArbol(proc) }, VISTAZO)
+    vigia.unref()
     // Al salir Sloth se espera a `taskkill`: lanzado sin esperar no alcanza a terminar el árbol.
     const cerrar = () => matarArbol(proc, true)
     process.once('exit', cerrar)
     proc.once('exit', () => {
       s.cerrado = true
       clearTimeout(s.reloj)
+      clearInterval(vigia)
       process.off('exit', cerrar)
       corte.abort()
       for (const oye of s.oyentes.values()) oye({ type: 'sloth.caida', data: {} } as never)
@@ -158,7 +190,10 @@ async function abrir(): Promise<Servidor> {
     })
     void (async () => {
       try {
-        for await (const e of client.event.subscribe({ signal: corte.signal })) repartir(s, e)
+        for await (const e of client.event.subscribe({ signal: corte.signal, onActivity: () => { quietos = 0 } })) {
+          quietos = 0
+          repartir(s, e)
+        }
       } catch {
         // Se cerró el servidor o se cortó la conexión: `exit` avisa a las sesiones.
       }
@@ -194,6 +229,11 @@ function modeloDe(model: string) {
   return { providerID, id: resto.join('/') }
 }
 
+type ModeloRef = { providerID: string; id: string; variant?: string }
+/** Una sesión creada sin esfuerzo dice que el suyo es `default` (T3 Code, `sameModel`). */
+const mismoModelo = (a: ModeloRef, b: ModeloRef | undefined) =>
+  a.providerID === b?.providerID && a.id === b?.id && (a.variant ?? 'default') === (b?.variant ?? 'default')
+
 /** Los nombres de herramientas de OpenCode, como los de Claude que ya dibuja la interfaz, y sus entradas igual. */
 function herramienta(nombre: string, input: Record<string, any>, mcp: string): { name: string; input: unknown } {
   const ruta = input.filePath ?? input.file_path ?? input.path
@@ -209,6 +249,9 @@ function herramienta(nombre: string, input: Record<string, any>, mcp: string): {
     case 'patch':
     case 'multiedit':
       return { name: 'Edit', input: { ...input, file_path: ruta } }
+    case 'apply_patch':
+      // La de los GPT: solo trae el texto del parche, con el archivo en su cabecera.
+      return { name: 'Edit', input: { ...input, file_path: ruta ?? /^\*\*\* (?:Add|Update|Delete) File: (.+)$/m.exec(String(input.patchText ?? ''))?.[1]?.trim() } }
     case 'grep':
       return { name: 'Grep', input }
     case 'glob':
@@ -249,6 +292,8 @@ export function startOpenCode(opts: AgentOptions, conectar: () => Promise<Servid
   let compactando = false
   const { providerID, id: modelo } = modeloDe(opts.model)
   let ventana = 0
+  /** Si el modelo cobra del saldo de la cuenta: su límite no es el del uso gratis. */
+  let dePago = false
   // El nombre de los MCP del hilo: `sloth-<hilo>-<nombre>`. OpenCode esconde los nombres de más de 64 letras.
   const mcp = `sloth-${(opts.hilo ?? randomBytes(4).toString('hex')).replace(/[^a-zA-Z0-9-]/g, '-').slice(0, 24)}`
   // El navegador y la voz: las herramientas de Ideas corren dentro del servidor de Sloth (como con Codex, no llegan).
@@ -263,14 +308,73 @@ export function startOpenCode(opts: AgentOptions, conectar: () => Promise<Servid
   const subagentes = new Map<string, { fila: string; titulo: string }>()
   /** Las filas de subagente que aún no tienen sesión, por la sesión que las lanzó. */
   const sinSesion = new Map<string, string[]>()
+  /** Las filas que lanzan un subagente, mientras corren. */
+  const filasAgente = new Set<string>()
+  /** Los comandos que siguen de fondo, por su `shellID`, con lo que corren. */
+  const comandos = new Map<string, string>()
+  /** De cada herramienta que corre: su comando o su descripción y, la de shell, su `shellID`. */
+  const titulos = new Map<string, string>()
+  const shells = new Map<string, string>()
+  /** Lo de fondo que paró «Detener». Su informe despierta a OpenCode (`despiertaParado`), y ese turno se corta sin enseñarlo (`callado`). */
+  const parados = new Set<string>()
+  let despiertaParado = false
+  let callado = false
 
-  const segundoPlano = () => emit({ t: 'background', tasks: [...subagentes.values()].map((s) => s.titulo) })
+  const segundoPlano = () => emit({ t: 'background', tasks: [...[...subagentes.values()].map((s) => s.titulo), ...comandos.values()] })
   const terminar = (ok: boolean, error?: string, caida?: boolean) => {
     if (!busy) return
     busy = false
     emit({ t: 'turn_end', at: Date.now(), ok, error, caida, tokens, costUsd: costo })
     tokens = CERO
     costo = 0
+  }
+
+  /** Un subagente con su sesión: cuelga de la herramienta que lo lanzó. */
+  function adjuntar(fila: string, hija: string, titulo?: string) {
+    if (subagentes.has(hija)) return
+    for (const filas of sinSesion.values()) if (filas.includes(fila)) filas.splice(filas.indexOf(fila), 1)
+    servidorDe?.raiz.set(hija, sesion)
+    subagentes.set(hija, { fila, titulo: titulo ?? titulos.get(fila) ?? 'Subagente de OpenCode' })
+    emit({ t: 'subagent', id: fila, status: 'running', at: Date.now() })
+    segundoPlano()
+  }
+
+  /**
+   * Lo que se lanzó de fondo no termina con el `tool.success` de su herramienta, que llega al lanzarlo, sino con un
+   * informe que OpenCode deja en el buzón de quien lo lanzó (un mensaje `synthetic`); con él, OpenCode abre solo un turno
+   * para leerlo. Desde OpenCode 2.3 todos los subagentes van así. `propio`: el informe es para el agente principal.
+   */
+  function informe(item: { type?: string; payload?: { metadata?: Record<string, unknown> } } | undefined, propio: boolean) {
+    if (item?.type !== 'synthetic') return
+    const m = item.payload?.metadata ?? {}
+    const id = m.source === 'subagent' ? m.childID : m.source === 'shell' ? m.shellID : undefined
+    if (typeof id !== 'string') return
+    const parado = parados.delete(id)
+    if (propio && !busy) despiertaParado = parado
+    const sub = subagentes.get(id)
+    if (sub) {
+      subagentes.delete(id)
+      emit({ t: 'subagent', id: sub.fila, status: parado || m.state === 'cancelled' ? 'stopped' : m.state === 'error' ? 'failed' : 'completed', at: Date.now() })
+    }
+    if (comandos.delete(id) || sub) segundoPlano()
+  }
+
+  /** Para lo que sigue de fondo, uno por uno: lo que OpenCode no deja parar sigue en la lista. */
+  async function pararFondo(c: OpenCodeClient, signal: AbortSignal) {
+    const location = { directory: opts.cwd }
+    await Promise.all([
+      ...[...subagentes].map(async ([hija, sub]) => {
+        await c.session.interrupt({ sessionID: hija }, { signal })
+        parados.add(hija)
+        if (subagentes.delete(hija)) emit({ t: 'subagent', id: sub.fila, status: 'stopped', at: Date.now() })
+      }),
+      ...[...comandos.keys()].map(async (id) => {
+        await c.shell.remove({ id, location }, { signal })
+        parados.add(id)
+        comandos.delete(id)
+      })
+    ].map((p) => p.catch(() => {})))
+    segundoPlano()
   }
 
   function oir(e: Evento) {
@@ -280,6 +384,9 @@ export function startOpenCode(opts: AgentOptions, conectar: () => Promise<Servid
       terminar(false, 'Se cerró OpenCode.', true)
       opts.onExit?.(cerrado ? undefined : { error: 'Se cerró OpenCode.', turno })
       subagentes.clear()
+      comandos.clear()
+      parados.clear()
+      despiertaParado = callado = false
       segundoPlano()
       return
     }
@@ -288,13 +395,18 @@ export function startOpenCode(opts: AgentOptions, conectar: () => Promise<Servid
     if (!propio && e.type === 'session.created' && d.parentID) {
       // Un subagente nuevo: cuelga de la herramienta que lo lanzó en su sesión madre.
       const fila = sinSesion.get(d.parentID)?.shift()
-      if (fila) {
-        subagentes.set(d.sessionID, { fila, titulo: d.title ?? 'Subagente de OpenCode' })
-        emit({ t: 'subagent', id: fila, status: 'running', at: Date.now() })
-        segundoPlano()
-      }
+      if (fila) adjuntar(fila, d.sessionID, d.title)
       return
     }
+    if (e.type === 'session.inbox.enqueued') return informe(d.item, propio)
+    if (callado && propio) {
+      // El turno que abrió el informe de algo que paraste: ya se le pidió que pare, y no se enseña.
+      if (e.type.startsWith('session.execution.') && e.type !== 'session.execution.started') callado = false
+      return
+    }
+    // Lo de una sesión que no es la del hilo ni la de un subagente suyo a la vista (uno que ya entregó, al que despierta el
+    // informe de algo que él dejó de fondo) no se dibuja: salía mezclado con lo del agente principal. Su gasto sí cuenta.
+    if (!propio && !hijo && /^session\.(text|reasoning|tool)\./.test(e.type)) return
     const suyo = hijo ? { parent: hijo.fila } : {}
     const clave = (x: string) => `${d.sessionID}:${x}`
     // El texto y el razonamiento de un mensaje se numeran aparte, los dos desde 0, y se cruzan (el razonamiento puede
@@ -328,16 +440,46 @@ export function startOpenCode(opts: AgentOptions, conectar: () => Promise<Servid
         const nombre = nombres.get(id) ?? 'herramienta'
         const h = herramienta(nombre, d.input ?? {}, mcp)
         emit({ t: 'tool', id, name: h.name, input: h.input, ...suyo })
-        if (h.name === 'Agent') sinSesion.set(d.sessionID, [...(sinSesion.get(d.sessionID) ?? []), id])
+        if (h.name === 'Agent') {
+          sinSesion.set(d.sessionID, [...(sinSesion.get(d.sessionID) ?? []), id])
+          filasAgente.add(id)
+        }
+        const titulo = h.name === 'Agent' ? (d.input?.description ?? d.input?.title) : h.name === 'Bash' ? d.input?.command : undefined
+        if (typeof titulo === 'string' && titulo) titulos.set(id, titulo)
+        return
+      }
+      case 'session.tool.progress': {
+        // Lo que la herramienta dice mientras corre: el `shellID` de su comando o la sesión de su subagente.
+        const id = clave(d.id)
+        if (typeof d.metadata?.shellID === 'string') shells.set(id, d.metadata.shellID)
+        if (typeof d.metadata?.sessionID === 'string' && filasAgente.has(id)) adjuntar(id, d.metadata.sessionID)
         return
       }
       case 'session.tool.success':
       case 'session.tool.failed': {
         const id = clave(d.id)
-        const error = e.type === 'session.tool.failed'
+        const meta: Record<string, unknown> = d.metadata ?? {}
+        if (typeof meta.sessionID === 'string' && filasAgente.has(id)) adjuntar(id, meta.sessionID)
+        // Un comando que sale con otro código que 0 llega como `success`: es un fallo, como con Claude.
+        const error = e.type === 'session.tool.failed' || (typeof meta.exit === 'number' && meta.exit !== 0)
+        // Lanzado de fondo: la herramienta vuelve enseguida y lo suyo sigue, hasta su informe (`informe`). Un comando de
+        // fondo trae su `shellID` y ningún desenlace (T3 Code, `session.tool.success`).
+        const sigue = e.type === 'session.tool.success' && (meta.status === 'running' || (typeof meta.shellID === 'string' && meta.exit === undefined && meta.signal === undefined && meta.timeout !== true))
+        const shell = typeof meta.shellID === 'string' ? meta.shellID : shells.get(id)
         emit({ t: 'tool_update', id, done: true, output: textoDe(d.content) || (error ? d.error?.message : '') || '', error })
         herramientas.delete(id)
         nombres.delete(id)
+        shells.delete(id)
+        const agente = filasAgente.delete(id)
+        const titulo = titulos.get(id)
+        titulos.delete(id)
+        if (sigue) {
+          if (!agente && shell) {
+            comandos.set(shell, titulo ?? 'Un comando de fondo')
+            segundoPlano()
+          }
+          return
+        }
         // Si era la de un subagente, ese subagente acabó.
         for (const [s, sub] of subagentes) {
           if (sub.fila !== id) continue
@@ -355,11 +497,11 @@ export function startOpenCode(opts: AgentOptions, conectar: () => Promise<Servid
           if (propio && ventana) emit({ t: 'context', used: t.input + t.cache.read + t.cache.write + t.output, max: ventana })
         }
         costo += d.cost ?? 0
-        if (e.type === 'session.step.failed' && propio) errorTurno = d.error?.message
+        if (e.type === 'session.step.failed' && propio) errorTurno = mensajeDe(d.error)
         return
       }
       case 'session.retry.scheduled':
-        if (propio) emit({ t: 'info', text: `${sinUsoGratis(d.error) ? 'Se acabó tu uso gratis de OpenCode' : limite(d.error) ? 'El modelo gratis está saturado' : 'OpenCode no pudo hablar con el modelo'}; vuelve a intentarlo ${new Date(d.at).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}.` })
+        if (propio) emit({ t: 'info', text: `${sinUsoGratis(d.error) ? 'Se acabó tu uso gratis de OpenCode' : sinSaldo(d.error) ? 'Tu cuenta de OpenCode no tiene saldo para este modelo' : limite(d.error) ? (dePago ? 'El modelo llegó a su límite' : 'El modelo gratis está saturado') : 'OpenCode no pudo hablar con el modelo'}; vuelve a intentarlo ${new Date(d.at).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}.` })
         return
       case 'session.compaction.ended':
       case 'session.compaction.failed':
@@ -379,16 +521,22 @@ export function startOpenCode(opts: AgentOptions, conectar: () => Promise<Servid
         void servidorDe?.client.permission.reply({ sessionID: d.sessionID, requestID: d.id, decision: 'once' }).catch(() => {})
         return
       case 'session.execution.started':
-        if (propio && !busy) {
-          busy = true
-          emit({ t: 'turn_start', at: Date.now() })
+        if (!propio || busy) return
+        if (despiertaParado) {
+          // OpenCode despierta para leer el informe de lo que paraste: «Detener» también vale para ese turno.
+          despiertaParado = false
+          callado = true
+          void conTope(TOPE_DETENER, (signal) => servidorDe!.client.session.interrupt({ sessionID: sesion }, { signal })).catch(() => {})
+          return
         }
+        busy = true
+        emit({ t: 'turn_start', at: Date.now() })
         return
       case 'session.execution.succeeded':
         if (propio) terminar(true)
         return
       case 'session.execution.failed':
-        if (propio) terminar(false, errorDe(d.error, errorTurno))
+        if (propio) terminar(false, errorDe(d.error, errorTurno, dePago))
         return
       case 'session.execution.interrupted':
         if (propio) terminar(false, detenido || d.reason === 'user' ? 'lo detuviste' : `OpenCode cortó el turno (${d.reason}).`)
@@ -405,12 +553,23 @@ export function startOpenCode(opts: AgentOptions, conectar: () => Promise<Servid
     const location = { directory: opts.cwd }
     const lista = await c.model.list({ location }).catch(() => undefined)
     if (cerrado) return
-    ventana = lista?.data.find((m) => m.providerID === providerID && m.id === modelo)?.limit.context ?? 0
-    let viva = opts.resume ? await c.session.get({ sessionID: opts.resume }).then((x) => x.id, () => '') : ''
+    const catalogo = lista?.data.find((m) => m.providerID === providerID && m.id === modelo)
+    ventana = catalogo?.limit.context ?? 0
+    dePago = !!catalogo?.cost?.some((x) => x.input > 0 || x.output > 0)
+    // Un esfuerzo que el modelo no lista hace que OpenCode rechace el turno (T3 Code, `modelRef`): va sin él.
+    const variant = opts.effort && (!catalogo?.variants || catalogo.variants.some((v) => v.id === opts.effort)) ? opts.effort : undefined
+    const pedido = { providerID, id: modelo, ...(variant ? { variant } : {}) }
+    const guardada = opts.resume ? await c.session.get({ sessionID: opts.resume }).catch(() => undefined) : undefined
+    let viva = guardada?.id ?? ''
     if (!viva) {
       // Con título: si no, OpenCode gasta una llamada al modelo en ponerle uno.
-      const nueva = await c.session.create({ location, title: 'Sloth', model: { providerID, id: modelo, ...(opts.effort ? { variant: opts.effort } : {}) }, permissions: reglas })
+      const nueva = await c.session.create({ location, title: 'Sloth', model: pedido, permissions: reglas })
       viva = nueva.id
+    } else if (!mismoModelo(pedido, guardada?.model)) {
+      // Cambiaste de modelo o de esfuerzo en el hilo: la sesión guardada seguía con el de antes (`session.prompt` no lo lleva).
+      await c.session.switchModel({ sessionID: viva, model: pedido }).catch((error) => {
+        throw new Error(`OpenCode no pudo cambiar este hilo a ${modelo}: ${error instanceof Error ? error.message : String(error)}`)
+      })
     }
     sesion = viva
     if (cerrado) return
@@ -439,8 +598,11 @@ export function startOpenCode(opts: AgentOptions, conectar: () => Promise<Servid
       s.oyentes.delete(sesion)
       for (const [hijo, raiz] of s.raiz) if (raiz === sesion) s.raiz.delete(hijo)
       try {
-        await Promise.all(Object.keys(servidoresMcp).map((nombre) => s.client.mcp.remove({ server: `${mcp}-${nombre}`, location: { directory: opts.cwd } }).catch(() => {})))
-        if (busy && sesion) await s.client.session.interrupt({ sessionID: sesion }).catch(() => {})
+        // Con tope: un OpenCode que no contesta dejaba el hilo sin poder retomarse (`cierres`) y el servidor sin soltar.
+        // Largo: retirar un MCP que no llegó a arrancar tarda lo que su arranque (37 s medidos con OpenCode 2.5.1), y si
+        // se corta antes, el retiro tardío borraría los MCP del hilo ya retomado.
+        await conTope(TOPE_RETIRO, (signal) => Promise.all(Object.keys(servidoresMcp).map((nombre) => s.client.mcp.remove({ server: `${mcp}-${nombre}`, location: { directory: opts.cwd } }, { signal }).catch(() => {})))).catch(() => {})
+        if (busy && sesion) await conTope(TOPE_DETENER, (signal) => s.client.session.interrupt({ sessionID: sesion }, { signal })).catch(() => {})
       } finally {
         soltarConexion(s)
       }
@@ -484,6 +646,7 @@ export function startOpenCode(opts: AgentOptions, conectar: () => Promise<Servid
     send(text, skill, images = []) {
       busy = true
       detenido = false
+      despiertaParado = callado = false
       errorTurno = undefined
       enOrden(() => mandar(text, images, skill))
     },
@@ -491,7 +654,7 @@ export function startOpenCode(opts: AgentOptions, conectar: () => Promise<Servid
       enOrden(() => mandar(text, images, undefined, true), false)
     },
     compact() {
-      if (busy || subagentes.size) throw new Error('Espera a que OpenCode termine antes de compactar.')
+      if (busy || subagentes.size || comandos.size) throw new Error('Espera a que OpenCode termine antes de compactar.')
       busy = true
       compactando = true
       enOrden(async () => {
@@ -499,13 +662,26 @@ export function startOpenCode(opts: AgentOptions, conectar: () => Promise<Servid
         if (!cerrado) await servidorDe!.client.session.compact({ sessionID: sesion })
       })
     },
+    // Como con Claude: con un turno en curso se corta el turno; con el hilo quieto solo queda lo de fondo, y se para eso.
     async interrupt() {
       detenido = true
       enOrden(async () => {
         await ready
-        if (sesion) await servidorDe!.client.session.interrupt({ sessionID: sesion })
+        if (!sesion || cerrado) return
+        const c = servidorDe!.client
+        const deFondo = !busy && (subagentes.size > 0 || comandos.size > 0)
+        try {
+          await conTope<unknown>(TOPE_DETENER, (signal) => (deFondo ? pararFondo(c, signal) : c.session.interrupt({ sessionID: sesion }, { signal })))
+        } catch {
+          // OpenCode no contestó (o no pudo): el hilo no se queda «trabajando» ni los mensajes siguientes en cola.
+          if (!busy) return
+          emit({ t: 'info', text: 'OpenCode no contestó a «Detener»: Sloth da el turno por detenido.' })
+          terminar(false, 'lo detuviste')
+        }
       }, false)
-      await serie
+      if ((await aTiempo(serie, TOPE_DETENER * 2)) || !busy) return
+      emit({ t: 'info', text: 'OpenCode no contestó a «Detener»: Sloth da el turno por detenido.' })
+      terminar(false, 'lo detuviste')
     },
     close() {
       if (cerrado) return
@@ -518,19 +694,40 @@ export function startOpenCode(opts: AgentOptions, conectar: () => Promise<Servid
   }
 }
 
-/** Un 429: el modelo gratis no da más por ahora. */
-const limite = (error?: { status?: number; type?: string; message?: string }) => error?.status === 429 || /rate.?limit|too many requests|quota/i.test(error?.message ?? '')
+/** El error de OpenCode: `type` dice qué pasó (`provider.rate-limit`, `provider.quota`…); los de antes solo traían el texto. */
+type ErrorOpenCode = { status?: number; type?: string; message?: string }
+
+/** Los `type` de un límite que se repone solo (T3 Code, `LIMIT_TYPES`). */
+const LIMITES = new Set(['provider.rate-limit', 'provider.go-limit', 'provider.chatgpt-limit', 'provider.chatgpt-workspace-limit', 'provider.budget-limit', 'provider.model-budget-limit', 'provider.quota'])
+/** Un 429: el modelo no da más por ahora. */
+const limite = (error?: ErrorOpenCode) => LIMITES.has(error?.type ?? '') || error?.status === 429 || /rate.?limit|too many requests|quota/i.test(error?.message ?? '')
+
+/** Un 402: la cuenta no tiene saldo para un modelo de pago. OpenCode lo llama `provider.quota` también, pero no se repone solo. */
+const sinSaldo = (error?: ErrorOpenCode) => error?.status === 402
+const SIN_SALDO = 'Tu cuenta de OpenCode no tiene saldo para este modelo. Ponle saldo en opencode.ai o elige un modelo gratis.'
 
 /**
  * «Free usage limit reached»: no es un modelo saturado, se acabó el uso gratis de esta computadora en todos los modelos.
  * OpenCode no publica de cuánto es ni cuándo vuelve (suele ser en horas, a veces al día siguiente).
  */
-const sinUsoGratis = (error?: { message?: string }) => /free usage/i.test(error?.message ?? '')
+const sinUsoGratis = (error?: ErrorOpenCode) => error?.type === 'provider.free-limit' || /free usage/i.test(error?.message ?? '')
 const SIN_USO_GRATIS = 'Se acabó tu uso gratis de OpenCode por ahora (OpenCode no dice cuándo vuelve).'
 
-/** El error de un turno o de una respuesta suelta, en palabras de Sloth. */
-const errorDe = (error: { status?: number; message?: string } | undefined, otro: string | undefined) =>
-  sinUsoGratis(error) ? SIN_USO_GRATIS : limite(error) ? 'El modelo gratis llegó a su límite por ahora. Espera unos minutos o elige otro modelo gratis.' : (error?.message ?? otro)
+/** Un proveedor que falla sin decir por qué manda `<none>` de mensaje. */
+const mensajeDe = (error?: ErrorOpenCode) =>
+  error && /^\s*<none>\s*$/i.test(error.message ?? '') ?`El proveedor del modelo falló${error.status ? ` (HTTP ${error.status})` : ' y no dijo por qué'}.` : error?.message
+
+/** El error de un turno o de una respuesta suelta, en palabras de Sloth. `dePago`: el modelo cobra del saldo de la cuenta. */
+const errorDe = (error: ErrorOpenCode | undefined, otro: string | undefined, dePago = false) =>
+  sinUsoGratis(error)
+    ? SIN_USO_GRATIS
+    : sinSaldo(error)
+      ? SIN_SALDO
+      : limite(error)
+        ? dePago
+          ? 'El modelo llegó a su límite por ahora. Espera unos minutos o elige otro modelo.'
+          : 'El modelo gratis llegó a su límite por ahora. Espera unos minutos o elige otro modelo gratis.'
+        : (mensajeDe(error) ?? otro)
 
 const CERO: Tokens = { input: 0, output: 0, cacheRead: 0 }
 const suma = (a: Tokens, b: Tokens): Tokens => ({ input: a.input + b.input, output: a.output + b.output, cacheRead: a.cacheRead + b.cacheRead })
@@ -538,16 +735,38 @@ const suma = (a: Tokens, b: Tokens): Tokens => ({ input: a.input + b.input, outp
 /**
  * Los modelos de OpenCode Zen, con sus esfuerzos (`variants`): primero los gratis y luego los de pago, con su precio. El
  * catálogo lo da OpenCode y cambia solo (los gratis lo son «por tiempo limitado»). Vacío si OpenCode no se ha bajado (el
- * catálogo no lo baja) o si no hay cuenta conectada.
+ * catálogo no lo baja) o si no hay cuenta conectada. Si la consulta falla o no lista nada con la cuenta puesta (un
+ * arranque en frío), valen los de la última vez (`ultimosModelos`): una lista vacía los quita del menú.
  */
+let ultimosModelos: Model[] = []
+/** El 503 de un OpenCode que aún activa sus plugins («Location plugins did not finish activating»). */
+const activando = (error: Error & { _tag?: string; status?: number; cause?: unknown }) =>
+  error._tag === 'ServiceUnavailableError' || error.status === 503 || (error.cause as { status?: number } | undefined)?.status === 503 || /did not finish activating|\b503\b/i.test(error.message)
+/**
+ * Recién abierto, OpenCode contesta 503 hasta que activa sus plugins (hasta un minuto, T3 Code `a877d40b74`): se espera
+ * en vez de dar la lista por vacía.
+ */
+async function alActivar<T>(pedir: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await pedir()
+    } catch (error) {
+      if (i >= 20 || !(error instanceof Error) || !activando(error)) throw error
+      await new Promise((ok) => setTimeout(ok, 3_000))
+    }
+  }
+}
+
 export async function opencodeModels(): Promise<Model[]> {
   if (!rutaAgente('opencode')) return []
   let s: Servidor | undefined
   try {
     s = await conexion()
     const { client } = s
-    if (!(await conCuenta(client))) return []
-    const lista = await client.model.list({ location: { directory: APP } })
+    // Que no haya cuenta quita sus modelos; que OpenCode no conteste, no.
+    const credenciales = await alActivar(() => client.credential.list())
+    if (!credenciales.some((c) => c.integrationID === CONSOLA && c.active)) return (ultimosModelos = [])
+    const lista = await alActivar(() => client.model.list({ location: { directory: APP } }))
     const usables = lista.data.filter((m) => ZEN.includes(m.providerID) && m.enabled && m.status !== 'deprecated' && m.capabilities.tools !== false)
     const gratis = (m: (typeof usables)[number]) => m.cost.every((c) => c.input === 0 && c.output === 0)
     const modelo = (m: (typeof usables)[number]): Model => ({
@@ -557,9 +776,11 @@ export async function opencodeModels(): Promise<Model[]> {
       ...(gratis(m) ? {} : { precio: `$${m.cost[0].input} / $${m.cost[0].output}` })
     })
     // Los gratis primero, en el orden del catálogo; los de pago, por nombre.
-    return [...usables.filter(gratis).map(modelo), ...usables.filter((m) => !gratis(m)).map(modelo).sort((a, b) => a.label.localeCompare(b.label))]
+    const modelos = [...usables.filter(gratis).map(modelo), ...usables.filter((m) => !gratis(m)).map(modelo).sort((a, b) => a.label.localeCompare(b.label))]
+    if (modelos.length) ultimosModelos = modelos
+    return ultimosModelos
   } catch {
-    return []
+    return ultimosModelos
   } finally {
     if (s) soltarConexion(s)
   }
@@ -583,30 +804,49 @@ export async function redactarOpenCode(model: string | undefined, cwd: string, p
     const elegido = model ?? (await opencodeModels())[0]?.id
     if (!elegido) throw new Error('OpenCode no tiene modelos gratis ahora. Intenta más tarde.')
     const { providerID, id } = modeloDe(elegido)
-    const sesion = await c.session.create({ location: { directory: cwd }, title: 'Sloth', model: { providerID, id }, permissions: [{ action: '*', resource: '*', effect: 'deny' }] })
     const textos = new Map<string, string>()
-    let reloj: ReturnType<typeof setTimeout> | undefined
+    // Los 3 minutos cubren todo, también crear la sesión y mandar el mensaje: una petición atascada dejaba «Pedir una
+    // mejora» girando y el servidor sin soltar (T3 Code, `9facfc5923`).
+    const corte = new AbortController()
+    let vencido = false
+    const reloj = setTimeout(() => {
+      vencido = true
+      corte.abort()
+    }, 180_000)
+    const tarde = new Promise<never>((_, mal) => corte.signal.addEventListener('abort', () => mal(new Error('OpenCode tardó demasiado en responder. Intenta otra vez.')), { once: true }))
+    void tarde.catch(() => {})
+    let sesion: string | undefined
     try {
-      const listo = new Promise<string>((ok, mal) => {
-        reloj = setTimeout(() => mal(new Error('OpenCode tardó demasiado en responder. Intenta otra vez.')), 180_000)
-        s.oyentes.set(sesion.id, (e) => {
-          const d = e.data
-          if (e.type === 'session.text.ended') textos.set(`${d.assistantMessageID}:${d.ordinal}`, d.text)
-          if (e.type === 'session.execution.succeeded') (clearTimeout(reloj), ok([...textos.values()].join('\n').trim()))
-          if (e.type === 'session.execution.failed' || e.type === 'session.execution.interrupted' || e.type === ('sloth.caida' as string)) {
-            clearTimeout(reloj)
-            mal(new Error(errorDe(d.error, 'OpenCode no pudo responder. Intenta otra vez.')))
-          }
-        })
-      })
-      void listo.catch(() => {})
-      await c.session.instructions.entry.put({ sessionID: sesion.id, key: 'sloth', value: instruccion })
-      await c.session.prompt({ sessionID: sesion.id, text: prompt, files: imagenes.filter((p) => existsSync(p)).map((p) => ({ uri: pathToFileURL(p).href })) })
-      return await listo
+      return await Promise.race([
+        tarde,
+        (async () => {
+          const pedir = { signal: corte.signal }
+          sesion = (await c.session.create({ location: { directory: cwd }, title: 'Sloth', model: { providerID, id }, permissions: [{ action: '*', resource: '*', effect: 'deny' }] }, pedir)).id
+          const listo = new Promise<string>((ok, mal) => {
+            s.oyentes.set(sesion!, (e) => {
+              const d = e.data
+              if (e.type === 'session.text.ended') textos.set(`${d.assistantMessageID}:${d.ordinal}`, d.text)
+              if (e.type === 'session.execution.succeeded') ok([...textos.values()].join('\n').trim())
+              if (e.type === 'session.execution.failed' || e.type === 'session.execution.interrupted' || e.type === ('sloth.caida' as string)) {
+                mal(new Error(errorDe(d.error, 'OpenCode no pudo responder. Intenta otra vez.')))
+              }
+            })
+          })
+          void listo.catch(() => {})
+          await c.session.instructions.entry.put({ sessionID: sesion, key: 'sloth', value: instruccion }, pedir)
+          await c.session.prompt({ sessionID: sesion, text: prompt, files: imagenes.filter((p) => existsSync(p)).map((p) => ({ uri: pathToFileURL(p).href })) }, pedir)
+          return await listo
+        })()
+      ])
     } finally {
       clearTimeout(reloj)
-      s.oyentes.delete(sesion.id)
-      await c.session.remove({ sessionID: sesion.id }).catch(() => {})
+      if (sesion) {
+        s.oyentes.delete(sesion)
+        const id = sesion
+        // Al vencer, el modelo puede seguir contestando: se le corta antes de borrar la sesión.
+        if (vencido) await conTope(TOPE_DETENER, (signal) => c.session.interrupt({ sessionID: id }, { signal })).catch(() => {})
+        await conTope(TOPE_DETENER, (signal) => c.session.remove({ sessionID: id }, { signal })).catch(() => {})
+      }
     }
   } finally {
     soltarConexion(s)

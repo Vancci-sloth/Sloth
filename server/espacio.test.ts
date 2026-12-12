@@ -5,7 +5,8 @@ import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { adjuntosSueltos, bajados, cachesViejas, compartir, mismoArbol, regenerables } from './espacio.ts'
+import type { SessionMeta } from '../shared/types.ts'
+import { adjuntosSueltos, bajados, cachesViejas, compartir, mismoArbol, pesoDeHilos, regenerables } from './espacio.ts'
 
 function carpeta(t: { after(fn: () => void): void }) {
   const raiz = mkdtempSync(join(tmpdir(), 'sloth-espacio-'))
@@ -124,4 +125,55 @@ test('los adjuntos viejos que ningún hilo nombra son los sueltos', async (t) =>
   for (const n of ['1700000000001-foto.png', '1700000000002-otra foto.png', '1700000000003-portada.png']) utimesSync(join(raiz, 'data/attachments', n), viejo, viejo)
   const sueltos = await adjuntosSueltos(raiz, 1.75e12)
   assert.deepEqual(sueltos.map((s) => s.split(/[\\/]/).pop()), ['1700000000002-otra foto.png'])
+})
+
+test('los hilos que más ocupan: sus carpetas propias, de mayor a menor, sin volver a medir antes de diez minutos', async (t) => {
+  const { raiz, poner } = carpeta(t)
+  poner('chico/out/final.mp4', 'x'.repeat(100))
+  poner('grande/out/final.mp4', 'x'.repeat(900))
+  poner('grande/guion.md', 'x'.repeat(50))
+  poner('compartida/out/final.mp4', 'x'.repeat(5000))
+  poner('de-chat/nota.txt', 'x'.repeat(7000))
+  const hilo = (id: string, mas: Partial<SessionMeta>): SessionMeta => ({ id, cwd: raiz, cardId: 'video', model: 'codex:prueba', title: id, createdAt: 1, updatedAt: 1, running: false, ...mas })
+  let hilos = [
+    hilo('chico', { carpetasGeneradas: ['chico'] }),
+    hilo('grande', { carpetasGeneradas: ['grande'] }),
+    // Lo que comparten dos hilos no se borra con ninguno: no cuenta.
+    hilo('uno', { carpetasGeneradas: ['compartida'] }),
+    hilo('otro', { carpeta: 'compartida' }),
+    // Un chat de otra card no tiene carpeta propia aunque diga una.
+    hilo('chat', { cardId: 'chat', carpetasGeneradas: ['de-chat'] }),
+    hilo('vacio', {})
+  ]
+  let reloj = 1_000_000
+  const peso = pesoDeHilos({ hilos: () => hilos, estilos: () => new Set(['video']), primero: () => undefined, ahora: () => reloj })
+
+  const [a, b] = await Promise.all([peso(), peso()])
+  assert.equal(a, b, 'dos consultas a la vez comparten la misma pasada')
+  assert.deepEqual(a.hilos.map((h) => [h.hilo.id, h.bytes]), [['grande', 950], ['chico', 100]])
+  assert.equal(a.parcial, undefined)
+
+  poner('chico/out/otro.mp4', 'x'.repeat(2000))
+  assert.deepEqual((await peso()).hilos.map((h) => h.bytes), [950, 100], 'la medida vale un rato: no recorre el disco a cada consulta')
+  reloj += 11 * 60_000
+  assert.deepEqual((await peso()).hilos.map((h) => [h.hilo.id, h.bytes]), [['chico', 2100], ['grande', 950]])
+
+  hilos = hilos.filter((h) => h.id !== 'chico')
+  assert.deepEqual((await peso()).hilos.map((h) => h.hilo.id), ['grande'], 'el hilo que se eliminó ya no sale')
+})
+
+test('los hilos que más ocupan: pasado el tope, lo que falta queda para la siguiente consulta', async (t) => {
+  const { raiz, poner } = carpeta(t)
+  poner('a/final.mp4', 'x'.repeat(300))
+  poner('b/final.mp4', 'x'.repeat(200))
+  const hilo = (id: string): SessionMeta => ({ id, cwd: raiz, cardId: 'video', model: 'codex:prueba', title: id, createdAt: 1, updatedAt: 1, running: false, carpetasGeneradas: [id] })
+  // Cada mirada al reloj avanza un segundo: con un tope de 2,5 s alcanza a medir un solo hilo.
+  let reloj = 0
+  const peso = pesoDeHilos({ hilos: () => [hilo('a'), hilo('b')], estilos: () => new Set(['video']), primero: () => undefined, tope: 2500, ahora: () => (reloj += 1000) })
+  const primera = await peso()
+  assert.equal(primera.parcial, true)
+  assert.deepEqual(primera.hilos.map((h) => h.hilo.id), ['a'])
+  const segunda = await peso()
+  assert.deepEqual(segunda.hilos.map((h) => [h.hilo.id, h.bytes]), [['a', 300], ['b', 200]])
+  assert.equal(segunda.parcial, undefined)
 })

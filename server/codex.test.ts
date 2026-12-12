@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict'
 import { setImmediate } from 'node:timers/promises'
 import test from 'node:test'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { AgentEvent } from '../shared/types.ts'
-import { startCodex } from './codex.ts'
+import { enElChat, IMAGENES_CHATGPT, startCodex } from './codex.ts'
+import { bloquesDeMarkdown } from '../web/src/markdown.ts'
 import { buildTimeline } from '../web/src/items.ts'
 
 /** Prueba el protocolo y las carreras entre turnos, sin gastar el plan ni tocar las credenciales del usuario. */
-function preparar(resume?: string, precio: Parameters<typeof startCodex>[2] = () => undefined, cuenta = 'chatgpt') {
+function preparar(resume?: string, precio: Parameters<typeof startCodex>[2] = () => undefined, cuenta = 'chatgpt', alPedir?: (method: string, params: Record<string, unknown>) => unknown, cwd = process.cwd()) {
   const events: AgentEvent[] = []
   const pedidos: { method: string; params: Record<string, unknown> }[] = []
   const sesiones: string[] = []
@@ -15,9 +19,10 @@ function preparar(resume?: string, precio: Parameters<typeof startCodex>[2] = ()
   let turno = 0
   let fallo: string | undefined
   const llaves: unknown[] = []
+  const salidas: unknown[] = []
   const run = startCodex({
-    cwd: process.cwd(), model: 'codex:gpt-prueba', effort: 'high', resume, conLlave: false,
-    onEvent: (e) => events.push(e), onProviderSession: (id) => sesiones.push(id)
+    cwd, model: 'codex:gpt-prueba', effort: 'high', resume, conLlave: false,
+    onEvent: (e) => events.push(e), onProviderSession: (id) => sesiones.push(id), onExit: (caida) => salidas.push(caida)
   }, (n, e, _config, llave) => {
     notify = n
     exit = e
@@ -28,6 +33,9 @@ function preparar(resume?: string, precio: Parameters<typeof startCodex>[2] = ()
         const p = params as Record<string, unknown>
         pedidos.push({ method, params: p })
         if (fallo === method) throw new Error('Falló la petición')
+        // Lo que la prueba quiera contestar a su manera (o no contestar); `undefined`: lo de siempre.
+        const suyo = await alPedir?.(method, p)
+        if (suyo !== undefined) return suyo as T
         let result: unknown = {}
         if (method === 'account/read') result = { account: cuenta ? { type: cuenta } : null }
         if (method === 'thread/start' || method === 'thread/resume') result = { thread: { id: 'hilo' } }
@@ -42,7 +50,7 @@ function preparar(resume?: string, precio: Parameters<typeof startCodex>[2] = ()
       close() { exit() }
     }
   }, precio)
-  return { run, events, pedidos, sesiones, llaves, notify: (method: string, params: unknown) => notify(method, params), caer: () => exit(new Error('Se cayó Codex')), fallar: (method: string) => { fallo = method } }
+  return { run, events, pedidos, sesiones, llaves, salidas, notify: (method: string, params: unknown) => notify(method, params), caer: () => exit(new Error('Se cayó Codex')), fallar: (method: string) => { fallo = method } }
 }
 
 test('retoma el id de Codex y envía modelo, esfuerzo e imágenes al proveedor correcto', async () => {
@@ -322,5 +330,151 @@ test('con el protocolo de ahora, cada subagente es una fila con su trabajo, su e
   const fin = h.events.find((e) => e.t === 'turn_end')!
   assert.deepEqual([fin.costUsd, fin.tokens?.input], [130, 130])
   assert.equal(h.events.filter((e) => e.t === 'context').length, 1)
+  h.run.close()
+})
+
+test('Detener acaba aunque Codex no cierre el turno: a los 10 s se cierra aquí, sin retomarlo solo', async (t) => {
+  // Codex acusa el corte pero nunca manda `turn/completed`.
+  const h = preparar(undefined, undefined, 'chatgpt', (method) => (method === 'turn/interrupt' ? {} : undefined))
+  h.run.send('Trabaja')
+  await setImmediate()
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const detener = h.run.interrupt()
+  await setImmediate()
+  assert.equal(h.events.filter((e) => e.t === 'turn_end').length, 0)
+  t.mock.timers.tick(10_000)
+  await detener
+  assert.deepEqual(h.events.filter((e) => e.t === 'turn_end').map((e) => [e.ok, e.error, e.caida]), [[false, 'lo detuviste', undefined]])
+  // El proceso se cerró, y no como una caída que haya que retomar.
+  assert.deepEqual(h.salidas, [undefined])
+})
+
+test('un hilo archivado desde Codex se desarchiva y se retoma, sin pedir su historial', async () => {
+  let intentos = 0
+  const h = preparar('guardado', undefined, 'chatgpt', (method) => {
+    if (method === 'thread/resume' && !intentos++) throw new Error('session guardado is archived. Run `codex unarchive guardado` to unarchive it first.')
+  })
+  h.run.send('Sigue')
+  await setImmediate()
+  await setImmediate()
+  assert.deepEqual(h.pedidos.map((p) => p.method), ['account/read', 'thread/resume', 'thread/unarchive', 'thread/resume', 'turn/start'])
+  assert.deepEqual(h.pedidos[2].params, { threadId: 'guardado' })
+  assert.equal(h.pedidos[3].params.excludeTurns, true)
+  assert.equal(h.events.filter((e) => e.t === 'turn_end').length, 0)
+  h.run.close()
+})
+
+test('un hilo que Codex ya no tiene, o que la cuenta de ahora no puede leer, sigue en otro con el resumen', async () => {
+  const h = preparar('guardado', undefined, 'chatgpt', (method) => {
+    if (method === 'thread/resume') throw new Error('no rollout found for thread id guardado')
+  })
+  h.run.send('Sigue')
+  await setImmediate()
+  await setImmediate()
+  const fin = h.events.find((e) => e.t === 'turn_end')!
+  assert.deepEqual([fin.ok, fin.relevo, fin.caida], [false, 'sigue', true])
+  assert.match(fin.error!, /ya no tiene guardada esta conversación/)
+
+  const otra = preparar('guardado')
+  otra.run.send('Sigue')
+  await setImmediate()
+  otra.notify('turn/completed', { threadId: 'hilo', turn: { id: 'turno-1', status: 'failed', error: { message: '{"error":{"code":"invalid_encrypted_content","message":"The encrypted content could not be verified."}}' } } })
+  const fin2 = otra.events.find((e) => e.t === 'turn_end')!
+  assert.deepEqual([fin2.relevo, fin2.caida], ['sigue', true])
+  assert.match(fin2.error!, /con la cuenta de ahora/)
+  otra.run.close()
+})
+
+test('un servidor MCP de Codex que no arranca se dice una vez', async () => {
+  const h = preparar()
+  h.run.send('Prueba')
+  h.notify('mcpServer/startupStatus/updated', { threadId: 'hilo', name: 'voz', status: 'starting', error: null })
+  h.notify('mcpServer/startupStatus/updated', { threadId: 'hilo', name: 'voz', status: 'failed', error: 'spawn node ENOENT' })
+  h.notify('mcpServer/startupStatus/updated', { threadId: 'hilo', name: 'voz', status: 'failed', error: 'spawn node ENOENT' })
+  h.notify('mcpServer/startupStatus/updated', { threadId: 'hilo', name: 'flow', status: 'ready', error: null })
+  await setImmediate()
+  assert.deepEqual(h.events.filter((e) => e.t === 'info').map((e) => e.text), ['Codex no pudo arrancar el servidor MCP «voz»: spawn node ENOENT. Sus herramientas no están en este hilo.'])
+  h.run.close()
+})
+
+test('un reintento del que Codex no vuelve cierra el turno a los 10 minutos; si vuelve a escribir, no', async (t) => {
+  let ahora = 1_000_000
+  const pasar = (ms: number) => {
+    for (let i = 0; i < ms; i += 1000) {
+      ahora += 1000
+      t.mock.timers.tick(1000)
+    }
+  }
+  const reintento = { threadId: 'hilo', willRetry: true, error: { message: 'stream disconnected before completion' } }
+
+  const vuelve = preparar()
+  vuelve.run.send('Trabaja')
+  await setImmediate()
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.mock.method(Date, 'now', () => ahora)
+  vuelve.notify('error', reintento)
+  vuelve.notify('error', reintento)
+  assert.deepEqual(vuelve.events.filter((e) => e.t === 'info').map((e) => e.text), ['Codex no recibió respuesta (stream disconnected before completion): lo reintenta solo.'])
+  pasar(5 * 60_000)
+  vuelve.notify('item/started', { threadId: 'hilo', item: { id: 'm', type: 'agentMessage' } })
+  pasar(20 * 60_000)
+  assert.equal(vuelve.events.filter((e) => e.t === 'turn_end').length, 0)
+  vuelve.run.close()
+
+  const atascado = preparar()
+  atascado.run.send('Trabaja')
+  t.mock.timers.reset()
+  await setImmediate()
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  atascado.notify('error', reintento)
+  pasar(10 * 60_000 - 1000)
+  assert.equal(atascado.events.filter((e) => e.t === 'turn_end').length, 0)
+  pasar(1000)
+  const fin = atascado.events.find((e) => e.t === 'turn_end')!
+  assert.equal(fin.ok, false)
+  assert.match(fin.error!, /no recibió respuesta en 10 minutos.*stream disconnected/)
+  assert.deepEqual(atascado.salidas, [undefined])
+})
+
+test('medio emoji en el mensaje no llega a Codex, que no contestaría', async () => {
+  const h = preparar()
+  h.run.send(`Recorte ${'😀'.slice(0, 1)}`)
+  await setImmediate()
+  const texto = (h.pedidos.find((p) => p.method === 'turn/start')!.params.input as { text: string }[])[0].text
+  assert.equal(texto, 'Recorte \uFFFD')
+  h.run.close()
+})
+
+test('la imagen que dibuja ChatGPT sale en el chat, copiada a la carpeta del hilo, sin sus bytes en el historial', async (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'sloth-codex-imagen-'))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const cwd = join(base, 'Mi video (1)')
+  mkdirSync(cwd)
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+  const guardada = join(base, 'ig_abc 1.png')
+  writeFileSync(guardada, png)
+  const h = preparar(undefined, undefined, 'chatgpt', undefined, cwd)
+  h.run.send('Dibuja un perro')
+  await setImmediate()
+  const bytes = 'aW1hZ2VuLWVudGVyYQ=='
+  h.notify('item/started', { threadId: 'hilo', item: { id: 'img', type: 'imageGeneration', status: 'inProgress', result: '' } })
+  h.notify('item/completed', { threadId: 'hilo', item: { id: 'img', type: 'imageGeneration', status: 'completed', result: bytes, revisedPrompt: 'Un perro', savedPath: guardada } })
+  // Una que falló, y una cuyo archivo no es una imagen: su fila sale en rojo y no se enseña nada.
+  h.notify('item/completed', { threadId: 'hilo', item: { id: 'mal', type: 'imageGeneration', status: 'failed', result: '', savedPath: guardada } })
+  writeFileSync(join(base, 'no.png'), 'texto')
+  h.notify('item/completed', { threadId: 'hilo', item: { id: 'falsa', type: 'imageGeneration', status: 'completed', result: '', savedPath: join(base, 'no.png') } })
+
+  const copia = join(cwd, IMAGENES_CHATGPT, 'ig_abc-1.png')
+  assert.deepEqual(readFileSync(copia), png)
+  assert.ok(!JSON.stringify(h.events).includes(bytes), 'los bytes de la imagen no pasan al hilo')
+  const filas = buildTimeline(h.events).filter((i) => i.kind === 'tool')
+  assert.deepEqual(filas.map((f) => [f.name, f.done, !!f.error]), [['Imagen', true, false], ['Imagen', true, true], ['Imagen', true, true]])
+  const textos = h.events.filter((e) => e.t === 'text')
+  assert.equal(textos.length, 1)
+  assert.equal(textos[0].delta, enElChat(copia))
+  // El Markdown del chat la pide al servidor por su ruta, con sus espacios y paréntesis.
+  const [html] = bloquesDeMarkdown(textos[0].delta.trim(), (ruta) => `ruta=${ruta}`)
+  assert.ok(html.includes(`ruta=${copia.replaceAll('\\', '/')}"`), html)
+  assert.ok(!existsSync(join(cwd, IMAGENES_CHATGPT, 'no.png')))
   h.run.close()
 })

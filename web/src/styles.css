@@ -467,6 +467,8 @@ a.estilo-importar { text-decoration: none; }
 .context-limit.agotandose .context-limit-bar > span { background: var(--bad); }
 .context-limit.agotandose b { color: var(--bad); }
 .context-limit-reset, .context-limit-note { font-size: 10.5px; color: var(--muted); }
+/* El ritmo, cuando a ese paso no alcanza hasta que se restablezca. */
+.context-limit-reset.rapido, .limite .rapido { color: var(--amber); }
 /* Los tokens del chat: una barra partida (caché, nuevos, escritos) y su muestra junto a cada cifra. */
 .context-tokens { display: flex; gap: 2px; height: 7px; border-radius: 4px; overflow: hidden; background: var(--panel-2); }
 .context-tokens > span { min-width: 3px; flex-basis: 0; }
@@ -502,6 +504,10 @@ a.link-chip:hover { border-color: var(--amber); }
 .afinar:hover:not(:disabled) { background: color-mix(in srgb, var(--amber) 22%, transparent); }
 .afinar:disabled { opacity: 0.65; cursor: default; }
 .afinar .icon-trazo { width: 16px; height: 16px; vertical-align: 0; }
+/* El mensaje que espera a que acaben de subir sus adjuntos, con su «Cancelar». */
+.en-espera { display: flex; align-items: center; gap: 8px; color: var(--amber-2); }
+.en-espera button { font-size: 12px; color: var(--suave); text-decoration: underline; text-underline-offset: 2px; }
+.en-espera button:hover { color: var(--text); }
 .afinado { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: -6px; padding: 0 6px; font-size: 14px; color: var(--suave); }
 .afinado-quien { display: flex; align-items: center; gap: 7px; font-weight: 600; color: var(--text); }
 .afinado-quien .icon-trazo { width: 16px; height: 16px; color: var(--amber); }

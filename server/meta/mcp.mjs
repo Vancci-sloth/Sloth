@@ -13,7 +13,7 @@ const URL_SLOTH = process.env.SLOTH_URL ?? 'http://127.0.0.1:4848'
 const ESPERA = 40
 const FORMATO = { type: 'string', enum: ['9:16', '16:9', '1:1', '4:3', '3:4'], description: 'La proporción; sin ella, 9:16' }
 const REFERENCIAS = { type: 'array', items: { type: 'string' }, description: 'Las rutas absolutas de imágenes (.png, .jpg o .webp) con los personajes, objetos o lugares que salen; hasta 9 contando el primer cuadro. Solo imágenes del usuario o hechas para él' }
-const USO = 'Gasta el uso SEMANAL de Muse del usuario (en el plan gratis, cerca del 1 % una imagen y del 9 % un video); si una cuenta ya gastó su semana, el pedido pasa solo a otra sin gastar.'
+const USO = 'Gasta el uso SEMANAL de Muse del usuario (en el plan gratis, cerca del 1 % una imagen y del 9 % un video); si una cuenta ya gastó su semana, o llegó a su tope de videos de 24 h, el pedido pasa solo a otra sin gastar.'
 
 const HERRAMIENTAS = [
   {
@@ -61,6 +61,8 @@ async function pedir(ruta, datos) {
 }
 
 const hora = (ms) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
+/** Los motivos de `POR_QUE_META` (shared/meta.ts): si cambian allá, cambian aquí. */
+const POR_QUE = { uso: 'gastó su semana', sesion: 'sin sesión', video: 'llegó a su tope de videos de 24 h; las imágenes siguen', region: 'Meta no le da video en su país; las imágenes siguen' }
 const usado = (u) => `van ${u.porcentaje} % de la semana${u.detalle ? ` (${u.detalle})` : ''}`
 
 function contar(t) {
@@ -88,7 +90,7 @@ const LLAMADAS = {
     const ahora = Date.now()
     const renglones = e.cuentas.map((c) => {
       const uso = c.uso ? `${usado(c.uso)} (leído el ${new Date(c.uso.leido).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })})` : 'aún no se sabe cuánto lleva'
-      const descansa = c.descansa && c.descansa.hasta > ahora ? `; no genera hasta las ${hora(c.descansa.hasta)} (${c.descansa.motivo === 'uso' ? 'gastó su semana' : 'sin sesión'})` : ''
+      const descansa = c.descansa && c.descansa.hasta > ahora ? `; no ${c.descansa.motivo === 'video' || c.descansa.motivo === 'region' ? 'hace videos' : 'genera'} hasta las ${hora(c.descansa.hasta)} (${POR_QUE[c.descansa.motivo] ?? 'descansa'})` : ''
       return `- ${c.correo}: ${uso}${descansa}.`
     })
     return `${renglones.join('\n')}\nSloth reparte los pedidos entre ellas, primero a la que lleva menos. En el plan gratis, una imagen gasta cerca del 1 % de la semana de una cuenta y un video, cerca del 9 %.${e.enFila ? ` ${e.enFila === 1 ? 'Hay 1 pedido' : `Hay ${e.enFila} pedidos`} en curso.` : ''}`

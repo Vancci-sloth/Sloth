@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import type { AgentEvent, FileDraft } from '../../shared/types'
-import { HERRAMIENTA_FLOW, hechoDeFlow, MODELOS_IMAGEN } from '../../shared/flow'
+import { esImagenDeFlow, HERRAMIENTA_FLOW, hechoDeFlow } from '../../shared/flow'
 import { historialLigero, rellenar } from '../../shared/historial'
 import { api } from './api'
 
@@ -290,7 +290,7 @@ export function resumenDe(events?: AgentEvent[]): Resumen {
     if (e.t === 'tool_update' && e.output && s.deFlow.has(e.id)) {
       // Un video ya hecho que se vuelve a pedir sale con 0 créditos: no es otro video. Las imágenes no gastan.
       const h = hechoDeFlow(e.output)
-      if (h && h.creditos > 0 && !MODELOS_IMAGEN.includes(h.modelo) && !s.pedidos.has(h.pedido ?? e.id)) {
+      if (h && h.creditos > 0 && !esImagenDeFlow(h.modelo) && !s.pedidos.has(h.pedido ?? e.id)) {
         s.pedidos.add(h.pedido ?? e.id)
         r.flowVideos++
         r.flowCreditos += h.creditos

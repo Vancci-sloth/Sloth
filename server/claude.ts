@@ -3,7 +3,8 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { query, type AgentDefinition, type McpServerStatus, type ModelInfo, type Options, type Query, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { AgentEvent, Model, Tokens } from '../shared/types.ts'
-import { IMAGE_TYPES, Inbox, sinArrancar, stringify, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
+import { IMAGE_TYPES, Inbox, sinArrancar, stringify, tipoImagen, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
+import { aTiempo, esperaDespierta } from './silencio.ts'
 import { herramientasIdeas } from './ideas/mcp.ts' // ideas
 import { navegadorAgente } from './navegador-agente.ts'
 import { mcpVoz } from './voz/index.ts'
@@ -36,6 +37,49 @@ const GUIONISTA: AgentDefinition = {
 const DESPIERTA = 'SendMessage'
 /** Lo más que un subagente espera su sitio, en segundos. Después arranca igual: un agente de más es mejor que uno colgado. */
 const ESPERA_AGENTE = 30 * 60
+
+/** Lo más que «Detener» espera el acuse de Claude Code. Sin él, el hilo seguía «trabajando» y no dejaba ni cambiar de modelo. */
+const TOPE_DETENER = 10_000
+/**
+ * Lo más que se espera la respuesta a una petición al modelo sin que llegue nada, con la computadora despierta. Claude
+ * Code corta la suya a los 10 minutos y reintenta (y lo avisa: eso renueva la espera); una pasarela puede dejarla abierta
+ * sin contestar nunca, y el turno no acababa.
+ */
+const MUDEZ = 12 * 60_000
+/** Lo que dice Claude Code cuando la sesión que se le pide retomar ya no está en su carpeta. */
+const SIN_CONVERSACION = 'No conversation found with session ID:'
+const SESION_PERDIDA = 'Claude Code ya no tiene guardada esta conversación.'
+/** Desde esta versión, Claude Code devuelve al retomar lo gastado antes en la sesión; las anteriores cuentan desde cero. */
+const RESTAURA_GASTO = '2.1.280'
+/**
+ * Lo que exporta un Claude Code que lanzó a Sloth (quien programa Sloth desde Claude Code): con ellas, el Claude de un
+ * hilo se cree parte de esa sesión, con su id, su esfuerzo y su canal de mensajes.
+ */
+const DE_OTRA_SESION = ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_HOST_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_DESKTOP_APP_VERSION', 'CLAUDE_EFFORT', 'CLAUDE_PID', 'CLAUDE_AGENT_SDK_VERSION']
+
+/**
+ * El entorno del proceso de Claude Code, o `undefined` si vale el de Sloth tal cual. `base`: el de otra API o el de una
+ * cuenta agregada. Al retomar una sesión va `MCP_CONNECTION_NONBLOCKING=0`: sin ella la primera petición sale antes de
+ * que conecten los MCP, y Claude Code le dice al agente que la voz, Flow y el navegador «se desconectaron» (los lotes
+ * retoman cada 30 s). Si el usuario ya la puso, manda la suya.
+ */
+export function entornoClaude(base: Record<string, string | undefined> | undefined, retoma: boolean, propio: Record<string, string | undefined> = process.env): Record<string, string | undefined> | undefined {
+  const de = base ?? propio
+  const sobran = DE_OTRA_SESION.filter((v) => de[v] !== undefined)
+  const espera = retoma && de.MCP_CONNECTION_NONBLOCKING === undefined
+  if (!sobran.length && !espera) return base
+  const env = { ...de }
+  for (const v of sobran) delete env[v]
+  if (espera) env.MCP_CONNECTION_NONBLOCKING = '0'
+  return env
+}
+
+/** Si la versión `a` es `b` o posterior (`2.1.341` ≥ `2.1.280`). */
+function desde(a: string | undefined, b: string): boolean {
+  const [x, y] = [a ?? '', b].map((v) => v.split('.').map((n) => parseInt(n, 10) || 0))
+  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0)
+  return !!a
+}
 
 /** Los modelos que conoce Claude Code, con lo que admite cada uno. Se pregunta una vez por arranque; si falla, en la siguiente. */
 let catalogo: Promise<ModelInfo[]> | null = null
@@ -157,22 +201,29 @@ const conLaSkill = (text: string, skill?: SkillRef) =>
 
 /**
  * Claude con el Agent SDK, como lo usa T3 Code: el mismo Claude Code, con tus skills, tu CLAUDE.md y sin pedir
- * permisos. Los mensajes del usuario entran por una cola, así la sesión sigue viva entre turnos.
+ * permisos. Los mensajes del usuario entran por una cola, así la sesión sigue viva entre turnos. `consultar`: el SDK, o
+ * uno de mentira en las pruebas.
  */
-export function startClaude(opts: AgentOptions): AgentRun {
+export function startClaude(opts: AgentOptions, consultar: typeof query = query): AgentRun {
   const inbox = new Inbox<SDKUserMessage>()
   // DeepSeek, OpenRouter, FreeLLMAPI y Ollama son el mismo Claude Code contra otra API (`server/otra-api.ts`), que piensa a su manera.
   const otra = otraApi(opts.model)
   if (otra && !llaveGuardada(proveedorDe(opts.model))) return sinArrancar(opts, otra.sinLlave)
   const agentes = sitiosDeAgente()
-  const run = query({
+  const entorno = entornoClaude(otra ? otra.entorno(opts.model, opts.effort) : opts.configClaude ? entornoPerfilClaude(opts.configClaude) : undefined, !!opts.resume)
+  // Lo último que dijo por stderr: si el proceso muere al arrancar, ahí está por qué (`SIN_CONVERSACION`).
+  let quejas = ''
+  const run = consultar({
     prompt: inbox,
     options: {
       ...programaClaude(),
       cwd: opts.cwd,
       model: otra ? otra.modelo(opts.model) : opts.model,
       effort: opts.effort as never,
-      ...(otra ? { env: otra.entorno(opts.model, opts.effort) } : opts.configClaude ? { env: entornoPerfilClaude(opts.configClaude) } : {}),
+      ...(entorno ? { env: entorno } : {}),
+      stderr: (trozo) => void (quejas = (quejas + trozo).slice(-4000)),
+      // Con nombre, Claude Code no gasta una petición en ponérselo a la sesión nueva. Una retomada conserva el suyo.
+      ...(opts.titulo && !opts.resume ? { title: opts.titulo } : {}),
       // Sin `summarized`, los modelos nuevos piensan en silencio: el texto del pensamiento llega vacío.
       thinking: otra || sinAdaptativo.has(opts.model) ? undefined : { type: 'adaptive', display: 'summarized' },
       resume: opts.resume,
@@ -251,7 +302,8 @@ export function startClaude(opts: AgentOptions): AgentRun {
 
   // `max` es la ventana del modelo; se sabe la primera vez que se mide el contexto. `tareas`: los ids de lo que corre en
   // segundo plano, para pararlo. `detenido`: el turno lo cortaste tú, y su fin lo dice.
-  const state = { idle: true, max: 0, measure: () => {}, tareas: [] as string[], detenido: false, agentes }
+  // `corte`: lo cortó Sloth (no contestaba), con el error con que acaba.
+  const state = { idle: true, max: 0, measure: () => {}, tareas: [] as string[], detenido: false, corte: undefined as string | undefined, agentes }
   // Todo evento sale por aquí, para que los trozos de texto viajen juntos y nada se les adelante.
   const emit = juntarTrozos(opts.onEvent)
   // Con otra API, los dólares de Claude Code serían los de un modelo de Claude: se cuentan con los precios de esa API. Los
@@ -272,10 +324,53 @@ export function startClaude(opts: AgentOptions): AgentRun {
   state.measure = () => void measure()
   void apagarServidores(run, opts.sinHerramientas)
 
+  // `forzado`: Sloth cerró el proceso porque no acusó el corte; el turno acaba con ese error y no se retoma solo.
+  let forzado: string | undefined
+  /** Corta el turno en curso, que acaba con `motivo`. Sin acuse en `TOPE_DETENER`, cierra el proceso: el siguiente mensaje retoma la sesión. */
+  async function cortar(motivo: string) {
+    if (state.idle) return
+    state.corte = motivo
+    if ((await aTiempo(run.interrupt(), TOPE_DETENER)) || state.idle) return
+    forzado = motivo
+    close()
+  }
+
+  // El reloj de una petición al modelo sin respuesta (`MUDEZ`), y si ya se dijo que Claude Code la reintenta.
+  let soltarMudez: (() => void) | undefined
+  let reintenta = false
+  const callar = () => {
+    soltarMudez?.()
+    soltarMudez = undefined
+  }
+  function vigilar(m: SDKMessage) {
+    const dice = pulso(m)
+    if (!dice) return
+    if (dice === 'llega') {
+      reintenta = false
+      return callar()
+    }
+    // Los reintentos no se veían: el hilo parecía pensar. Se dice una vez por racha.
+    if (m.type === 'system' && m.subtype === 'api_retry' && !reintenta && !state.idle) {
+      reintenta = true
+      emit({ t: 'info', text: `La API no contestó${m.error_status ? ` (error ${m.error_status})` : ''}: Claude Code lo reintenta solo.` })
+    }
+    // Un reintento o lo de un subagente renuevan la espera, pero no la abren: no dicen que el agente principal pidiera algo.
+    if (dice === 'sigue' && !soltarMudez) return
+    callar()
+    soltarMudez = esperaDespierta(MUDEZ, () => {
+      soltarMudez = undefined
+      void cortar(`Claude Code no recibió respuesta en ${MUDEZ / 60_000} minutos: la API, o una pasarela delante de ella, no contesta.`)
+    })
+  }
+
   ;(async () => {
     let error = ''
+    // Si llegó a contestar algo: un proceso que muere antes es que no pudo arrancar.
+    let contesto = false
     try {
       for await (const message of run) {
+        if (message.type === 'assistant' || message.type === 'stream_event') contesto = true
+        vigilar(message)
         read(message)
         if (message.type === 'result') void measure()
       }
@@ -284,14 +379,21 @@ export function startClaude(opts: AgentOptions): AgentRun {
       // Si se bajó a medias, se borra: el siguiente mensaje lo baja otra vez (`conAgente`).
       if (descartarRoto('claude', e)) error = 'el programa de Claude Code se había bajado a medias; el siguiente mensaje lo baja otra vez'
     }
+    callar()
     // Un turno abierto se cierra con el error. Con el hilo quieto no hay turno que cerrar: solo se avisa.
     const turno = !state.idle
+    // La sesión por retomar ya no existe (Claude Code borra las viejas, o se borró su carpeta): retomarla fallaría en
+    // cada mensaje, para siempre. El hilo sigue en una nueva, con el resumen de lo hablado (`relevar`).
+    const perdida = turno && !forzado && !!opts.resume && !contesto && `${error}\n${quejas}`.includes(SIN_CONVERSACION)
     if (turno) error ||= 'el proceso de Claude terminó a mitad del turno'
-    if (turno) emit({ t: 'turn_end', at: Date.now(), ok: false, error, caida: true })
+    if (turno && forzado) emit({ t: 'turn_end', at: Date.now(), ok: false, error: forzado })
+    else if (perdida) emit({ t: 'turn_end', at: Date.now(), ok: false, error: SESION_PERDIDA, caida: true, relevo: 'sigue' })
+    else if (turno) emit({ t: 'turn_end', at: Date.now(), ok: false, error, caida: true })
     else if (error) emit({ t: 'info', text: `El proceso de Claude se cerró (${error}). El siguiente mensaje lo vuelve a abrir.` })
     agentes.cerrar()
-    // Antes de vaciar el segundo plano: la sesión todavía sabe qué se cortó.
-    opts.onExit?.(error ? { error, turno } : undefined)
+    // Antes de vaciar el segundo plano: la sesión todavía sabe qué se cortó. Lo que cortó Sloth, o lo que sigue en otra
+    // sesión, no es una caída que haya que retomar.
+    opts.onExit?.(error && !forzado && !perdida ? { error, turno } : undefined)
     // Sin el proceso de Claude no queda nada corriendo en segundo plano.
     emit({ t: 'background', tasks: [] })
   })()
@@ -307,6 +409,7 @@ export function startClaude(opts: AgentOptions): AgentRun {
   }
 
   function close() {
+    callar()
     inbox.end()
     run.close()
   }
@@ -350,16 +453,18 @@ export function startClaude(opts: AgentOptions): AgentRun {
       push('/compact', [])
     },
     // Con un turno en curso, se corta el turno. Con el hilo quieto solo queda el segundo plano: se para tarea por tarea y,
-    // si el SDK no puede, se cierra el proceso, que se lo lleva todo; el siguiente mensaje lo retoma.
+    // si el SDK no puede, se cierra el proceso, que se lo lleva todo; el siguiente mensaje lo retoma. Nada de esto espera
+    // sin tope (`TOPE_DETENER`): un Claude Code que no contesta dejaba el hilo «trabajando» para siempre.
     async interrupt() {
       if (previa) return previa.acabar('lo detuviste')
-      if (!state.idle) state.detenido = true
-      if (!state.idle || !state.tareas.length) return void (await run.interrupt())
-      try {
-        await Promise.all(state.tareas.map((id) => run.stopTask(id)))
-      } catch {
-        close()
+      if (!state.idle) {
+        state.detenido = true
+        return cortar('lo detuviste')
       }
+      if (!state.tareas.length) return void (await aTiempo(run.interrupt(), TOPE_DETENER))
+      const paradas = Promise.all(state.tareas.map((id) => run.stopTask(id)))
+      const todas = await Promise.race([paradas.then(() => true, () => false), new Promise<boolean>((no) => setTimeout(() => no(false), TOPE_DETENER).unref())])
+      if (!todas) close()
     },
     close
   }
@@ -428,9 +533,11 @@ function delTurno(ahora: Gasto, antes: Gasto | null, error: boolean): Gasto | un
   return { usd: ahora.usd - antes.usd, tokens: { input: a.input - b.input, output: a.output - b.output, cacheRead: a.cacheRead - b.cacheRead } }
 }
 
-function imageBlock(path: string) {
-  const media_type = IMAGE_TYPES[extname(path).toLowerCase()] ?? 'image/png'
-  return { type: 'image', source: { type: 'base64', media_type, data: readFileSync(path).toString('base64') } }
+/** La imagen con el tipo que dicen sus bytes: con el de una extensión que no coincide, la API la rechaza (error 400). */
+export function imageBlock(path: string) {
+  const bytes = readFileSync(path)
+  const media_type = tipoImagen(bytes) ?? IMAGE_TYPES[extname(path).toLowerCase()] ?? 'image/png'
+  return { type: 'image', source: { type: 'base64', media_type, data: bytes.toString('base64') } }
 }
 
 /** El valor de una cadena de un JSON que aún no termina de llegar, hasta donde llegó. */
@@ -504,10 +611,34 @@ export function heredocs(command: string): { path: string; text: string }[] {
 }
 
 /**
+ * Qué dice un mensaje del SDK de la petición al modelo en curso, para el reloj de `MUDEZ`. `pide`: el agente principal
+ * acaba de pedir algo (arranca el turno o sale una petición) y aún no hay respuesta. `llega`: contestó algo, o el turno
+ * siguió por otro lado. `sigue`: no es suyo, pero hay trabajo vivo (Claude Code reintenta, o un subagente avanza): la
+ * espera se renueva. Lo demás (tareas de fondo de turnos anteriores, hooks) no dice nada, y sigue llegando aunque la
+ * petición esté colgada.
+ */
+export function pulso(m: SDKMessage): 'pide' | 'llega' | 'sigue' | undefined {
+  if (m.type === 'system') {
+    if (m.subtype === 'api_retry') return 'sigue'
+    if (m.subtype === 'init') return 'pide'
+    if (m.subtype === 'status') return m.status === 'requesting' ? 'pide' : 'llega'
+    return m.subtype === 'compact_boundary' ? 'llega' : undefined
+  }
+  if (m.type !== 'stream_event' && m.type !== 'assistant' && m.type !== 'user' && m.type !== 'result') return
+  return 'parent_tool_use_id' in m && m.parent_tool_use_id ? 'sigue' : 'llega'
+}
+
+/**
+ * Lo gastado hasta el último turno de cada sesión, por su id. Al retomarla en este mismo arranque de Sloth (un lote lo
+ * hace cada 30 s), Claude Code devuelve el acumulado de siempre, y sin esto el primer turno quedaba sin costo.
+ */
+const gastado = new Map<string, Gasto>()
+
+/**
  * Convierte los mensajes del SDK en eventos. El texto llega a trozos; las herramientas, completas en el mensaje. `precio`:
  * cuánto cuestan los tokens de cada modelo, si no es Claude (`gastoDe`).
  */
-export function reader(opts: AgentOptions, state: { idle: boolean; max: number; measure: () => void; tareas: string[]; detenido: boolean; agentes?: Pick<ReturnType<typeof sitiosDeAgente>, 'arranco' | 'soltar'> }, precio?: (modelos: PorModelo) => number) {
+export function reader(opts: AgentOptions, state: { idle: boolean; max: number; measure: () => void; tareas: string[]; detenido: boolean; corte?: string; agentes?: Pick<ReturnType<typeof sitiosDeAgente>, 'arranco' | 'soltar'> }, precio?: (modelos: PorModelo) => number) {
   const streamed = new Set<string>()
   // Los `Write` y `Bash` que el modelo está escribiendo, por bloque: su JSON a medias y cuándo salió el último borrador.
   const writing = new Map<string, { id: string; bash: boolean; json: string; sent: number }>()
@@ -525,23 +656,33 @@ export function reader(opts: AgentOptions, state: { idle: boolean; max: number; 
   let messageId = ''
   // La llamada en curso empezó sin decir cuánto le entró: se espera a su final.
   let sinEntrada = false
-  /** Lo que le entró a una llamada: lo nuevo y lo de la caché. */
-  const entrada = (u: { input_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null }) =>
-    (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0)
+  /** Lo que le entró a una llamada: lo nuevo y lo de la caché. Con otra API el uso puede faltar entero, o venir a medias. */
+  const entrada = (u?: { input_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null } | null) =>
+    (u?.input_tokens ?? 0) + (u?.cache_read_input_tokens ?? 0) + (u?.cache_creation_input_tokens ?? 0)
   // Los subagentes vivos: el id de su tarea y el de la herramienta `Agent` que los lanzó.
   const subagentes = new Map<string, string>()
   // El SDK da lo gastado acumulado (dólares y tokens de todas las llamadas, también las de los subagentes): lo de un turno
-  // es la diferencia con lo que llevaba al acabar el anterior. Al retomar una sesión no se sabe desde dónde cuenta Claude
-  // Code, así que el primer turno queda sin cifra (y el total del hilo dice «≥»); los siguientes ya cuentan.
-  let antes: Gasto | null = opts.resume ? null : CERO
+  // es la diferencia con lo que llevaba al acabar el anterior. Al retomar una sesión, Claude Code sigue la cuenta donde
+  // iba (`RESTAURA_GASTO`): se resta lo que llevaba (`gastado`). Si Sloth se reinició no se sabe cuánto era, así que el
+  // primer turno queda sin cifra (y el total del hilo dice «≥»); los siguientes ya cuentan.
+  let antes: Gasto | null = opts.resume ? (gastado.get(opts.resume) ?? null) : CERO
+  let sesion = opts.resume
+  let arranco = false
 
   return (m: SDKMessage) => {
     const parent = 'parent_tool_use_id' in m && m.parent_tool_use_id ? m.parent_tool_use_id : undefined
 
     if (m.type === 'system' && m.subtype === 'init') {
+      // Un Claude Code de antes empieza la cuenta de cero en cada proceso: el primer turno sale completo.
+      if (!arranco && opts.resume && !desde(m.claude_code_version, RESTAURA_GASTO)) antes = CERO
+      arranco = true
+      sesion = m.session_id
       opts.onProviderSession(m.session_id)
       return
     }
+
+    // `/clear` y compañía empiezan otra conversación: el círculo del contexto se vuelve a medir.
+    if (m.type === 'conversation_reset') return state.measure()
 
     // La compactación, la pedida con /compact o la que hace Claude Code al llenarse el contexto: se dice cuánto quedó.
     if (m.type === 'system' && m.subtype === 'compact_boundary') {
@@ -658,18 +799,28 @@ export function reader(opts: AgentOptions, state: { idle: boolean; max: number; 
     if (m.type === 'result') {
       state.idle = true
       const detenido = state.detenido
+      const corte = state.corte
       state.detenido = false
+      state.corte = undefined
       const ahora = gastoDe(m.total_cost_usd, m.modelUsage, precio)
       const turno = delTurno(ahora, antes, m.is_error)
-      if (!vacio(ahora)) antes = ahora
+      if (!vacio(ahora)) {
+        antes = ahora
+        if (sesion) gastado.set(sesion, ahora)
+      }
+      // La sesión por retomar ya no está: retomarla fallaría en cada mensaje, para siempre. El hilo sigue en otra, con
+      // el resumen de lo hablado (`relevar` en sessions.ts).
+      const errores = 'errors' in m && Array.isArray(m.errors) ? m.errors : []
+      const perdida = m.is_error && !detenido && !!opts.resume && (('startup_failure_reason' in m && m.startup_failure_reason === 'resume_target_not_found') || errores.some((e) => String(e).startsWith(SIN_CONVERSACION)))
       opts.onEvent({
         t: 'turn_end',
         at: Date.now(),
         ok: !m.is_error,
-        // Cortado con «Detener», el SDK solo dice `error_during_execution`.
-        error: m.is_error ? (detenido ? 'lo detuviste' : 'result' in m ? m.result : m.subtype) : undefined,
+        // Cortado con «Detener» o por Sloth (`corte`), el SDK solo dice `error_during_execution`.
+        error: m.is_error ? (detenido ? 'lo detuviste' : (corte ?? (perdida ? SESION_PERDIDA : 'result' in m ? m.result : m.subtype))) : undefined,
         costUsd: turno?.usd,
-        tokens: turno?.tokens
+        tokens: turno?.tokens,
+        ...(perdida ? { caida: true, relevo: 'sigue' as const } : {})
       })
     }
   }

@@ -9,6 +9,7 @@ import type { CuentaClaude, Model } from '../shared/types.ts'
 import type { AgentOptions, AgentRun } from './agent.ts'
 import { cerrarCompartida, conectar, startAcp, valoresDe, type Conexion, type OpcionAcp, type SaborAcp } from './acp.ts'
 import { asegurarAgente, rutaAgente } from './agentes.ts'
+import { falloDelTurno, ultimoPaso } from './antigravity-registro.ts'
 import { guardar } from './disco.ts'
 
 /**
@@ -28,6 +29,11 @@ import { guardar } from './disco.ts'
  * grupo de modelos (`grupoDe`): cuando a una cuenta se le acaba, se anota hasta cuándo y el hilo sigue solo con la
  * siguiente que tenga (`agotar`). Una cuenta nueva inicia sesión en su propia carpeta (`ENTRANDO`), para no tocar la
  * sesión de los procesos que ya trabajan.
+ *
+ * Un error de Google (un 502, sin red, la cuota) lo devuelve como si fuera su respuesta: lo que pasó de verdad se lee
+ * de su registro de la sesión (`server/antigravity-registro.ts`). Y de la 1.4.2 a la 1.4.5 escribe una skill suya
+ * (`skills/system/run-workflow/SKILL.md`) en la carpeta de cada hilo si no se le quita la herramienta `run_workflow`
+ * (`metaSesion`).
  *
  * No se puede desempacar una sola vez y reusarlo: es un PyInstaller de un solo archivo, y la copia de sí mismo que lanza
  * solo acepta la carpeta si el proceso que la desempacó (su PID va en el nombre, `_MEI…`) sigue vivo.
@@ -109,8 +115,17 @@ function lanzar(exe: string, casa: string) {
       temporales.delete(temporal)
       void rm(temporal, { recursive: true, force: true, maxRetries: 5, retryDelay: 1000 }).catch(() => {})
     }, 3000).unref()
-  return { command: exe, args: process.platform === 'linux' ? ['--uid='] : [], env, alCerrar }
+  // Con su registro también en stderr: ahí avisa de que su agente local se cayó (`CAIDO`), y no hay otra señal.
+  return { command: exe, args: [...(process.platform === 'linux' ? ['--uid='] : []), '--alsologtostderr'], env, alCerrar }
 }
+
+/**
+ * Las líneas de su registro (glog) con que da por perdida una sesión: su agente local se cayó y no pudo rehacerlo. Sigue
+ * contestando `end_turn` a esa sesión sin hacer nada (T3 Code). «Agent run failed» a secas no cuenta: aún reintenta.
+ */
+const CAIDO = /^[IWEF]\d{4} \d{2}:\d{2}:\d{2}\.\d+ +\d+ server\.py:\d+\] (?:Failed to rebuild agent for session|Agent connection lost for session) ([\w-]+)/
+/** La sesión que una línea de su registro da por perdida, si es una de esas. */
+export const sesionCaida = (linea: string) => CAIDO.exec(linea)?.[1]
 
 /** En un turno: diez minutos sin decir nada ya no es pensar; con una herramienta abierta, una hora, por los renders. */
 const MUDO = { sin: 10 * 60_000, con: 60 * 60_000 }
@@ -130,16 +145,28 @@ export function renuevaEn(texto: string): number | undefined {
   return ms || undefined
 }
 
+const sinCuota = (cuando?: string) => `Se acabó tu cuota de este grupo de modelos.${cuando ? ` Se renueva en ${cuando}.` : ''} Mientras, elige abajo un modelo del otro grupo (Gemini, o Claude y GPT) y pulsa «Reintentar», o conecta otra cuenta de Google en Opciones → Antigravity.`
+
+/** «6 días y 1 hora», de unos ms. */
+export function enPalabras(ms: number): string {
+  const min = Math.max(1, Math.round(ms / 60_000))
+  const [d, h, m] = [Math.floor(min / 1440), Math.floor((min % 1440) / 60), min % 60]
+  const n = (x: number, uno: string, varios: string) => `${x} ${x === 1 ? uno : varios}`
+  const partes = d ? [n(d, 'día', 'días'), h && n(h, 'hora', 'horas')] : h ? [n(h, 'hora', 'horas'), m && n(m, 'minuto', 'minutos')] : [n(m, 'minuto', 'minutos')]
+  return partes.filter(Boolean).join(' y ')
+}
+
 /**
  * Antigravity convierte en texto los errores del modelo y cierra el turno con `end_turn`, como si fueran su respuesta.
  * Se conoce por ser todo su último mensaje y empezar así. `cuota`: se acabó la de la cuenta (`agotar` ve si hay otra).
+ * Lo que no se conoce por el texto se busca en su registro (`errorDe`).
  */
 export function errorAntigravity(texto: string): { error: string; relevo?: boolean; cuota?: true } | undefined {
   const t = texto.trim()
   if (t.length > 2000) return
   if (/^Usage Limit Reached\b/i.test(t)) {
     const cuando = /reset in ([^.\n]+)/i.exec(t)?.[1].replace(/\bdays?\b/g, (d) => (d === 'day' ? 'día' : 'días')).replace(/\bhours?\b/g, (h) => (h === 'hour' ? 'hora' : 'horas')).replace(/\bminutes?\b/g, (m) => (m === 'minute' ? 'minuto' : 'minutos'))
-    return { error: `Se acabó tu cuota de este grupo de modelos.${cuando ? ` Se renueva en ${cuando}.` : ''} Mientras, elige abajo un modelo del otro grupo (Gemini, o Claude y GPT) y pulsa «Reintentar», o conecta otra cuenta de Google en Opciones → Antigravity.`, cuota: true }
+    return { error: sinCuota(cuando), cuota: true }
   }
   if (/^(?:Error:?\s*)?(?:Requested token count|The input\b|Prompt is too long|Input length)/i.test(t) && /\btokens?\b/i.test(t) && /exceed|too long|maximum/i.test(t)) {
     return { error: 'La conversación se pasó del tamaño que aguanta el modelo.', relevo: true }
@@ -222,12 +249,12 @@ const fecha = (ms: number) => new Date(ms).toLocaleString('es-MX', { weekday: 's
  * Se acabó la cuota de una cuenta: se anota hasta cuándo, y si otra tiene, el hilo sigue con ella en una sesión nueva
  * (`relevo`), con el resumen de lo hablado. Sin otra, el aviso de siempre.
  */
-function agotar(texto: string, modelo: string, cuenta?: string): { error: string; relevo?: boolean } | undefined {
+function agotar(renueva: number | undefined, modelo: string, cuenta?: string): { error: string; relevo?: boolean } | undefined {
   const l = leerLista()
   const grupo = grupoDe(modelo)
   const c = l.cuentas.find((x) => x.id === cuenta)
   if (!c) return
-  c.agotada = { ...c.agotada, [grupo]: Date.now() + (renuevaEn(texto) ?? 86_400_000) }
+  c.agotada = { ...c.agotada, [grupo]: Date.now() + (renueva ?? 86_400_000) }
   const sigue = elegirCuenta(l, grupo)
   guardarLista(sigue ? { ...l, activa: sigue } : l)
   if (sigue) return { error: `Se acabó la cuota de ${NOMBRE_GRUPO[grupo]} en ${nombre(l, cuenta)}. Sloth sigue con ${nombre(l, sigue)}.`, relevo: true }
@@ -280,9 +307,11 @@ const SABOR: SaborAcp = {
     guardar(TOKEN, readFileSync(sesion))
     return lanzar(exe, DATOS)
   },
-  alTexto(linea) {
+  alTexto(linea, romper) {
     if (login && login.lineas.length < 400) login.lineas.push(linea)
     if (ARRANCO.test(linea)) arranco = true
+    const caida = sesionCaida(linea)
+    if (caida) return romper(caida, 'El agente local de Antigravity se cayó.')
     const m = ENLACE.exec(linea)
     if (!m || !login) return
     login.url = m[1]
@@ -293,6 +322,10 @@ const SABOR: SaborAcp = {
   // Solo ofrece los modelos que no son de Gemini a clientes que conoce, como Zed (T3 Code).
   clientInfo: { name: 'zed', version: '0.0.0' },
   leeArchivos: true,
+  metaSesion: { antigravity: { disabledTools: ['run_workflow'] } },
+  // La 1.4.5 ya dice los tokens del turno, con los de caché aparte.
+  entradaSinCache: true,
+  marcar: (sesion) => ultimoPaso(DATOS, sesion),
   autenticar: METODO,
   alAutenticar(resultado, cuenta) {
     const plan = planDe(resultado)
@@ -311,9 +344,14 @@ const SABOR: SaborAcp = {
   sinCuenta: 'Conecta tu cuenta de Google en Opciones → Antigravity.',
   alVerModelos: guardarModelos,
   compartido: true,
-  errorDe(texto, { modelo, cuenta }) {
+  errorDe(texto, { modelo, cuenta, sesion, marca }) {
     const malo = errorAntigravity(texto)
-    return malo?.cuota ? (agotar(texto, modelo, cuenta) ?? malo) : malo
+    if (malo) return malo.cuota ? (agotar(renuevaEn(texto), modelo, cuenta) ?? malo) : malo
+    // Lo que no dijo con esas palabras: el turno acabó en un paso de error de su registro.
+    const fallo = typeof marca === 'number' ? falloDelTurno(DATOS, sesion, marca) : undefined
+    if (!fallo) return
+    if (fallo.clase === 'cuota') return agotar(fallo.renueva, modelo, cuenta) ?? { error: sinCuota(fallo.renueva ? enPalabras(fallo.renueva) : undefined) }
+    return { error: fallo.mensaje, relevo: fallo.clase === 'tamano' || fallo.clase === 'firma' }
   },
   mudo: MUDO,
   contextoOpaco: true

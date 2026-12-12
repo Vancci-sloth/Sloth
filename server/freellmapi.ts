@@ -17,16 +17,20 @@ export const SIN_LLAVE_FREELLMAPI = 'Pega la llave de tu FreeLLMAPI en Opciones.
 /** `freellmapi:auto:coding` → `auto:coding`. */
 export const modeloFreeLLMAPI = (model: string) => model.replace(/^freellmapi:/, '')
 
-/** Lo que se usa de cada modelo de `GET /v1/models`. Sin `supported_parameters` van `auto`, `fusion` y los huecos `claude-…`. */
+/**
+ * Lo que se usa de cada modelo de `GET /v1/models`. Sin `supported_parameters` van `auto`, `fusion`, las cadenas con
+ * nombre (`auto:<nombre>`) y los huecos `claude-…`. `available`: las cadenas salen siempre, aun sin modelo que conteste.
+ */
 export interface ModeloFreeLLMAPI {
   id: string
   name?: string
   context_window?: number | null
   context_length?: number | null
   supported_parameters?: string[]
+  available?: boolean
 }
 
-/** La ventana que FreeLLMAPI supone cuando un modelo no publica la suya (su `setup-claude`). */
+/** La ventana que supone el `setup-claude` de FreeLLMAPI cuando un modelo no publica la suya (su `launch` ya no supone ninguna). */
 const VENTANA = 128_000
 const AUTO = 'auto'
 
@@ -34,14 +38,19 @@ const AUTO = 'auto'
 const VENTANA_MINIMA = 64_000
 
 /**
- * El catálogo como modelos de Sloth: `auto` primero, y solo los que usan herramientas y tienen ventana para un hilo. Fuera
- * lo que no dice qué admite: `fusion` (varios modelos y un juez, sin herramientas) y los huecos `claude-…`, que son `auto`
- * con otro nombre para quien no puede elegir modelo. Sin esfuerzos: cada modelo piensa a su manera.
+ * El catálogo como modelos de Sloth: `auto` primero, luego las cadenas con nombre que cada quien armó en su FreeLLMAPI
+ * (`auto:coding`: su enrutador elige, pero solo entre los modelos de esa cadena) y los que usan herramientas, todos con
+ * ventana para un hilo. Fuera lo demás que no dice qué admite: `fusion` (varios modelos y un juez: gasta la cuota de
+ * todos en cada mensaje) y los huecos `claude-…`, que son `auto` con otro nombre para quien no puede elegir modelo. Sin
+ * esfuerzos: cada modelo piensa a su manera.
  */
 export function modelosDe(catalogo: ModeloFreeLLMAPI[]): Model[] {
-  const sirven = catalogo.filter((m) => m.id !== AUTO && m.supported_parameters?.includes('tools') && (m.context_window ?? m.context_length ?? VENTANA) >= VENTANA_MINIMA)
+  const cabe = (m: ModeloFreeLLMAPI) => (m.context_window ?? m.context_length ?? VENTANA) >= VENTANA_MINIMA
+  const cadenas = catalogo.filter((m) => m.id.startsWith(`${AUTO}:`) && m.available !== false && cabe(m))
+  const sirven = catalogo.filter((m) => m.id !== AUTO && m.supported_parameters?.includes('tools') && cabe(m))
   return [
     { id: `freellmapi:${AUTO}`, label: 'FreeLLMAPI · Auto (el mejor disponible)', efforts: [] },
+    ...cadenas.map((m) => ({ id: `freellmapi:${m.id}`, label: `FreeLLMAPI · Auto, tu cadena «${m.id.slice(AUTO.length + 1)}»`, efforts: [] })),
     ...sirven.map((m) => ({ id: `freellmapi:${m.id}`, label: `FreeLLMAPI · ${m.name ?? m.id}`, efforts: [] }))
   ]
 }

@@ -223,3 +223,34 @@ process.stdin.once('data', async (d) => {
     rpc.close(true)
   }
 })
+
+test('la última línea, aunque no acabe en salto de línea, no se pierde', async () => {
+  const sinSalto = join(dir, 'sin-salto.cjs')
+  writeFileSync(sinSalto, String.raw`
+process.stdin.once('data', (d) => {
+  const m = JSON.parse(String(d).split('\n')[0])
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: 'sin salto' }), () => process.exit(0))
+})
+`)
+  const rpc = new RpcLineas('Prueba', process.execPath, [sinSalto], { cwd: dir, env: process.env }, { alAvisar() {}, alPedir: () => null, alCerrar() {} })
+  assert.equal(await rpc.request('hola', {}, 10_000), 'sin salto')
+})
+
+test('si ya no se le puede escribir porque murió, el error dice cómo murió y no «EPIPE»', async () => {
+  const sordo = join(dir, 'sordo.cjs')
+  writeFileSync(sordo, String.raw`
+process.stdin.once('data', () => {
+  process.stdin.destroy()
+  process.stderr.write('me quedé sin memoria\n')
+  setTimeout(() => process.exit(7), 120)
+})
+`)
+  let error: Error | undefined
+  const rpc = new RpcLineas('Prueba', process.execPath, [sordo], { cwd: dir, env: process.env }, { alAvisar() {}, alPedir: () => null, alCerrar: (e) => (error = e) })
+  const pendiente = rpc.request('hola', {}, 0)
+  pendiente.catch(() => {})
+  await new Promise((ok) => setTimeout(ok, 60))
+  rpc.notify('otro')
+  await assert.rejects(pendiente, /Prueba se cerró \(código 7\): me quedé sin memoria\./)
+  assert.match(error?.message ?? '', /código 7/)
+})

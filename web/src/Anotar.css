@@ -1,0 +1,23 @@
+/* Dibujar sobre una imagen adjunta (`Anotar.tsx`): la imagen entera, y debajo sus herramientas. */
+.anotar { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: color-mix(in srgb, var(--bg) 94%, transparent); cursor: default; outline: 0; }
+/* Se ciñe a la imagen: la capa de dibujo mide lo mismo, y los porcentajes de las marcas son los de la imagen. */
+.anotar-marco { position: relative; flex: none; line-height: 0; border: 1px solid var(--line); border-radius: var(--radio); overflow: hidden; }
+.anotar-marco img { display: block; max-width: calc(100vw - 50px); max-height: calc(100dvh - 130px); user-select: none; -webkit-user-drag: none; }
+.anotar-capa { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+.anotar-capa polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+/* Cada marca lleva un borde oscuro debajo: el color solo se pierde sobre una imagen de su mismo tono. Los grosores son
+   los de `GROSOR` y `HALO` (`anotaciones.ts`, `Anotar.tsx`), con los que también se pinta la imagen que se manda. */
+.anotar-halo { stroke: var(--bg); stroke-width: 9px; }
+.anotar-tinta, .anotar-capa > polyline { stroke: var(--bad); stroke-width: 4px; }
+.anotar-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: min(100%, 640px); padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.anotar-barra button { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 14px; color: var(--suave); white-space: nowrap; }
+.anotar-barra button:hover:not(:disabled) { color: var(--text); background: var(--panel-2); }
+.anotar-barra button:disabled { opacity: 0.5; cursor: default; }
+.anotar-barra button[aria-pressed="true"] { color: var(--amber-2); background: var(--amber-tinte); }
+.anotar-barra .icon-trazo { width: 16px; height: 16px; vertical-align: 0; }
+.anotar-barra .anotar-usar { color: var(--sobre-ambar); background: var(--amber); font-weight: 600; }
+.anotar-barra .anotar-usar:hover:not(:disabled) { color: var(--sobre-ambar); background: var(--amber-2); }
+/* En la miniatura del compositor, abajo a la derecha: abre el dibujo sobre esa imagen. */
+.thumb-marcar { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: color-mix(in srgb, var(--bg) 80%, transparent); border: 1px solid var(--line); color: var(--text); }
+.thumb-marcar:hover { border-color: var(--amber); color: var(--amber-2); }
+.thumb-marcar .icon-trazo { width: 12px; height: 12px; vertical-align: 0; }
