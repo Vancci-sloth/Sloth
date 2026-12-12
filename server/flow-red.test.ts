@@ -202,54 +202,65 @@ test('una tarjeta quieta que al recargar está hecha se da por lista', async (t)
   assert.equal(p.recargas(), 1)
 })
 
-/** Una descarga de mentira: el CDP del navegador avisa cuando empieza y cuánto lleva. */
+/**
+ * Una descarga de mentira: la página trae el archivo (el CDP de la página avisa de cada trozo que llega) y luego lo da
+ * como descarga de Playwright (`llegaArchivo`), como Flow desde diciembre de 2026.
+ */
 function descarga(t: TestContext) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: INICIO })
   let soltado = false
   const cdp = Object.assign(new EventEmitter(), { send: async () => {}, detach: async () => { soltado = true } })
-  const navegador = { newBrowserCDPSession: async () => cdp } as unknown as Browser
-  const menu = { filter: () => ({ first: () => ({ click: async () => void cdp.emit('Browser.downloadWillBegin', { guid: 'g1' }) }) }) }
-  const page = { getByRole: () => menu, locator: () => ({}) } as unknown as Page
+  const page = Object.assign(new EventEmitter(), {
+    context: () => ({ newCDPSession: async () => cdp }),
+    getByRole: () => ({ filter: () => ({ first: () => ({ click: async () => {} }) }) }),
+    locator: () => ({})
+  }) as unknown as Page
   const tarjeta = { click: async () => {} } as unknown as Locator
   const carpeta = join(tmpdir(), `sloth-flow-bajada-${process.pid}`)
   t.after(() => rm(carpeta, { recursive: true, force: true }))
   let fin: { ok?: string; mal?: string } | undefined
   const empezar = async () => {
-    void bajar(page, navegador, tarjeta, carpeta).then((ok) => void (fin = { ok }), (e: Error) => void (fin = { mal: e.message }))
+    void bajar(page, tarjeta, carpeta).then((ok) => void (fin = { ok }), (e: Error) => void (fin = { mal: e.message }))
     await vaciar()
   }
-  const llega = (receivedBytes: number, guid = 'g1', state = 'inProgress') => cdp.emit('Browser.downloadProgress', { guid, state, receivedBytes })
-  return { empezar, llega, carpeta, fin: () => fin, soltado: () => soltado }
+  const llega = () => cdp.emit('Network.dataReceived', { dataLength: 1000 })
+  const llegaArchivo = async (fallo: string | null = null) => {
+    ;(page as unknown as EventEmitter).emit('download', {
+      suggestedFilename: () => 'Perezoso_en_taza_1a2b.mp4',
+      saveAs: async (ruta: string) => void writeFileSync(ruta, 'mp4'),
+      failure: async () => fallo
+    })
+    await vaciar()
+  }
+  return { empezar, llega, llegaArchivo, carpeta, fin: () => fin, soltado: () => soltado, oyentes: () => (page as unknown as EventEmitter).listenerCount('download') }
 }
 
-test('una descarga lenta pero que avanza se espera aunque pase de 90 s, y suelta su CDP al acabar', async (t) => {
+test('una descarga que la página trae lenta pero avanzando se espera aunque pase de 90 s, y suelta su CDP al acabar', async (t) => {
   const d = descarga(t)
   await d.empezar()
   for (let s = 1; s <= 10; s++) {
     await avanzar(t, 60_000)
-    d.llega(s * 100_000)
+    d.llega()
   }
   assert.equal(d.fin(), undefined)
-  d.llega(1_000_000, 'g1', 'completed')
-  await vaciar()
-  assert.deepEqual(d.fin(), { ok: join(d.carpeta, 'g1') })
+  await d.llegaArchivo()
+  assert.deepEqual(d.fin(), { ok: join(d.carpeta, 'Perezoso_en_taza_1a2b.mp4') })
+  assert.equal(existsSync(join(d.carpeta, 'Perezoso_en_taza_1a2b.mp4')), true)
   assert.equal(d.soltado(), true)
+  assert.equal(d.oyentes(), 0)
 })
 
-test('una descarga que deja de recibir bytes falla a los 90 s sin nada nuevo, y lo de otra descarga no cuenta', async (t) => {
+test('una descarga que deja de recibir bytes falla a los 90 s sin nada nuevo', async (t) => {
   const d = descarga(t)
   await d.empezar()
   await avanzar(t, 10_000)
-  d.llega(5000)
-  await avanzar(t, 30_000)
-  // Lo mismo otra vez, u otra descarga: no es avance.
-  d.llega(5000)
-  d.llega(9000, 'otra')
-  await avanzar(t, 59_000)
+  d.llega()
+  await avanzar(t, 89_000)
   assert.equal(d.fin(), undefined)
   await avanzar(t, 1000)
   assert.match(d.fin()?.mal ?? '', /dejó de bajar \(90 s sin llegar nada\)/)
   assert.equal(d.soltado(), true)
+  assert.equal(d.oyentes(), 0)
 })
 
 test('una descarga sin ningún byte falla a los 90 s', async (t) => {
@@ -266,17 +277,16 @@ test('una descarga que no acaba falla a los 15 minutos aunque sigan llegando byt
   await larga.empezar()
   for (let s = 1; !larga.fin() && s < 100; s++) {
     await avanzar(t, 30_000)
-    larga.llega(s * 1000)
+    larga.llega()
   }
   assert.match(larga.fin()?.mal ?? '', /no bajó en 15 minutos/)
 })
 
-test('una descarga que Edge cancela falla en el momento', async (t) => {
+test('una descarga que Edge no completa falla en el momento, con lo que dijo', async (t) => {
   const d = descarga(t)
   await d.empezar()
-  d.llega(100, 'g1', 'canceled')
-  await vaciar()
-  assert.match(d.fin()?.mal ?? '', /Edge canceló la descarga/)
+  await d.llegaArchivo('canceled')
+  assert.match(d.fin()?.mal ?? '', /Edge no bajó lo generado \(canceled\)/)
 })
 
 const exe = chromiumDelSistema(false)
