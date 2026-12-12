@@ -1,0 +1,1856 @@
+<!doctype html>
+<!--
+  La guía de lo nuevo de la 0.5.12: sale una vez al abrir Sloth después de actualizar (web/src/Novedades.tsx, en un
+  iframe), y también se abre sola en un navegador. Una página suelta, sin dependencias: el logo (web/public/icon.svg) va
+  adentro, en #cara. Nueve escenas (la fiesta, siete novedades y el final, que es la misma fiesta); cada una tiene su
+  guion en `guiones`, y «Siguiente», las flechas o deslizar pasan de una a otra. Con ?escena=N abre directo en una. La
+  cuenta de escenas sale sola del número de <g class="escena">.
+  Para la de otra versión: cambia las escenas de en medio (su dibujo, sus piezas en `construir` y su guion), el número
+  (título, cabecera y el del escenario de la escena 0; la pantalla del final lo toma del título) y la canción (YT_ID,
+  YT_DESDE, BEAT, los cortes de `luz` y la tarjeta #sonando); baile.webm es el video del creador bailando, recortado.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sloth 0.5.12</title>
+<style>
+  /* Paleta de Sloth (web/src/styles.css) y la crema del logo. */
+  :root {
+    --bg: #0f0e0c; --panel: #171512; --panel-2: #221f1b; --line: #2e2a24; --text: #ede6d6; --muted: #9a907f;
+    --amber: #e8a33d; --amber-2: #f4b04a; --sobre-ambar: #1b1408; --ok: #8fc177; --bad: #e06c55;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); }
+  body { display: grid; place-items: center; overflow: hidden; color: var(--text); font-family: Inter, 'Segoe UI', system-ui, sans-serif; }
+  .escenario { position: relative; width: min(100vw, 100vh); max-width: 1080px; aspect-ratio: 1; user-select: none; -webkit-user-select: none; }
+  .escenario > svg, .escenario > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  canvas { pointer-events: none; }
+  .controles { position: absolute; left: 8.33%; right: 8.33%; bottom: 3.2%; display: flex; align-items: center; gap: 12px; font-size: clamp(12px, 1.85vmin, 20px); }
+  .controles button { font: inherit; font-weight: 700; border-radius: 12px; padding: .8em 1.25em; cursor: pointer; border: 2px solid var(--line); background: var(--panel); color: var(--text); display: inline-flex; align-items: center; gap: .55em; transition: transform .12s, background-color .2s, border-color .2s, opacity .3s; }
+  .controles button:hover { border-color: var(--muted); }
+  .controles button:active { transform: scale(.95); }
+  .controles button:focus-visible { outline: 3px solid var(--amber-2); outline-offset: 3px; }
+  .controles svg { width: 1.25em; height: 1.25em; }
+  #siguiente { margin-left: auto; background: var(--amber); border-color: var(--amber); color: var(--sobre-ambar); }
+  #siguiente:hover { background: var(--amber-2); border-color: var(--amber-2); }
+  #anterior.oculto { opacity: 0; pointer-events: none; }
+  #cuenta { flex: 1; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
+
+  .a { transform-box: fill-box; transform-origin: center; }
+  .izq { transform-box: fill-box; transform-origin: 0 50%; }
+  .abajo { transform-box: fill-box; transform-origin: 50% 100%; }
+  .arriba { transform-box: fill-box; transform-origin: 50% 0; }
+  .escena { display: none; }
+  .escena.visible { display: inline; }
+  #rayos { transition: opacity .9s; }
+  #brillo stop { transition: stop-color 1s; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* Lo que se mueve siempre: los rayos giran. */
+  .gira { animation: girar 40s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .gira, .eq i { animation: none; } }
+
+  /* La canción de la fiesta: el reproductor de YouTube en una tarjeta, arriba a la derecha. */
+  .sonando { position: absolute; top: 3.2%; right: 3.2%; width: 31%; padding: 1.1%; background: var(--panel); border: 2px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, .5); font-size: clamp(10px, 1.55vmin, 17px); transition: opacity .45s, transform .45s cubic-bezier(.3,1.4,.5,1); }
+  .sonando.fuera { opacity: 0; transform: translateY(-18px) scale(.96); pointer-events: none; }
+  /* En las novedades se hace chiquita y se acomoda junto a la cabecera, sin tapar las barritas. */
+  .sonando { transition: opacity .45s, transform .45s cubic-bezier(.3,1.4,.5,1), width .5s cubic-bezier(.2,.8,.2,1), top .5s cubic-bezier(.2,.8,.2,1), right .5s cubic-bezier(.2,.8,.2,1), padding .5s; }
+  .sonando.mini { top: 1.4%; right: 8.33%; width: 19%; padding: .45%; }
+  .sonando.mini .sonando-cab { display: none; }
+  /* Tú bailando, recortado, a la izquierda (baile.webm, con transparencia y en bucle). En las novedades, chiquito
+     junto a la tarjeta de la canción. */
+  .baile { position: absolute; left: 3.2%; top: 8.5%; height: 48%; pointer-events: none; transition: opacity .45s, left .5s cubic-bezier(.2,.8,.2,1), top .5s cubic-bezier(.2,.8,.2,1), height .5s cubic-bezier(.2,.8,.2,1); }
+  .baile.mini { left: 65.4%; top: .8%; height: 11%; }
+  .baile.fuera { opacity: 0; }
+  .sonando-cab { display: flex; align-items: center; gap: .75em; margin: .1em .2em .75em; line-height: 1.2; }
+  .sonando-cab span { display: block; color: var(--amber); font-size: .78em; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .sonando-cab b { display: block; color: var(--text); font-weight: 800; }
+  .sonando-cab small { color: var(--muted); font-size: 1em; font-weight: 600; }
+  .eq { display: flex; align-items: flex-end; gap: 3px; width: 1.7em; height: 1.7em; flex: none; }
+  .eq i { flex: 1; height: 100%; background: var(--amber); border-radius: 2px; transform-origin: bottom; animation: eq 1.1s steps(6) infinite; }
+  .eq i:nth-child(2) { animation-delay: -.4s; } .eq i:nth-child(3) { animation-delay: -.75s; } .eq i:nth-child(4) { animation-delay: -.2s; }
+  @keyframes eq { 0%, 100% { transform: scaleY(.25); } 30% { transform: scaleY(1); } 55% { transform: scaleY(.5); } 80% { transform: scaleY(.85); } }
+  .sonando-video { aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; }
+  .sonando-video iframe { display: block; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<div class="escenario" id="escenario">
+<svg id="lienzo" viewBox="0 0 1080 1080" xmlns="http://www.w3.org/2000/svg" font-family="Inter, 'Segoe UI', system-ui, sans-serif">
+  <defs>
+    <radialGradient id="brillo" cx="50%" cy="40%" r="62%">
+      <stop offset="0" stop-color="#e8a33d" stop-opacity=".30"/>
+      <stop offset=".55" stop-color="#e8a33d" stop-opacity=".07"/>
+      <stop offset="1" stop-color="#e8a33d" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="rayo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f4b04a" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#f4b04a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="telaB" cx="50%" cy="40%" r="70%">
+      <stop offset="0" stop-color="#e8a33d" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#171512"/>
+    </radialGradient>
+    <linearGradient id="estelaScan" x1="0" x2="1">
+      <stop offset="0" stop-color="#f4b04a" stop-opacity="0"/>
+      <stop offset="1" stop-color="#f4b04a" stop-opacity=".55"/>
+    </linearGradient>
+    <!-- El haz del faro de la moto, en la oscuridad -->
+    <linearGradient id="faroG" x1="0" x2="1">
+      <stop offset="0" stop-color="#f2e7cf" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#f2e7cf" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8a33d"/><stop offset=".55" stop-color="#f4b04a"/><stop offset="1" stop-color="#f2e7cf"/>
+    </linearGradient>
+    <!-- El degradado de la tarjeta de perfil: sus dos colores cambian con el tema -->
+    <linearGradient id="bannerG" gradientUnits="userSpaceOnUse" x1="500" y1="214" x2="960" y2="326">
+      <stop class="stop-b" offset="0" stop-color="#e8a33d"/><stop class="stop-b" offset="1" stop-color="#e06c55"/>
+    </linearGradient>
+    <clipPath id="clipPanel"><rect x="90" y="190" width="900" height="460" rx="28"/></clipPath>
+    <clipPath id="clipPantalla"><rect x="400" y="104" width="280" height="160" rx="14"/></clipPath>
+    <clipPath id="clipFotoU"><rect x="136" y="258" width="138" height="166" rx="10"/></clipPath>
+    <clipPath id="clipUgc"><rect x="640" y="214" width="220" height="392" rx="18"/></clipPath>
+    <clipPath id="clipFlow"><rect x="560" y="262" width="380" height="280" rx="12"/></clipPath>
+    <clipPath id="clipZona"><path d="M792 312 C 788 276 826 258 858 264 C 892 272 902 306 894 336 C 884 368 846 378 816 366 C 794 356 788 336 792 312 Z"/></clipPath>
+    <clipPath id="clipBanner"><rect x="500" y="214" width="460" height="112" rx="18"/></clipPath>
+    <mask id="lunaM"><circle cx="880" cy="232" r="34" fill="#fff"/><circle cx="895" cy="221" r="30" fill="#000"/></mask>
+    <!-- Los puntos de la pantalla LED del escenario -->
+    <pattern id="led" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M8 0V8H0" fill="none" stroke="#0b0a09" stroke-width="2.5"/></pattern>
+
+    <!-- Iconos de trazo (Lucide, como web/src/Iconos.tsx) -->
+    <symbol id="i-flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-izq" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+    <symbol id="i-reabrir" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.8a1 1 0 0 1 1.5-.86l11.5 7.2a1 1 0 0 1 0 1.72l-11.5 7.2A1 1 0 0 1 6 18.2z"/></symbol>
+    <symbol id="i-palomita" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-descargar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-carpeta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-personas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-microfono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+    <symbol id="i-corazon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+    <symbol id="i-reloj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-mas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-compartir" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></symbol>
+    <symbol id="i-llave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-columnas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M12 3v18"/></symbol>
+    <symbol id="i-monedas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>
+    <symbol id="i-imagen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+    <symbol id="i-cubo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+    <symbol id="i-persona" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="i-idea" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
+    <symbol id="i-onda" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></symbol>
+    <symbol id="i-estrella" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M10 15V9"/><path d="M14 15V9"/></symbol>
+    <symbol id="i-pincel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m11 10 3 3"/><path d="M6.5 21A3.5 3.5 0 1 0 3 17.5a2.62 2.62 0 0 1-.708 1.792A1 1 0 0 0 3 21z"/><path d="M9.969 17.031 21.378 5.624a1 1 0 0 0-3.002-3.002L6.967 14.031"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></symbol>
+    <symbol id="i-luna" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-enviar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+    <symbol id="i-abajo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-derecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+
+    <!-- El logo de Sloth (web/public/icon.svg), en sus coordenadas de 512 -->
+    <g id="cara">
+      <g fill="#f2e7cf" fill-rule="evenodd" stroke="#171719" stroke-width="10" stroke-linejoin="round" paint-order="stroke">
+      <path d="M 229 35.0 C 203.1 37.0, 175.6 43.3, 151.5 52.7 C 75.1 82.6, 25.4 152.6, 26.4 228.7 C 26.8 253.4, 29.9 267.6, 39.0 286.9 C 53.2 316.5, 75.6 338.7, 107.5 354.7 C 125.7 363.8, 157.2 372.5, 179.5 374.4 C 183.3 374.8, 189.6 375.5, 193.5 376.0 C 197.3 376.5, 224.8 377.4, 254.5 378.0 C 312.2 379.0, 316.5 379.4, 324.9 383.7 C 332.5 387.6, 335.9 392.6, 335.9 400.3 C 336.1 424.8, 300.0 439.2, 238.5 439.2 C 188.7 439.2, 153.8 432.4, 108.5 413.8 C 93.9 407.8, 92.1 408.1, 98.4 415.2 C 125.0 445.1, 164.7 465.4, 215 474.6 C 230.1 477.4, 282.4 477.2, 297.5 474.2 C 340.8 465.7, 366.8 448.3, 377.0 421 C 379.2 415.2, 379.5 412.8, 379.5 400.5 C 379.5 392.8, 379.2 385.0, 378.8 383.2 C 377.4 376.6, 372.0 366.8, 366.3 360.9 C 348.4 342.1, 324.6 337.0, 255 337 C 228.5 336.9, 195.5 335.4, 186.5 333.9 C 167.6 330.6, 162.5 329.5, 153.0 326.8 C 109.6 314.5, 80.0 285.3, 70.3 245.1 C 68.7 238.5, 68.8 212.8, 70.4 204.1 C 80.4 152.0, 118.7 110.7, 176 90.4 C 189.5 85.5, 208.4 81.1, 222.5 79.4 C 225.8 79.0, 229.6 78.5, 231 78.3 C 232.3 78.2, 242.7 77.7, 254 77.4 C 300.0 75.9, 339.1 84.6, 371.5 103.7 C 405.4 123.7, 433.0 160.6, 440.6 196 C 441.0 197.9, 441.5 200.1, 441.7 201 C 444.3 212.9, 444.1 234.1, 441.2 245.8 C 439.7 251.8, 439.8 254.2, 441.9 281.8 C 443.1 298.1, 444.9 315.7, 446.0 321 C 447.1 326.2, 448.0 333.5, 448.0 337.2 C 448.0 342.3, 448.3 344, 449.4 344 C 451.0 344, 460.7 328.1, 465.0 318.3 C 466.7 314.5, 468.7 310.1, 469.4 308.5 C 471.1 304.7, 477.3 286.3, 479.3 279 C 480.8 273.5, 483.0 261.8, 484.8 250.5 C 486.0 243.0, 485.5 204.4, 484.1 196.5 C 477.8 159.6, 462.9 127.6, 440.7 103.5 C 438.7 101.3, 437.0 99.2, 437.0 98.8 C 436.9 97.3, 412.3 76.7, 403.7 70.9 C 379.9 55.0, 347.3 42.7, 315 37.5 C 294.7 34.2, 255.0 33.1, 229 35.0" />
+      <path d="M 158 164.5 C 119.4 170.6, 91 201.5, 91 237.3 C 91 252.8, 95.3 263.3, 106.3 274.8 C 116.5 285.3, 116.3 285.3, 120.3 277.2 C 129.6 258.9, 144.3 247.6, 174.5 235.5 C 198.3 225.9, 207.0 219.5, 212.4 208 C 217.4 197.1, 215.1 182.0, 207.3 174.8 C 202.6 170.5, 193.0 166.2, 184.1 164.5 C 174.3 162.7, 169.5 162.7, 158 164.5 M 151.5 189.6 C 136.4 197.5, 138.1 214.8, 154.3 219.1 C 165.4 222.1, 177.2 212.4, 175.4 201.7 C 173.7 191.6, 160.4 184.9, 151.5 189.6" />
+      <path d="M 329.1 164.5 C 307.8 168.2, 297 178.7, 297 195.5 C 297 202.2, 297.4 203.9, 300.2 209.2 C 305.9 220.0, 314.5 225.3, 341 234.4 C 362.1 241.7, 372.0 245.8, 384.7 252.6 C 413.8 267.9, 433.5 286.9, 441.4 306.9 C 442.3 309.4, 443.4 311.7, 443.8 311.9 C 445.0 312.8, 447.2 325.9, 447.7 335.2 C 448.0 341.7, 448.5 344, 449.5 344 C 452.8 344, 452.8 340.4, 449.4 298.9 C 447.5 276.1, 446.0 256.7, 446.0 255.7 C 446.0 254.4, 445.1 254, 443 254 C 441.3 254, 439.9 253.4, 439.9 252.7 C 439.8 252.0, 439.3 252.7, 438.8 254.2 C 437.8 257.0, 435.6 257.8, 434.4 255.8 C 434.0 255.2, 432.6 249.7, 431.3 243.6 C 425.2 215.2, 418.3 201.0, 403.5 186.5 C 385.2 168.3, 356.1 159.7, 329.1 164.5 M 346 189.9 C 338.2 194.0, 335.0 201.0, 337.5 208.2 C 339.5 213.9, 342.3 216.6, 348.1 218.5 C 356.7 221.4, 365.4 217.9, 369.5 209.9 C 376.0 197.3, 359.1 182.9, 346 189.9" />
+      <path d="M 236 230.1 C 222.8 231.7, 216.2 236.5, 215.2 245.2 C 214.5 251.3, 217.2 256.0, 225.8 264.1 C 240.3 277.9, 255.6 281.5, 271.3 274.9 C 280.1 271.3, 291.1 261.6, 294.8 254.2 C 299.0 246.1, 296.8 237.0, 289.8 233.5 C 282.1 229.7, 254.1 227.9, 236 230.1" />
+      </g>
+    </g>
+
+    <!-- La texana de la fiesta, en las coordenadas del logo: copa con su pellizco, toquilla ámbar y ala doblada -->
+    <g id="texana">
+      <path d="M120 112 C 112 40 130 -40 190 -52 C 220 -58 236 -30 256 -30 C 276 -30 292 -58 322 -52 C 382 -40 400 40 392 112 Z" fill="#9a907f" stroke="#171719" stroke-width="12" stroke-linejoin="round"/>
+      <path d="M124 78 C 200 94 312 94 388 78 L 392 104 C 312 120 200 120 120 104 Z" fill="#e8a33d" stroke="#171719" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M-14 60 C 28 108 120 118 256 118 C 392 118 484 108 526 60 C 512 126 404 148 256 148 C 108 148 0 126 -14 60 Z" fill="#9a907f" stroke="#171719" stroke-width="12" stroke-linejoin="round"/>
+      <path d="M40 116 C 130 136 382 136 472 116" fill="none" stroke="#f2e7cf" stroke-width="6" stroke-opacity=".35" stroke-linecap="round"/>
+    </g>
+    <!-- El perezoso de la fiesta: texana, lentes oscuros y cadena de oro con su herradura -->
+    <g id="tumbado">
+      <path d="M150 412 C 168 560 344 560 362 412" fill="none" stroke="#171719" stroke-width="30" stroke-linecap="round"/>
+      <path d="M150 412 C 168 560 344 560 362 412" fill="none" stroke="#e8a33d" stroke-width="15" stroke-linecap="round" stroke-dasharray=".1 21"/>
+      <use href="#cara"/>
+      <circle cx="256" cy="540" r="36" fill="#e8a33d" stroke="#171719" stroke-width="10"/>
+      <path d="M240 556 V534 a16 16 0 0 1 32 0 V556" fill="none" stroke="#171719" stroke-width="9" stroke-linecap="round"/>
+      <g stroke="#171719" stroke-width="10" stroke-linejoin="round">
+        <path d="M94 176 H228 C 228 228 208 254 162 254 C 116 254 94 228 94 176 Z" fill="#0b0a09"/>
+        <path d="M284 176 H418 C 418 228 396 254 350 254 C 304 254 284 228 284 176 Z" fill="#0b0a09"/>
+        <path d="M228 188 C 244 174 268 174 284 188" fill="none"/>
+      </g>
+      <path d="M118 198 L156 198 M308 198 L346 198" stroke="#f4b04a" stroke-width="9" stroke-linecap="round" opacity=".85"/>
+      <use href="#texana"/>
+    </g>
+    <!-- El apagón de los cortes: todo a oscuras menos el perezoso en su moto -->
+    <radialGradient id="apagonG" gradientUnits="userSpaceOnUse" cx="540" cy="470" r="340">
+      <stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".45" stop-color="#000" stop-opacity=".4"/><stop offset="1" stop-color="#000" stop-opacity=".9"/>
+    </radialGradient>
+
+    <g id="puntero"><path d="M0 0 L0 30 L8 23 L13.5 35 L19 32.5 L13.5 21 L24 21 Z" fill="#f2e7cf" stroke="#171719" stroke-width="2.5" stroke-linejoin="round" transform="scale(1.5)"/></g>
+    <rect id="panel" x="90" y="190" width="900" height="460" rx="28" fill="#171512" stroke="#2e2a24" stroke-width="3"/>
+  </defs>
+
+  <!-- Fondo que comparten todas -->
+  <rect width="1080" height="1080" fill="#0f0e0c"/>
+  <rect width="1080" height="1080" fill="url(#brillo)"/>
+  <g id="rayos" transform="translate(540 430)"><g class="gira a" fill="url(#rayo)" id="rayosG"></g></g>
+
+  <!-- Cabecera de la guía -->
+  <g id="cabecera" opacity="0">
+    <g transform="translate(90 50) scale(.15)"><g class="logo-cab abajo"><use href="#cara"/></g></g>
+    <text x="180" y="112" font-size="46" font-weight="800" fill="#ede6d6">Lo nuevo de la <tspan fill="#e8a33d">0.5.12</tspan></text>
+    <g id="barras"></g>
+  </g>
+
+  <!-- 0 · La fiesta de noche: entra a oscuras, con el faro de la moto prendido y «Ya salió Sloth» palabra por palabra;
+       con el bajo se prende todo, la moto se para de caballito y cada cifra del número se enciende como neón -->
+  <g class="escena" id="e0"><g class="cuerpo">
+    <g class="tablado"></g>
+    <g class="publico"></g>
+    <rect class="apagon" width="1080" height="1080" fill="url(#apagonG)"/>
+    <g class="faro-noche">
+      <path d="M620 460 L1090 300 L1090 660 L620 474 Z" fill="url(#faroG)"/>
+      <circle cx="620" cy="467" r="15" fill="#f2e7cf" opacity=".9"/>
+    </g>
+    <rect class="destello" width="1080" height="1080" fill="#f4b04a" opacity="0"/>
+    <g class="titulo"><text class="partir-palabras" x="540" y="700" text-anchor="middle" font-size="64" font-weight="800" fill="#ede6d6" letter-spacing="1">Ya salió Sloth</text></g>
+    <g class="version-neon" style="transform-box: view-box; transform-origin: 540px 810px">
+      <text class="neon-glow" x="540" y="880" text-anchor="middle" font-size="210" font-weight="900" fill="none" stroke="#f4b04a" stroke-width="44" stroke-opacity=".22" stroke-linejoin="round">0.5.12</text>
+      <text class="partir-letras" x="540" y="880" text-anchor="middle" font-size="210" font-weight="900" fill="#f2e7cf" stroke="#e8a33d" stroke-width="16" stroke-linejoin="round" paint-order="stroke">0.5.12</text>
+    </g>
+  </g></g>
+
+  <!-- 1 · Modelos UGC: una foto y una voz o un video guía; la moto lleva la foto y la persona habla al ritmo -->
+  <g class="escena" id="e1"><g class="cuerpo">
+    <use href="#panel"/>
+    <g clip-path="url(#clipPanel)">
+      <g class="foto-u a">
+        <rect class="foto-borde" x="120" y="214" width="170" height="226" rx="14" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <use href="#i-imagen" x="136" y="228" width="20" height="20" style="color:#e8a33d"/>
+        <text x="164" y="244" font-size="16" font-weight="800" fill="#ede6d6">Foto</text>
+        <rect x="136" y="258" width="138" height="166" rx="10" fill="url(#telaB)"/>
+        <g class="retrato-u" clip-path="url(#clipFotoU)"></g>
+      </g>
+      <g class="voz-u">
+        <rect class="voz-borde" x="300" y="214" width="170" height="96" rx="14" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <use href="#i-microfono" x="314" y="226" width="20" height="20" style="color:#e8a33d"/>
+        <text x="342" y="242" font-size="16" font-weight="800" fill="#ede6d6">Voz</text>
+        <g class="ondas-u"></g>
+      </g>
+      <text x="385" y="333" text-anchor="middle" font-size="14" font-weight="700" fill="#9a907f">o</text>
+      <g class="guia-u">
+        <rect x="300" y="344" width="170" height="96" rx="14" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <use href="#i-video" x="314" y="356" width="20" height="20" style="color:#e8a33d"/>
+        <text x="342" y="372" font-size="16" font-weight="800" fill="#ede6d6">Video guía</text>
+      </g>
+      <g class="estilos-u">
+        <rect x="120" y="456" width="350" height="150" rx="14" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <text x="136" y="484" font-size="15" font-weight="800" fill="#9a907f" letter-spacing="2">ESTILO</text>
+        <rect class="sel-u" x="136" y="496" width="104" height="40" rx="10" fill="#221f1b" stroke="#e8a33d" stroke-width="2"/>
+        <g class="rejilla-u"></g>
+      </g>
+      <g class="marco-u">
+        <rect x="640" y="214" width="220" height="392" rx="18" fill="url(#telaB)"/>
+        <g clip-path="url(#clipUgc)">
+          <g class="persona-u a"></g>
+          <g class="clips-u"></g>
+          <text class="partir-dicho" x="750" y="540" text-anchor="middle" font-size="24" font-weight="900" fill="#f2e7cf" stroke="#0b0a09" stroke-width="7" stroke-linejoin="round" paint-order="stroke">Lo probé</text>
+          <text class="partir-dicho" x="750" y="572" text-anchor="middle" font-size="24" font-weight="900" fill="#f2e7cf" stroke="#0b0a09" stroke-width="7" stroke-linejoin="round" paint-order="stroke">y me encantó</text>
+        </g>
+        <rect x="640" y="214" width="220" height="392" rx="18" fill="none" stroke="#2e2a24" stroke-width="3"/>
+      </g>
+      <g class="listo-u">
+        <rect x="880" y="540" width="92" height="66" rx="12" fill="#171512" stroke="#8fc177" stroke-width="2"/>
+        <use href="#i-palomita" x="914" y="550" width="24" height="24" style="color:#8fc177"/>
+        <text x="926" y="594" text-anchor="middle" font-size="13" font-weight="800" fill="#8fc177">Listo</text>
+      </g>
+      <g class="moto-chica"></g>
+    </g>
+    <g class="kicker"><use href="#i-persona" x="150" y="693" width="32" height="32" style="color:#e8a33d"/><text x="194" y="720" font-size="30" font-weight="800" fill="#e8a33d" letter-spacing="4">MODELOS UGC</text></g>
+    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#ede6d6">Tu foto, hablando</text>
+    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#9a907f">Una foto y una voz, o un video guía: esa persona</text></g>
+    <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#9a907f">habla o se mueve. Con Flow, Hedra, Runway y más.</text></g>
+  </g></g>
+
+  <!-- 2 · Audio Studio: se graba, se transcribe en tu compu, se ven sus pausas y se usa en un modelo -->
+  <g class="escena" id="e2"><g class="cuerpo">
+    <use href="#panel"/>
+    <g clip-path="url(#clipPanel)">
+      <g class="onda-a">
+        <rect x="120" y="214" width="840" height="176" rx="18" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <use href="#i-onda" x="142" y="232" width="22" height="22" style="color:#e8a33d"/>
+        <text x="174" y="250" font-size="18" font-weight="800" fill="#ede6d6">mi-voz.m4a</text>
+        <text class="estado-a" x="886" y="250" text-anchor="end" font-size="14" font-weight="700" fill="#9a907f">Listo para grabar</text>
+        <g class="boton-a a">
+          <circle class="boton-fondo" cx="920" cy="245" r="20" fill="#221f1b" stroke="#2e2a24" stroke-width="2"/>
+          <use href="#i-microfono" x="910" y="235" width="20" height="20" style="color:#ede6d6"/>
+        </g>
+        <g class="pausas-a"></g>
+        <g class="barras-a"></g>
+        <line class="cabezal-a" x1="150" y1="270" x2="150" y2="382" stroke="#f2e7cf" stroke-width="3" stroke-linecap="round"/>
+      </g>
+      <g class="texto-a">
+        <rect x="120" y="406" width="520" height="220" rx="18" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <text x="142" y="440" font-size="14" font-weight="800" fill="#9a907f" letter-spacing="2">LO QUE DICE</text>
+        <g class="dichos-a"></g>
+      </g>
+      <g class="ajustes-a">
+        <rect x="660" y="406" width="300" height="220" rx="18" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <text x="682" y="442" font-size="15" font-weight="700" fill="#ede6d6">Paso</text>
+        <text class="val-paso num" x="938" y="442" text-anchor="end" font-size="15" font-weight="700" fill="#9a907f">1,0×</text>
+        <rect x="682" y="456" width="256" height="6" rx="3" fill="#2e2a24"/>
+        <circle class="perilla-paso" cx="810" cy="459" r="10" fill="#e8a33d" stroke="#171719" stroke-width="3"/>
+        <text x="682" y="500" font-size="15" font-weight="700" fill="#ede6d6">Tono</text>
+        <text class="val-tono num" x="938" y="500" text-anchor="end" font-size="15" font-weight="700" fill="#9a907f">0</text>
+        <rect x="682" y="514" width="256" height="6" rx="3" fill="#2e2a24"/>
+        <circle class="perilla-tono" cx="810" cy="517" r="10" fill="#e8a33d" stroke="#171719" stroke-width="3"/>
+        <g class="usar-a a">
+          <rect x="682" y="556" width="256" height="50" rx="12" fill="#e8a33d"/>
+          <text x="810" y="588" text-anchor="middle" font-size="17" font-weight="800" fill="#1b1408">Usar en un modelo</text>
+        </g>
+        <g class="adjunto-a">
+          <rect x="682" y="556" width="256" height="50" rx="12" fill="#171512" stroke="#8fc177" stroke-width="2"/>
+          <use href="#i-palomita" x="700" y="569" width="24" height="24" style="color:#8fc177"/>
+          <text x="734" y="588" font-size="16" font-weight="800" fill="#8fc177">Adjunto a tu modelo</text>
+        </g>
+      </g>
+      <g class="moto-chica"></g>
+    </g>
+    <g class="kicker"><use href="#i-onda" x="150" y="693" width="32" height="32" style="color:#e8a33d"/><text x="194" y="720" font-size="30" font-weight="800" fill="#e8a33d" letter-spacing="4">AUDIO STUDIO</text></g>
+    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#ede6d6">Tu voz, en limpio</text>
+    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#9a907f">Graba o sube un audio: se transcribe en tu compu,</text></g>
+    <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#9a907f">corriges sus pausas y lo usas en un modelo.</text></g>
+  </g></g>
+
+  <!-- 3 · Los proveedores UGC en Opciones → Agentes de IA: con su llave o entrando con la cuenta -->
+  <g class="escena" id="e3"><g class="cuerpo">
+    <use href="#panel"/>
+    <g clip-path="url(#clipPanel)">
+      <g class="lista-p">
+        <rect x="120" y="214" width="300" height="412" rx="18" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <text x="142" y="250" font-size="18" font-weight="800" fill="#ede6d6">Proveedores UGC</text>
+        <rect class="sel-p" x="132" y="0" width="276" height="30" rx="8" fill="#221f1b" stroke="#e8a33d" stroke-width="2"/>
+        <g class="filas-p"></g>
+      </g>
+      <g class="detalle-p">
+        <rect x="440" y="214" width="520" height="412" rx="18" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <text class="nombre-p" x="464" y="256" font-size="28" font-weight="800" fill="#ede6d6">fal.ai</text>
+        <text class="tipo-p" x="464" y="282" font-size="14" fill="#9a907f">Plataformas de modelos</text>
+        <g class="llave-p">
+          <text x="464" y="318" font-size="14" font-weight="700" fill="#9a907f">Tu llave</text>
+          <rect class="llave-borde-p" x="464" y="328" width="472" height="44" rx="10" fill="#171512" stroke="#2e2a24" stroke-width="2"/>
+          <use href="#i-llave" x="478" y="340" width="20" height="20" style="color:#9a907f"/>
+          <text class="llave-txt-p" x="508" y="357" font-size="18" font-weight="800" fill="#ede6d6" letter-spacing="2"></text>
+          <g class="ok-llave-p">
+            <use href="#i-palomita" x="810" y="340" width="20" height="20" style="color:#8fc177"/>
+            <text x="838" y="356" font-size="15" font-weight="800" fill="#8fc177">Conectada</text>
+          </g>
+        </g>
+        <g class="entrar-p">
+          <text x="464" y="404" font-size="14" font-weight="700" fill="#9a907f">O entra con tu cuenta de Hedra</text>
+          <rect x="464" y="414" width="472" height="46" rx="12" fill="#221f1b" stroke="#2e2a24" stroke-width="2"/>
+          <text x="700" y="443" text-anchor="middle" font-size="16" font-weight="800" fill="#ede6d6">Entrar con Hedra</text>
+          <g class="ok-entrar-p">
+            <rect x="464" y="414" width="472" height="46" rx="12" fill="#171512" stroke="#8fc177" stroke-width="2"/>
+            <use href="#i-palomita" x="600" y="425" width="24" height="24" style="color:#8fc177"/>
+            <text x="632" y="443" font-size="16" font-weight="800" fill="#8fc177">Entraste con tu cuenta</text>
+          </g>
+        </g>
+        <g class="cuenta-p">
+          <text x="464" y="494" font-size="14" font-weight="700" fill="#9a907f">Tu cuenta</text>
+          <rect x="464" y="504" width="230" height="66" rx="12" fill="#171512" stroke="#2e2a24" stroke-width="2"/>
+          <text x="480" y="526" font-size="13" fill="#9a907f">Te queda</text>
+          <text class="cifra-p num" data-n="12.4" x="480" y="556" font-size="24" font-weight="900" fill="#ede6d6">0,00</text>
+          <text x="630" y="556" font-size="13" fill="#9a907f">dólares</text>
+          <rect x="706" y="504" width="230" height="66" rx="12" fill="#171512" stroke="#2e2a24" stroke-width="2"/>
+          <text x="722" y="526" font-size="13" fill="#9a907f">De</text>
+          <text class="cifra-p num" data-n="20" x="722" y="556" font-size="24" font-weight="900" fill="#ede6d6">0,00</text>
+          <text x="822" y="556" font-size="13" fill="#9a907f">en este ciclo</text>
+          <text x="464" y="596" font-size="13" fill="#9a907f">Gastado de tu ciclo</text>
+          <text x="936" y="596" text-anchor="end" font-size="13" font-weight="700" fill="#9a907f">38 %</text>
+          <rect x="464" y="604" width="472" height="8" rx="4" fill="#2e2a24"/>
+          <rect class="gasto-p izq" x="464" y="604" width="472" height="8" rx="4" fill="#e8a33d"/>
+        </g>
+      </g>
+      <g class="cursor"><g class="punta" style="transform-box: fill-box; transform-origin: 0 0"><use href="#puntero"/></g></g>
+      <g class="moto-chica"></g>
+    </g>
+    <g class="kicker"><use href="#i-llave" x="150" y="693" width="32" height="32" style="color:#e8a33d"/><text x="194" y="720" font-size="30" font-weight="800" fill="#e8a33d" letter-spacing="4">PROVEEDORES</text></g>
+    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#ede6d6">Proveedores UGC</text>
+    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#9a907f">En Opciones → Agentes de IA: fal.ai, Replicate,</text></g>
+    <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#9a907f">Kling, HeyGen y más, con tu llave o tu cuenta.</text></g>
+  </g></g>
+
+  <!-- 4 · Google Flow: si Google pausa la cuenta, el video espera y se manda solo; al editar, solo cambia lo marcado -->
+  <g class="escena" id="e4"><g class="cuerpo">
+    <use href="#panel"/>
+    <g clip-path="url(#clipPanel)">
+      <g class="pausa-f">
+        <rect x="120" y="214" width="400" height="412" rx="18" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <use href="#i-persona" x="142" y="234" width="22" height="22" style="color:#e8a33d"/>
+        <text x="174" y="252" font-size="18" font-weight="800" fill="#ede6d6">Modelos UGC</text>
+        <rect x="140" y="272" width="360" height="66" rx="12" fill="#171512" stroke="#2e2a24" stroke-width="2"/>
+        <rect x="152" y="282" width="34" height="46" rx="6" fill="url(#telaB)"/>
+        <text x="198" y="300" font-size="15" font-weight="800" fill="#ede6d6">Testimonio · 3 clips</text>
+        <text class="estado-f" x="198" y="322" font-size="13" font-weight="700" fill="#9a907f">En cola</text>
+        <rect x="388" y="316" width="96" height="6" rx="3" fill="#2e2a24"/>
+        <rect class="avance-f izq" x="388" y="316" width="96" height="6" rx="3" fill="#e8a33d"/>
+        <g class="aviso-f">
+          <rect x="140" y="354" width="360" height="112" rx="12" fill="#171512" stroke="#e8a33d" stroke-width="2"/>
+          <use href="#i-pausa" x="156" y="370" width="24" height="24" style="color:#e8a33d"/>
+          <text x="190" y="388" font-size="15" font-weight="800" fill="#ede6d6">Google Flow pausó la cuenta un rato</text>
+          <text x="190" y="414" font-size="14" fill="#9a907f">El video se manda solo a las <tspan fill="#e8a33d" font-weight="800">14:30</tspan>.</text>
+          <text x="190" y="438" font-size="14" fill="#9a907f">No se gastó nada.</text>
+        </g>
+        <g class="mandado-f">
+          <rect x="140" y="354" width="360" height="112" rx="12" fill="#171512" stroke="#8fc177" stroke-width="2"/>
+          <use href="#i-palomita" x="156" y="370" width="24" height="24" style="color:#8fc177"/>
+          <text x="190" y="388" font-size="15" font-weight="800" fill="#ede6d6">Se mandó solo, a su hora</text>
+          <text x="190" y="414" font-size="14" fill="#9a907f">Sin volver a pulsar Reintentar.</text>
+        </g>
+        <g transform="translate(214 548)">
+          <circle r="54" fill="#171512" stroke="#2e2a24" stroke-width="4"/>
+          <g class="marcas-f"></g>
+          <line class="aguja-h" x1="0" y1="0" x2="0" y2="-26" stroke="#ede6d6" stroke-width="6" stroke-linecap="round"/>
+          <line class="aguja-m" x1="0" y1="0" x2="0" y2="-42" stroke="#e8a33d" stroke-width="4" stroke-linecap="round"/>
+          <circle r="6" fill="#e8a33d"/>
+        </g>
+        <text x="290" y="532" font-size="14" font-weight="700" fill="#9a907f">Ahora</text>
+        <text class="hora-f num" x="290" y="570" font-size="36" font-weight="900" fill="#ede6d6">14:00</text>
+      </g>
+      <g class="editar-f">
+        <rect x="540" y="214" width="420" height="412" rx="18" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <use href="#i-pincel" x="562" y="234" width="22" height="22" style="color:#e8a33d"/>
+        <text x="594" y="252" font-size="18" font-weight="800" fill="#ede6d6">Editar imagen</text>
+        <g clip-path="url(#clipFlow)">
+          <rect x="560" y="262" width="380" height="280" fill="url(#cielo)"/>
+          <circle cx="842" cy="318" r="32" fill="#f2e7cf"/>
+          <path d="M560 470 L640 400 L700 440 L780 380 L860 450 L940 410 V542 H560 Z" fill="#2e2a24"/>
+          <path d="M560 500 C 640 486 760 512 940 492 V542 H560 Z" fill="#171512"/>
+          <g class="nuevo-f" clip-path="url(#clipZona)">
+            <rect x="560" y="262" width="380" height="280" fill="url(#cielo)"/>
+            <g transform="translate(842 318) scale(.15) translate(-256 -256)"><use href="#cara"/></g>
+          </g>
+          <g class="moto-chica"></g>
+        </g>
+        <rect class="foto-f-borde" x="560" y="262" width="380" height="280" rx="12" fill="none" stroke="#2e2a24" stroke-width="3"/>
+        <path class="zona-relleno" d="M792 312 C 788 276 826 258 858 264 C 892 272 902 306 894 336 C 884 368 846 378 816 366 C 794 356 788 336 792 312 Z" fill="#f2e7cf" fill-opacity=".16"/>
+        <path class="zona-f" d="M792 312 C 788 276 826 258 858 264 C 892 272 902 306 894 336 C 884 368 846 378 816 366 C 794 356 788 336 792 312 Z" fill="none" stroke="#f2e7cf" stroke-width="4" stroke-linecap="round" pathLength="1" stroke-dasharray="1"/>
+        <g class="cual-g">
+          <rect x="572" y="274" width="88" height="26" rx="7" fill="#0b0a09" fill-opacity=".72"/>
+          <text class="cual-f" x="616" y="292" text-anchor="middle" font-size="13" font-weight="800" fill="#f2e7cf">Después</text>
+        </g>
+        <g class="cambia-f"><use href="#i-pincel" x="562" y="558" width="20" height="20" style="color:#e8a33d"/><text x="592" y="574" font-size="16" font-weight="700" fill="#ede6d6">Cambia solo lo que marcas</text></g>
+        <g class="igual-f"><use href="#i-palomita" x="562" y="590" width="20" height="20" style="color:#8fc177"/><text x="592" y="606" font-size="16" font-weight="700" fill="#ede6d6">Lo demás queda igual</text></g>
+      </g>
+    </g>
+    <g class="kicker"><use href="#i-imagen" x="150" y="693" width="32" height="32" style="color:#e8a33d"/><text x="194" y="720" font-size="30" font-weight="800" fill="#e8a33d" letter-spacing="4">GOOGLE FLOW</text></g>
+    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#ede6d6">Flow, sin sustos</text>
+    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#9a907f">Si Google pausa tu cuenta, el video espera</text></g>
+    <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#9a907f">y se manda solo. Al editar, cambia solo lo marcado.</text></g>
+  </g></g>
+
+  <!-- 5 · La comunidad: al pulsar a alguien sale su tarjeta; presencia, estilo del nombre, decoraciones y su tienda -->
+  <g class="escena" id="e5"><g class="cuerpo">
+    <use href="#panel"/>
+    <g clip-path="url(#clipPanel)">
+      <g class="feed-c"></g>
+      <g class="tarjeta-c a">
+        <rect x="500" y="214" width="460" height="292" rx="18" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <g clip-path="url(#clipBanner)"><rect x="500" y="214" width="460" height="112" fill="url(#bannerG)"/></g>
+        <g class="decos-c"></g>
+        <circle cx="572" cy="326" r="46" fill="#221f1b" stroke="#12110f" stroke-width="6"/>
+        <g transform="translate(533.6 287.6) scale(.15)"><use href="#cara"/></g>
+        <circle class="punto-c a" cx="606" cy="360" r="10" fill="#8fc177" stroke="#12110f" stroke-width="4"/>
+        <text class="nombre-c izq" x="636" y="364" font-size="26" font-weight="900" fill="#f2e7cf" stroke="none" stroke-width="5" paint-order="stroke" stroke-linejoin="round">Perezoso Tumbado</text>
+        <text class="estado-c" x="636" y="388" font-size="13" font-weight="700" fill="#9a907f">En línea</text>
+        <g class="insignias-c"></g>
+        <text x="524" y="458" font-size="15" fill="#ede6d6">Hago corridos tumbados con Sloth.</text>
+        <text x="524" y="484" font-size="13" fill="#9a907f">En la comunidad desde 2026</text>
+      </g>
+      <g class="tienda-c">
+        <rect x="500" y="520" width="460" height="106" rx="16" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <text x="520" y="548" font-size="15" font-weight="800" fill="#ede6d6">Avatar y decoración</text>
+        <use href="#i-monedas" x="828" y="534" width="18" height="18" style="color:#e8a33d"/>
+        <text class="fichas-c num" x="940" y="548" text-anchor="end" font-size="15" font-weight="800" fill="#e8a33d">100 fichas</text>
+        <g class="items-c"></g>
+      </g>
+      <g class="cursor"><g class="punta" style="transform-box: fill-box; transform-origin: 0 0"><use href="#puntero"/></g></g>
+      <g class="moto-chica"></g>
+    </g>
+    <g class="kicker"><use href="#i-personas" x="150" y="693" width="32" height="32" style="color:#e8a33d"/><text x="194" y="720" font-size="30" font-weight="800" fill="#e8a33d" letter-spacing="4">COMUNIDAD</text></g>
+    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#ede6d6">Tu perfil, a tu modo</text>
+    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#9a907f">Tarjeta pública, estilo del nombre, presencia y</text></g>
+    <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#9a907f">decoraciones. Pulsa a alguien y ves su tarjeta.</text></g>
+  </g></g>
+
+  <!-- 6 · La barra lateral a tu gusto: cada destino suelto, en un grupo que se abre, u oculto -->
+  <g class="escena" id="e6"><g class="cuerpo">
+    <use href="#panel"/>
+    <g clip-path="url(#clipPanel)">
+      <g class="barra-s">
+        <rect x="120" y="214" width="240" height="412" rx="18" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <g transform="translate(140 232) scale(.055)"><use href="#cara"/></g>
+        <text x="176" y="255" font-size="18" font-weight="800" fill="#ede6d6">Sloth</text>
+        <g class="items-s"></g>
+      </g>
+      <g class="opciones-s">
+        <rect x="380" y="214" width="580" height="412" rx="18" fill="#12110f" stroke="#2e2a24" stroke-width="2"/>
+        <text x="402" y="250" font-size="18" font-weight="800" fill="#ede6d6">Qué sale en la barra</text>
+        <g class="filas-s"></g>
+        <g class="grupos-s">
+          <use href="#i-carpeta" x="402" y="590" width="20" height="20" style="color:#e8a33d"/>
+          <text x="432" y="606" font-size="15" font-weight="800" fill="#ede6d6">Herramientas: <tspan class="grupo-lista-s" font-weight="600" fill="#9a907f"></tspan></text>
+        </g>
+      </g>
+    </g>
+    <g class="kicker"><use href="#i-columnas" x="150" y="693" width="32" height="32" style="color:#e8a33d"/><text x="194" y="720" font-size="30" font-weight="800" fill="#e8a33d" letter-spacing="4">BARRA LATERAL</text></g>
+    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#ede6d6">La barra, a tu gusto</text>
+    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#9a907f">En Opciones → Barra lateral: cada destino suelto,</text></g>
+    <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#9a907f">dentro de un grupo que se abre, u oculto.</text></g>
+  </g></g>
+
+  <!-- 7 · Y además: cada renglón llega con el faro de una moto que pasa -->
+  <g class="escena" id="e7"><g class="cuerpo">
+    <use href="#panel"/>
+    <g clip-path="url(#clipPanel)">
+      <g class="lista"></g>
+    </g>
+    <g class="kicker"><use href="#i-mas" x="150" y="693" width="32" height="32" style="color:#e8a33d"/><text x="194" y="720" font-size="30" font-weight="800" fill="#e8a33d" letter-spacing="4">Y ADEMÁS</text></g>
+    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#ede6d6">Y todavía hay más</text>
+    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#9a907f">Todo esto también llega con la 0.5.12.</text></g>
+  </g></g>
+
+  <!-- 8 · A crear: la misma fiesta; las letras caen a medio tiempo y la moto se para de caballito en cada regreso -->
+  <g class="escena" id="e8"><g class="cuerpo">
+    <g class="tablado"></g>
+    <g class="publico"></g>
+    <rect class="apagon" width="1080" height="1080" fill="url(#apagonG)"/>
+    <g class="faro-noche">
+      <path d="M620 460 L1090 300 L1090 660 L620 474 Z" fill="url(#faroG)"/>
+      <circle cx="620" cy="467" r="15" fill="#f2e7cf" opacity=".9"/>
+    </g>
+    <rect class="destello" width="1080" height="1080" fill="#f4b04a" opacity="0"/>
+    <g class="neon" style="transform-box: view-box; transform-origin: 540px 724px">
+      <text class="neon-glow" x="540" y="772" text-anchor="middle" font-size="140" font-weight="900" fill="none" stroke="#f4b04a" stroke-width="40" stroke-opacity=".22" stroke-linejoin="round">¡A crear!</text>
+      <text class="partir-letras" x="540" y="772" text-anchor="middle" font-size="140" font-weight="900" fill="#f2e7cf" stroke="#e8a33d" stroke-width="14" stroke-linejoin="round" paint-order="stroke">¡A crear!</text>
+    </g>
+    <g class="linea"><text x="540" y="838" text-anchor="middle" font-size="32" font-weight="600" fill="#ede6d6">Todo esto ya está en tu Sloth.</text></g>
+    <g class="linea"><text x="540" y="882" text-anchor="middle" font-size="28" font-weight="500" fill="#9a907f" class="despedida">Actualiza desde la app o en sloth.vancci.org</text></g>
+  </g></g>
+</svg>
+<canvas id="chispas"></canvas>
+<video class="baile fuera" id="baile" src="baile.webm" muted loop playsinline preload="auto" aria-hidden="true"></video>
+<aside class="sonando fuera" id="sonando">
+  <div class="sonando-cab">
+    <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div><span>Sonando</span><b>SUZUKI</b><small>Fuerza Regida</small></div>
+  </div>
+  <div class="sonando-video"><iframe id="yt" title="SUZUKI - Fuerza Regida (video oficial)" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+</aside>
+<nav class="controles">
+  <button id="anterior" class="oculto" type="button"><svg><use href="#i-izq"/></svg>Anterior</button>
+  <span id="cuenta"></span>
+  <button id="siguiente" type="button"><span id="sig-texto">Ver lo nuevo</span><svg><use id="sig-icono" href="#i-flecha"/></svg></button>
+</nav>
+</div>
+
+<script>
+'use strict';
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('lienzo');
+const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Dentro de Sloth (web/src/Novedades.tsx, en un iframe): el final cierra la guía en vez de volver a empezar.
+const enSloth = window.parent !== window;
+const cerrarGuia = () => parent.postMessage('sloth-novedades-cerrar', location.origin);
+const escenas = [...svg.querySelectorAll('.escena')];
+const N = escenas.length, FIN = N - 1;
+const C = { amber: '#e8a33d', amber2: '#f4b04a', ok: '#8fc177', bad: '#e06c55', text: '#ede6d6', muted: '#9a907f', line: '#2e2a24', crema: '#f2e7cf', p2: '#221f1b' };
+const COLORES = [C.amber, C.amber2, C.ok, C.bad, C.text, C.crema];
+const REBOTE = 'cubic-bezier(.3,1.6,.5,1)';
+const SUAVE = 'cubic-bezier(.2,.8,.2,1)';
+
+const en = (e, s) => e.querySelector(s);
+const todos = (e, s) => [...e.querySelectorAll(s)];
+const azar = (a, b) => a + Math.random() * (b - a);
+const espera = (ms) => new Promise((r) => setTimeout(r, quieto ? 0 : ms));
+function A(el, kf, op = {}) {
+  const o = { duration: 600, easing: SUAVE, fill: 'both', ...op };
+  if (quieto) Object.assign(o, { duration: 1, delay: 0, iterations: 1, endDelay: 0 });
+  return el.animate(kf, o);
+}
+const oculto = (el) => A(el, [{ opacity: 0 }, { opacity: 0 }], { duration: 1 });
+const visible = (el, si) => A(el, [{ opacity: si ? 1 : 0 }, { opacity: si ? 1 : 0 }], { duration: 1 });
+const aparece = (el, op = {}) => A(el, [{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], op);
+const salta = (el, op = {}) => A(el, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 600, easing: REBOTE, ...op });
+function tween(ms, f, vivo, ease = (t) => 1 - Math.pow(1 - t, 3)) {
+  if (quieto) { f(1); return Promise.resolve(true); }
+  return new Promise((res) => {
+    const t0 = performance.now();
+    const paso = (now) => {
+      if (!vivo()) return res(false);
+      const t = Math.min(1, (now - t0) / ms);
+      f(ease(t));
+      if (t < 1) requestAnimationFrame(paso); else res(true);
+    };
+    requestAnimationFrame(paso);
+  });
+}
+function sacudir(el, f = 12) {
+  if (quieto) return;
+  el.animate([0, 1, 2, 3, 4, 5, 6].map((k) => ({ transform: k === 6 ? 'translate(0,0)' : `translate(${azar(-f, f) * (1 - k / 7)}px, ${azar(-f, f) * (1 - k / 7)}px)` })), { duration: 460, easing: 'linear' });
+}
+
+/* ---------- Partículas en canvas: confeti, chispas y humo ---------- */
+const cv = document.getElementById('chispas');
+const cx = cv.getContext('2d');
+let esc = 1;
+function medir() {
+  const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); esc = cv.width / 1080;
+}
+addEventListener('resize', medir); medir();
+const P = [];
+let corriendo = false, ultimo = 0;
+function arrancar() { if (!corriendo && !quieto) { corriendo = true; ultimo = performance.now(); requestAnimationFrame(cuadro); } }
+function confeti(x, y, n, ang = -90, abre = 70, fuerza = [9, 18]) {
+  if (quieto) return;
+  for (let i = 0; i < n; i++) {
+    const a = ((ang + azar(-abre / 2, abre / 2)) * Math.PI) / 180, v = azar(...fuerza);
+    P.push({ t: 'c', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: azar(0, 6.3), vr: azar(-0.25, 0.25), f: azar(0, 6.3), vf: azar(0.08, 0.2), w: azar(11, 19), h: azar(6, 11), c: COLORES[i % 6], redondo: Math.random() < 0.28 });
+  }
+  arrancar();
+}
+// El humo de las llantas y del escape: bolitas que se abren, suben un poco y se deshacen
+function polvo(x, y, n, abre = 40, radio = [8, 22]) {
+  if (quieto) return;
+  for (let i = 0; i < n; i++) P.push({ t: 'p', x: x + azar(-abre, abre), y: y + azar(-8, 8), vx: azar(-2.4, 2.4), vy: azar(-1.8, -0.2), r: azar(...radio), c: i % 3 ? C.crema : C.muted, vida: azar(0.6, 1), dv: azar(0.012, 0.022) });
+  arrancar();
+}
+function estallido(x, y, c, n = 80, fuerza = 9) {
+  if (quieto) return;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + azar(-0.05, 0.05), v = azar(fuerza * 0.35, fuerza);
+    P.push({ t: 's', x, y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: Math.random() < 0.3 ? C.crema : c, vida: 1, dv: azar(0.007, 0.014) });
+  }
+  P.push({ t: 'o', x, y, r: 6, vida: 1, c });
+  arrancar();
+}
+function chispa(x, y, c = C.amber2) { if (quieto) return; P.push({ t: 's', x, y, px: x, py: y, vx: azar(-1.2, 1.2), vy: azar(-1.5, 0.5), c, vida: 0.9, dv: 0.035 }); arrancar(); }
+function cuadro(now) {
+  const dt = Math.min(3, (now - ultimo) / 16.67); ultimo = now;
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
+  cx.setTransform(esc, 0, 0, esc, 0, 0);
+  for (let i = P.length - 1; i >= 0; i--) {
+    const p = P[i];
+    if (p.t === 'c') {
+      p.vy += 0.3 * dt; p.vx *= Math.pow(0.982, dt); p.vy *= Math.pow(0.985, dt);
+      if (p.vy > 3.6) p.vy = 3.6;
+      p.x += (p.vx + Math.sin(p.f) * 0.7) * dt; p.y += p.vy * dt; p.r += p.vr * dt; p.f += p.vf * dt;
+      if (p.y > 1120 || p.x < -60 || p.x > 1140) { P.splice(i, 1); continue; }
+      cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
+      cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.scale(1, Math.cos(p.f)); cx.fillStyle = p.c;
+      if (p.redondo) { cx.beginPath(); cx.arc(0, 0, p.h * 0.65, 0, 6.283); cx.fill(); } else cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      cx.restore();
+    } else if (p.t === 's') {
+      p.px = p.x; p.py = p.y;
+      p.vy += 0.08 * dt; p.vx *= Math.pow(0.97, dt); p.vy *= Math.pow(0.97, dt);
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vida -= p.dv * dt;
+      if (p.vida <= 0) { P.splice(i, 1); continue; }
+      cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = p.vida;
+      cx.strokeStyle = p.c; cx.lineWidth = 1.5 + p.vida * 3; cx.lineCap = 'round';
+      cx.beginPath(); cx.moveTo(p.px - p.vx * 2, p.py - p.vy * 2); cx.lineTo(p.x, p.y); cx.stroke();
+    } else if (p.t === 'p') {
+      p.vx *= Math.pow(0.95, dt); p.vy *= Math.pow(0.96, dt);
+      p.x += p.vx * dt; p.y += p.vy * dt; p.r += 0.45 * dt; p.vida -= p.dv * dt;
+      if (p.vida <= 0) { P.splice(i, 1); continue; }
+      cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = p.vida * 0.3;
+      cx.fillStyle = p.c; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 6.283); cx.fill();
+    } else if (p.t === 'o') {
+      p.r += 7 * dt; p.vida -= 0.06 * dt;
+      if (p.vida <= 0) { P.splice(i, 1); continue; }
+      cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = p.vida * 0.5;
+      cx.strokeStyle = p.c; cx.lineWidth = 4;
+      cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 6.283); cx.stroke();
+    }
+  }
+  cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
+  if (P.length) requestAnimationFrame(cuadro); else { corriendo = false; cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); }
+}
+
+/* ---------- Piezas que se construyen una vez ---------- */
+function el(tag, attrs = {}, padre) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (padre) padre.appendChild(n);
+  return n;
+}
+// Parte un texto en letras o palabras, cada una en su <g> para animarla. `dicho` son palabras que no anima `textos`.
+function partir(t, modo) {
+  const s = t.textContent, g = el('g');
+  const unidades = [];
+  if (modo === 'letra') { for (let i = 0; i < s.length; i++) if (s[i] !== ' ') unidades.push([i, s[i]]); }
+  else { let i = 0; for (const w of s.split(' ')) { if (w) unidades.push([i, w]); i += w.length + 1; } }
+  for (const [i, u] of unidades) {
+    const x = t.getStartPositionOfChar(i).x;
+    const w = el('g', { class: (modo === 'letra' ? 'letra' : modo === 'dicho' ? 'dicho' : 'palabra') + ' a' }, g);
+    const n = t.cloneNode(false);
+    n.removeAttribute('class'); n.setAttribute('x', x.toFixed(1)); n.setAttribute('text-anchor', 'start'); n.textContent = u;
+    w.appendChild(n);
+  }
+  t.replaceWith(g);
+}
+/* ---------- El reloj de la canción ---------- */
+// SUZUKI va a 96,1 por minuto (un tiempo cada 0,62425 s) y su bajo entra justo en el tiempo fuerte de los 5,6 s: ese
+// es el tiempo 0, el primero de un compás (de 4 tiempos, 2,497 s). Medido sobre el audio del video oficial: el bajo
+// baja un poco en los compases que empiezan en los tiempos 20, 60, 108 y 116 (18,09 s, 43,06 s, 73,03 s y 78,03 s), y
+// de 140 a 148 (93 a 98 s) casi no hay; vuelve poco a poco hasta el 152 (100,5 s). `luz` lo dice: media luz en esos
+// compases y a oscuras en su cuarto tiempo, a oscuras en el corte y la luz volviendo a pasos. Al regresar el bajo
+// entero, la moto se para de caballito.
+const T0 = 5.6, TIEMPO = 0.62425;
+const BEAT = 624; // Lo que dura un tiempo en las animaciones, en milisegundos
+const BAJAS = [20, 60, 108, 116];
+function luz(n) {
+  if (n >= 140 && n < 148) return 0;
+  if (n >= 148 && n < 152) return (n - 147) * 0.2;
+  for (const b of BAJAS) if (n >= b && n < b + 4) return n === b + 3 ? 0 : 0.55;
+  return 1;
+}
+const esCorte = (n) => luz(n) < 1;
+const esGolpe = (n) => !esCorte(n) && esCorte(n - 1);
+// Lo que suena manda: el reproductor de YouTube dice en qué segundo va (infoDelivery) y entre aviso y aviso se cuenta
+// con el reloj de la página. Sin reproductor (en un navegador, antes del primer clic), un reloj propio que empieza en
+// YT_DESDE; dentro de Sloth espera un momento a que cargue el video antes de echar a andar.
+const inicioPagina = performance.now();
+let tYT = null, tYTen = 0, pausaYT = false;
+addEventListener('message', (ev) => {
+  if (!/youtube/.test(ev.origin)) return;
+  let d;
+  try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch { return; }
+  const info = d && d.info;
+  if (!info || typeof info !== 'object') return;
+  if (typeof info.playerState === 'number') {
+    const pausa = info.playerState === 2;
+    if (pausa !== pausaYT && tYT !== null) { tYT = ahora(); tYTen = performance.now(); }
+    pausaYT = pausa;
+  }
+  const t = info.currentTime;
+  // Solo se corrige el reloj si se fue más de un poco: así no tiembla con cada aviso
+  if (typeof t === 'number' && t > 0 && (tYT === null || Math.abs(t - ahora()) > 0.12)) { tYT = t; tYTen = performance.now(); }
+});
+function ahora() {
+  if (tYT !== null) return pausaYT ? tYT : tYT + (performance.now() - tYTen) / 1000;
+  return YT_DESDE + Math.max(0, (performance.now() - inicioPagina) / 1000 - (enSloth ? 1.5 : 0)) - (enSloth ? 1.5 : 0);
+}
+const compas = () => (ahora() - T0) / TIEMPO;
+// Espera hasta el tiempo n (puede ser fraccionario); con «reducir movimiento», no espera.
+function aTiempo(n, vivo) {
+  return new Promise((res) => {
+    if (quieto) return res(vivo());
+    const mira = () => { if (!vivo()) return res(false); if (compas() >= n) return res(true); requestAnimationFrame(mira); };
+    mira();
+  });
+}
+// El siguiente tiempo que sea múltiplo de `cada` (4: el primero de un compás), al menos `minimo` tiempos adelante
+const proximo = (cada = 1, minimo = 1) => Math.ceil((compas() + minimo) / cada) * cada;
+// Lo que pasa en cada tiempo: quien se apunta recibe el número del tiempo mientras su escena siga viva
+const oyentes = new Set();
+function ritmo(vivo, fn) { oyentes.add((n) => (vivo() ? (fn(n), true) : false)); }
+let ultimoTiempo = null;
+function latir() {
+  const b = Math.floor(compas());
+  // Al empezar o tras un salto del reproductor, se sigue desde ahí sin disparar tiempos de golpe
+  if (ultimoTiempo === null || b < ultimoTiempo || b > ultimoTiempo + 4) ultimoTiempo = b;
+  else while (ultimoTiempo < b) { ultimoTiempo++; for (const o of [...oyentes]) if (!o(ultimoTiempo)) oyentes.delete(o); }
+  requestAnimationFrame(latir);
+}
+// Arranca en el primer cuadro, cuando ya está todo el guion (YT_DESDE, `actual`)
+requestAnimationFrame(latir);
+// Un golpe que dura un instante y deja todo como estaba (no se queda pegado como `A`)
+function late(el, kf, op = {}) {
+  if (quieto || !el) return null;
+  return el.animate(kf, { duration: BEAT, easing: 'ease-out', fill: 'none', ...op });
+}
+// En las novedades, el logo de la cabecera brinca con cada tiempo y los rayos laten
+oyentes.add((n) => {
+  if (actual >= 1 && actual < FIN) {
+    late(document.querySelector('.logo-cab'), [{ transform: 'translateY(0) scale(1.12, .88)' }, { transform: 'translateY(-16px) scale(.95, 1.05)', offset: 0.4 }, { transform: 'none' }], { duration: BEAT * 0.9 });
+    late(document.getElementById('rayos'), [{ opacity: n % 4 ? 0.4 : 0.55 }, { opacity: 0.3 }], { duration: BEAT * 0.8 });
+    if (esGolpe(n)) sacudir(en(escenas[actual], '.cuerpo'), 7);
+  }
+  return true;
+});
+
+/* ---------- La moto: el perezoso de texana arriba, las llantas que giran y el faro ---------- */
+const giratorio = (g) => Object.assign(g.style, { transformBox: 'view-box', transformOrigin: '0 0' });
+const origen = (g, x, y) => Object.assign(g.style, { transformBox: 'view-box', transformOrigin: `${x}px ${y}px` });
+// La moto de lado, mirando a la derecha: las llantas en (-72, 0) y (74, 0), el piso en y = 34. `.moto-giro` gira desde
+// donde pisa la llanta de atrás (el caballito); las llantas no brincan con la suspensión (`.moto-cuerpo`).
+function moto(padre) {
+  const giro = el('g', { class: 'moto-giro' }, padre);
+  origen(giro, -72, 34);
+  for (const x of [-72, 74]) {
+    const r = el('g', { class: 'rueda' }, giro);
+    origen(r, x, 0);
+    el('circle', { cx: x, cy: 0, r: 34, fill: '#0b0a09', stroke: '#171719', 'stroke-width': 8 }, r);
+    el('circle', { cx: x, cy: 0, r: 21, fill: 'none', stroke: C.muted, 'stroke-width': 4 }, r);
+    for (const a of [0, 60, 120]) {
+      const c = Math.cos((a * Math.PI) / 180) * 21, s = Math.sin((a * Math.PI) / 180) * 21;
+      el('line', { x1: x + c, y1: s, x2: x - c, y2: -s, stroke: C.muted, 'stroke-width': 3 }, r);
+    }
+    el('circle', { cx: x, cy: 0, r: 6, fill: C.muted, stroke: '#171719', 'stroke-width': 2 }, r);
+  }
+  const cuerpo = el('g', { class: 'moto-cuerpo' }, giro);
+  const tubo = { fill: 'none', stroke: C.muted, 'stroke-width': 10, 'stroke-linecap': 'round' };
+  el('path', { d: 'M-72 0 L-14 -22', ...tubo }, cuerpo);
+  el('path', { d: 'M74 0 L50 -74', ...tubo }, cuerpo);
+  el('path', { d: 'M-20 -10 L-104 -22', ...tubo, 'stroke-width': 9 }, cuerpo);
+  el('circle', { cx: -104, cy: -22, r: 6, fill: '#171719' }, cuerpo);
+  el('rect', { x: -30, y: -42, width: 52, height: 36, rx: 8, fill: C.line, stroke: '#171719', 'stroke-width': 6 }, cuerpo);
+  el('path', { d: 'M-112 -58 L-60 -52 H-14 L6 -74 H48 L60 -62 L42 -38 H-22 L-60 -40 Z', fill: C.amber, stroke: '#171719', 'stroke-width': 7, 'stroke-linejoin': 'round' }, cuerpo);
+  el('path', { d: 'M-106 -62 C -90 -74 -40 -72 -14 -62 L-18 -52 H-98 Z', fill: '#0b0a09', stroke: '#171719', 'stroke-width': 4, 'stroke-linejoin': 'round' }, cuerpo);
+  el('rect', { x: -118, y: -64, width: 9, height: 9, rx: 2, fill: C.bad }, cuerpo);
+  el('path', { d: 'M50 -74 L40 -94 H26', fill: 'none', stroke: '#171719', 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, cuerpo);
+  el('circle', { class: 'faro-m', cx: 64, cy: -66, r: 11, fill: C.crema, stroke: '#171719', 'stroke-width': 5 }, cuerpo);
+  // El perezoso: camisa, la pierna en el estribo, la mano en el manubrio y la cabeza con su texana
+  el('rect', { x: -64, y: -128, width: 48, height: 76, rx: 18, fill: C.bad, stroke: '#171719', 'stroke-width': 6, transform: 'rotate(12 -40 -90)' }, cuerpo);
+  el('path', { d: 'M-44 -58 L0 -46 L-8 -14', fill: 'none', stroke: '#171719', 'stroke-width': 13, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, cuerpo);
+  el('path', { d: 'M-28 -112 L4 -98 L30 -94', fill: 'none', stroke: '#171719', 'stroke-width': 10, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, cuerpo);
+  const cabeza = el('g', { class: 'cabeza-m' }, cuerpo);
+  origen(cabeza, -36, -126);
+  el('use', { href: '#tumbado', transform: 'translate(-87 -216) scale(.2)' }, cabeza);
+  return giro;
+}
+// La moto chica de las novedades llega a (x, y) —donde pisa— justo en el tiempo n, derrapando; luego `alLlegar`
+const LLEGA = 0.7;
+function rodar(m, x, y, s) {
+  m.setAttribute('transform', `translate(${x.toFixed(1)} ${(y - 34 * s).toFixed(1)}) scale(${s})`);
+  Object.assign(m.dataset, { x, y, s });
+  A(m, [{ opacity: 1 }, { opacity: 1 }], { duration: 1 });
+  const d = (BEAT * LLEGA) / 0.7;
+  A(en(m, '.moto-giro'), [
+    { transform: `translateX(${(-760 / s).toFixed(0)}px)`, easing: 'cubic-bezier(.25,.6,.35,1)' },
+    { transform: 'translateX(16px) rotate(6deg)', offset: 0.7, easing: 'ease-out' },
+    { transform: 'translateX(-5px) rotate(-2deg)', offset: 0.86 },
+    { transform: 'none' },
+  ], { duration: d, easing: 'linear' });
+  todos(m, '.rueda').forEach((r) => A(r, [{ transform: 'rotate(-1080deg)' }, { transform: 'rotate(0deg)' }], { duration: d * 0.7, easing: 'cubic-bezier(.25,.6,.35,1)' }));
+}
+// Se va de caballito, con su humo
+function seVa(m) {
+  const x = +m.dataset.x, y = +m.dataset.y, s = +m.dataset.s;
+  A(en(m, '.moto-giro'), [{ transform: 'none' }, { transform: 'translateX(30px) rotate(-18deg)', offset: 0.3 }, { transform: `translateX(${(900 / s).toFixed(0)}px) rotate(-8deg)` }], { duration: BEAT * 1.3, easing: 'cubic-bezier(.5,0,.85,.4)' });
+  todos(m, '.rueda').forEach((r) => A(r, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(1440deg)' }], { duration: BEAT * 1.3, easing: 'ease-in' }));
+  A(m, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: BEAT * 1.15 });
+  polvo(x - 72 * s, y - 4, 8, 14, [5, 12]);
+}
+async function llegaEn(n, m, x, y, s, vivo, alLlegar) {
+  if (!await aTiempo(n - LLEGA, vivo)) return false;
+  rodar(m, x, y, s);
+  if (!await aTiempo(n, vivo)) return false;
+  polvo(x - 72 * s, y - 4, 10, 18, [5, 13]);
+  chispa(x + 74 * s, y - 2); chispa(x + 74 * s, y - 2); chispa(x + 74 * s, y - 2, C.crema);
+  alLlegar();
+  return true;
+}
+
+/* ---------- La fiesta de noche: el cielo, las torres de luces, la banda, la gente y el perezoso en su moto ---------- */
+const COLOR_FOCO = [C.amber2, C.crema, C.ok, C.bad];
+const COLOR_FOQUITO = [C.amber, C.ok, C.bad, C.crema, C.amber2];
+// Una torre de luces: dos postes con su celosía y cuatro reflectores; cada uno echa su haz hacia el templete
+function torre(t, haces, x0, lado) {
+  const g = el('g', { class: 'torre' }, t);
+  for (const x of [x0, x0 + 56]) el('line', { x1: x, y1: 168, x2: x, y2: 646, stroke: C.line, 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+  let d = '';
+  for (let y = 168; y < 640; y += 40) d += `M${x0} ${y} L${x0 + 56} ${y + 20} L${x0} ${y + 40} `;
+  el('path', { d, fill: 'none', stroke: C.line, 'stroke-width': 2.5 }, g);
+  el('rect', { x: x0 - 8, y: 158, width: 72, height: 12, rx: 4, fill: '#171512', stroke: C.line, 'stroke-width': 3 }, g);
+  [214, 304, 394, 484].forEach((y, j) => {
+    const k = (lado > 0 ? 0 : 4) + j, x = x0 + 28;
+    const haz = el('g', { class: 'haz', 'data-k': k, 'data-lado': lado }, el('g', { transform: `translate(${x} ${y}) rotate(${lado > 0 ? 16 + j * 8 : 164 - j * 8})` }, haces));
+    giratorio(haz);
+    el('path', { d: 'M0 -7 L1100 -80 L1100 80 L0 7 Z', fill: `url(#haz${k % 4})` }, haz);
+    el('rect', { x: x - 18, y: y - 14, width: 36, height: 28, rx: 7, fill: '#171512', stroke: C.line, 'stroke-width': 3 }, g);
+    el('circle', { class: 'lente', 'data-k': k, cx: x, cy: y, r: 10, fill: COLOR_FOCO[k % 4] }, g);
+  });
+}
+// Un músico de la banda: requinto, tololoche o tuba, todos de texana
+function musico(t, x, color, k, tipo) {
+  const d = el('g', { class: 'musico', 'data-tipo': tipo, 'data-k': k, transform: `translate(${x} 606) scale(1.25)` }, t);
+  const c = el('g', { class: 'cuerpo-b' }, d);
+  giratorio(c);
+  const linea = { stroke: '#171719', 'stroke-width': 9, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+  for (const s of [-1, 1]) el('path', { d: `M${s * 8} -52 L${s * 12} -6 L${s * 24} -2`, ...linea }, c);
+  el('rect', { x: -21, y: -102, width: 42, height: 56, rx: 15, fill: color, stroke: '#171719', 'stroke-width': 5 }, c);
+  el('path', { d: 'M-8 -98 L0 -86 L8 -98', fill: 'none', stroke: '#171719', 'stroke-width': 3, 'stroke-linejoin': 'round' }, c);
+  const ins = el('g', { class: 'instrumento' }, c);
+  if (tipo === 'tololoche') {
+    origen(ins, 32, -6);
+    el('path', { d: 'M32 -6 C 12 -6 14 -38 24 -48 C 16 -60 20 -84 32 -88 C 44 -84 48 -60 40 -48 C 50 -38 52 -6 32 -6 Z', fill: C.amber, stroke: '#171719', 'stroke-width': 4 }, ins);
+    el('path', { d: 'M32 -88 V-150', stroke: '#171719', 'stroke-width': 5, 'stroke-linecap': 'round' }, ins);
+    el('circle', { cx: 32, cy: -153, r: 5, fill: '#171719' }, ins);
+    el('path', { d: 'M26 -40 v12 M38 -40 v12', stroke: '#171719', 'stroke-width': 2.5, 'stroke-linecap': 'round' }, ins);
+  } else if (tipo === 'tuba') {
+    el('path', { d: 'M-4 -100 C -30 -86 -28 -46 -2 -44 C 24 -42 30 -76 12 -100 Z', fill: C.amber2, stroke: '#171719', 'stroke-width': 4 }, ins);
+    el('path', { d: 'M-2 -86 C -14 -76 -12 -58 0 -56', fill: 'none', stroke: '#171719', 'stroke-width': 3 }, ins);
+    el('path', { d: 'M12 -98 L30 -114', stroke: '#171719', 'stroke-width': 12, 'stroke-linecap': 'round' }, ins);
+    const cam = el('g', { class: 'campana' }, ins);
+    origen(cam, 40, -128);
+    el('circle', { cx: 40, cy: -128, r: 22, fill: C.amber2, stroke: '#171719', 'stroke-width': 4 }, cam);
+    el('circle', { cx: 40, cy: -128, r: 13, fill: '#171512' }, cam);
+  } else {
+    const gu = el('g', { transform: 'translate(0 -66) rotate(-24)' }, ins);
+    el('path', { d: 'M-28 0 C -28 -16 -8 -16 -2 -9 C 4 -14 20 -13 20 0 C 20 13 4 14 -2 9 C -8 16 -28 16 -28 0 Z', fill: C.amber, stroke: '#171719', 'stroke-width': 4 }, gu);
+    el('circle', { cx: -4, cy: 0, r: 4.5, fill: '#171719' }, gu);
+    el('rect', { x: 18, y: -3.5, width: 46, height: 7, rx: 2, fill: C.line, stroke: '#171719', 'stroke-width': 2.5 }, gu);
+    el('rect', { x: 62, y: -6, width: 12, height: 12, rx: 3, fill: C.line, stroke: '#171719', 'stroke-width': 2.5 }, gu);
+  }
+  const brazos = { requinto: ['M-17 -92 L8 -80 L44 -90', 'M17 -92 L28 -72 L4 -62'], tololoche: ['M-17 -92 L0 -110 L30 -122', 'M17 -92 L30 -74 L30 -54'], tuba: ['M-17 -92 L-26 -72 L-8 -66', 'M17 -92 L30 -84 L22 -104'] }[tipo];
+  const bi = el('g', { class: 'brazo-i' }, c); origen(bi, -17, -92);
+  const bd = el('g', { class: 'brazo-d' }, c); origen(bd, 17, -92);
+  el('path', { d: brazos[0], ...linea, 'stroke-width': 8 }, bi);
+  el('path', { d: brazos[1], ...linea, 'stroke-width': 8 }, bd);
+  el('use', { href: '#cara', transform: 'translate(-29 -163) scale(.115)' }, c);
+  el('use', { href: '#texana', transform: 'translate(-29 -163) scale(.115)' }, c);
+}
+// La noche: la luna y las estrellas, los cerros, los focos, los foquitos, la pantalla, las torres, el templete, la banda
+// y el perezoso que entra en su moto
+function tablado(e, texto) {
+  const t = en(e, '.tablado');
+  const cielo = el('g', { class: 'cielo' }, t);
+  el('rect', { x: 840, y: 190, width: 80, height: 80, fill: C.crema, mask: 'url(#lunaM)' }, cielo);
+  for (let k = 0; k < 40; k++) {
+    const x = azar(90, 990), y = azar(110, 430);
+    if (x > 370 && x < 710 && y < 290) continue;
+    el('circle', { class: 'estrella', cx: x.toFixed(0), cy: y.toFixed(0), r: azar(1.2, 2.8).toFixed(1), fill: C.crema }, cielo);
+  }
+  el('path', { d: 'M0 520 C 120 470 220 500 320 462 C 420 424 520 470 620 440 C 720 410 840 470 1080 430 V646 H0 Z', fill: '#12110f' }, t);
+  const focos = el('g', { class: 'focos' }, t);
+  [190, 405, 675, 890].forEach((x, k) => {
+    const pos = el('g', { transform: `translate(${x} -30)` }, focos);
+    el('path', { class: 'foco arriba', d: 'M-14 0 L14 0 L170 980 L-170 980 Z', fill: `url(#foco${k})` }, pos);
+  });
+  // Los foquitos: una tira de lado a lado; prenden pares y nones, uno por tiempo
+  el('path', { d: 'M-10 14 Q540 82 1090 14', fill: 'none', stroke: '#2e2a24', 'stroke-width': 3 }, t);
+  for (let k = 0; k <= 24; k++) {
+    const tt = k / 24, x = -10 + 1100 * tt, y = (1 - tt) ** 2 * 14 + 2 * tt * (1 - tt) * 82 + tt ** 2 * 14;
+    const f = el('g', { class: 'foquito', 'data-k': k }, t);
+    el('circle', { cx: x, cy: y + 12, r: 15, fill: COLOR_FOQUITO[k % 5], 'fill-opacity': 0.22 }, f);
+    el('rect', { x: x - 3, y: y - 2, width: 6, height: 6, rx: 1, fill: '#2e2a24' }, f);
+    el('circle', { class: 'foco-f', cx: x, cy: y + 11, r: 6.5, fill: COLOR_FOQUITO[k % 5] }, f);
+  }
+  const haces = el('g', { class: 'haces' }, t);
+  // La pantalla
+  const pantalla = el('g', { class: 'pantalla' }, t);
+  el('rect', { x: 400, y: 104, width: 280, height: 160, rx: 14, fill: '#0b0a09' }, pantalla);
+  const dentro = el('g', { 'clip-path': 'url(#clipPantalla)' }, pantalla);
+  for (let k = 0; k < 14; k++) el('rect', { class: 'barra-eq abajo', x: 404 + k * 20, y: 180, width: 14, height: 84, rx: 3, fill: COLORES[k % 4], 'fill-opacity': 0.4 }, dentro);
+  el('text', { class: 'titulo-pantalla', x: 540, y: 208, 'text-anchor': 'middle', 'font-size': 70, 'font-weight': 900, 'letter-spacing': 4, fill: C.amber }, dentro).textContent = texto;
+  el('rect', { x: 400, y: 104, width: 280, height: 160, fill: 'url(#led)' }, dentro);
+  el('rect', { x: 400, y: 104, width: 280, height: 160, rx: 14, fill: 'none', stroke: C.line, 'stroke-width': 4 }, pantalla);
+  torre(t, haces, 24, 1); torre(t, haces, 1000, -1);
+  // El templete y sus luces, que corren de cuatro en cuatro
+  el('path', { d: 'M210 590 H870 L960 646 H120 Z', fill: '#171512', stroke: C.line, 'stroke-width': 3 }, t);
+  for (let x = 146, k = 0; x < 940; x += 33, k++) el('rect', { class: 'led', 'data-k': k, x, y: 638, width: 18, height: 6, rx: 3, fill: C.amber2, opacity: 0.25 }, t);
+  // Donde cae la llanta de adelante al bajar del caballito
+  el('ellipse', { class: 'onda-golpe a', cx: 632, cy: 594, rx: 24, ry: 7, fill: 'none', stroke: C.crema, 'stroke-width': 3, opacity: 0 }, t);
+  // La banda: requinto y tololoche a la izquierda, tuba y requinto a la derecha
+  [[230, C.amber, 'requinto'], [320, C.ok, 'tololoche'], [770, C.crema, 'tuba'], [860, C.bad, 'requinto']].forEach(([x, color, tipo], k) => musico(t, x, color, k, tipo));
+  el('ellipse', { class: 'sombra-m a', cx: 540, cy: 594, rx: 150, ry: 12, fill: '#000', opacity: 0.55 }, t);
+  const gm = el('g', { transform: 'translate(540 549.5) scale(1.25)' }, t);
+  moto(el('g', { class: 'moto-gran' }, el('g', { class: 'entra-m' }, gm)));
+}
+// La gente de abajo: cabezas que se mueven con cada tiempo y celulares grabando
+function publico(e, base) {
+  const pub = en(e, '.publico');
+  for (let k = 0; k < 15; k++) {
+    const x = 18 + k * 75 + azar(-8, 8), y = base + azar(-8, 8), p = el('g', { class: 'persona', 'data-k': k }, pub);
+    if (k % 2 === 0 || k % 5 === 3) {
+      el('line', { x1: x + 22, y1: y + 40, x2: x + 40, y2: y - 46, stroke: '#070706', 'stroke-width': 16, 'stroke-linecap': 'round' }, p);
+      const cel = el('g', { class: 'vara', 'data-k': k }, el('g', { transform: `translate(${x + 40} ${y - 52})` }, p));
+      el('circle', { class: 'halo', cx: 0, cy: -30, r: 40, fill: C.amber, 'fill-opacity': 0.2 }, cel);
+      el('rect', { x: -17, y: -60, width: 34, height: 60, rx: 7, fill: '#2e2a24', stroke: '#070706', 'stroke-width': 3 }, cel);
+      el('rect', { class: 'pantallita', x: -12, y: -54, width: 24, height: 46, rx: 3, fill: C.amber, 'fill-opacity': 0.75 }, cel);
+    }
+    el('path', { d: `M${x - 60} 1090 Q${x - 54} ${y + 28} ${x} ${y + 26} Q${x + 54} ${y + 28} ${x + 60} 1090 Z`, fill: '#070706' }, p);
+    el('circle', { cx: x, cy: y - 6, r: 30, fill: '#070706' }, p);
+  }
+}
+const tono = () => [C.amber, C.ok, C.bad, C.crema, C.amber].map((c, k) => ({ fill: c, offset: k / 4, easing: 'steps(1)' }));
+const fuego = () => [C.amber, C.amber2, C.crema, C.amber2, C.amber].map((c, k) => ({ fill: c, offset: k / 4, easing: 'steps(1)' }));
+// Lo que corre solo, sin ritmo: los focos, el ecualizador, las estrellas y los celulares; el perezoso llega en su moto
+function arranque(e) {
+  A(en(e, '.pantalla'), [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0.15, offset: 0.3 }, { opacity: 1, offset: 0.45 }, { opacity: 0.4, offset: 0.6 }, { opacity: 1 }], { duration: 800, easing: 'linear' });
+  A(en(e, '.focos'), [{ opacity: 0 }, { opacity: 1 }], { duration: 900 });
+  todos(e, '.foco').forEach((f, k) => A(f, [{ transform: `rotate(${k < 2 ? -26 : 26}deg)` }, { transform: `rotate(${k < 2 ? 16 : -16}deg)` }], { duration: 2100 + k * 380, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }));
+  todos(e, '.barra-eq').forEach((b) => A(b, [{ transform: 'scaleY(.15)' }, { transform: `scaleY(${azar(0.5, 1)})` }], { duration: azar(240, 520), iterations: Infinity, direction: 'alternate', easing: 'steps(4)' }));
+  todos(e, '.estrella').forEach((s) => A(s, [{ opacity: 0.2 }, { opacity: 1 }], { duration: azar(900, 2400), delay: -azar(0, 2000), iterations: Infinity, direction: 'alternate', easing: 'steps(3)' }));
+  A(en(e, '.titulo-pantalla'), tono(), { duration: BEAT * 4, iterations: Infinity });
+  todos(e, '.vara').forEach((v) => {
+    A(v, [{ transform: 'rotate(-12deg)' }, { transform: 'rotate(12deg)' }], { duration: BEAT * 2, delay: -v.dataset.k * 70, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+    for (const c of todos(v, '.halo, .pantallita')) A(c, fuego(), { duration: BEAT * 2, delay: -v.dataset.k * 90, iterations: Infinity });
+  });
+  oculto(en(e, '.haces')); oculto(en(e, '.neon-glow')); oculto(en(e, '.faro-noche'));
+  A(en(e, '.entra-m'), [{ transform: 'translateX(-760px)' }, { transform: 'translateX(18px)', offset: 0.78 }, { transform: 'none' }], { duration: 1300, delay: 200, easing: 'cubic-bezier(.2,.7,.3,1)' });
+  todos(e, '.moto-gran .rueda').forEach((r) => A(r, [{ transform: 'rotate(-1440deg)' }, { transform: 'rotate(0deg)' }], { duration: 1300, delay: 200, easing: 'cubic-bezier(.2,.7,.3,1)' }));
+  A(en(e, '.sombra-m'), [{ transform: 'translateX(-760px) scale(.8)' }, { transform: 'none' }], { duration: 1300, delay: 200, easing: 'cubic-bezier(.2,.7,.3,1)' });
+}
+// Al regresar el bajo: la moto se para de caballito y cae, humo de la llanta, confeti de las torres y la pantalla lo grita
+function golpeFiesta(e) {
+  late(en(e, '.moto-gran .moto-giro'), [{ transform: 'none' }, { transform: 'rotate(-26deg)', offset: 0.28 }, { transform: 'rotate(-21deg)', offset: 0.62 }, { transform: 'rotate(2deg)', offset: 0.86 }, { transform: 'none' }], { duration: BEAT * 1.7, easing: 'ease-out' });
+  todos(e, '.moto-gran .rueda').forEach((r) => late(r, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(540deg)' }], { duration: BEAT * 1.7, easing: 'ease-out' }));
+  polvo(450, 592, 24, 50, [10, 26]);
+  setTimeout(() => {
+    late(en(e, '.onda-golpe'), [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(9)', opacity: 0 }], { duration: 650 });
+    estallido(632, 588, C.amber2, 30, 7);
+    polvo(632, 594, 10, 24, [6, 14]);
+  }, quieto ? 0 : BEAT * 1.45);
+  confeti(52, 168, 40, -60, 40, [14, 22]); confeti(1028, 168, 40, -120, 40, [14, 22]);
+  sacudir(en(e, '.cuerpo'), 12);
+  late(en(e, '.destello'), [{ opacity: 0.3 }, { opacity: 0 }], { duration: 500 });
+  const tp = en(e, '.titulo-pantalla'), antes = tp.textContent;
+  if (antes !== '¡AJÚA!') {
+    tp.textContent = '¡AJÚA!'; tp.setAttribute('font-size', 56); tp.setAttribute('y', 204);
+    setTimeout(() => { tp.textContent = antes; tp.setAttribute('font-size', 70); tp.setAttribute('y', 208); }, quieto ? 0 : BEAT * 2);
+  }
+  todos(e, '.persona').forEach((p, k) => late(p, [{ transform: 'none' }, { transform: 'translateY(-34px)', offset: 0.35 }, { transform: 'none' }], { duration: BEAT * 1.1, delay: k * 12, easing: 'ease-out' }));
+  todos(e, '.musico').forEach((b, k) => {
+    late(en(b, '.cuerpo-b'), [{ transform: 'none' }, { transform: 'translateY(-34px)', offset: 0.35 }, { transform: 'none' }], { duration: BEAT * 1.1, delay: k * 40 });
+    late(en(b, '.instrumento'), [{ transform: 'rotate(-10deg)' }, { transform: 'none' }], { duration: BEAT * 1.2 });
+  });
+}
+// Cada tiempo de la fiesta. `luzDe(n)` dice cuánta luz tiene ese tiempo: 1 toda, 0 a oscuras (un corte o la entrada).
+function fiesta(e, vivo, luzDe) {
+  const giro = en(e, '.moto-gran .moto-giro'), cuerpo = en(e, '.moto-gran .moto-cuerpo'), cabeza = en(e, '.moto-gran .cabeza-m');
+  const apagon = en(e, '.apagon'), faro = en(e, '.faro-noche');
+  const lentes = todos(e, '.lente'), leds = todos(e, '.led'), focos = todos(e, '.foquito'), gente = todos(e, '.persona'), banda = todos(e, '.musico');
+  ritmo(vivo, (n) => {
+    const l = luzDe(n), fuerte = n % 4 === 0, lado = n % 2 ? 1 : -1;
+    if (l < 1) {
+      // Se baja la luz: la moto ruge en su sitio, echa humo y el faro alumbra; más oscuro, más ruge
+      late(apagon, [{ opacity: 1 - l }, { opacity: 1 - l }], { duration: BEAT * 0.98 });
+      late(faro, [{ opacity: 1 }, { opacity: 0.55 + (1 - l) * 0.3 }], { duration: BEAT * 0.98 });
+      late(cuerpo, [{ transform: 'none' }, { transform: 'translate(-2px, 1px)' }, { transform: 'translate(2px, -1px)' }, { transform: 'translate(-1px, 1px)' }, { transform: 'none' }], { duration: BEAT * 0.48, iterations: 2, easing: 'linear' });
+      late(cabeza, [{ transform: 'rotate(-4deg)' }, { transform: 'rotate(2deg)' }], { duration: BEAT * 0.98 });
+      polvo(410, 522, 3 + Math.round((1 - l) * 5), 10, [5, 12]);
+      if (luzDe(n + 1) === 1) late(giro, [{ transform: 'none' }, { transform: 'rotate(-5deg)' }], { duration: BEAT * 0.98, easing: 'ease-in' });
+      if (l > 0) gente.forEach((p, k) => { if (k % 2 === ((n % 2) + 2) % 2) late(p, [{ transform: 'translateY(5px)' }, { transform: 'none' }], { duration: BEAT * 0.8 }); });
+      return;
+    }
+    if (luzDe(n - 1) < 1) golpeFiesta(e);
+    // La fiesta: la moto brinca en su suspensión, el perezoso cabecea y la banda toca
+    late(cuerpo, [{ transform: 'translateY(4px)' }, { transform: 'translateY(-7px)', offset: 0.35 }, { transform: 'none' }], { duration: BEAT, easing: 'ease-out' });
+    late(cabeza, [{ transform: `rotate(${lado * 7}deg)` }, { transform: `rotate(${-lado * 3}deg)`, offset: 0.45 }, { transform: 'none' }], { duration: BEAT, easing: 'ease-in-out' });
+    if (fuerte) late(en(giro, '.faro-m'), [{ fill: '#fff' }, { fill: C.crema }], { duration: BEAT });
+    lentes.forEach((x) => { if (+x.dataset.k % 2 === ((n % 2) + 2) % 2) late(x, [{ fill: C.crema }, { fill: COLOR_FOCO[x.dataset.k % 4] }], { duration: BEAT }); });
+    leds.forEach((x) => { if (+x.dataset.k % 4 === ((n % 4) + 4) % 4) late(x, [{ opacity: 1 }, { opacity: 0.25 }], { duration: BEAT * 1.4 }); });
+    focos.forEach((f) => { if (+f.dataset.k % 2 === ((n % 2) + 2) % 2) late(en(f, '.foco-f'), [{ fill: C.crema }, { fill: COLOR_FOQUITO[f.dataset.k % 5] }], { duration: BEAT }); else late(f, [{ opacity: 0.45 }, { opacity: 0.45 }], { duration: BEAT * 0.95 }); });
+    gente.forEach((p, k) => { if (k % 2 === ((n % 2) + 2) % 2) late(p, [{ transform: 'translateY(9px)' }, { transform: 'none' }], { duration: BEAT * 0.8 }); });
+    banda.forEach((b, k) => {
+      late(en(b, '.cuerpo-b'), [{ transform: 'none' }, { transform: `translateY(-6px) rotate(${lado * 3}deg)`, offset: 0.4 }, { transform: 'none' }], { duration: BEAT * 0.85, delay: k * 40 });
+      const tipo = b.dataset.tipo;
+      if (tipo === 'requinto') late(en(b, '.brazo-d'), [{ transform: 'none' }, { transform: 'rotate(-30deg)', offset: 0.3 }, { transform: 'none' }], { duration: BEAT * 0.5, iterations: 2 });
+      else if (tipo === 'tololoche') { late(en(b, '.brazo-d'), [{ transform: 'rotate(22deg)' }, { transform: 'none' }], { duration: BEAT * 0.6 }); late(en(b, '.instrumento'), [{ transform: `rotate(${lado * 5}deg)` }, { transform: 'none' }], { duration: BEAT }); }
+      else late(en(b, '.campana'), [{ transform: `scale(${fuerte ? 1.25 : 1.1})` }, { transform: 'none' }], { duration: BEAT * 0.7 });
+    });
+  });
+}
+// El golpe grande del final de la entrada: el neón late
+function explota(e, neon) {
+  polvo(120, 1010, 46, 130, [16, 40]); polvo(960, 1010, 46, 130, [16, 40]);
+  confeti(-10, 1000, 80, -60, 30, [17, 28]); confeti(1090, 1000, 80, -120, 30, [17, 28]);
+  confeti(540, 640, 70, -90, 120, [12, 22]);
+  sacudir(en(e, '.cuerpo'), 14);
+  A(en(e, '.destello'), [{ opacity: 0 }, { opacity: 0.32, offset: 0.15 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' });
+  A(en(e, '.neon-glow'), [{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }, { opacity: 0.8 }], { duration: BEAT * 2, iterations: Infinity, easing: 'steps(4)' });
+  A(neon, [{ transform: 'scale(1)' }, { transform: 'scale(1.07)', offset: 0.12 }, { transform: 'scale(1)', offset: 0.45 }, { transform: 'scale(1)' }], { duration: BEAT, iterations: Infinity, fill: 'none' });
+}
+// El público sigue lanzando confeti mientras la escena se ve
+async function sigueLaFiesta(vivo) {
+  while (vivo() && !quieto) {
+    confeti(azar(80, 1000), 960, 9, -90, 50, [7, 13]);
+    await espera(azar(500, 1000));
+  }
+}
+// Prende los haces de las torres: barren el templete y parpadean a medio tiempo
+function haces(e) {
+  A(en(e, '.haces'), [{ opacity: 0.9 }, { opacity: 0.3 }, { opacity: 0.9 }], { duration: BEAT, iterations: Infinity, easing: 'steps(2)' });
+  todos(e, '.haz').forEach((h) => A(h, [{ transform: 'rotate(-10deg)' }, { transform: 'rotate(10deg)' }], { duration: BEAT * 2 + h.dataset.k * 40, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }));
+}
+
+/* ---------- Las piezas de cada novedad ---------- */
+// 1 · Una persona de frente: la de la foto y la que habla en el video (su boca, sus ojos y su cabeza se mueven)
+function persona(padre, x, y, s) {
+  const g = el('g', { transform: `translate(${x} ${y}) scale(${s})` }, padre);
+  el('path', { d: 'M-60 84 C -58 40 -30 24 0 24 C 30 24 58 40 60 84 Z', fill: C.amber, stroke: '#171719', 'stroke-width': 4 }, g);
+  el('path', { d: 'M-16 30 L0 46 L16 30', fill: 'none', stroke: '#171719', 'stroke-width': 3, 'stroke-linejoin': 'round' }, g);
+  const cab = el('g', { class: 'cabeza' }, g);
+  origen(cab, 0, 22);
+  el('rect', { x: -10, y: 4, width: 20, height: 22, fill: C.crema, stroke: '#171719', 'stroke-width': 4 }, cab);
+  el('ellipse', { cx: 0, cy: -24, rx: 34, ry: 40, fill: C.crema, stroke: '#171719', 'stroke-width': 4 }, cab);
+  el('path', { d: 'M-37 -22 C -44 -70 44 -72 37 -22 C 30 -44 -26 -50 -37 -22 Z', fill: C.line, stroke: '#171719', 'stroke-width': 4, 'stroke-linejoin': 'round' }, cab);
+  const ojos = el('g', { class: 'ojos' }, cab);
+  origen(ojos, 0, -20);
+  el('ellipse', { cx: -12, cy: -20, rx: 4, ry: 5, fill: '#171719' }, ojos);
+  el('ellipse', { cx: 12, cy: -20, rx: 4, ry: 5, fill: '#171719' }, ojos);
+  const boca = el('ellipse', { class: 'boca', cx: 0, cy: 2, rx: 9, ry: 2.5, fill: '#171719' }, cab);
+  origen(boca, 0, 2);
+  return g;
+}
+const ESTILOS_U = ['Testimonio', 'Unboxing', 'Reseña', 'Tutorial', 'Vlog', 'Mascota'];
+function ugc(e) {
+  persona(en(e, '.retrato-u'), 205, 346, 0.95);
+  persona(en(e, '.persona-u'), 750, 396, 1.5);
+  const o = en(e, '.ondas-u');
+  for (let k = 0; k < 14; k++) el('rect', { class: 'onda-u a', x: 316 + k * 10, y: 268, width: 6, height: 30, rx: 3, fill: C.amber }, o);
+  // El video guía: alguien que baila, y su movimiento pasa a la persona de la foto
+  const fig = el('g', { class: 'figura-g' }, el('g', { transform: 'translate(385 408)' }, en(e, '.guia-u')));
+  origen(fig, 0, 22);
+  el('circle', { cx: 0, cy: -24, r: 8, fill: C.crema }, fig);
+  el('path', { d: 'M0 -16 V6 M0 6 L-9 22 M0 6 L9 22', fill: 'none', stroke: C.crema, 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, fig);
+  for (const s of [-1, 1]) {
+    const b = el('g', { class: 'brazo-g' }, fig);
+    origen(b, 0, -10);
+    el('path', { d: `M0 -10 L${s * 15} -2`, stroke: C.crema, 'stroke-width': 4, 'stroke-linecap': 'round' }, b);
+  }
+  const r = en(e, '.rejilla-u');
+  ESTILOS_U.forEach((nombre, k) => {
+    const x = 136 + (k % 3) * 112, y = 496 + Math.floor(k / 3) * 52;
+    el('rect', { class: 'estilo-u', x, y, width: 104, height: 40, rx: 10, fill: 'none', stroke: C.line, 'stroke-width': 2 }, r);
+    el('text', { x: x + 52, y: y + 25, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: C.text }, r).textContent = nombre;
+  });
+  // Los clips de Flow (de 8 s), arriba del video como las barritas de una historia
+  const cl = en(e, '.clips-u');
+  for (let k = 0; k < 3; k++) {
+    el('rect', { x: 656 + k * 66, y: 228, width: 60, height: 6, rx: 3, fill: '#0b0a09', 'fill-opacity': 0.6 }, cl);
+    el('rect', { class: 'clip-u izq', x: 656 + k * 66, y: 228, width: 60, height: 6, rx: 3, fill: C.crema }, cl);
+  }
+}
+// 2 · Audio Studio: la onda con sus pausas marcadas y lo dicho, cada palabra en su parte de la onda
+const PAUSAS_A = [[18, 23, '[0,8 s]'], [41, 45, '[0,5 s]']];
+const barraX = (k) => 152 + k * 12.3;
+const DICHO_A = [[['Hola,', 2], ['soy', 7], ['Ana', 12], ['[0,8 s]', 18]], [['y', 25], ['hoy', 28], ['les', 32], ['enseño', 36], ['[0,5 s]', 41]], [['algo', 47], ['que', 51], ['me', 54], ['encanta.', 57]]];
+function audio(e) {
+  const pz = en(e, '.pausas-a'), g = en(e, '.barras-a');
+  for (const [a, b, t] of PAUSAS_A) {
+    const p = el('g', { class: 'pausa-a a' }, pz), x0 = barraX(a) - 6, x1 = barraX(b) + 13;
+    el('rect', { x: x0, y: 274, width: x1 - x0, height: 104, rx: 8, fill: C.amber, 'fill-opacity': 0.1, stroke: C.amber, 'stroke-width': 2, 'stroke-dasharray': '6 5' }, p);
+    el('text', { x: (x0 + x1) / 2, y: 294, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 800, fill: C.amber }, p).textContent = t;
+  }
+  for (let k = 0; k < 64; k++) {
+    const pausa = PAUSAS_A.some(([a, b]) => k >= a && k <= b);
+    const h = pausa ? 4 : 10 + 48 * Math.abs(Math.sin(k * 0.7) * Math.cos(k * 0.23)) + azar(0, 14);
+    el('rect', { class: 'barra-a a', x: barraX(k), y: (340 - h / 2).toFixed(1), width: 7, height: h.toFixed(1), rx: 3.5, fill: pausa ? C.line : C.amber }, g);
+  }
+  const d = en(e, '.dichos-a');
+  DICHO_A.forEach((ws, k) => {
+    const t = el('text', { class: 'renglon-a', x: 142, y: 484 + k * 44, 'font-size': 24, 'font-weight': 700 }, d);
+    ws.forEach(([w, b], i) => {
+      const pausa = w.startsWith('[');
+      const s = el('tspan', { class: 'w-a', 'data-k': b, 'data-pausa': pausa ? 1 : 0, fill: pausa ? C.amber : C.text }, t);
+      s.textContent = (i ? ' ' : '') + w;
+    });
+  });
+}
+// 3 · Los proveedores UGC, por tipo, como en Opciones → Agentes de IA
+const GRUPOS_P = [['Plataformas de modelos', ['fal.ai', 'Replicate']], ['Modelos de video', ['Kling', 'Runway']], ['Avatares y hablantes', ['Hedra', 'HeyGen']], ['Anuncios UGC', ['Creatify']]];
+function proveedores(e) {
+  const f = en(e, '.filas-p');
+  let y = 276;
+  GRUPOS_P.forEach(([grupo, nombres]) => {
+    el('text', { x: 142, y: y + 12, 'font-size': 11, 'font-weight': 800, 'letter-spacing': 1.5, fill: C.muted }, f).textContent = grupo.toUpperCase();
+    y += 20;
+    for (const n of nombres) {
+      const r = el('g', { class: 'fila-p', 'data-y': y, 'data-nombre': n, 'data-tipo': grupo }, f);
+      el('rect', { x: 142, y: y + 5, width: 20, height: 20, rx: 6, fill: C.p2, stroke: C.line, 'stroke-width': 2 }, r);
+      el('text', { x: 152, y: y + 19, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 800, fill: C.amber }, r).textContent = n[0].toUpperCase();
+      el('text', { x: 172, y: y + 20, 'font-size': 15, 'font-weight': 700, fill: C.text }, r).textContent = n;
+      y += 30;
+    }
+    y += 8;
+  });
+}
+// 4 · Las marcas del reloj de la espera
+function flow(e) {
+  const m = en(e, '.marcas-f');
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2, r1 = k % 3 ? 44 : 40;
+    el('line', { x1: (Math.sin(a) * r1).toFixed(1), y1: (-Math.cos(a) * r1).toFixed(1), x2: (Math.sin(a) * 49).toFixed(1), y2: (-Math.cos(a) * 49).toFixed(1), stroke: C.muted, 'stroke-width': k % 3 ? 2 : 4, 'stroke-linecap': 'round' }, m);
+  }
+  giratorio(en(e, '.aguja-h')); giratorio(en(e, '.aguja-m'));
+}
+// 5 · La comunidad: el feed, las decoraciones del avatar, las insignias y la tienda
+const FEED_C = [['Mar', C.ok, 'hace 5 min'], ['Perezoso Tumbado', null, 'hace 12 min'], ['Leo', C.bad, 'hace 1 h']];
+function comunidad(e) {
+  const f = en(e, '.feed-c');
+  FEED_C.forEach(([nombre, color, cuando], k) => {
+    const y = 214 + k * 138, p = el('g', { class: 'post-c' }, f);
+    el('rect', { x: 120, y, width: 350, height: 126, rx: 16, fill: '#12110f', stroke: C.line, 'stroke-width': 2 }, p);
+    if (color) {
+      el('circle', { cx: 154, cy: y + 34, r: 20, fill: color, stroke: '#171719', 'stroke-width': 2 }, p);
+      el('text', { x: 154, y: y + 40, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 900, fill: '#1b1408' }, p).textContent = nombre[0];
+    } else {
+      el('circle', { cx: 154, cy: y + 34, r: 20, fill: C.p2, stroke: C.amber, 'stroke-width': 2 }, p);
+      el('use', { href: '#cara', transform: `translate(137 ${y + 17}) scale(.066)` }, p);
+    }
+    el('text', { x: 186, y: y + 32, 'font-size': 15, 'font-weight': 800, fill: C.text }, p).textContent = nombre;
+    el('text', { x: 186, y: y + 50, 'font-size': 12, fill: C.muted }, p).textContent = cuando;
+    el('rect', { x: 140, y: y + 68, width: 300, height: 10, rx: 5, fill: C.line }, p);
+    el('rect', { x: 140, y: y + 88, width: 210, height: 10, rx: 5, fill: C.line }, p);
+    el('use', { href: '#i-corazon', x: 140, y: y + 104, width: 14, height: 14, style: `color:${C.muted}` }, p);
+  });
+  // Tres decoraciones alrededor del avatar: un anillo, estrellas y llamas
+  const dc = en(e, '.decos-c'), [ax, ay] = [572, 326];
+  const d0 = el('g', { class: 'deco-c a' }, dc);
+  el('circle', { cx: ax, cy: ay, r: 56, fill: 'none', stroke: C.amber, 'stroke-width': 5, 'stroke-dasharray': '10 6' }, d0);
+  const d1 = el('g', { class: 'deco-c a' }, dc);
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; el('use', { href: '#i-estrella', x: (ax + Math.cos(a) * 60 - 9).toFixed(1), y: (ay + Math.sin(a) * 60 - 9).toFixed(1), width: 18, height: 18, style: `color:${C.amber2}` }, d1); }
+  const d2 = el('g', { class: 'deco-c a' }, dc);
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2, p = (r, da) => `${(ax + Math.cos(a + da) * r).toFixed(1)} ${(ay + Math.sin(a + da) * r).toFixed(1)}`;
+    el('path', { d: `M${p(50, -0.16)} L${p(70, 0)} L${p(50, 0.16)} Z`, fill: k % 2 ? C.bad : C.amber2 }, d2);
+  }
+  const ins = en(e, '.insignias-c');
+  [['i-estrella', C.amber], ['i-corazon', C.bad], ['i-zap', C.ok]].forEach(([icono, color], k) => {
+    const g = el('g', { class: 'insignia-c a' }, ins);
+    el('rect', { x: 636 + k * 32, y: 400, width: 26, height: 26, rx: 7, fill: C.p2, stroke: C.line, 'stroke-width': 2 }, g);
+    el('use', { href: `#${icono}`, x: 641 + k * 32, y: 405, width: 16, height: 16, style: `color:${color}` }, g);
+  });
+  const it = en(e, '.items-c');
+  [['Anillo', C.amber], ['Estrellas', C.amber2], ['Llamas', C.bad]].forEach(([nombre, color], k) => {
+    const x = 520 + k * 146, g = el('g', { class: 'item-c' }, it);
+    el('rect', { class: 'item-borde', x, y: 562, width: 134, height: 50, rx: 10, fill: C.p2, stroke: C.line, 'stroke-width': 2 }, g);
+    el('circle', { cx: x + 25, cy: 587, r: 13, fill: 'none', stroke: color, 'stroke-width': 4, 'stroke-dasharray': k === 0 ? '5 3' : k === 1 ? '2 4' : 'none' }, g);
+    el('text', { x: x + 48, y: 584, 'font-size': 14, 'font-weight': 700, fill: C.text }, g).textContent = nombre;
+    el('text', { x: x + 48, y: 602, 'font-size': 12, fill: C.muted }, g).textContent = '40 fichas';
+  });
+}
+// 6 · La barra lateral y sus opciones: cada destino con su menú «dónde va»
+const DESTINOS_S = [['Nuevo chat', 'i-mas'], ['Redes', 'i-compartir'], ['Imágenes', 'i-imagen'], ['Modelos UGC', 'i-persona'], ['Audio Studio', 'i-onda'], ['Modelos 3D', 'i-cubo'], ['Ideas', 'i-idea'], ['Comunidad', 'i-personas']];
+function barra(e) {
+  const it = en(e, '.items-s');
+  DESTINOS_S.forEach(([nombre, icono], k) => {
+    const y = 278 + k * 36, g = el('g', { class: 'item-s', 'data-k': k, 'data-nombre': nombre }, it);
+    el('use', { href: `#${icono}`, x: 140, y: y + 7, width: 18, height: 18, style: `color:${C.amber}` }, g);
+    el('text', { x: 168, y: y + 21, 'font-size': 15, 'font-weight': 700, fill: C.text }, g).textContent = nombre;
+  });
+  const gr = el('g', { class: 'grupo-s', 'data-k': DESTINOS_S.length }, it), gy = 278 + DESTINOS_S.length * 36;
+  el('use', { href: '#i-carpeta', x: 140, y: gy + 7, width: 18, height: 18, style: `color:${C.amber}` }, gr);
+  el('text', { x: 168, y: gy + 21, 'font-size': 15, 'font-weight': 800, fill: C.text }, gr).textContent = 'Herramientas';
+  const ch = el('use', { class: 'chevron-s', href: '#i-derecha', x: 322, y: gy + 7, width: 18, height: 18, style: `color:${C.muted}` }, gr);
+  origen(ch, 331, gy + 16);
+  const fs = en(e, '.filas-s');
+  DESTINOS_S.forEach(([nombre, icono], k) => {
+    const y = 266 + k * 38, g = el('g', { class: 'fila-s', 'data-nombre': nombre }, fs);
+    el('use', { href: `#${icono}`, x: 402, y: y + 10, width: 18, height: 18, style: `color:${C.amber}` }, g);
+    el('text', { x: 432, y: y + 24, 'font-size': 15, 'font-weight': 700, fill: C.text }, g).textContent = nombre;
+    el('rect', { class: 'menu-s a', x: 712, y: y + 4, width: 168, height: 30, rx: 8, fill: C.p2, stroke: C.line, 'stroke-width': 2 }, g);
+    el('text', { class: 'donde-s', x: 726, y: y + 24, 'font-size': 14, 'font-weight': 700, fill: C.text }, g).textContent = 'En la barra';
+    el('use', { href: '#i-abajo', x: 856, y: y + 11, width: 16, height: 16, style: `color:${C.muted}` }, g);
+    el('text', { x: 938, y: y + 24, 'text-anchor': 'end', 'font-size': 13, 'font-weight': 700, fill: C.muted }, g).textContent = 'Abrir';
+  });
+}
+// Acomoda la barra: primero lo suelto, luego el grupo y, si está abierto, lo de adentro con sangría; lo oculto se va
+function acomodar(e, st, ms, antes) {
+  const items = todos(e, '.item-s'), grupo = en(e, '.grupo-s'), destino = new Map();
+  let i = 0;
+  for (const it of items) { const n = it.dataset.nombre; if (!st.g.has(n) && !st.o.has(n)) destino.set(it, [i++, 0, 1]); }
+  const gi = i;
+  if (st.g.size) i++;
+  for (const it of items) {
+    const n = it.dataset.nombre;
+    if (st.g.has(n)) destino.set(it, st.abierto ? [i++, 18, 1] : [gi, 0, 0]);
+    else if (st.o.has(n)) destino.set(it, [+it.dataset.k, -30, 0]);
+  }
+  destino.set(grupo, [gi, 0, st.g.size ? 1 : 0]);
+  for (const [n, [idx, dx, op]] of destino) {
+    const t = `translate(${dx}px, ${(idx - +n.dataset.k) * 36}px)`;
+    const [t0, o0] = antes.get(n) ?? [t, op];
+    A(n, [{ transform: t0, opacity: o0 }, { transform: t, opacity: op }], { duration: ms, easing: 'cubic-bezier(.3,1.3,.5,1)' });
+    antes.set(n, [t, op]);
+  }
+}
+// 7 · Una lista de renglones, cada uno con su icono
+function lista(e, filas, alto) {
+  filas.forEach(([texto, donde, icono], k) => {
+    const y = 222 + k * alto, h = alto - 8, cy = y + h / 2, f = el('g', { class: 'fila', 'data-y': y, 'data-h': h }, en(e, '.lista'));
+    el('rect', { class: 'fila-borde', x: 120, y, width: 840, height: h, rx: 10, fill: '#12110f', stroke: C.line, 'stroke-width': 2 }, f);
+    el('rect', { x: 142, y: cy - 15, width: 30, height: 30, rx: 8, fill: 'none', stroke: C.muted, 'stroke-width': 2 }, f);
+    el('use', { href: `#${icono}`, x: -10, y: -10, width: 20, height: 20, style: `color:${C.amber}` }, el('g', { class: 'icono abajo' }, el('g', { transform: `translate(157 ${cy})` }, f)));
+    el('text', { x: 190, y: cy + 6, 'font-size': 17, 'font-weight': 700, fill: C.text }, f).textContent = texto;
+    el('text', { x: 940, y: cy + 5, 'text-anchor': 'end', 'font-size': 14, 'font-weight': 700, fill: C.muted }, f).textContent = donde;
+  });
+}
+function construir() {
+  // Rayos de luz
+  const rg = document.getElementById('rayosG');
+  for (let k = 0; k < 18; k++) el('path', { d: 'M0 0 L-36 -680 L36 -680 Z', transform: `rotate(${(k / 18) * 360})` }, rg);
+  // Barritas de la cabecera, una por novedad
+  const bg = document.getElementById('barras'), cuantas = FIN - 1, w = (900 - (cuantas - 1) * 14) / cuantas;
+  for (let k = 0; k < cuantas; k++) {
+    const x = 90 + k * (w + 14);
+    el('rect', { x, y: 150, width: w, height: 8, rx: 4, fill: C.line }, bg);
+    el('rect', { x, y: 150, width: w, height: 8, rx: 4, fill: C.amber, class: 'izq barra-llena', style: 'transform: scaleX(0)' }, bg);
+  }
+  // Los focos y los haces de las torres (un degradado por color), y la fiesta, al principio y al final
+  const defs = svg.querySelector('defs');
+  COLOR_FOCO.forEach((c, k) => {
+    const g = el('linearGradient', { id: `foco${k}`, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    el('stop', { offset: 0, 'stop-color': c, 'stop-opacity': 0.5 }, g);
+    el('stop', { offset: 1, 'stop-color': c, 'stop-opacity': 0 }, g);
+    const h = el('linearGradient', { id: `haz${k}`, x1: 0, y1: 0, x2: 1, y2: 0 }, defs);
+    el('stop', { offset: 0, 'stop-color': c, 'stop-opacity': 0.38 }, h);
+    el('stop', { offset: 1, 'stop-color': c, 'stop-opacity': 0 }, h);
+  });
+  tablado(escenas[0], 'SLOTH'); publico(escenas[0], 1050);
+  tablado(escenas[FIN], document.title.replace('Sloth ', '')); publico(escenas[FIN], 1075);
+  for (const e of escenas) for (const m of todos(e, '.moto-chica')) moto(m);
+  ugc(escenas[1]); audio(escenas[2]); proveedores(escenas[3]); flow(escenas[4]); comunidad(escenas[5]); barra(escenas[6]);
+  lista(escenas[7], [
+    ['Avisa cuando tu computadora va sobrecargada, antes de lanzar más', 'Rendimiento', 'i-cpu'],
+    ['Modelos 3D con formas orgánicas, de piel continua', 'Modelos 3D', 'i-cubo'],
+    ['Google Flow vuelve a bajar entero lo que genera', 'Flow', 'i-descargar'],
+    ['Flow ya no vuelve a pedir ni a cobrar un video que pudo cobrarse', 'Flow', 'i-monedas'],
+    ['Claude y ChatGPT siguen solos cuando se renueva su límite', 'Agentes', 'i-reloj'],
+    ['La computadora no se duerme mientras algo trabaja', 'Sistema', 'i-luna'],
+    ['Lo que quitas a medio subir ya no se publica ni se sube dos veces', 'Redes', 'i-compartir'],
+    ['La voz de AI Studio se vuelve a pedir sola cuando Google la niega', 'Voz', 'i-microfono'],
+    ['Los subtítulos ya no se enciman y TikTok no duplica al reintentar', 'Arreglos', 'i-palomita'],
+  ], 46);
+}
+
+/* ---------- Lo común de las novedades ---------- */
+function textos(e, base = 200) {
+  const k = en(e, '.kicker');
+  if (k) A(k, [{ opacity: 0, transform: 'translateX(-30px)' }, { opacity: 1, transform: 'none' }], { duration: 600, delay: base });
+  todos(e, '.palabra').forEach((w, i) => A(w, [{ opacity: 0, transform: 'translateY(60px) rotate(8deg) scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 800, delay: base + 120 + i * 80, easing: REBOTE }));
+  todos(e, '.linea').forEach((l, i) => aparece(l, { duration: 650, delay: base + 480 + i * 120 }));
+}
+async function mover(cur, de, a, ms) {
+  const [x0, y0] = de, [x1, y1] = a;
+  A(cur, [{ transform: `translate(${x0}px, ${y0}px)`, opacity: 0 }, { transform: `translate(${(x0 + x1) / 2 + 60}px, ${(y0 + y1) / 2 - 50}px)`, opacity: 1, offset: 0.45 }, { transform: `translate(${x1}px, ${y1}px)`, opacity: 1 }], { duration: ms, easing: 'cubic-bezier(.45,0,.2,1)' });
+  await espera(ms);
+}
+function clic(e, cur, x, y) {
+  en(cur, '.punta').animate([{ transform: 'scale(1)' }, { transform: 'scale(.8)' }, { transform: 'scale(1)' }], { duration: 260 });
+  const ondas = en(e, '.cuerpo');
+  for (const [r, d] of [[18, 0], [30, 90]]) {
+    const o = el('circle', { cx: x, cy: y, r, fill: 'none', stroke: C.amber2, 'stroke-width': 4, class: 'a temporal' }, ondas);
+    A(o, [{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(2.4)', opacity: 0 }], { duration: 600, delay: d, easing: 'ease-out' });
+  }
+}
+// Escribe un texto letra por letra en un <text>
+async function teclear(t, texto, ms, vivo) {
+  for (let k = 1; k <= texto.length; k++) {
+    if (!vivo()) return false;
+    t.textContent = texto.slice(0, k);
+    await espera(ms);
+  }
+  return true;
+}
+
+/* ---------- Las escenas ---------- */
+const guiones = [
+  // 0 · La fiesta: entra a oscuras con el faro de la moto; «Ya salió Sloth» una palabra por tiempo; con el bajo se
+  // prende todo, la moto se para de caballito y cada cifra se enciende en su tiempo, como un letrero de neón
+  async (e, vivo) => {
+    arranque(e);
+    const B = compas() < 0.5 ? 4 : proximo(4, 4);
+    fiesta(e, vivo, (n) => (n < B ? 0 : luz(n)));
+    const apagon = en(e, '.apagon');
+    A(apagon, [{ opacity: 1 }, { opacity: 1 }], { duration: 1 });
+    const palabras = todos(en(e, '.titulo'), '.palabra'), letras = todos(en(e, '.version-neon'), '.letra');
+    palabras.forEach(oculto); letras.forEach(oculto);
+    for (const [k, p] of palabras.entries()) {
+      if (!await aTiempo(B - 3 + k, vivo)) return;
+      A(p, [{ opacity: 0, transform: 'translateY(30px) scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: REBOTE });
+      sacudir(p, 4);
+    }
+    if (!await aTiempo(B, vivo)) return;
+    A(apagon, [{ opacity: 1 }, { opacity: 0 }], { duration: 200 });
+    haces(e);
+    // Cada cifra prende en su tiempo, con su parpadeo de neón y sus chispas
+    for (const [k, l] of letras.entries()) {
+      if (!await aTiempo(B + 1 + k, vivo)) return;
+      A(l, [{ opacity: 0, transform: 'translateY(-26px) scale(1.15)' }, { opacity: 1, transform: 'none', offset: 0.25 }, { opacity: 0.25, offset: 0.4 }, { opacity: 1, offset: 0.55 }, { opacity: 0.5, offset: 0.7 }, { opacity: 1, transform: 'none' }], { duration: 520, easing: 'linear' });
+      const b = l.getBBox();
+      estallido(b.x + b.width / 2, b.y + b.height / 2, C.amber2, 20, 6);
+      late(en(e, '.pantalla'), [{ opacity: 0.35 }, { opacity: 1 }], { duration: 200 });
+    }
+    if (!await aTiempo(B + 8, vivo)) return;
+    explota(e, en(e, '.version-neon'));
+    pulsar();
+    sigueLaFiesta(vivo);
+  },
+  // 1 · Modelos UGC: la foto y la voz se marcan en su tiempo, el estilo salta hasta Testimonio, la moto lleva la foto
+  // al video y la persona habla: su boca va con cada tiempo, una palabra por tiempo, y los tres clips se llenan
+  async (e, vivo) => {
+    textos(e);
+    const foto = en(e, '.foto-u'), persona = en(e, '.persona-u'), m = en(e, '.moto-chica'), listo = en(e, '.listo-u'), sel = en(e, '.sel-u');
+    const dichos = todos(e, '.dicho'), clips = todos(e, '.clip-u');
+    salta(foto, { duration: 600, delay: 100 });
+    aparece(en(e, '.voz-u'), { duration: 500, delay: 220 });
+    aparece(en(e, '.guia-u'), { duration: 500, delay: 340 });
+    aparece(en(e, '.estilos-u'), { duration: 500, delay: 460 });
+    aparece(en(e, '.marco-u'), { duration: 550, delay: 280 });
+    oculto(persona); oculto(m); oculto(listo); oculto(sel); dichos.forEach(oculto);
+    clips.forEach((c) => A(c, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(0)' }], { duration: 1 }));
+    const ondas = todos(e, '.onda-u'), brazos = todos(e, '.brazo-g'), figura = en(e, '.figura-g');
+    const boca = en(persona, '.boca'), ojos = en(persona, '.ojos'), cabeza = en(persona, '.cabeza');
+    const B = proximo(4, 2);
+    let habla = false;
+    ritmo(vivo, (n) => {
+      const lado = n % 2 ? 1 : -1;
+      ondas.forEach((o, k) => late(o, [{ transform: `scaleY(${(n % 4 ? 0.85 : 1.25) * (0.35 + 0.65 * Math.abs(Math.sin(k * 0.9 + n)))})` }, { transform: 'scaleY(.3)' }], { duration: BEAT * 0.9, easing: 'cubic-bezier(.2,.9,.3,1)' }));
+      brazos.forEach((b, k) => late(b, [{ transform: `rotate(${lado * (k ? -70 : 70)}deg)` }, { transform: 'none' }], { duration: BEAT * 0.9 }));
+      late(figura, [{ transform: 'none' }, { transform: `translateY(-6px) rotate(${lado * 8}deg)`, offset: 0.4 }, { transform: 'none' }], { duration: BEAT * 0.9 });
+      if (!habla) return;
+      late(boca, [{ transform: 'scaleY(3.4)' }, { transform: 'scaleY(1)', offset: 0.4 }, { transform: 'scaleY(2.6)', offset: 0.6 }, { transform: 'scaleY(1)' }], { duration: BEAT });
+      late(cabeza, [{ transform: `rotate(${lado * 3}deg)` }, { transform: 'none' }], { duration: BEAT });
+      if (n % 4 === 3) late(ojos, [{ transform: 'none' }, { transform: 'scaleY(.1)', offset: 0.2 }, { transform: 'none', offset: 0.4 }], { duration: BEAT });
+      // Ya dicho, lo vuelve a decir: la palabra de cada tiempo se ilumina
+      if (n > B + 10) late(en(dichos[((n % dichos.length) + dichos.length) % dichos.length], 'text'), [{ fill: C.amber2 }, { fill: C.crema }], { duration: BEAT });
+    });
+    if (!await aTiempo(B, vivo)) return;
+    late(en(e, '.foto-borde'), [{ stroke: C.amber }, { stroke: C.line }], { duration: BEAT * 2 });
+    if (!await aTiempo(B + 1, vivo)) return;
+    late(en(e, '.voz-borde'), [{ stroke: C.amber }, { stroke: C.line }], { duration: BEAT * 2 });
+    let antes = null;
+    for (const [k, i] of [5, 3, 1, 0].entries()) {
+      if (!await aTiempo(B + 2 + k * 0.5, vivo)) return;
+      const t = `translate(${(i % 3) * 112}px, ${Math.floor(i / 3) * 52}px)`;
+      A(sel, [{ opacity: 1, transform: antes ?? t }, { opacity: 1, transform: t }], { duration: 260, easing: REBOTE });
+      antes = t;
+    }
+    const ok = await llegaEn(B + 4, m, 556, 628, 0.42, vivo, () => {
+      // La foto vuela al video y la persona aparece
+      const vuela = el('g', { class: 'temporal a' }, en(e, '.cuerpo'));
+      el('rect', { x: 528, y: 512, width: 56, height: 68, rx: 8, fill: 'url(#telaB)', stroke: C.amber, 'stroke-width': 3 }, vuela);
+      A(vuela, [{ opacity: 1, transform: 'none' }, { opacity: 1, transform: 'translate(194px, -150px) scale(2.6)', offset: 0.7 }, { opacity: 0, transform: 'translate(194px, -160px) scale(3.2)' }], { duration: BEAT * 0.9, easing: 'cubic-bezier(.4,0,.2,1)' });
+      A(persona, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 600, delay: BEAT * 0.55, easing: REBOTE });
+      confeti(750, 380, 40, -90, 140, [6, 12]);
+    });
+    if (!ok) return;
+    (async () => {
+      for (const [k, c] of clips.entries()) {
+        if (!await aTiempo(B + 5 + k * 2, vivo)) return;
+        A(c, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: BEAT * 2, easing: 'steps(6)' });
+      }
+    })();
+    if (!await aTiempo(B + 5, vivo)) return;
+    seVa(m);
+    habla = true;
+    for (const [k, d] of dichos.entries()) {
+      if (!await aTiempo(B + 5 + k, vivo)) return;
+      A(d, [{ opacity: 0, transform: 'translateY(14px) scale(.7)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: REBOTE });
+      late(en(d, 'text'), [{ fill: C.amber2 }, { fill: C.crema }], { duration: BEAT });
+    }
+    if (!await aTiempo(B + 11, vivo)) return;
+    salta(listo, { duration: 500 });
+    confeti(926, 560, 40, -90, 140, [5, 11]);
+  },
+  // 2 · Audio Studio: grabas un compás (la onda se dibuja un cuarto por tiempo), se transcribe, la moto marca la
+  // primera pausa, y al sonar el cabezal recorre la onda un compás por vuelta mientras cada palabra se ilumina
+  async (e, vivo) => {
+    textos(e);
+    aparece(en(e, '.onda-a'), { duration: 500, delay: 80 });
+    aparece(en(e, '.texto-a'), { duration: 500, delay: 220 });
+    aparece(en(e, '.ajustes-a'), { duration: 500, delay: 340 });
+    const barras = todos(e, '.barra-a'), pausas = todos(e, '.pausa-a'), renglones = todos(e, '.renglon-a'), palabras = todos(e, '.w-a');
+    const cabezal = en(e, '.cabezal-a'), estado = en(e, '.estado-a'), m = en(e, '.moto-chica'), boton = en(e, '.boton-a');
+    barras.forEach((b) => A(b, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(0)' }], { duration: 1 }));
+    pausas.forEach(oculto); renglones.forEach(oculto); oculto(cabezal); oculto(m); oculto(en(e, '.adjunto-a'));
+    const pon = (texto, color) => { estado.textContent = texto; estado.setAttribute('fill', color); };
+    pon('Listo para grabar', C.muted);
+    en(e, '.val-paso').textContent = '1,0×'; en(e, '.val-tono').textContent = '0';
+    let suena = false;
+    const B = proximo(4, 2);
+    ritmo(vivo, (n) => {
+      if (n >= B && n < B + 4) late(boton, [{ transform: 'scale(1.18)' }, { transform: 'none' }], { duration: BEAT * 0.6 });
+      if (!suena) return;
+      barras.forEach((b) => late(b, [{ transform: `scaleY(${n % 4 ? 1.1 : 1.24})` }, { transform: 'none' }], { duration: BEAT * 0.7 }));
+      if (n % 4 === 0) {
+        late(cabezal, [{ transform: 'translateX(0)', opacity: 1 }, { transform: 'translateX(782px)', opacity: 1 }], { duration: BEAT * 4, easing: 'linear' });
+        palabras.forEach((p) => late(p, [{ fill: C.amber2 }, { fill: +p.dataset.pausa ? C.amber : C.text }], { duration: BEAT * 1.2, delay: (+p.dataset.k / 64) * BEAT * 4 }));
+      }
+    });
+    if (!await aTiempo(B - 1, vivo)) return;
+    pon('Grabando', C.bad);
+    A(en(e, '.boton-fondo'), [{ fill: C.p2, stroke: C.line }, { fill: '#3a1f19', stroke: C.bad }], { duration: 200 });
+    for (let k = 0; k < 4; k++) {
+      if (!await aTiempo(B + k, vivo)) return;
+      barras.slice(k * 16, k * 16 + 16).forEach((b, j) => A(b, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 320, delay: j * 18, easing: REBOTE }));
+    }
+    if (!await aTiempo(B + 4, vivo)) return;
+    pon('Transcribiendo en tu compu…', C.muted);
+    A(en(e, '.boton-fondo'), [{ fill: '#3a1f19', stroke: C.bad }, { fill: C.p2, stroke: C.line }], { duration: 300 });
+    for (const [k, r] of renglones.entries()) { if (!await aTiempo(B + 4.5 + k * 0.5, vivo)) return; aparece(r, { duration: 360 }); }
+    const [a1, b1] = PAUSAS_A[0];
+    const ok = await llegaEn(B + 6, m, (barraX(a1) + barraX(b1)) / 2 + 4, 386, 0.3, vivo, () => {
+      salta(pausas[0], { duration: 450 });
+    });
+    if (!ok) return;
+    if (!await aTiempo(B + 7, vivo)) return;
+    seVa(m);
+    salta(pausas[1], { duration: 450 });
+    if (!await aTiempo(B + 8, vivo)) return;
+    pon('Listo · 0:07', C.ok);
+    suena = true;
+    if (!await aTiempo(B + 9, vivo)) return;
+    A(en(e, '.perilla-paso'), [{ transform: 'none' }, { transform: 'translateX(26px)' }], { duration: 380, easing: REBOTE });
+    en(e, '.val-paso').textContent = '1,1×';
+    if (!await aTiempo(B + 10, vivo)) return;
+    A(en(e, '.perilla-tono'), [{ transform: 'none' }, { transform: 'translateX(-32px)' }], { duration: 380, easing: REBOTE });
+    en(e, '.val-tono').textContent = '−2';
+    if (!await aTiempo(B + 12, vivo)) return;
+    late(en(e, '.usar-a'), [{ transform: 'scale(.94)' }, { transform: 'none' }], { duration: 260 });
+    A(en(e, '.usar-a'), [{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: 150 });
+    A(en(e, '.adjunto-a'), [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 150 });
+    confeti(810, 580, 50, -90, 140, [6, 12]);
+  },
+  // 3 · Proveedores UGC: la marca va a fal.ai, se escribe la llave y la moto la entrega justo en su tiempo; luego
+  // Hedra, que deja entrar con tu cuenta; después la marca recorre los demás, uno por compás
+  async (e, vivo) => {
+    textos(e);
+    aparece(en(e, '.lista-p'), { duration: 500, delay: 80 });
+    aparece(en(e, '.detalle-p'), { duration: 500, delay: 220 });
+    const filas = todos(e, '.fila-p'), sel = en(e, '.sel-p'), nombre = en(e, '.nombre-p'), tipo = en(e, '.tipo-p'), m = en(e, '.moto-chica'), cur = en(e, '.cursor'), txt = en(e, '.llave-txt-p');
+    const okLlave = en(e, '.ok-llave-p'), okEntrar = en(e, '.ok-entrar-p'), entrar = en(e, '.entrar-p'), cuenta = en(e, '.cuenta-p');
+    filas.forEach((f, k) => aparece(f, { duration: 380, delay: 200 + k * 60 }));
+    oculto(sel); oculto(m); oculto(cur); oculto(okLlave); oculto(okEntrar); oculto(entrar); oculto(cuenta);
+    txt.textContent = '';
+    A(en(e, '.gasto-p'), [{ transform: 'scaleX(0)' }, { transform: 'scaleX(0)' }], { duration: 1 });
+    let antes = null;
+    const ir_ = (n) => {
+      const f = filas.find((x) => x.dataset.nombre === n), y = +f.dataset.y;
+      A(sel, [{ opacity: 1, transform: `translateY(${antes ?? y}px)` }, { opacity: 1, transform: `translateY(${y}px)` }], { duration: 340, easing: REBOTE });
+      antes = y;
+      nombre.textContent = n; tipo.textContent = f.dataset.tipo;
+      A(nombre, [{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 300 });
+    };
+    // Lo que se ve de cada uno: fal.ai con su llave y su saldo, Hedra con su cuenta, los demás por conectar
+    const muestra = (n) => {
+      const llave = n === 'fal.ai', hedra = n === 'Hedra';
+      txt.textContent = llave ? '••••••••••••••••••••' : '';
+      visible(okLlave, llave); visible(cuenta, llave); visible(entrar, hedra); visible(okEntrar, hedra);
+    };
+    const B = proximo(4, 2);
+    if (!await aTiempo(B, vivo)) return;
+    ir_('fal.ai');
+    if (!await teclear(txt, '••••••••••••••••••••', 26, vivo)) return;
+    const ok = await llegaEn(B + 2, m, 770, 372, 0.3, vivo, () => {
+      salta(okLlave, { duration: 420 });
+      A(en(e, '.llave-borde-p'), [{ stroke: C.ok }, { stroke: C.line }], { duration: 900 });
+      confeti(860, 350, 24, -90, 130, [3, 8]);
+    });
+    if (!ok) return;
+    if (!await aTiempo(B + 3, vivo)) return;
+    seVa(m);
+    aparece(cuenta, { duration: 450 });
+    todos(e, '.cifra-p').forEach((t) => { const n = +t.dataset.n; tween(BEAT * 3, (p) => (t.textContent = (n * p).toFixed(2).replace('.', ',')), vivo); });
+    A(en(e, '.gasto-p'), [{ transform: 'scaleX(0)' }, { transform: 'scaleX(.38)' }], { duration: BEAT * 3, easing: 'steps(6)' });
+    if (!await aTiempo(B + 6, vivo)) return;
+    ir_('Hedra');
+    txt.textContent = ''; visible(okLlave, false); A(cuenta, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 });
+    aparece(entrar, { duration: 400 });
+    await mover(cur, [900, 640], [700, 437], 600); if (!vivo()) return;
+    if (!await aTiempo(B + 8, vivo)) return;
+    clic(e, cur, 700, 437);
+    A(cur, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 300 });
+    salta(okEntrar, { duration: 450 });
+    confeti(700, 430, 40, -90, 140, [5, 11]);
+    const resto = ['Kling', 'Replicate', 'HeyGen', 'Runway', 'Creatify', 'fal.ai', 'Hedra'];
+    for (let k = 0, n = B + 12; vivo(); k = (k + 1) % resto.length, n += 4) {
+      if (!await aTiempo(n, vivo)) return;
+      ir_(resto[k]); muestra(resto[k]);
+    }
+  },
+  // 4 · Flow: Google pausa la cuenta y el reloj corre cinco minutos por tiempo hasta la hora; ahí se manda solo y se
+  // genera. A la vez, se marca una zona, la moto entra en su tiempo y solo cambia lo marcado; antes y después, por compás
+  async (e, vivo) => {
+    textos(e);
+    aparece(en(e, '.pausa-f'), { duration: 500, delay: 80 });
+    aparece(en(e, '.editar-f'), { duration: 500, delay: 220 });
+    const aviso = en(e, '.aviso-f'), mandado = en(e, '.mandado-f'), estado = en(e, '.estado-f'), hora = en(e, '.hora-f'), am = en(e, '.aguja-m'), ah = en(e, '.aguja-h'), avance = en(e, '.avance-f');
+    const zona = en(e, '.zona-f'), relleno = en(e, '.zona-relleno'), nuevo = en(e, '.nuevo-f'), cual = en(e, '.cual-f'), m = en(e, '.moto-chica');
+    oculto(aviso); oculto(mandado); oculto(nuevo); oculto(m); oculto(relleno); oculto(en(e, '.cambia-f')); oculto(en(e, '.igual-f')); oculto(en(e, '.cual-g'));
+    A(zona, [{ strokeDashoffset: 1 }, { strokeDashoffset: 1 }], { duration: 1 });
+    A(avance, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(0)' }], { duration: 1 });
+    A(am, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(0deg)' }], { duration: 1 });
+    A(ah, [{ transform: 'rotate(60deg)' }, { transform: 'rotate(60deg)' }], { duration: 1 });
+    const pon = (texto, color) => { estado.textContent = texto; estado.setAttribute('fill', color); };
+    pon('En cola', C.muted); hora.textContent = '14:00';
+    const B = proximo(4, 2);
+    (async () => {
+      if (!await aTiempo(B, vivo)) return;
+      salta(aviso, { duration: 450 });
+      pon('En pausa · se manda solo', C.amber);
+      for (let k = 1; k <= 6; k++) {
+        if (!await aTiempo(B + k, vivo)) return;
+        A(am, [{ transform: `rotate(${(k - 1) * 30}deg)` }, { transform: `rotate(${k * 30}deg)` }], { duration: 260, easing: REBOTE });
+        A(ah, [{ transform: `rotate(${60 + (k - 1) * 2.5}deg)` }, { transform: `rotate(${60 + k * 2.5}deg)` }], { duration: 260 });
+        hora.textContent = `14:${String(k * 5).padStart(2, '0')}`;
+        late(hora, [{ fill: C.amber2 }, { fill: C.text }], { duration: BEAT * 0.8 });
+      }
+      A(aviso, [{ opacity: 1 }, { opacity: 0 }], { duration: 200 });
+      salta(mandado, { duration: 450 });
+      pon('Generando…', C.text);
+      A(avance, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: BEAT * 4, easing: 'steps(8)' });
+      confeti(320, 420, 30, -90, 130, [4, 9]);
+      if (!await aTiempo(B + 10, vivo)) return;
+      pon('Listo', C.ok);
+    })();
+    if (!await aTiempo(B + 1, vivo)) return;
+    A(zona, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: BEAT * 1.6, easing: 'ease-in-out' });
+    A(relleno, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: BEAT * 1.4 });
+    if (!await aTiempo(B + 3, vivo)) return;
+    aparece(en(e, '.cambia-f'), { duration: 380 });
+    const ok = await llegaEn(B + 4, m, 842, 396, 0.24, vivo, () => {
+      A(nuevo, [{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
+      late(relleno, [{ fillOpacity: 0.6 }, { fillOpacity: 0.16 }], { duration: BEAT });
+      estallido(842, 318, C.crema, 34, 7);
+    });
+    if (!ok) return;
+    if (!await aTiempo(B + 5, vivo)) return;
+    seVa(m);
+    if (!await aTiempo(B + 6, vivo)) return;
+    salta(en(e, '.igual-f'), { duration: 420 });
+    cual.textContent = 'Después';
+    salta(en(e, '.cual-g'), { duration: 380 });
+    confeti(750, 420, 40, -90, 140, [5, 11]);
+    for (let n = B + 8, despues = false; vivo(); n += 4, despues = !despues) {
+      if (!await aTiempo(n, vivo)) return;
+      A(nuevo, [{ opacity: despues ? 0 : 1 }, { opacity: despues ? 1 : 0 }], { duration: 180 });
+      cual.textContent = despues ? 'Después' : 'Antes';
+      late(en(e, '.foto-f-borde'), [{ stroke: C.amber }, { stroke: C.line }], { duration: BEAT });
+    }
+  },
+  // 5 · Comunidad: el cursor pulsa a alguien en su tiempo y salta su tarjeta; sus insignias entran a medio tiempo, la
+  // moto trae la decoración de la tienda, y cada compás cambia su presencia, su tema, el estilo del nombre y el adorno
+  async (e, vivo) => {
+    textos(e);
+    const posts = todos(e, '.post-c'), tarjeta = en(e, '.tarjeta-c'), tienda = en(e, '.tienda-c'), cur = en(e, '.cursor'), m = en(e, '.moto-chica');
+    const punto = en(e, '.punto-c'), estadoT = en(e, '.estado-c'), nombre = en(e, '.nombre-c'), decos = todos(e, '.deco-c'), insignias = todos(e, '.insignia-c'), stops = todos(e, '.stop-b'), fichas = en(e, '.fichas-c'), items = todos(e, '.item-c');
+    posts.forEach((p, k) => aparece(p, { duration: 450, delay: 100 + k * 120 }));
+    oculto(tarjeta); oculto(tienda); oculto(cur); oculto(m); decos.forEach(oculto); insignias.forEach(oculto);
+    fichas.textContent = '100 fichas'; estadoT.textContent = 'En línea';
+    A(punto, [{ fill: C.ok }, { fill: C.ok }], { duration: 1 });
+    A(nombre, [{ fill: C.crema, stroke: 'none' }, { fill: C.crema, stroke: 'none' }], { duration: 1 });
+    stops.forEach((s, j) => A(s, [{ stopColor: [C.amber, C.bad][j] }, { stopColor: [C.amber, C.bad][j] }], { duration: 1 }));
+    await mover(cur, [900, 640], [154, 386], 700); if (!vivo()) return;
+    const B = proximo(4, 1);
+    if (!await aTiempo(B, vivo)) return;
+    clic(e, cur, 154, 386);
+    A(cur, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 300 });
+    A(tarjeta, [{ opacity: 0, transform: 'translate(-300px, 60px) scale(.4)' }, { opacity: 1, transform: 'none' }], { duration: 560, easing: REBOTE });
+    confeti(730, 330, 30, -90, 140, [5, 10]);
+    for (const [k, i] of insignias.entries()) { if (!await aTiempo(B + 1 + k * 0.5, vivo)) return; salta(i, { duration: 380 }); }
+    if (!await aTiempo(B + 3, vivo)) return;
+    aparece(tienda, { duration: 450 });
+    if (!await aTiempo(B + 4, vivo)) return;
+    A(en(items[1], '.item-borde'), [{ stroke: C.amber }, { stroke: C.amber }], { duration: 1 });
+    late(items[1], [{ transform: 'translateY(-6px)' }, { transform: 'none' }], { duration: BEAT * 0.6 });
+    const ok = await llegaEn(B + 5, m, 700, 506, 0.22, vivo, () => {
+      salta(decos[1], { duration: 500 });
+      estallido(572, 326, C.amber2, 30, 7);
+      tween(BEAT, (p) => (fichas.textContent = `${Math.round(100 - 40 * p)} fichas`), vivo);
+    });
+    if (!ok) return;
+    if (!await aTiempo(B + 6, vivo)) return;
+    seVa(m);
+    const PRESENCIA = [['En línea', C.ok], ['Ausente', C.amber], ['No molestar', C.bad], ['Invisible', C.muted]];
+    const TEMAS = [[C.amber, C.bad], [C.ok, C.amber2], [C.line, C.amber], [C.bad, C.crema]];
+    const NOMBRES = [[C.crema, 'none'], [C.amber2, '#171719'], [C.ok, 'none'], ['#171512', C.crema]];
+    let k = 0, deco = 1;
+    ritmo(vivo, (n) => {
+      late(nombre, [{ transform: 'scale(1.05)' }, { transform: 'none' }], { duration: BEAT * 0.6 });
+      if (n % 4 !== 0 || n < B + 8) return;
+      const antes = k;
+      k = (k + 1) % 4;
+      estadoT.textContent = PRESENCIA[k][0];
+      A(punto, [{ fill: PRESENCIA[k][1], transform: 'scale(1.6)' }, { fill: PRESENCIA[k][1], transform: 'none' }], { duration: 420, easing: REBOTE });
+      stops.forEach((s, j) => A(s, [{ stopColor: TEMAS[antes][j] }, { stopColor: TEMAS[k][j] }], { duration: 500 }));
+      A(nombre, [{ fill: NOMBRES[k][0], stroke: NOMBRES[k][1] }, { fill: NOMBRES[k][0], stroke: NOMBRES[k][1] }], { duration: 1 });
+      const nueva = (deco + 1) % 3;
+      A(decos[deco], [{ opacity: 1 }, { opacity: 0 }], { duration: 200 });
+      salta(decos[nueva], { duration: 420 });
+      deco = nueva;
+    });
+  },
+  // 6 · Barra lateral: en cada tiempo un destino cambia de sitio en su menú (dos al grupo, uno oculto) y la barra se
+  // acomoda; luego el grupo se abre y se cierra, un compás cada vez
+  async (e, vivo) => {
+    textos(e);
+    aparece(en(e, '.barra-s'), { duration: 500, delay: 80 });
+    aparece(en(e, '.opciones-s'), { duration: 500, delay: 220 });
+    const filas = todos(e, '.fila-s'), lista_ = en(e, '.grupo-lista-s'), chevron = en(e, '.chevron-s');
+    filas.forEach((f, k) => { en(f, '.donde-s').textContent = 'En la barra'; aparece(f, { duration: 380, delay: 260 + k * 50 }); });
+    oculto(en(e, '.grupos-s'));
+    const st = { g: new Set(), o: new Set(), abierto: false }, antes = new Map();
+    acomodar(e, st, 1, antes);
+    A(chevron, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(0deg)' }], { duration: 1 });
+    const B = proximo(4, 2);
+    for (const [k, [nombre, a]] of [['Imágenes', 'g'], ['Modelos 3D', 'g'], ['Ideas', 'o']].entries()) {
+      if (!await aTiempo(B + k, vivo)) return;
+      const f = filas.find((x) => x.dataset.nombre === nombre);
+      en(f, '.donde-s').textContent = a === 'g' ? 'Herramientas' : 'Oculta';
+      late(en(f, '.menu-s'), [{ stroke: C.amber, transform: 'scale(1.08)' }, { stroke: C.line, transform: 'none' }], { duration: BEAT });
+      (a === 'g' ? st.g : st.o).add(nombre);
+      acomodar(e, st, 420, antes);
+      chispa(330, 300 + k * 36); chispa(330, 300 + k * 36, C.crema);
+      if (a === 'g') { lista_.textContent = [...st.g].join(', '); if (k === 0) aparece(en(e, '.grupos-s'), { duration: 400 }); }
+    }
+    for (let n = B + 4; vivo(); n += 4) {
+      if (!await aTiempo(n, vivo)) return;
+      st.abierto = !st.abierto;
+      acomodar(e, st, 480, antes);
+      A(chevron, [{ transform: `rotate(${st.abierto ? 0 : 90}deg)` }, { transform: `rotate(${st.abierto ? 90 : 0}deg)` }], { duration: 300, easing: REBOTE });
+    }
+  },
+  // 7 · Y además: un renglón por tiempo, cada uno con el faro de una moto que pasa; ya todos, brillan en su tiempo
+  async (e, vivo) => {
+    textos(e);
+    const filas = todos(e, '.fila');
+    filas.forEach(oculto);
+    const B = proximo(4, 2);
+    for (const [k, f] of filas.entries()) {
+      if (!await aTiempo(B + k, vivo)) return;
+      const y = +f.dataset.y, h = +f.dataset.h;
+      A(f, [{ opacity: 0, transform: 'translateX(-60px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: REBOTE });
+      const faro = el('rect', { class: 'temporal', x: 120, y, width: 160, height: h, rx: 10, fill: 'url(#estelaScan)' }, en(e, '.lista'));
+      A(faro, [{ opacity: 1, transform: 'translateX(-60px)' }, { opacity: 1, transform: 'translateX(620px)', offset: 0.85 }, { opacity: 0, transform: 'translateX(700px)' }], { duration: BEAT * 0.9, easing: 'cubic-bezier(.3,0,.6,1)' });
+      en(f, '.icono').animate([{ transform: 'scale(1.3, .45)' }, { transform: 'scale(.9, 1.2)' }, { transform: 'none' }], { duration: 360, easing: 'ease-out' });
+      chispa(157, y + h / 2); chispa(157, y + h / 2, C.crema);
+      A(en(f, '.fila-borde'), [{ stroke: C.amber }, { stroke: C.line }], { duration: 700 });
+    }
+    confeti(540, 650, 90, -90, 120, [10, 18]);
+    ritmo(vivo, (n) => late(en(filas[((n % filas.length) + filas.length) % filas.length], '.fila-borde'), [{ stroke: C.amber }, { stroke: C.line }], { duration: BEAT * 1.2 }));
+  },
+  // 8 · A crear: la misma fiesta; las letras caen a medio tiempo desde el siguiente compás y el neón explota
+  async (e, vivo) => {
+    arranque(e);
+    A(en(e, '.apagon'), [{ opacity: 0 }, { opacity: 0 }], { duration: 1 });
+    fiesta(e, vivo, luz);
+    haces(e);
+    const letras = todos(en(e, '.neon'), '.letra'), lineas = todos(e, '.linea');
+    letras.forEach(oculto); lineas.forEach(oculto);
+    const B = proximo(4, 2);
+    for (const [k, l] of letras.entries()) {
+      if (!await aTiempo(B + k * 0.5, vivo)) return;
+      A(l, [{ opacity: 0, transform: 'scale(2.6) rotate(-10deg)' }, { opacity: 1, transform: 'scale(.9)', offset: 0.7 }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.6,0,.9,.45)' });
+    }
+    for (const [k, l] of lineas.entries()) { if (!await aTiempo(B + 5 + k, vivo)) return; aparece(l); }
+    if (!await aTiempo(B + 8, vivo)) return;
+    explota(e, en(e, '.neon'));
+    sigueLaFiesta(vivo);
+  },
+];
+
+/* ---------- Ir de una a otra ---------- */
+let actual = -1, token = 0, pulso = null;
+const cab = document.getElementById('cabecera');
+const sigBtn = document.getElementById('siguiente'), antBtn = document.getElementById('anterior');
+const sigTxt = document.getElementById('sig-texto'), sigIco = document.getElementById('sig-icono'), cuenta = document.getElementById('cuenta');
+const brilloStops = [...document.querySelectorAll('#brillo stop')];
+const TONO = [C.amber, C.amber2, C.ok, C.amber, C.bad, C.ok, C.amber2, C.ok, C.amber];
+
+function limpiar(e) {
+  e.getAnimations({ subtree: true }).forEach((a) => { if (!(a instanceof CSSAnimation)) a.cancel(); });
+  todos(e, '.temporal').forEach((n) => n.remove());
+}
+function pulsar() {
+  if (quieto) return;
+  pulso = sigBtn.animate([{ boxShadow: '0 0 0 0 rgba(232, 163, 61, .6)' }, { boxShadow: '0 0 0 16px rgba(232, 163, 61, 0)' }], { duration: 1400, iterations: Infinity });
+}
+// La canción: arranca con la fiesta (el reproductor oficial de YouTube, que se carga hasta entonces), sigue en las
+// novedades en chiquito y sigue en el final, que es la misma fiesta; se calla al cerrar la guía. Dentro de Sloth suena
+// sola (Electron deja reproducir sin clic); en un navegador, que no deja sonar nada sin un clic, espera y arranca con
+// el primer clic o tecla.
+const YT_ID = 'wROPn_SFE5s'; // SUZUKI - Fuerza Regida (video oficial, del canal de Atlantic Records)
+const YT_DESDE = 5.6; // El segundo donde arranca: el tiempo fuerte en que entra el bajo (el tiempo 0)
+const sonando = document.getElementById('sonando'), yt = document.getElementById('yt'), baile = document.getElementById('baile');
+const ordenar = (func) => yt.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*');
+// Sin este saludo, el reproductor no siempre atiende las órdenes de la página.
+yt.addEventListener('load', () => yt.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'));
+const darSonido = () => {
+  removeEventListener('pointerdown', darSonido, true); removeEventListener('keydown', darSonido, true);
+  if (yt.src) ordenar('playVideo');
+};
+if (!enSloth) { addEventListener('pointerdown', darSonido, true); addEventListener('keydown', darSonido, true); }
+function musica(i) {
+  for (const x of [sonando, baile]) {
+    x.classList.remove('fuera');
+    x.classList.toggle('mini', i >= 1 && i < FIN);
+  }
+  baile.play().catch(() => {});
+  if (!yt.src) {
+    const origen = location.origin !== 'null' ? `&origin=${encodeURIComponent(location.origin)}` : '';
+    yt.src = `https://www.youtube-nocookie.com/embed/${YT_ID}?autoplay=1&start=${Math.floor(YT_DESDE)}&enablejsapi=1&playsinline=1&rel=0${origen}`;
+  } else {
+    ordenar('playVideo');
+  }
+}
+function interfaz(i, antes) {
+  musica(i);
+  antBtn.classList.toggle('oculto', i === 0);
+  sigTxt.textContent = i === 0 ? 'Ver lo nuevo' : i === FIN - 1 ? 'Terminar' : i === FIN ? (enSloth ? 'Empezar a crear' : 'Ver otra vez') : 'Siguiente';
+  sigIco.setAttribute('href', i === FIN && !enSloth ? '#i-reabrir' : '#i-flecha');
+  cuenta.textContent = i >= 1 && i < FIN ? `${i} de ${FIN - 1}` : '';
+  brilloStops.forEach((s) => (s.style.stopColor = TONO[i]));
+  document.getElementById('rayos').style.opacity = i === 0 || i === FIN ? 0 : 0.3;
+  const dentro = (k) => k >= 1 && k < FIN;
+  if (dentro(i) && !dentro(antes)) A(cab, [{ opacity: 0, transform: 'translateY(-40px)' }, { opacity: 1, transform: 'none' }], { duration: 600, delay: 150 });
+  if (!dentro(i) && dentro(antes)) A(cab, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-40px)' }], { duration: 350 });
+  todos(cab, '.barra-llena').forEach((b, k) => {
+    b.getAnimations().forEach((a) => a.cancel());
+    if (k === i - 1) A(b, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 800, delay: 200 });
+    else b.style.transform = `scaleX(${k < i - 1 ? 1 : 0})`;
+  });
+}
+function ir(i, dir = 1) {
+  if (i < 0 || i >= N || i === actual) return;
+  if (pulso) { pulso.cancel(); pulso = null; }
+  const antes = actual, prev = antes >= 0 ? escenas[antes] : null;
+  const t = ++token, vivo = () => t === token;
+  if (prev) {
+    const s = A(prev, [{ opacity: 1, transform: 'translateX(0)' }, { opacity: 0, transform: `translateX(${-dir * 180}px)` }], { duration: 380, easing: 'cubic-bezier(.5,0,.8,.3)' });
+    s.finished.then(() => { if (escenas[actual] !== prev) { prev.classList.remove('visible'); limpiar(prev); } }, () => {});
+  }
+  const e = escenas[i];
+  limpiar(e); e.classList.add('visible');
+  A(e, [{ opacity: 0, transform: `translateX(${dir * 200}px)` }, { opacity: 1, transform: 'translateX(0)' }], { duration: 750, delay: prev ? 220 : 0, easing: 'cubic-bezier(.2,1.1,.3,1)' });
+  actual = i;
+  interfaz(i, antes);
+  guiones[i](e, vivo);
+}
+const siguiente = () => (actual === N - 1 ? (enSloth ? cerrarGuia() : ir(0, 1)) : ir(actual + 1, 1));
+if (enSloth) document.querySelector('.despedida').textContent = 'Gracias por crear con Sloth.';
+const anterior = () => ir(actual - 1, -1);
+sigBtn.addEventListener('click', siguiente);
+antBtn.addEventListener('click', anterior);
+addEventListener('keydown', (ev) => {
+  if (ev.key === 'ArrowRight' || ev.key === 'PageDown') { ev.preventDefault(); siguiente(); }
+  if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') { ev.preventDefault(); anterior(); }
+  if (ev.key === 'Escape' && enSloth) cerrarGuia();
+});
+// Deslizar con el dedo
+let x0 = null;
+const esc_ = document.getElementById('escenario');
+esc_.addEventListener('pointerdown', (ev) => (x0 = ev.clientX));
+esc_.addEventListener('pointerup', (ev) => { if (x0 === null) return; const d = ev.clientX - x0; x0 = null; if (Math.abs(d) > 60) d < 0 ? siguiente() : anterior(); });
+
+document.fonts.ready.then(() => {
+  construir();
+  escenas.forEach((e) => e.classList.add('visible'));
+  todos(svg, '.partir-letras').forEach((t) => partir(t, 'letra'));
+  todos(svg, '.partir-palabras').forEach((t) => partir(t, 'palabra'));
+  todos(svg, '.partir-dicho').forEach((t) => partir(t, 'dicho'));
+  escenas.forEach((e) => e.classList.remove('visible'));
+  const pedida = +new URLSearchParams(location.search).get('escena') || 0;
+  ir(Math.min(Math.max(pedida, 0), N - 1));
+});
+</script>
+</body>
+</html>

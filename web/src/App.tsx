@@ -99,7 +99,7 @@ function readHash(): View {
     return VENTA && seccion === 'ideas' ? { kind: 'redes' }
       : { kind: 'redes', apartado: seccion, canalId: seccion === 'ideas' ? apartado || undefined : undefined }
   }
-  if (kind === 'modelos-ugc' && !VENTA) return { kind: 'modelosugc', id: ID_UGC.test(id ?? '') ? id : undefined } // modelos UGC
+  if (kind === 'modelos-ugc') return { kind: 'modelosugc', id: ID_UGC.test(id ?? '') ? id : undefined } // modelos UGC
   if (kind === 'modelos-3d') return { kind: 'modelos3d', modeloId: id === 'editar' && apartado && /^[\w-]+$/.test(apartado) ? apartado : undefined } // modelos 3D
   if (kind === 'imagenes') return { kind: 'imagenes', imagenId: id === 'editar' ? apartado : undefined }
   if (kind === 'comunidad' || kind === 'mejoras') return { kind: 'comunidad', ...(id === 'perfil' ? { perfil: true } : id === 'miembro' && /^[a-z0-9]+$/.test(apartado ?? '') ? { miembro: apartado } : {}) } // comunidad (antes, Mejoras)

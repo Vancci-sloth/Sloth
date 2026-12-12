@@ -314,9 +314,9 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   `SLOTH_URL`; la copia que `usar` deja en un proyecto se queda, y `guardar` no lo mete a la biblioteca. Sin editor; su
   código no puede usar red ni lo guardado del navegador (`RIESGO`).
 - Modelos UGC (`server/ugc-estudio.ts`, `server/ugc-adaptadores.ts`, `shared/ugc-estudio.ts`, `web/src/ModelosUgc.tsx`),
-  en `#/modelos-ugc` y en la barra, aparte de Modelos 3D y sin compartir nada con él. Solo en desarrollo: la app que
-  se vende no lo enseña (`VENTA` en sus rutas, `server/rutas-ugc.ts`, en `DESTINOS` y en `readHash`) ni sus
-  proveedores en Opciones. Con ella la foto de una persona se vuelve
+  en `#/modelos-ugc` y en la barra, aparte de Modelos 3D y sin compartir nada con él (sus rutas, en
+  `server/rutas-ugc.ts`; sus proveedores, en Opciones). Desde la 0.5.12 también en la app que se vende. Con ella la
+  foto de una persona se vuelve
   un video suyo. Cada trabajo es una carpeta en `data/modelos-ugc/<id>` con su ficha (`trabajo.json`), lo que subiste y
   `resultado.mp4`. Quién genera está solo en `ugc-adaptadores.ts`, y el estudio no sabe de ninguna marca. Son tres
   clases (`ClaseUgc`): `habla` (Hedra: foto y voz; la voz se saca del video con FFmpeg aquí), `movimiento` (Runway

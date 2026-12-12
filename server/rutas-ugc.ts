@@ -1,7 +1,6 @@
 /**
  * Rutas HTTP de Modelos UGC (`server/index.ts`): las llaves de sus proveedores y entrar con su cuenta (`server/ugc.ts`,
  * `server/ugc-oauth.ts`), el Audio Studio (`server/ugc-audios.ts`) y el estudio con su chat (`server/ugc-estudio.ts`).
- * Solo en la copia de desarrollo: en la app que se vende (`VENTA`) no contesta ninguna.
  */
 import { createReadStream, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -10,7 +9,6 @@ import { pipeline } from 'node:stream'
 import { proveedorDe } from '../shared/providers.ts'
 import type { Model } from '../shared/types.ts'
 import { MODELOUGC_CARD } from '../shared/ugc-estudio.ts'
-import { VENTA } from '../shared/venta.ts'
 import { conTrozos } from './estaticos.ts'
 import { cuerpo as body, json as send } from './http.ts'
 import type { Sessions } from './sessions.ts'
@@ -36,7 +34,7 @@ export function rutasUgc(ctx: CtxUgc) {
   return async function atenderUgc(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
     const path = url.pathname
     const method = req.method ?? 'GET'
-    if (VENTA || !path.startsWith('/api/ugc/')) return false
+    if (!path.startsWith('/api/ugc/')) return false
 
     // Los proveedores UGC (Opciones → Agentes de IA → Proveedores UGC): su llave, probada contra su API antes de guardarla.
     if (path === '/api/ugc/llaves' && method === 'GET') {

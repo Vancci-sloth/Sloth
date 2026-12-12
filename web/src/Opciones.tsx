@@ -241,8 +241,8 @@ function OpcionesAgentes() {
       </button>)}
     </div>
   )
-  const tarjetaUgc = VENTA ? undefined : <TarjetaUgc activo={ugc} onElegir={elegirUgc} />
-  if (ugc && !VENTA) return <ProveedorUgcPanel key={ugc} id={ugc} navegacion={navegacion} tarjeta={tarjetaUgc} />
+  const tarjetaUgc = <TarjetaUgc activo={ugc} onElegir={elegirUgc} />
+  if (ugc) return <ProveedorUgcPanel key={ugc} id={ugc} navegacion={navegacion} tarjeta={tarjetaUgc} />
   const conexion = (<>
     {/* El plan va por su API: no hay programas suyos que actualizar. */}
     {p !== 'sloth' && <Grupo titulo="Actualizaciones de agentes">

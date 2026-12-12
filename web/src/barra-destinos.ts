@@ -1,4 +1,3 @@
-import { VENTA } from '../../shared/venta'
 import type { NombreIcono } from './Iconos'
 
 /**
@@ -18,8 +17,7 @@ const TODOS = [
 
 export type DestinoId = (typeof TODOS)[number]['id']
 export type Destino = (typeof TODOS)[number]
-/** Modelos UGC solo sale en la copia de desarrollo: en la app que se vende no es un destino. */
-export const DESTINOS: readonly Destino[] = TODOS.filter((d) => !(VENTA && d.id === 'modelosugc'))
+export const DESTINOS: readonly Destino[] = TODOS
 export type GrupoBarra = { id: string; nombre: string; destinos: DestinoId[] }
 export type AjusteBarra = { ocultos: DestinoId[]; grupos: GrupoBarra[] }
 
