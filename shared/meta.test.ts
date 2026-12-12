@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { elegirCuentaMeta, mensajeMeta, usoDe } from './meta.ts'
+import { elegirCuentaMeta, mensajeMeta, motivoDeMuse, usoDe } from './meta.ts'
 
 test('el pedido va a la cuenta libre con menos usado, y entre iguales a la que lleva más sin generar', () => {
   const c = (correo: string, porcentaje?: number, acabo = 0, ocupada = false) => ({ correo, porcentaje, acabo, ocupada })
@@ -41,4 +41,29 @@ test('el uso se lee de la barra, y el detalle son los demás renglones', () => {
   assert.equal(usoDe(null, 'Plan gratuito', 5), null)
   assert.equal(usoDe('', '', 5), null)
   assert.equal(usoDe('abc', '', 5), null)
+})
+
+test('una cuenta que solo descansa de videos sí toma una imagen', () => {
+  const ahora = 1000
+  const c = { correo: 'a', acabo: 0, ocupada: false, porcentaje: 0 }
+  for (const motivo of ['video', 'region'] as const) {
+    assert.equal(elegirCuentaMeta([{ ...c, descansa: { hasta: 2000, motivo } }], ahora, [], 'video'), 'ninguna')
+    assert.equal(elegirCuentaMeta([{ ...c, descansa: { hasta: 2000, motivo } }], ahora, [], 'imagen'), 'a')
+  }
+  // La semana gastada o la sesión perdida paran las dos cosas.
+  assert.equal(elegirCuentaMeta([{ ...c, descansa: { hasta: 2000, motivo: 'uso' } }], ahora, [], 'imagen'), 'ninguna')
+  assert.equal(elegirCuentaMeta([{ ...c, descansa: { hasta: 2000, motivo: 'sesion' } }], ahora, [], 'imagen'), 'ninguna')
+})
+
+test('de lo que dijo Muse se saca el tope de videos de 24 h y el video apagado en su país; ante la duda, nada', () => {
+  assert.equal(motivoDeMuse('Has alcanzado el límite de videos de las últimas 24 horas. Vuelve a intentarlo más tarde.'), 'video')
+  assert.equal(motivoDeMuse("You've reached your daily video limit. Try again tomorrow."), 'video')
+  assert.equal(motivoDeMuse('La generación de video no está disponible en tu país.'), 'region')
+  assert.equal(motivoDeMuse("Video generation isn't available in your region yet."), 'region')
+  // Se negó al pedido, preguntó algo o habla de otra cosa: no es de la cuenta.
+  assert.equal(motivoDeMuse('No puedo generar videos con personas reales.'), null)
+  assert.equal(motivoDeMuse('¿Quieres el video en vertical u horizontal?'), null)
+  assert.equal(motivoDeMuse('I cannot create a video of that country leader.'), null)
+  assert.equal(motivoDeMuse('Hoy no puedo con ese límite de tamaño de imagen.'), null)
+  assert.equal(motivoDeMuse(''), null)
 })

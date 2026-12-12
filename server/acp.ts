@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { extname } from 'node:path'
 import type { AgentEvent, Tokens } from '../shared/types.ts'
-import { conRutas, IMAGE_TYPES, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
+import { conRutas, IMAGE_TYPES, tipoImagen, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
+import { esperaDespierta } from './silencio.ts'
 import { conSkill, instrucciones, mcpSloth } from './instrucciones.ts'
 import { RpcLineas } from './rpc-lineas.ts'
 
@@ -60,13 +61,22 @@ export interface SaborAcp {
   arranque?: { dura(): number; medido(ms: number): void }
   /** Lo que se espera a que conteste `initialize`, en ms (3 min si no se dice). */
   esperaInicio?(): number
-  /** Una línea que no es del protocolo. */
-  alTexto?(linea: string): void
+  /**
+   * Una línea que no es del protocolo. `romper` da por perdida una sesión de ese proceso (Antigravity avisa ahí de que
+   * su agente local se cayó y no volvió): su turno acaba con relevo, y los demás hilos del proceso siguen.
+   */
+  alTexto?(linea: string, romper: (sesion: string, error: string) => void): void
+  /** Lo que lleva `_meta` al abrir o retomar una sesión (Antigravity: las herramientas que no se le dejan). */
+  metaSesion?: Record<string, unknown>
+  /** Antes de cada turno, por dónde va el registro que lleva él mismo de la sesión (Antigravity): `errorDe` lo recibe. */
+  marcar?(sesion: string): unknown
   /**
    * Un error que llega como si fuera su respuesta (Antigravity: un texto y `end_turn`), con el modelo y la cuenta del
-   * proceso. `relevo`: esa sesión ya no sirve (o su cuenta, y sigue en otra).
+   * proceso, la sesión y su `marca` de antes del turno. `relevo`: esa sesión ya no sirve (o su cuenta, y sigue en otra).
    */
-  errorDe?(texto: string, de: { modelo: string; cuenta?: string }): { error: string; relevo?: boolean } | undefined
+  errorDe?(texto: string, de: { modelo: string; cuenta?: string; sesion: string; marca?: unknown }): { error: string; relevo?: boolean } | undefined
+  /** `inputTokens` no trae lo leído de caché (Antigravity 1.4.5); los demás lo incluyen y se les resta. */
+  entradaSinCache?: boolean
   /** Cuánto se le aguanta callado en un turno, en ms, sin herramientas abiertas y con ellas. Sin esto, se le espera siempre. */
   mudo?: { sin: number; con: number }
   /** Ni compacta ni dice de verdad cuánto lleva (Antigravity): sin anillo, y `/compact` lo pasa a otra sesión con un resumen. */
@@ -85,6 +95,26 @@ export interface OpcionAcp {
 export const valoresDe = (o?: OpcionAcp) => (o?.options ?? []).flatMap((x) => ('options' in x ? x.options : [x]))
 
 const CERO: Tokens = { input: 0, output: 0, cacheRead: 0 }
+
+/** El aviso, de Sloth a una sesión, de que su agente ya no la atiende (`SaborAcp.alTexto`). */
+const ROTA = '_sloth/rota'
+
+/** Cada cuánto se le vuelve a mandar un mensaje a un agente que dice estar ocupado (omp). */
+const OCUPADO = 1000
+
+/** Un turno que acabó sin terminar lo que hacía: lo que se le dice al usuario. Los demás finales no llevan mensaje. */
+export function finCortado(fin: string | undefined, nombre: string): string | undefined {
+  if (fin === 'refusal') return `${nombre} se negó a seguir.`
+  if (fin === 'max_tokens') return `${nombre} se quedó sin espacio para contestar y cortó la respuesta. Escribe «sigue» para que continúe.`
+  if (fin === 'max_turn_requests') return `${nombre} llegó a su tope de pasos en un turno y se detuvo. Escribe «sigue» para que continúe.`
+  if (fin === 'rate_limit') return `Llegaste al límite de uso de ${nombre}. Espera o revisa tu plan.`
+  if (fin === 'error') return `${nombre} falló.`
+}
+
+/** Los tipos de imagen que se conocen por sus primeros bytes: un `.png` que en realidad es JPEG se manda como JPEG. */
+export function tipoDeImagen(datos: Uint8Array, ruta: string): string {
+  return tipoImagen(datos) ?? IMAGE_TYPES[extname(ruta).toLowerCase()] ?? 'image/png'
+}
 
 /** Un proceso del agente con su `initialize` (y su inicio de sesión), y las sesiones que lo usan, por su id. */
 export interface Conexion {
@@ -129,7 +159,7 @@ export function conectar(sabor: SaborAcp, opts: AgentOptions, cuenta = sabor.cue
   c.rpc = new RpcLineas(sabor.nombre, l.command, l.args, { cwd: sabor.compartido ? tmpdir() : opts.cwd, env: l.env }, {
     alAvisar: (method, params) => c.sesiones.get(params?.sessionId)?.(method, params),
     alPedir: (method, params) => pedir(sabor, method, params),
-    alTexto: sabor.alTexto,
+    alTexto: sabor.alTexto && ((linea) => sabor.alTexto!(linea, (sesion, error) => c.sesiones.get(sesion)?.(ROTA, { sessionId: sesion, error }))),
     alCerrar(error) {
       l.alCerrar?.()
       if (compartidas.get(clave) === c) compartidas.delete(clave)
@@ -253,12 +283,19 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
   let costoSesion = 0
   /** Lo que escribió desde su última herramienta: un error de `errorDe` es todo su último mensaje. */
   let ultimo = ''
-  let mudez: ReturnType<typeof setTimeout> | undefined
+  /** Cancela el plazo de `escuchar`. */
+  let mudez: (() => void) | undefined
+  /** Por dónde iba el registro del agente al empezar el turno (`SaborAcp.marcar`). */
+  let marca: unknown
+  /** Los comandos que la sesión dijo tener (`available_commands_update`), si lo dijo. */
+  let comandos: Set<string> | undefined
+  /** Por qué esta sesión ya no sirve (`ROTA`): cada mensaje acaba con relevo. */
+  let rota = ''
 
   const terminar = (ok: boolean, error?: string, extra?: { caida?: boolean; relevo?: 'sigue' | 'espera' }) => {
     if (!busy) return
     busy = false
-    clearTimeout(mudez)
+    mudez?.()
     const usd = costoSesion || costo
     emit({ t: 'turn_end', at: Date.now(), ok, error, tokens, ...(usd ? { costUsd: usd } : {}), ...extra })
     tokens = CERO
@@ -268,7 +305,7 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
 
   /** Cierra el turno con lo que diga `errorDe`, si su último mensaje es un error. */
   function cerrarConError() {
-    const malo = sabor.errorDe?.(ultimo, { modelo, cuenta: con?.cuenta })
+    const malo = sabor.errorDe?.(ultimo, { modelo, cuenta: con?.cuenta, sesion, marca })
     if (!malo) return false
     pendiente = []
     terminar(false, malo.error, malo.relevo ? { caida: true, relevo: 'sigue' } : undefined)
@@ -276,32 +313,35 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
   }
 
   // `session/prompt` no tiene plazo: con un turno largo no se sabe cuánto tardará. Pero Antigravity puede no contestar
-  // nunca (dos hilos de un cliente, una hora y media cada uno), y solo una sesión nueva lo saca de ahí.
+  // nunca (dos hilos de un cliente, una hora y media cada uno), y solo una sesión nueva lo saca de ahí. El tiempo con la
+  // computadora suspendida no cuenta (`esperaDespierta`).
   function escuchar() {
-    clearTimeout(mudez)
+    mudez?.()
     if (!sabor.mudo) return
-    mudez = setTimeout(() => {
+    mudez = esperaDespierta(abiertas.size ? sabor.mudo.con : sabor.mudo.sin, () => {
       if (!busy || !pidiendo) return
       pidiendo = false
       turno++
       pendiente = []
       con?.rpc.notify('session/cancel', { sessionId: sesion, ...(sabor.cancelarMeta ? { _meta: sabor.cancelarMeta } : {}) })
       terminar(false, `${sabor.nombre} dejó de contestar.`, { caida: true, relevo: 'sigue' })
-    }, abiertas.size ? sabor.mudo.con : sabor.mudo.sin)
-    mudez.unref()
+    })
   }
 
   function oir(method: string, p: any) {
     if (method !== 'session/update') return oirVendedor(method, p)
-    if (p?.sessionId !== sesion || cargando) return
+    if (p?.sessionId !== sesion) return
     const u = p.update ?? {}
-    if (u._meta?.isReplay) return
+    if (u.sessionUpdate === 'available_commands_update') return void (comandos = new Set((u.availableCommands ?? []).map((c: { name?: string }) => String(c?.name ?? '').trim().toLowerCase().replace(/^\//, ''))))
+    // Lo que repite de antes: Grok lo marca en el `_meta` del aviso, no en el de `update` (T3 Code).
+    if (cargando || p._meta?.isReplay || u._meta?.isReplay) return
     // Lo que manda solo, sin un mensaje de Sloth (termina algo de fondo y sigue): es un turno suyo.
     if (!busy && ['agent_message_chunk', 'agent_thought_chunk', 'tool_call'].includes(u.sessionUpdate)) {
       busy = true
       turno++
       abiertas.clear()
       ultimo = ''
+      marca = sabor.marcar?.(sesion)
       emit({ t: 'turn_start', at: Date.now() })
     }
     if (u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') {
@@ -310,7 +350,8 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
     }
     if (busy && !pidiendo) vigilar()
     if (pidiendo) escuchar()
-    const total = u._meta?.totalTokens
+    // Grok dice cuánto lleva el contexto en el `_meta` del aviso, hermano de `update`.
+    const total = p._meta?.totalTokens ?? u._meta?.totalTokens
     if (typeof total === 'number' && ventana && !sabor.contextoOpaco) emit({ t: 'context', used: total, max: ventana })
     switch (u.sessionUpdate) {
       case 'agent_message_chunk':
@@ -353,7 +394,7 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
   /** Los tokens y el costo de un turno, como los dan Grok, Gemini (que cuenta aparte lo que piensa) y omp. */
   function contar(u: any) {
     if (!u) return
-    const cache = (u.cachedReadTokens ?? 0) + (u.cacheCreationTokens ?? 0)
+    const cache = sabor.entradaSinCache ? 0 : (u.cachedReadTokens ?? 0) + (u.cacheCreationTokens ?? 0)
     tokens = { input: tokens.input + Math.max(0, (u.inputTokens ?? 0) - cache) + (u.cacheCreationTokens ?? 0), output: tokens.output + (u.outputTokens ?? 0) + (u.thoughtTokens ?? 0), cacheRead: tokens.cacheRead + (u.cachedReadTokens ?? 0) }
     // Grok cuenta el costo en diezmilmillonésimas de dólar.
     if (typeof u.costUsdTicks === 'number') costo += u.costUsdTicks / 10_000_000_000
@@ -365,14 +406,23 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
     if (cerrarConError()) return
     const siguiente = pendiente.shift()
     if (siguiente && !detenido) return void mandar(siguiente.text, siguiente.images)
-    const fallo = fin === 'error'
-    terminar(!detenido && !fallo && fin !== 'cancelled', detenido || fin === 'cancelled' ? 'lo detuviste' : fallo ? `${sabor.nombre} falló.` : undefined)
+    const cortado = finCortado(fin, sabor.nombre)
+    terminar(!detenido && !cortado && fin !== 'cancelled', detenido || fin === 'cancelled' ? 'lo detuviste' : cortado)
   }
 
   // Un turno que el agente abrió solo (una tarea de fondo que terminó y lo despertó) no tiene `session/prompt` que conteste.
   // Grok lo cierra con este aviso. Antigravity no avisa, y un aviso que cambie no debe dejar el hilo trabajando para
   // siempre: sin novedades ni herramientas abiertas durante `silencio`, se da por acabado. Si sigue, abre otro turno.
   function oirVendedor(method: string, p: any) {
+    if (method === ROTA) {
+      // Como en `escuchar`: lo que conteste tarde ese `session/prompt` ya no es de ningún turno. Sin turno, falla el siguiente.
+      rota = String(p.error)
+      if (!busy) return
+      pidiendo = false
+      turno++
+      pendiente = []
+      return terminar(false, rota, { caida: true, relevo: 'sigue' })
+    }
     const u = p?.update
     if (method !== '_x.ai/session_notification' || u?.sessionUpdate !== 'turn_completed' || p.sessionId !== sesion) return
     if (!busy || pidiendo || !String(u.prompt_id ?? '').startsWith('task-completed-')) return
@@ -406,13 +456,14 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
     // Los MCP de Sloth, como los pide ACP 1: `env` es una lista.
     const mcpServers = Object.entries(mcpSloth(opts.lote, opts.hilo)).map(([name, s]) => ({ name, command: s.command, args: s.args ?? [], env: Object.entries(s.env ?? {}).map(([n, value]) => ({ name: n, value })) }))
     let abierta: { sessionId?: string; configOptions?: OpcionAcp[]; modes?: { currentModeId?: string; availableModes?: { id: string }[] }; models?: { availableModels?: { modelId: string; _meta?: any }[] } } | undefined
+    const meta = sabor.metaSesion ? { _meta: sabor.metaSesion } : {}
     if (opts.resume) {
       const cap = ini?.agentCapabilities ?? {}
       const metodo = cap.sessionCapabilities?.resume ? 'session/resume' : cap.loadSession ? 'session/load' : ''
       if (metodo) {
         cargando = true
         c.sesiones.set(opts.resume, oir)
-        abierta = await r.request(metodo, { sessionId: opts.resume, cwd: opts.cwd, mcpServers }, 120_000).then(
+        abierta = await r.request(metodo, { sessionId: opts.resume, cwd: opts.cwd, mcpServers, ...meta }, 120_000).then(
           (x) => ({ ...x, sessionId: opts.resume }),
           () => void c.sesiones.delete(opts.resume!)
         )
@@ -422,7 +473,7 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
     }
     if (!abierta) {
       try {
-        abierta = await r.request('session/new', { cwd: opts.cwd, mcpServers }, 120_000)
+        abierta = await r.request('session/new', { cwd: opts.cwd, mcpServers, ...meta }, 120_000)
       } catch (e: any) {
         throw new Error(e?.code === -32000 ? sabor.sinCuenta : e.message)
       }
@@ -448,7 +499,21 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
       await r.request('session/set_mode', { sessionId: sesion, modeId: sabor.modo }).catch(() => {})
       cargando = false
     }
-    if (!(await elegir('model', modelo).catch(() => false)) && modelo) await r.request('session/set_model', { sessionId: sesion, modelId: modelo }).catch(() => {})
+    // Un modelo que esta sesión no ofrece (otra cuenta de Antigravity, uno que ya quitaron) no se deja pasar: contestaría
+    // el de por defecto sin avisar, y la cuota se apuntaría al grupo equivocado (T3 Code).
+    const opcionModelo = config.find((x) => x.category === 'model' || x.id === 'model')
+    const ofrecidos = opcionModelo ? valoresDe(opcionModelo).map((v) => v.value) : abierta!.models?.availableModels?.map((m) => m.modelId)
+    if (modelo && modelo !== 'default' && modelo !== 'auto' && ofrecidos?.length && !ofrecidos.includes(modelo)) {
+      throw new Error(`${sabor.nombre} no ofrece el modelo «${modelo}» en esta sesión. Elige otro modelo abajo y vuelve a mandar tu mensaje.`)
+    }
+    let rechazo: unknown
+    if (!(await elegir('model', modelo).catch((e) => ((rechazo = e), false))) && modelo) {
+      // Sin lista no se sabe si lo ofrece: si no acepta `session/set_model`, sigue con el suyo. Si lo ofrece y lo rechaza, se dice.
+      await r.request('session/set_model', { sessionId: sesion, modelId: modelo }).catch((e) => {
+        const porque = rechazo ?? e
+        if (ofrecidos?.includes(modelo)) throw new Error(`${sabor.nombre} no pudo cambiar al modelo «${modelo}» (${porque instanceof Error ? porque.message : porque}). Vuelve a mandar tu mensaje o elige otro modelo.`)
+      })
+    }
     if (opts.effort) await elegir('thought_level', opts.effort).catch(() => {})
     ventana = abierta!.models?.availableModels?.find((m) => m.modelId === modelo)?._meta?.totalContextTokens ?? ventana
   })()
@@ -459,7 +524,10 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
     primero = false
     return [
       { type: 'text', text: texto },
-      ...images.map((p) => ({ type: 'image', mimeType: IMAGE_TYPES[extname(p).toLowerCase()] ?? 'image/png', data: readFileSync(p).toString('base64') }))
+      ...images.map((p) => {
+        const datos = readFileSync(p)
+        return { type: 'image', mimeType: tipoDeImagen(datos, p), data: datos.toString('base64') }
+      })
     ]
   }
 
@@ -480,14 +548,29 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
       emit({ t: 'arranque', nombre: sabor.nombre, desde, dura: 0, listo: true })
     }
     busy = true
+    if (rota) return terminar(false, rota, { caida: true, relevo: 'sigue' })
     const mio = ++turno
     parte = 0
     pidiendo = true
     abiertas.clear()
     ultimo = ''
+    marca = sabor.marcar?.(sesion)
     escuchar()
     try {
-      const res = await con!.rpc.request('session/prompt', { sessionId: sesion, prompt: bloques(text, images) }, 0)
+      const prompt = bloques(text, images)
+      let res: any
+      // omp acaba un turno con trabajo de fondo aún corriendo, y hasta que termina rechaza los mensajes («Agent is already
+      // processing…»): se le vuelve a mandar cada segundo en vez de fallar el turno (T3 Code). Desde su 19.4.1 los encola.
+      for (;;) {
+        try {
+          res = await con!.rpc.request('session/prompt', { sessionId: sesion, prompt }, 0)
+          break
+        } catch (e) {
+          if (turno !== mio || detenido || cerrado || !(e instanceof Error) || !e.message.startsWith('Agent is already processing')) throw e
+          await new Promise((ok) => setTimeout(ok, OCUPADO))
+          if (turno !== mio || detenido || cerrado) throw e
+        }
+      }
       // Uno que se dio por detenido sin que el agente cortara (`interrupt`, `escuchar`): lo de ahora ya es de otro turno,
       // y su `pidiendo` es del `session/prompt` de ese turno. Apagarlo aquí dejaba a `vigilar` cerrar el turno nuevo a medias.
       if (turno !== mio) return
@@ -497,8 +580,10 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
       if (cerrarConError()) return
       const siguiente = pendiente.shift()
       if (siguiente && !detenido) return void (await mandar(siguiente.text, siguiente.images))
+      // Los que se cortaron (se negó, se quedó sin tokens o sin pasos) no salen como completos.
       const fin = res?.stopReason
-      terminar(fin !== 'refusal' && fin !== 'cancelled' && fin !== 'error', fin === 'cancelled' ? 'lo detuviste' : fin === 'refusal' ? `${sabor.nombre} se negó a seguir.` : fin === 'rate_limit' ? `Llegaste al límite de uso de ${sabor.nombre}. Espera o revisa tu plan.` : undefined)
+      const cortado = finCortado(fin, sabor.nombre)
+      terminar(fin !== 'cancelled' && !cortado, fin === 'cancelled' ? 'lo detuviste' : cortado)
     } catch (e: any) {
       if (turno !== mio) return
       pidiendo = false
@@ -526,6 +611,8 @@ export function startAcp(sabor: SaborAcp, opts: AgentOptions): AgentRun {
       else void mandar(text, images)
     },
     compact: sabor.sinCompactar ? undefined : () => {
+      // Si la sesión dijo qué comandos tiene y `compact` no está, `/compact` le llegaría al modelo como un mensaje cualquiera.
+      if (!sabor.contextoOpaco && comandos && !comandos.has('compact')) throw new Error(`${sabor.nombre} no sabe resumir esta sesión cuando se le pide.`)
       if (!sabor.contextoOpaco) return void mandar('/compact', [])
       busy = true
       terminar(true, undefined, { relevo: 'espera' })

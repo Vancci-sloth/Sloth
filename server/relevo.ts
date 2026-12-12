@@ -9,7 +9,26 @@ const TAREAS = 60
 /** Lo que dice un agente cuando ya no puede seguir: no es trabajo, y no se le pasa al siguiente. */
 const ES_ERROR = /hit your .*limit|usage limit|rate.?limit|out of usage|token count|context (window|length)|maximum .*tokens|prompt is too long/i
 
-const corto = (texto: string) => (texto.length > POR_MENSAJE ? `${texto.slice(0, POR_MENSAJE)}…` : texto)
+/**
+ * El texto sin medios emojis. Un emoji son dos unidades (un par sustituto), y cortar entre las dos deja una suelta: Codex
+ * no contesta a un `turn/start` que la lleve, y el hilo se queda sin respuesta hasta que vence la espera.
+ */
+export const bienFormado = (texto: string) => texto.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD')
+
+/** Los primeros `tope` caracteres, sin partir un emoji en dos. */
+export function recortar(texto: string, tope: number): string {
+  if (texto.length <= tope) return texto
+  const code = texto.charCodeAt(tope - 1)
+  return texto.slice(0, code >= 0xd800 && code <= 0xdbff ? tope - 1 : tope)
+}
+
+const corto = (texto: string) => (texto.length > POR_MENSAJE ? `${recortar(texto, POR_MENSAJE)}…` : texto)
+
+/**
+ * Antigravity ejecuta un `/comando` suyo aunque venga citado a mitad del mensaje (`/goal`, `/teamwork`). Con un
+ * «word joiner» invisible tras la barra, lo citado en el historial ya no se lee como comando. Las rutas (`/tmp/x`) no cambian.
+ */
+const sinComandos = (texto: string) => texto.replace(/(?<=^|\s)\/(?=[^\s/]+(?:\s|$))/gu, '/\u2060')
 
 type Todo = { content?: string; status?: string }
 
@@ -21,9 +40,10 @@ type Todo = { content?: string; status?: string }
  *
  * Los mensajes del usuario y lo último que dijo el agente en cada turno. De un turno que se cortó (un límite de uso a
  * media tarea), lo último que dijo antes del error. Siempre el primer mensaje, que es el encargo, y luego los más
- * recientes; al final, la última lista de tareas del agente, que dice por dónde iba.
+ * recientes; al final, la última lista de tareas del agente, que dice por dónde iba. `citar`: quien lo recibe ejecuta
+ * los comandos que encuentre citados (`sinComandos`).
  */
-export function resumenDelHilo(events: AgentEvent[], carpeta?: string, traspaso: { de?: string; historial?: string } = {}): string {
+export function resumenDelHilo(events: AgentEvent[], carpeta?: string, traspaso: { de?: string; historial?: string; citar?: boolean } = {}): string {
   const mensajes: string[] = []
   const archivos = new Set<string>()
   let tareas: Todo[] = []
@@ -32,15 +52,16 @@ export function resumenDelHilo(events: AgentEvent[], carpeta?: string, traspaso:
   let dichoId = ''
   // En un traspaso, lo dicho es del agente anterior, no de este.
   const agente = traspaso.de ?? 'Tú'
+  const citado = (texto: string) => (traspaso.citar ? sinComandos(corto(texto)) : corto(texto))
   const cerrar = (ok: boolean) => {
     const ultimo = ok || !ES_ERROR.test(dicho) ? dicho : previo
-    if (ultimo.trim()) mensajes.push(`${agente}: ${corto(ultimo.trim())}`)
+    if (ultimo.trim()) mensajes.push(`${agente}: ${citado(ultimo.trim())}`)
     dicho = previo = dichoId = ''
   }
   for (const e of events) {
     if (e.t === 'user') {
       cerrar(true)
-      mensajes.push(`Usuario: ${corto(e.text)}${e.images?.length ? `\n(Adjuntó: ${e.images.join(', ')})` : ''}`)
+      mensajes.push(`Usuario: ${citado(e.text)}${e.images?.length ? `\n(Adjuntó: ${e.images.join(', ')})` : ''}`)
     } else if (e.t === 'text' && !e.parent) {
       if (e.id !== dichoId) {
         if (dicho.trim()) previo = dicho

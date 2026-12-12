@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Card, SessionMeta, VideoFinal } from '../../shared/types'
 import { api } from './api'
+import { arrastrable, PISTA_ARRASTRE } from './arrastre'
 import { SubtitulosEntrega } from './Subtitulos'
 import { YoutubeBoton } from './Youtube'
 import './Final.css'
@@ -61,7 +62,7 @@ export function Final({ session, card, carpeta, finales }: { session: SessionMet
       <div className="final-titulo">{finales.length > 1 ? 'Videos terminados' : 'Video terminado'}</div>
       <div className="final-fila">
         {finales.map((f, k) => (
-          <a key={f.ruta} className={`final-boton ${k ? '' : 'principal'}`} href={src(f)} download={f.nombre} title={`Bajarlo como «${f.nombre}»`}>
+          <a key={f.ruta} className={`final-boton ${k ? '' : 'principal'}`} href={src(f)} download={f.nombre} title={`Bajarlo como «${f.nombre}»${PISTA_ARRASTRE && `\n${PISTA_ARRASTRE}`}`} {...arrastrable(enDisco(carpeta, f.ruta))}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" />
             </svg>

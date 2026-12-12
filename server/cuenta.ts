@@ -269,10 +269,11 @@ async function leerLimites(dir?: string): Promise<LimitesClaude> {
     const u = await Promise.race([q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }), tarde])
     const r = u.rate_limits
     const ventanas: LimitesClaude['ventanas'] = []
-    const poner = (nombre: string, v: Ventana) => {
-      if (typeof v?.utilization === 'number' && !ventanas.some((x) => x.nombre === nombre)) ventanas.push({ nombre, uso: v.utilization, reinicia: v.resets_at ?? undefined })
+    // `dura`, en minutos, para decir el ritmo (`shared/ritmo-limite.ts`): la sesión es de 5 horas y las demás, de una semana.
+    const poner = (nombre: string, v: Ventana, dura = 7 * 24 * 60) => {
+      if (typeof v?.utilization === 'number' && !ventanas.some((x) => x.nombre === nombre)) ventanas.push({ nombre, uso: v.utilization, reinicia: v.resets_at ?? undefined, dura })
     }
-    for (const [clave, nombre] of Object.entries(VENTANAS)) poner(nombre, r?.[clave as keyof typeof VENTANAS])
+    for (const [clave, nombre] of Object.entries(VENTANAS)) poner(nombre, r?.[clave as keyof typeof VENTANAS], clave === 'five_hour' ? 300 : undefined)
     for (const m of r?.model_scoped ?? []) poner(`Semana · ${m.display_name}`, m)
     return { ventanas }
   } finally {

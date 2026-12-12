@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { type Card, NAVEGADOR_REDES, type SessionMeta, type VideoHecho, type VideosDeTodos } from '../../shared/types'
 import { api } from './api'
+import { arrastrable, PISTA_ARRASTRE } from './arrastre'
 import { Icon } from './Composer'
 import { compartirVideo } from './Comunidad'
 import { Confirm } from './Confirm'
@@ -615,7 +616,8 @@ export function VideoDe(props: {
       {/* El hilo se abre con este video en el monitor: un hilo puede tener varios (el episodio en las dos formas, los cortes). */}
       <button
         className="video-tile"
-        title={`${video.titulo}\n${video.archivo}`}
+        title={`${video.titulo}\n${video.archivo}${PISTA_ARRASTRE && `\n${PISTA_ARRASTRE}`}`}
+        {...arrastrable(video.ruta)}
         aria-pressed={onElegir ? !!elegido : undefined}
         // Ctrl (Cmd) o Mayús con el clic eligen sin la casilla; con algo elegido, cualquier clic elige.
         onClick={(e) => (onElegir && (eligiendo || e.ctrlKey || e.metaKey || e.shiftKey) ? onElegir(e.shiftKey) : abrirVideo(video, onVer))}

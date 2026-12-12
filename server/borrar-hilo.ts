@@ -3,6 +3,7 @@ import { lstatSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import type { SessionMeta } from '../shared/types.ts'
+import { carpetaImagenes } from './agent.ts'
 import { guardar, renombrar } from './disco.ts'
 
 /** El nombre de lo apartado para borrarse (`moverProyectos`). */
@@ -18,16 +19,20 @@ export function rutaReal(ruta: string) {
   catch { return undefined }
 }
 
-export function carpetasDelHilo(meta: SessionMeta, hilos: SessionMeta[], primero?: string): string[] {
-  const raiz = rutaReal(meta.cwd)
+/**
+ * Las carpetas que son solo de ese hilo: las que se borran con él, y las que pesan en Espacio (`server/espacio.ts`), que
+ * pregunta por todos los hilos de una vez y pasa en `real` un `rutaReal` que recuerda lo ya resuelto.
+ */
+export function carpetasDelHilo(meta: SessionMeta, hilos: SessionMeta[], primero?: string, real: (ruta: string) => string | undefined = rutaReal): string[] {
+  const raiz = real(meta.cwd)
   if (!raiz) return []
   // Los hilos anteriores conservan el nombre original en la línea que agregó Sloth al primer mensaje.
   const original = primero?.match(/(?:^|\n)Carpeta: ([\p{L}\p{N}_-]+)\s*$/u)?.[1]
-  const propias = new Set([...(meta.carpetasGeneradas ?? []), meta.lote?.carpeta, !meta.carpetasGeneradas && original === meta.carpeta ? original : undefined])
+  const propias = new Set([...(meta.carpetasGeneradas ?? []), carpetaImagenes(meta.id), meta.lote?.carpeta, !meta.carpetasGeneradas && original === meta.carpeta ? original : undefined])
   const compartidas = hilos.filter((h) => h.id !== meta.id).flatMap((h) =>
     [h.carpeta ?? h.lote?.carpeta, ...(h.carpetasGeneradas ?? [])].flatMap((nombre) => {
       // Un chat sin subcarpeta comparte el directorio de la card. Solo se protege su cwd si vive dentro del proyecto.
-      const ruta = rutaReal(nombre ? join(h.cwd, nombre) : h.cwd)
+      const ruta = real(nombre ? join(h.cwd, nombre) : h.cwd)
       return ruta ? [{ ruta, protegeDentro: !!nombre || h.running || !!h.background?.length }] : []
     }))
   return [...propias].flatMap((nombre) => {

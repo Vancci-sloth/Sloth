@@ -85,7 +85,8 @@ Model = HuggingFaceModel | TorchaudioModel
 
 WHISPER = HuggingFaceModel(
     name="whisper-large-v3-turbo",
-    repo="mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+    # Antes `mobiuslabsgmbh/…`: el repo se mudó y el nombre viejo solo redirige. La revisión es la misma.
+    repo="dropbox-dash/faster-whisper-large-v3-turbo",
     revision="0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
     files={
         "config.json": 2263,

@@ -3,23 +3,29 @@ import test from 'node:test'
 import { crearRelevo, type PaginaDelRelevo } from './relevo.ts'
 
 /** Una página de mentira que apunta lo que le llega a su depurador. */
-function probar() {
+function probar(enviar?: PaginaDelRelevo['enviar']) {
   const enviados: { metodo: string; sesion?: string }[] = []
+  const parametros: Record<string, unknown>[] = []
+  const carpetas: (string | null)[] = []
   const salida: Record<string, unknown>[] = []
   const pagina: PaginaDelRelevo = {
-    enviar: async (metodo, _params, sesion) => (enviados.push({ metodo, sesion }), { ok: metodo }),
+    enviar: async (metodo, params, sesion, abandono) => {
+      enviados.push({ metodo, sesion })
+      parametros.push(params)
+      return enviar ? enviar(metodo, params, sesion, abandono) : { ok: metodo }
+    },
     id: async () => 'PAGINA',
     url: () => 'https://example.com/',
     titulo: () => 'Ejemplo',
     agente: () => 'Mozilla/5.0',
-    descargas: () => {}
+    descargas: (c) => void carpetas.push(c)
   }
   const relevo = crearRelevo(pagina, (t) => salida.push(JSON.parse(t)))
   const mandar = async (c: Record<string, unknown>) => {
     relevo.recibir(JSON.stringify(c))
     await new Promise((r) => setTimeout(r, 0))
   }
-  return { relevo, enviados, salida, mandar }
+  return { relevo, enviados, parametros, carpetas, salida, mandar }
 }
 
 test('Playwright ve un navegador con una sola página: la anuncia después de contestar a setAutoAttach', async () => {
@@ -67,16 +73,110 @@ test('los eventos de la página llegan a cada sesión de página, y no antes de 
   salida.length = 0
   relevo.evento('Page.loadEventFired', {})
   relevo.evento('Runtime.consoleAPICalled', {}, 'MARCO-1')
-  relevo.evento('Browser.downloadWillBegin', { guid: 'x' })
   assert.deepEqual(
     salida.map((m) => [m.method, m.sessionId]),
     [
       ['Page.loadEventFired', 'sloth-pagina'],
       ['Page.loadEventFired', otra],
-      ['Runtime.consoleAPICalled', 'MARCO-1'],
-      ['Browser.downloadWillBegin', undefined]
+      ['Runtime.consoleAPICalled', 'MARCO-1']
     ]
   )
+})
+
+test('una sesión de más solo recibe la red y la consola si las pidió', async () => {
+  const { relevo, salida, mandar } = probar()
+  await mandar({ id: 1, method: 'Target.setAutoAttach' })
+  await mandar({ id: 2, method: 'Target.attachToTarget', params: { targetId: 'PAGINA' } })
+  const otra = (salida.find((m) => m.id === 2)!.result as { sessionId: string }).sessionId
+  salida.length = 0
+  relevo.evento('Network.requestWillBeSent', {})
+  relevo.evento('Runtime.consoleAPICalled', {})
+  assert.deepEqual(salida.map((m) => m.sessionId), ['sloth-pagina', 'sloth-pagina'])
+  await mandar({ id: 3, method: 'Network.enable', sessionId: otra })
+  salida.length = 0
+  relevo.evento('Network.requestWillBeSent', {})
+  relevo.evento('Runtime.consoleAPICalled', {})
+  assert.deepEqual(salida.map((m) => [m.method, m.sessionId]), [['Network.requestWillBeSent', 'sloth-pagina'], ['Network.requestWillBeSent', otra], ['Runtime.consoleAPICalled', 'sloth-pagina']])
+})
+
+test('las descargas del agente no tocan la sesión de la interfaz: se piden a la página, y sus avisos llegan como del navegador', async () => {
+  const { relevo, enviados, parametros, carpetas, salida, mandar } = probar()
+  await mandar({ id: 1, method: 'Target.setAutoAttach' })
+  salida.length = 0
+  // Sin pedir los avisos, no llegan.
+  relevo.evento('Page.downloadWillBegin', { guid: 'a' })
+  assert.equal(salida.length, 0)
+  await mandar({ id: 2, method: 'Browser.setDownloadBehavior', params: { behavior: 'allowAndName', browserContextId: 'sloth', downloadPath: 'C:\\tmp\\pw', eventsEnabled: true } })
+  // `Browser.setDownloadBehavior` sin contexto cambiaría dónde baja la interfaz de Sloth.
+  assert.deepEqual(enviados, [{ metodo: 'Page.setDownloadBehavior', sesion: undefined }])
+  assert.deepEqual(parametros[0], { behavior: 'default' })
+  assert.deepEqual(carpetas, ['C:\\tmp\\pw'])
+  salida.length = 0
+  relevo.evento('Page.downloadWillBegin', { guid: 'b' })
+  relevo.evento('Page.downloadProgress', { guid: 'b', state: 'completed' })
+  assert.deepEqual(salida, [{ method: 'Browser.downloadWillBegin', params: { guid: 'b' } }, { method: 'Browser.downloadProgress', params: { guid: 'b', state: 'completed' } }])
+  await mandar({ id: 3, method: 'Browser.setDownloadBehavior', params: { behavior: 'deny' } })
+  assert.deepEqual(parametros[1], { behavior: 'deny' })
+  assert.deepEqual(carpetas, ['C:\\tmp\\pw', null])
+})
+
+test('cada conexión apaga Runtime una vez antes de encenderlo, y el mundo vacío de Playwright corre de inmediato', async () => {
+  const { enviados, parametros, salida, mandar } = probar()
+  await mandar({ id: 1, method: 'Target.setAutoAttach' })
+  const sessionId = (salida[1].params as { sessionId: string }).sessionId
+  await mandar({ id: 2, method: 'Runtime.enable', sessionId })
+  await mandar({ id: 3, method: 'Runtime.enable', sessionId })
+  // El de un marco va tal cual.
+  await mandar({ id: 4, method: 'Runtime.enable', sessionId: 'MARCO-1' })
+  assert.deepEqual(enviados.map((e) => e.metodo), ['Runtime.disable', 'Runtime.enable', 'Runtime.enable', 'Runtime.enable'])
+  assert.deepEqual(salida.find((m) => m.id === 2), { id: 2, result: { ok: 'Runtime.enable' }, sessionId })
+  await mandar({ id: 5, method: 'Page.addScriptToEvaluateOnNewDocument', params: { source: '', worldName: 'utilidad' }, sessionId })
+  await mandar({ id: 6, method: 'Page.addScriptToEvaluateOnNewDocument', params: { source: 'window.x = 1' }, sessionId })
+  assert.deepEqual(parametros.slice(-2), [{ source: '', worldName: 'utilidad', runImmediately: true }, { source: 'window.x = 1' }])
+})
+
+test('hasta contestar el árbol de marcos, lo demás de la página espera', async () => {
+  let soltarArbol!: () => void
+  const arbol = new Promise<void>((ok) => (soltarArbol = ok))
+  const { enviados, salida, mandar } = probar(async (metodo) => {
+    if (metodo === 'Page.getFrameTree') await arbol
+    return { ok: metodo }
+  })
+  await mandar({ id: 1, method: 'Target.setAutoAttach' })
+  const sessionId = (salida[1].params as { sessionId: string }).sessionId
+  salida.length = 0
+  await mandar({ id: 2, method: 'Page.enable', sessionId })
+  await mandar({ id: 3, method: 'Page.getFrameTree', sessionId })
+  await mandar({ id: 4, method: 'Runtime.enable', sessionId })
+  // Con esto se entera Playwright de una página caída: no espera.
+  await mandar({ id: 5, method: 'Inspector.enable', sessionId })
+  assert.deepEqual(enviados.map((e) => e.metodo), ['Page.enable', 'Page.getFrameTree', 'Inspector.enable'])
+  soltarArbol()
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(salida.map((m) => m.id), [2, 5, 3, 4])
+  assert.deepEqual(enviados.map((e) => e.metodo).slice(3), ['Runtime.disable', 'Runtime.enable'])
+})
+
+test('lo mandado a un marco que se fue deja de esperarse, y al cerrarse la conexión, todo lo pendiente', async () => {
+  const abandonos: Promise<unknown>[] = []
+  const { relevo, salida, mandar } = probar((_metodo, _params, _sesion, abandono) => {
+    abandonos.push(abandono!)
+    // Chromium nunca contesta.
+    return Promise.race([new Promise(() => {}), abandono!])
+  })
+  await mandar({ id: 1, method: 'Target.setAutoAttach' })
+  const sessionId = (salida[1].params as { sessionId: string }).sessionId
+  await mandar({ id: 2, method: 'Input.dispatchMouseEvent', sessionId: 'MARCO-1' })
+  await mandar({ id: 3, method: 'Page.captureScreenshot', sessionId })
+  assert.equal(salida.some((m) => m.id === 2 || m.id === 3), false)
+  relevo.evento('Target.detachedFromTarget', { sessionId: 'MARCO-1' }, undefined)
+  await new Promise((r) => setTimeout(r, 0))
+  assert.match((salida.find((m) => m.id === 2)!.error as { message: string }).message, /ya no está/)
+  assert.equal(salida.some((m) => m.id === 3), false)
+  relevo.cerrar()
+  await new Promise((r) => setTimeout(r, 0))
+  assert.match((salida.find((m) => m.id === 3)!.error as { message: string }).message, /Se cerró la conexión/)
+  await assert.rejects(abandonos[1])
 })
 
 test('las cookies del navegador van a las del perfil de la página: así funciona context.request de Playwright', async () => {

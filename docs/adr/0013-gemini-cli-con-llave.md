@@ -20,7 +20,7 @@ Enterprise de Code Assist.
 - **Se confía en la carpeta del hilo** (`GEMINI_CLI_TRUST_WORKSPACE`): sin eso no hay `yolo` ni MCP de Sloth, y
   `--approval-mode yolo` se ignora. El precio es que lee el `.gemini/` y el `.env` de esa carpeta. Va con lo de siempre:
   los agentes de Sloth corren sin permisos.
-- **Versión fijada, sin actualizador ni estadísticas**: 0.66.0 de npm, en `data/gemini` (`GEMINI_CLI_HOME`), sin tocar
+- **Versión fijada, sin actualizador ni estadísticas**: 0.73.0 de npm, en `data/gemini` (`GEMINI_CLI_HOME`), sin tocar
   el `~/.gemini` del usuario. Corre con el Node de Sloth, un proceso por hilo (arranca en unos 3 s; Antigravity, en 40).
 
 ## Consecuencias

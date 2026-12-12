@@ -39,15 +39,21 @@ const APIS: Partial<Record<Proveedor, OtraApi>> = {
 }
 
 /**
- * El error de un turno, con qué hacer cuando la API rechaza por límite (429) o por falta de saldo (402), o cuando no hay
- * nadie en su dirección: con los modelos gratis pasa seguido, y Claude Code solo dice el número o el código, en inglés,
- * tras reintentar unos minutos. `model`: el del hilo, para decir qué programa está cerrado.
+ * El error de un turno, con qué hacer cuando la API rechaza por límite (429) o por falta de saldo (402), cuando el modelo
+ * del hilo ya no está (404), cuando FreeLLMAPI no tiene quien vea una imagen (422) o cuando no hay nadie en su dirección:
+ * con los modelos gratis pasa seguido, y Claude Code solo dice el número o el código, en inglés, tras reintentar unos
+ * minutos. `model`: el del hilo, para decir qué programa está cerrado.
  */
 export function conConsejo(error: string, model = ''): string {
   // FreeLLMAPI y Ollama viven en la computadora de cada quien: si nadie contesta en su dirección, está cerrado.
   if (/ECONNREFUSED/.test(error)) return `${error}. ${proveedorDe(model) === 'ollama' ? 'Ollama' : 'FreeLLMAPI'} está cerrado: ábrelo y manda el mensaje otra vez.`
   if (/\b429\b/.test(error)) return `${error}. Ese modelo está saturado o llegaste a su límite: elige otro modelo o espera un rato.`
   if (/\b402\b/.test(error)) return `${error}. No alcanza el saldo para ese modelo: recarga o elige uno gratis.`
+  const freellmapi = proveedorDe(model) === 'freellmapi'
+  // FreeLLMAPI ya no contesta con otro modelo cuando el fijado se apagó o salió de su catálogo (antes lo mandaba a `auto`).
+  if (/\b404\b/.test(error) && /model/i.test(error)) return `${error}. Ese modelo ya no está${freellmapi ? ' en tu FreeLLMAPI: elige otro o Auto' : ': elige otro'}.`
+  // Una imagen en el hilo (una captura del navegador, por ejemplo) y ningún modelo con visión encendido en su cadena.
+  if (/no_vision_model/.test(error) || (freellmapi && /\b422\b/.test(error))) return `${error}. Ningún modelo de tu FreeLLMAPI ve imágenes: enciende uno con visión en su cadena, o empieza otro chat sin imágenes.`
   return error
 }
 

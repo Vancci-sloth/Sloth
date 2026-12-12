@@ -8,7 +8,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { McpStdioServerConfig } from '@anthropic-ai/claude-agent-sdk'
 import type { Browser, Page } from 'playwright-core'
-import { A_LA_VEZ, AVISO_FRENADA, CALMA, type CargoFlow, cargoDeFallo, type Descanso, descansoNuevo, descansoVids, elegirCuenta, espacioEntrePedidos, esVids, etiquetaDeFallo, type FalloFlow, type FaseFlow, FORMATOS_IMAGEN, FORMATOS_VIDEO, INGREDIENTES_VIDS, type Motivo, MODELOS_IMAGEN, MODELOS_VIDEO, motivoDeAviso, motivoDeVids, esOmni, PAUSA_CUENTA, puede, RESOLUCIONES_OMNI, type Saldo, SEGUNDOS_VIDS, tipoDeArchivo, TOPE_CREDITOS, type TrabajoFlowPublico, VIDEO_MAS_BARATO } from '../../shared/flow.ts'
+import { A_LA_VEZ, AVISO_FRENADA, AVISO_INUSUAL, CALMA, CALMA_INUSUAL, type CargoFlow, cargoDeFallo, type Descanso, descansoNuevo, descansoVids, elegirCuenta, espacioEntrePedidos, esVids, etiquetaDeFallo, type FalloFlow, type FaseFlow, FORMATOS_IMAGEN, FORMATOS_VIDEO, INGREDIENTES_VIDS, type Motivo, MODELOS_IMAGEN, MODELOS_VIDEO, modeloDeImagen, motivoDeAviso, motivoDeVids, esOmni, PAUSA_CUENTA, puede, referenciasDeVideo, RESOLUCIONES_OMNI, type Saldo, SEGUNDOS_OMNI, SEGUNDOS_VIDS, tipoDeArchivo, TOPE_CREDITOS, type TrabajoFlowPublico, VIDEO_MAS_BARATO } from '../../shared/flow.ts'
 import type { EstadoFlow, GastoFlow, SaldoFlow, TrabajoFlow } from '../../shared/types.ts'
 import { VENTA } from '../../shared/venta.ts'
 import { AJUSTES_EDICION_IMAGEN, areaDeContorno, ESTILOS_IMAGEN, HERRAMIENTAS_IMAGEN, LIMITE_MARCAS, LIMITE_PUNTOS_MARCA, MODELO_RECORTE, MODELO_SUBIDA, PEDIDO_RECORTE, type EstiloImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen } from '../../shared/estilos-imagen.ts'
@@ -16,7 +16,7 @@ import { guardar } from '../disco.ts'
 import { cuerpo, json } from '../http.ts'
 import { type CuentaFlow, cuentasFlow, nombreNavegador } from './cuentas.ts'
 import { registroFlow } from './registro.ts'
-import { diagnosticarEnFlow, generarEnFlow, leerSaldo, paginaFlow, type PasoDiagnostico, ponerAportar, Rechazado, saldoEnFlow, SinConexion, SinEmpezar, URL_FLOW } from './pagina.ts'
+import { diagnosticarEnFlow, generarEnFlow, leerSaldo, paginaFlow, type PasoDiagnostico, ponerAportar, Rechazado, saldoEnFlow, SinConexion, SinEmpezar, SinModelo, URL_FLOW } from './pagina.ts'
 import type { PromptPreparado, registroDeImagen } from './hilo-imagen.ts'
 import { generarEnVids, paginaVids } from './vids.ts'
 
@@ -31,10 +31,13 @@ import { generarEnVids, paginaVids } from './vids.ts'
  * vuelven. La sesión de Google no la tiene ningún agente. Lo generado queda en un proyecto de Flow para Sloth
  * (`proyectos`, uno por cuenta), y lo que dura cada pedido está en `pagina.ts`.
  *
- * Si Flow lo empieza y lo rechaza en su tarjeta por «actividad inusual», la cuenta descansa igual. El pedido pasa a otra
- * solo si se comprobó que no gastó (`Rechazado`); si gastó o no se supo, falla diciéndolo. Los pedidos van con ritmo
- * (`espacioEntrePedidos`, `PAUSA_CUENTA`), y tras una frenada, de uno en uno durante `CALMA`: todas las cuentas salen de
- * la misma conexión, y Google las ve juntas.
+ * Si Flow lo empieza y lo rechaza en su tarjeta por «actividad inusual», la cuenta descansa igual. Es la comprobación
+ * (reCAPTCHA) que Google no le aceptó antes de generar, y nunca cobra: el pedido pasa a otra cuenta, salvo que el saldo
+ * leído diga que sí bajó. Otro rechazo (`Rechazado`) falla diciendo si gastó; un video que Flow rechazó sin cobrar se
+ * pide solo una vez más, porque el sonido se genera de nuevo y suele pasar (cerca de 1 de cada 5 de Veo 3.1 - Lite cae
+ * en el filtro de audio, según useapi.net). Si la cuenta no tiene el modelo (`SinModelo`), pasa a otra sin descansarla.
+ * Los pedidos van con ritmo (`espacioEntrePedidos`, `PAUSA_CUENTA`), y tras una frenada, de uno en uno durante `CALMA`
+ * (`CALMA_INUSUAL` si fue «actividad inusual»): todas las cuentas salen de la misma conexión, y Google las ve juntas.
  *
  * Si la conexión no da antes de pedir nada (una subida que no entra, una página que no carga: `SinConexion`), no gastó y
  * la cuenta no tiene la culpa: el pedido vuelve al frente de la fila y se reintenta solo, cada vez más espaciado
@@ -94,6 +97,8 @@ type Trabajo = TrabajoFlow & {
   fallo?: FalloFlow
   /** La única cuenta con que se genera, si el pedido la fijó: no pasa a otra. */
   cuentaFija?: string
+  /** Ya se pidió otra vez tras un rechazo que no cobró: no se repite más. */
+  repetido?: boolean
   creado: number
 }
 interface Ajustes {
@@ -285,11 +290,14 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       return { correo: c.correo, ocupada, usada: usada.get(c.correo) ?? 0, descansa: d && d.hasta > ahora ? d : undefined }
     })
 
-  /** Sin créditos, descansa hasta que se renueven, si se sabe cuándo. Una frenada calma a todas: Google las ve juntas. */
-  function descansar(correo: string, motivo: Motivo) {
+  /**
+   * Sin créditos, descansa hasta que se renueven, si se sabe cuándo. Una frenada calma a todas: Google las ve juntas.
+   * `inusual`: fue «actividad inusual», cosa de esa cuenta: la calma de las demás es más corta, y no acorta una ya puesta.
+   */
+  function descansar(correo: string, motivo: Motivo, inusual = false) {
     const ahora = Date.now()
     ajustes.descansos = { ...ajustes.descansos, [correo]: descansoNuevo(motivo, ahora, ajustes.descansos?.[correo], ajustes.saldos?.[correo]?.renueva) }
-    if (motivo === 'frenada') ajustes.calmaHasta = calmaHasta = ahora + CALMA
+    if (motivo === 'frenada') ajustes.calmaHasta = calmaHasta = Math.max(calmaHasta, ahora + (inusual ? CALMA_INUSUAL : CALMA))
     guardarAjustes()
   }
 
@@ -388,7 +396,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
             await ponerAportar(page, aportar)
             aplicado.set(c.correo, aportar)
           }
-          const pedido = { tipo: t.tipo, prompt: t.prompt, formato: t.formato, modelo: t.modelo, resolucion: t.resolucion, tope: t.tope, referencias: t.referencias, cuadros: t.cuadros }
+          const pedido = { tipo: t.tipo, prompt: t.prompt, formato: t.formato, modelo: t.modelo, resolucion: t.resolucion, segundos: t.segundos, tope: t.tope, referencias: t.referencias, cuadros: t.cuadros }
           const hecho = await generarEnFlow(b, page, ajustes.proyectos?.[c.correo], pedido, bajada, (proyecto) => {
             if (ajustes.proyectos?.[c.correo] === proyecto) return
             ajustes.proyectos = { ...ajustes.proyectos, [c.correo]: proyecto }
@@ -428,30 +436,42 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       // Tras pulsar la flecha, un video que no bajó pudo cobrarse: si no se puede demostrar, `incierto`, y no se repite solo.
       // `as`: la fase la cambia `alAvanzar` desde la página, y TypeScript la cree aún en `configurar`.
       const fase = t.fase as FaseFlow
-      const cargo = e instanceof SinEmpezar ? 'ninguno' : cargoDeFallo(t.tipo, e instanceof Rechazado && fase !== 'descargar' ? 'enviado' : fase, e instanceof Rechazado ? e.gasto : undefined)
       const frenada = e instanceof Rechazado && AVISO_FRENADA.test(e.aviso)
+      // «Actividad inusual» es la comprobación que Google no aceptó, antes de generar: no cobra, aunque no se lea el saldo.
+      const inusual = (e instanceof Rechazado || e instanceof SinEmpezar) && AVISO_INUSUAL.test(e.aviso)
+      const gasto = e instanceof Rechazado ? (inusual && e.gasto === null ? 0 : e.gasto) : undefined
+      const cargo = e instanceof SinEmpezar || e instanceof SinModelo ? 'ninguno' : cargoDeFallo(t.tipo, e instanceof Rechazado && fase !== 'descargar' ? 'enviado' : fase, gasto)
       if (e instanceof Rechazado) {
         if (e.saldo) apuntarSaldo(c.correo, e.saldo)
         if (e.gasto) apuntarUso(c.correo, e.gasto, 0)
-        if (frenada) descansar(c.correo, 'frenada')
+        if (frenada) descansar(c.correo, 'frenada', inusual)
       }
       const motivo = e instanceof SinEmpezar ? e.sesion ? 'sesion' : motivoDeAviso(e.aviso, t.tipo) : undefined
-      if (motivo) descansar(c.correo, motivo)
-      if (t.estudio && (frenada || motivo === 'frenada')) {
-        t.estado = 'error'
-        t.error = `Google Flow limitó temporalmente la generación. Vuelve a probar después de las ${hora(ajustes.descansos?.[c.correo]?.hasta ?? Date.now() + CALMA)} o elige ChatGPT.`
-      } else if (e instanceof SinEmpezar || (frenada && e.gasto === 0)) {
-        // No gastó: el pedido vuelve al frente de la fila, para otra cuenta.
-        t.probadas.push(c.correo)
-        t.ultimo = `${c.correo}: ${mensaje(e)}`
+      if (motivo) descansar(c.correo, motivo, inusual)
+      const alFrente = () => {
         t.estado = 'en-fila'
         t.fase = 'turno'
         if (t.estudio) t.estudio.paso = 'turno'
         t.cuenta = undefined
         fila.unshift(t)
+      }
+      if (t.estudio && (frenada || motivo === 'frenada')) {
+        t.estado = 'error'
+        t.error = `Google Flow limitó temporalmente la generación. Vuelve a probar después de las ${hora(ajustes.descansos?.[c.correo]?.hasta ?? Date.now() + CALMA)} o elige ChatGPT.`
+      } else if (e instanceof SinEmpezar || e instanceof SinModelo || (frenada && gasto === 0)) {
+        // No gastó: el pedido vuelve al frente de la fila, para otra cuenta.
+        t.probadas.push(c.correo)
+        t.ultimo = `${c.correo}: ${mensaje(e)}`
+        alFrente()
+      } else if (e instanceof Rechazado && t.tipo === 'video' && gasto === 0 && !t.repetido) {
+        // Flow lo rechazó sin cobrar (casi siempre, el filtro de audio): el mismo pedido suele pasar a la segunda.
+        t.repetido = true
+        t.aviso = `${mensaje(e)} No gastó créditos: Sloth lo pide una vez más, no lo pidas tú.`
+        alFrente()
       } else {
         t.estado = 'error'
-        t.error = e instanceof Rechazado ? `${mensaje(e)} ${cuantoGasto(e, frenada)}` : mensaje(e)
+        t.aviso = undefined
+        t.error = e instanceof Rechazado ? `${mensaje(e)} ${cuantoGasto(gasto, frenada, t.repetido)}` : mensaje(e)
         if (cargo !== 'ninguno') t.cargo = cargo
         if (cargo === 'incierto' && !/No lo pidas otra vez/.test(t.error)) t.error += ' No se pudo demostrar si Flow lo cobró: no lo pidas otra vez sin decírselo al usuario.'
         else if (cargo === 'cobrado' && !/no lo pidas otra vez/i.test(t.error)) t.error += ' Flow ya lo cobró: no lo pidas otra vez sin decírselo al usuario.'
@@ -504,7 +524,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
 
   /**
    * Un pedido de Vids que no salió. Sin empezar (sin cupo, un límite corto o sin sesión) no gastó: la cuenta descansa de
-   * Vids y el pedido pasa a otra. Lo demás falla diciéndolo: Vids no dice si lo cobró.
+   * Vids y el pedido pasa a otra. Un rechazo (una política, un error de Vids) tampoco gasta y falla diciéndolo. Lo demás
+   * (un tiempo vencido, una descarga que no salió) falla sin saber si lo descontó.
    */
   function fallaVids(t: Trabajo, c: CuentaFlow, e: unknown) {
     if (e instanceof SinEmpezar) {
@@ -518,15 +539,15 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       return
     }
     t.estado = 'error'
-    t.error = e instanceof Rechazado ? `${mensaje(e)} No se sabe si gastó el cupo de Vids de la cuenta: no lo pidas otra vez sin decírselo al usuario.` : mensaje(e)
-    if (e instanceof Rechazado) t.cargo = 'incierto'
+    // Vids no descuenta de su cupo un pedido que rechaza (useapi.net, 8 de diciembre de 2026): no queda como incierto.
+    t.error = e instanceof Rechazado ? `${mensaje(e)} Google Vids no descuenta de su cupo lo que rechaza: se puede pedir otra vez cambiando lo que no aceptó.` : mensaje(e)
   }
 
   /** Lo que se le dice al agente de un pedido rechazado: si gastó y si puede pedirlo otra vez. */
-  function cuantoGasto(e: Rechazado, frenada: boolean): string {
+  function cuantoGasto(gasto: number | null | undefined, frenada: boolean, repetido = false): string {
     const descanso = frenada ? ' Flow frenó esa cuenta: descansa un rato y los pedidos siguientes van más despacio.' : ''
-    if (e.gasto === 0) return `No gastó créditos: se puede pedir otra vez cambiando lo que Flow no aceptó.${descanso}`
-    if (e.gasto) return `Flow cobró ${e.gasto} créditos aunque no lo hizo. No lo pidas otra vez sin decírselo al usuario.${descanso}`
+    if (gasto === 0) return `${repetido ? 'Sloth ya lo pidió dos veces. ' : ''}No gastó créditos: se puede pedir otra vez cambiando lo que Flow no aceptó.${descanso}`
+    if (gasto) return `Flow cobró ${gasto} créditos aunque no lo hizo. No lo pidas otra vez sin decírselo al usuario.${descanso}`
     return `No se pudo comprobar si gastó créditos. No lo pidas otra vez sin decírselo al usuario.${descanso}`
   }
 
@@ -837,7 +858,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     }
     if (path === '/api/flow/estudio' && metodo === 'POST') {
       const d = await cuerpo<Partial<ImagenEstudio> | null>(req) ?? {}
-      const { estilo, modelo, formato, orquestador, origen, marcas, ajustesEdicion } = d
+      const { estilo, formato, orquestador, origen, marcas, ajustesEdicion } = d
+      const modelo = typeof d.modelo === 'string' ? modeloDeImagen(d.modelo) : d.modelo
       const chatgpt = modelo === 'chatgpt'
       const recorte = modelo === MODELO_RECORTE
       const prompt = recorte ? PEDIDO_RECORTE : typeof d.prompt === 'string' ? d.prompt.trim() : ''
@@ -1027,7 +1049,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       const video = d.tipo === 'video'
       const modelos = video ? MODELOS_VIDEO : MODELOS_IMAGEN
       const formatos = video ? FORMATOS_VIDEO : FORMATOS_IMAGEN
-      const modelo = d.modelo?.trim() || modelos[0]
+      // Un modelo de imagen que Flow retiró (lo nombra una skill vieja o una elección guardada) va al que lo reemplazó.
+      const modelo = modeloDeImagen(d.modelo?.trim() || modelos[0])
       const formato = d.formato?.trim() || '9:16'
       if (!modelos.includes(modelo)) return json(res, 400, { error: `Flow no tiene ese modelo. Hay: ${modelos.join(', ')}.` })
       if (!formatos[formato]) return json(res, 400, { error: `Esa proporción no está. Hay: ${Object.keys(formatos).join(', ')}.` })
@@ -1046,10 +1069,17 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       const mala = imagenMala([...referencias, ...cuadros])
       if (mala) return json(res, 400, { error: `No encuentro la imagen ${mala}: pasa la ruta absoluta de un .png, .jpg o .webp.` })
       const vids = esVids(modelo)
-      const { min, max, porDefecto } = SEGUNDOS_VIDS
-      if (!vids && d.segundos !== undefined && d.segundos !== 8) return json(res, 400, { error: 'Los videos de Flow duran 8 s: elegir la duración es solo de Google Vids.' })
-      const segundos = vids ? (d.segundos ?? porDefecto) : undefined
-      if (segundos !== undefined && (!Number.isInteger(segundos) || segundos < min || segundos > max)) return json(res, 400, { error: `Un video de Google Vids dura de ${min} a ${max} s.` })
+      const omni = video && esOmni(modelo)
+      if (video && !vids && !omni && d.segundos !== undefined && d.segundos !== 8)
+        return json(res, 400, { error: 'Los videos de Veo duran 8 s: la duración se elige con Omni 1.2 Flash (3 a 15 s) o con Google Vids.' })
+      const rango = vids ? SEGUNDOS_VIDS : omni ? SEGUNDOS_OMNI : undefined
+      const pedidos = rango ? (d.segundos ?? rango.porDefecto) : undefined
+      if (rango && pedidos !== undefined && (!Number.isInteger(pedidos) || pedidos < rango.min || pedidos > rango.max))
+        return json(res, 400, { error: `Un video de ${vids ? 'Google Vids' : 'Omni 1.2 Flash'} dura de ${rango.min} a ${rango.max} s.` })
+      if (omni && cuadros.length === 2 && pedidos! > SEGUNDOS_OMNI.gratis) return json(res, 400, { error: `Con primer y último cuadro, Omni dura hasta ${SEGUNDOS_OMNI.gratis} s.` })
+      // En Omni, sin pedir otra duración, la huella de siempre: lo ya hecho de 8 s no se repite.
+      const segundos = vids || pedidos !== SEGUNDOS_OMNI.porDefecto ? pedidos : undefined
+      if (video && !vids && referencias.length > referenciasDeVideo(modelo)) return json(res, 400, { error: `${modelo} toma hasta ${referenciasDeVideo(modelo)} referencias.` })
       if (vids && cuadros.length)
         return json(res, 400, { error: 'Google Vids no parte de un primer cuadro: pasa la imagen en referencias y di en el prompt que el video empieza en «Imagen 1».' })
       if (vids && referencias.length > INGREDIENTES_VIDS) return json(res, 400, { error: `Google Vids toma hasta ${INGREDIENTES_VIDS} referencias.` })

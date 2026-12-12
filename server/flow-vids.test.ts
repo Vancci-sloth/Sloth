@@ -40,8 +40,17 @@ test('un video de Google Vids dura de 3 a 15 s, toma hasta 3 referencias PNG o J
     assert.match((await pedir({ ...video, referencias: [webp] })).error, /solo toma PNG y JPEG/)
     // Las referencias piden la confirmación de derechos, como en Flow.
     assert.equal((await pedir({ ...video, referencias: [png] })).status, 409)
-    // Los de Flow duran 8 s: la duración es solo de Vids.
-    assert.match((await pedir({ ...video, modelo: 'Veo 3.1 - Lite', segundos: 5 })).error, /solo de Google Vids/)
+    // Veo dura 8 s: la duración se elige en Vids y en Omni 1.2 Flash, de 3 a 15 (hasta 10 con primer y último cuadro).
+    assert.match((await pedir({ ...video, modelo: 'Veo 3.1 - Lite', segundos: 5 })).error, /Veo duran 8 s/)
+    const omni = { ...video, modelo: 'Omni 1.2 Flash' }
+    assert.match((await pedir({ ...omni, segundos: 2 })).error, /Omni 1\.2 Flash dura de 3 a 15 s/)
+    assert.match((await pedir({ ...omni, segundos: 16 })).error, /Omni 1\.2 Flash dura de 3 a 15 s/)
+    assert.match((await pedir({ ...omni, segundos: 12, primerCuadro: png, ultimoCuadro: png })).error, /hasta 10 s/)
+    // Las referencias, por modelo: 3 en Veo y 10 en Omni.
+    assert.match((await pedir({ ...video, modelo: 'Veo 3.1 - Lite', referencias: [png, png, png, png] })).error, /toma hasta 3 referencias/)
+    assert.match((await pedir({ ...omni, referencias: Array(11).fill(png) })).error, /toma hasta 10 referencias/)
+    // Cuatro en Omni pasan esa regla: lo que falta es confirmar los derechos.
+    assert.equal((await pedir({ ...omni, referencias: [png, png, png, png] })).status, 409)
   } finally {
     await rm(app, { recursive: true, force: true })
   }

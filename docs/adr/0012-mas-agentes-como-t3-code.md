@@ -20,9 +20,9 @@ por líneas. Ninguno estaba instalado en la computadora donde se hizo.
 - **Cada agente con lo suyo, como en T3 Code**, pero solo lo que usa Sloth: sin permisos (se acepta todo una vez), sin
   modo plan, un proceso por hilo y las instrucciones de Sloth al principio del primer mensaje cuando el protocolo no las
   admite aparte. La skill va por su ruta, como con Codex.
-- **Las versiones las fija Sloth** y van en el nombre de su carpeta: Grok 1.0.70 (el paquete de cada sistema, que viene
-  comprimido con brotli), Pi 1.4.0 y el SDK de Cursor 1.2.0, de npm; Antigravity 1.4.1, el zip de Google con su huella
-  (la que usa T3 Code: de la 1.4.2 a la 1.4.4 escriben una skill suya en cada carpeta); Muse, con el instalador de Meta en
+- **Las versiones las fija Sloth** y van en el nombre de su carpeta: Grok 1.0.106 (el paquete de cada sistema, que viene
+  comprimido con brotli), Pi 1.9.1 y el SDK de Cursor 1.5.7, de npm; Antigravity 1.4.5, el zip de Google con su huella
+  (de la 1.4.2 en adelante escribe una skill suya en cada carpeta: se le apaga con `disabledTools: ['run_workflow']`); Muse, con el instalador de Meta en
   la carpeta de Sloth y sin tocar el PATH.
 - **Cursor corre en un puente aparte** (`server/cursor-puente.mjs`), copiado junto al SDK que se baja: el SDK busca sus
   ayudantes (rg, el sandbox) desde el script que se corre, y T3 Code vio errores suyos que tumbaban el proceso.

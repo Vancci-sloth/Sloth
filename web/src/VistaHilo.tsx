@@ -8,7 +8,7 @@ import { api } from './api'
 import { Composer, Icon, type Draft } from './Composer'
 import { esDeEstudio, Estudio } from './Estudio'
 import { pedirMejora } from './etiquetas'
-import { useFallo, useResumen } from './eventos'
+import { eventos, useFallo, useResumen } from './eventos'
 import { elegidoAMano } from './HiloNuevo'
 import { compact, duration } from './items'
 import { MarcaAgente } from './Logos'
@@ -120,6 +120,19 @@ export const SessionView = memo(function SessionView({ id, session, card, models
             </div>
           </div>
         )}
+        {session.sigueA && !session.pendiente && (
+          <div className="queue">
+            <div className="queued">
+              <span className="muted small">Límite de uso</span>
+              <span className="queued-text">
+                Sloth sigue sola a las {new Date(session.sigueA.a).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}, cuando se reinicia{session.sigueA.pausa ? ', y con ella su lote' : ''}.
+              </span>
+              <Pedir ruta={`/api/sessions/${session.id}/no-seguir`} title="Que no siga sola: sigues tú cuando quieras, con «Reintentar»">
+                No seguir
+              </Pedir>
+            </div>
+          </div>
+        )}
         {esDeEstudio(card) && <ReferenciaVideo sessionId={session.id} />}
         {deImagen ? null : card?.bloqueada ? <SinApoyo titulo={card.title} /> : (
           <Composer
@@ -138,6 +151,7 @@ export const SessionView = memo(function SessionView({ id, session, card, models
             onDraft={(d) => guardarRespuesta(session.id, d)}
             onChoice={(c) => api(`/api/sessions/${session.id}/model`, c).then(() => elegidoAMano(c))}
             onStop={() => api(`/api/sessions/${session.id}/stop`, {})}
+            enviados={() => (eventos.lista(session.id) ?? []).flatMap((e) => (e.t === 'user' ? [e.text] : []))}
             onSend={(text, _choice, images) => api(`/api/sessions/${session.id}/send`, { text: conReferencia(session.id, text), images })}
           />
         )}

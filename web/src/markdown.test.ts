@@ -29,6 +29,8 @@ test('Markdown: una imagen del disco se pide al servidor del hilo; sin hilo, que
   const [windows] = bloquesDeMarkdown('![Perro](C:\\v\\perro.jpg)', pedir)
   assert.match(windows, /<img src="\/api\/sessions\/s\/imagen\?ruta=C%3A%5Cv%5Cperro\.jpg" alt="Perro">/)
   assert.match(bloquesDeMarkdown('![Perro](file:///C:/v/mi%20perro.jpg)', pedir)[0], /ruta=C%3A%2Fv%2Fmi%20perro\.jpg"/)
+  // Una carpeta con `#` llega como `%23`: vuelve a ser `#` en la ruta, o el servidor no encontraría la imagen.
+  assert.match(bloquesDeMarkdown('![Perro](file:///C:/v/video%20%231/perro.jpg)', pedir)[0], /ruta=C%3A%2Fv%2Fvideo%20%231%2Fperro\.jpg"/)
   assert.match(bloquesDeMarkdown('![Perro](/Users/ana/perro.png)', pedir)[0], /ruta=%2FUsers%2Fana%2Fperro\.png"/)
   assert.equal(markdown('![Perro](C:\\v\\perro.jpg)'), '<p>Perro</p>\n')
   assert.match(bloquesDeMarkdown('![web](https://x.example/a.png)', pedir)[0], /src="https:\/\/x\.example\/a\.png"/)

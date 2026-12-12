@@ -4,7 +4,7 @@
  */
 import { OPCIONES, UN_VIDEO_POR_HILO } from '../../../shared/instrucciones'
 
-/** Los modelos del modo celular: los de la API de Anthropic, con sus precios por millón de tokens (noviembre de 2026). */
+/** Los modelos del modo celular: los de la API de Anthropic, con sus precios por millón de tokens (diciembre de 2026; el tramo largo de Haiku, en `PROMPT_LARGO`). */
 export const MODELOS = [
   { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', detalle: 'El mejor: guiones y dudas difíciles', entrada: 4, salida: 20, cacheLeida: 0.2, busquedaNueva: true },
   { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', detalle: 'Rápido y bueno, cuesta la mitad', entrada: 2, salida: 10, cacheLeida: 0.1, busquedaNueva: true },
@@ -13,6 +13,14 @@ export const MODELOS = [
 export type ModeloLocal = (typeof MODELOS)[number]['id']
 export const MODELO_POR_DEFECTO: ModeloLocal = 'claude-opus-5-5'
 export const modeloDe = (id: string) => MODELOS.find((m) => m.id === id) ?? MODELOS[0]
+
+/**
+ * Haiku 5.5 cobra cinco veces más la respuesta cuyo prompt (lo nuevo, lo que escribe en la caché y lo que lee de ella)
+ * pasa de 100.000 tokens: un hilo largo con Haiku cuesta eso, no lo de la tabla.
+ */
+const PROMPT_LARGO: Partial<Record<ModeloLocal, { desde: number; entrada: number; salida: number; cacheLeida: number }>> = {
+  'claude-haiku-5-5': { desde: 100_000, entrada: 0.5, salida: 2.5, cacheLeida: 0.05 }
+}
 
 /** Una búsqueda en la web cuesta 10 dólares cada mil. */
 const POR_BUSQUEDA = 0.01
@@ -27,7 +35,10 @@ export interface Uso {
 
 /** Lo que costó una respuesta, en dólares: escribir en la caché cuesta 1,25 veces la entrada y leerla, su precio aparte. */
 export function costoDe(modelo: string, u: Uso): number {
-  const m = modeloDe(modelo)
+  const base = modeloDe(modelo)
+  const largo = PROMPT_LARGO[base.id]
+  const prompt = u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0)
+  const m = largo && prompt > largo.desde ? largo : base
   const millon = 1_000_000
   return (
     (u.input_tokens * m.entrada +

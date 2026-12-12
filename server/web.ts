@@ -49,15 +49,15 @@ import {
 
 /** La versión de cloudflared que se baja, con el SHA-256 de cada sistema (la página de su versión en GitHub). */
 export const CLOUDFLARED = {
-  version: '2026.10.7',
+  version: '2026.12.0',
   archivos: {
-    'win32-x64': { nombre: 'cloudflared-windows-amd64.exe', sha256: '2493dbc168923bb3e59e5e7716f71deced92992eea9acd6e9d74f84ac7751343' },
+    'win32-x64': { nombre: 'cloudflared-windows-amd64.exe', sha256: 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba' },
     // Windows en ARM corre el de x64.
-    'win32-arm64': { nombre: 'cloudflared-windows-amd64.exe', sha256: '2493dbc168923bb3e59e5e7716f71deced92992eea9acd6e9d74f84ac7751343' },
-    'darwin-x64': { nombre: 'cloudflared-darwin-amd64.tgz', sha256: '02f3edfd87684dd5b705607688e4eb4b323f6e777b81e7b3a85af556aa356848' },
-    'darwin-arm64': { nombre: 'cloudflared-darwin-arm64.tgz', sha256: '3586ccf397e98e5f437e60e7c307ca6ac463e110580503af8bb8e6f9ebf831bd' },
-    'linux-x64': { nombre: 'cloudflared-linux-amd64', sha256: '1f99fb518b83dec2ba8d870a7cc991d82a77e6196295a3d2754ba17ab9f91872' },
-    'linux-arm64': { nombre: 'cloudflared-linux-arm64', sha256: '3df43aedc9ff291d1735b5cb576cb97e0b157488796db2e32b28aecabb445775' }
+    'win32-arm64': { nombre: 'cloudflared-windows-amd64.exe', sha256: 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba' },
+    'darwin-x64': { nombre: 'cloudflared-darwin-amd64.tgz', sha256: '0a36e20797f48bf8db09baa95a99a5f1293ebdc027b46ad9bc82b3166e0d791b' },
+    'darwin-arm64': { nombre: 'cloudflared-darwin-arm64.tgz', sha256: '95b34a85e06aa1d11e3b62fc305fa41078f33db0774f9c6ef5a298f52b1ba9dc' },
+    'linux-x64': { nombre: 'cloudflared-linux-amd64', sha256: '55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef' },
+    'linux-arm64': { nombre: 'cloudflared-linux-arm64', sha256: '113022beb797eb4bb1fa4a32f451aac7ea013dbfad1a55ee22b59c424bf2d373' }
   } as Record<string, { nombre: string; sha256: string }>
 }
 

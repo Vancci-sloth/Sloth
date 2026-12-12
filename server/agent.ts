@@ -1,5 +1,8 @@
 import type { AgentEvent, FileDraft } from '../shared/types.ts'
 
+/** La carpeta, junto a donde trabaja el hilo, de las imágenes que le dibujó ChatGPT (`server/codex.ts`): se borra con él. */
+export const carpetaImagenes = (hilo?: string) => (hilo ? `imagenes-chatgpt-${hilo}` : 'imagenes-chatgpt')
+
 /** Una sesión viva con el agente: Claude o Codex, con los mismos eventos para la interfaz. */
 export interface AgentRun {
   /** Manda un mensaje del usuario, con sus imágenes (rutas). Abre un turno. */
@@ -26,6 +29,8 @@ export interface AgentOptions {
   effort?: string
   /** Para retomar una sesión que ya existía. */
   resume?: string
+  /** Claude: el nombre del hilo, para una sesión nueva. Con él, Claude Code no gasta una petición en ponerle uno. */
+  titulo?: string
   /** La carpeta de la cuenta de Claude o de ChatGPT del hilo, si no es la original (`server/perfiles-agentes.ts`). */
   configClaude?: string
   configCodex?: string
@@ -75,6 +80,19 @@ export function sinArrancar(opts: AgentOptions, error: string): AgentRun {
 
 /** Las imágenes que se pueden adjuntar, por extensión. */
 export const IMAGE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' }
+
+/**
+ * El tipo de una imagen por sus primeros bytes, no por su extensión: un `.png` que en realidad es JPEG o WebP (una
+ * captura renombrada, lo que guarda WhatsApp) da un error 400 en la API si se manda con el tipo de su nombre. Si no se
+ * reconoce, `undefined`: vale el de la extensión.
+ */
+export function tipoImagen(bytes: Uint8Array): string | undefined {
+  const empieza = (firma: number[], desde = 0) => firma.every((b, i) => bytes[desde + i] === b)
+  if (empieza([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png'
+  if (empieza([0xff, 0xd8, 0xff])) return 'image/jpeg'
+  if (empieza([0x47, 0x49, 0x46, 0x38])) return 'image/gif'
+  if (empieza([0x52, 0x49, 0x46, 0x46]) && empieza([0x57, 0x45, 0x42, 0x50], 8)) return 'image/webp'
+}
 
 /**
  * El nombre con que se guarda un adjunto: sin acentos, espacios, comillas ni paréntesis («WhatsApp Image 10.46 PM (1).jpeg»

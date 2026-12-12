@@ -5,11 +5,24 @@
  */
 import type { TrabajoFlow } from './types.ts'
 
-export const MODELOS_IMAGEN =['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite']
+/**
+ * Los Nano Banana del menú de Flow. Nano Banana 3 llegó el 8 de diciembre de 2026, sin créditos en todos los planes, y
+ * reemplaza a Pro, que desde entonces solo ve Ultra y se retira el 22 (catálogo de useapi.net, 11 de diciembre).
+ */
+export const MODELOS_IMAGEN = ['Nano Banana 2.1', 'Nano Banana 3', 'Nano Banana 2 Lite']
+
+/** Los modelos de imagen que Flow retiró, con el que hoy hace su trabajo: quien lo tenía elegido no se queda sin generar. */
+const IMAGEN_RETIRADA: Record<string, string> = { 'Nano Banana Pro': 'Nano Banana 3' }
+/** El modelo de imagen que se pide de verdad: el mismo, o el que reemplazó a uno retirado. */
+export const modeloDeImagen = (modelo: string) => IMAGEN_RETIRADA[modelo] ?? modelo
+/** Si lo generó un modelo de imagen de Flow, también uno ya retirado (los hilos viejos lo nombran): las imágenes no gastan. */
+export const esImagenDeFlow = (modelo: string) => MODELOS_IMAGEN.includes(modeloDeImagen(modelo))
+
 /**
  * Google Vids: Omni en el editor de Vids (`server/flow/vids.ts`), con las mismas cuentas y la misma fila que Flow. No
- * gasta créditos de Flow sino el cupo de video de Vids de cada cuenta, que es aparte (una cuenta gratis también tiene, y
- * Google no dice cuánto). Sale en 720p (1080p pide un plan de pago) y dura de 3 a 15 s.
+ * gasta créditos de Flow sino el cupo de video de Vids de cada cuenta, que es aparte y va por segundos al mes, según el
+ * plan (useapi.net, 8 de diciembre de 2026): 60 en una cuenta personal y en Plus, 500 en Pro, y 2.500 o 10.000 en Ultra.
+ * Vids no enseña cuánto le queda a una cuenta. Sale en 720p (1080p pide un plan de pago) y dura de 3 a 15 s.
  */
 export const MODELO_VIDS = 'Google Vids · Omni'
 export const esVids = (modelo: string) => modelo === MODELO_VIDS
@@ -32,6 +45,7 @@ export const IMAGEN_CHATGPT = 'chatgpt'
  * no hay ninguno.
  */
 export function imagenPosible(elegida: string, hay: { chatgpt: boolean; google: boolean }): string {
+  elegida = modeloDeImagen(elegida)
   if (elegida === IMAGEN_CHATGPT ? hay.chatgpt : MODELOS_IMAGEN.includes(elegida) && hay.google) return elegida
   return hay.chatgpt ? IMAGEN_CHATGPT : hay.google ? MODELOS_IMAGEN[0] : ''
 }
@@ -40,14 +54,22 @@ export function imagenPosible(elegida: string, hay: { chatgpt: boolean; google: 
 export function lineaImagenes(imagen: string): string {
   if (!imagen) return ''
   if (imagen === IMAGEN_CHATGPT) return 'Imágenes: con ChatGPT (Codex), no con Google Flow (video-base/FLOW.md).'
-  return `Imágenes: genéralas en Google Flow con ${imagen}, no con ChatGPT (cómo, en video-base/FLOW.md).`
+  return `Imágenes: genéralas en Google Flow con ${modeloDeImagen(imagen)}, no con ChatGPT (cómo, en video-base/FLOW.md).`
 }
 
-/** Los modelos de video en que Flow deja elegir la resolución (y la duración): Veo sale siempre en 720p y 8 s. */
+/** Los modelos de video en que Flow deja elegir la resolución y la duración (`SEGUNDOS_OMNI`): Veo sale siempre en 720p y 8 s. */
 export const MODELOS_OMNI = ['Omni 1.2 Flash']
 export const esOmni = (modelo: string) => MODELOS_OMNI.includes(modelo)
 /** Las de Omni, la primera por defecto. Flow pone 360p si no se elige, y se ve borroso al lado de Veo. */
 export const RESOLUCIONES_OMNI = ['720p', '360p']
+/**
+ * Lo que dura un clip de Omni 1.2 Flash en Flow: de 3 a 15 s (catálogo de useapi.net, 11 de diciembre de 2026). Más de
+ * `gratis` pide una cuenta de pago, y con primer y último fotograma ese es también el máximo. Cuesta por segundo: 3
+ * créditos en 720p y 1 en 360p hasta los 10 s, y el doble cada segundo de más. Veo dura siempre 8.
+ */
+export const SEGUNDOS_OMNI = { min: 3, max: 15, gratis: 10, porDefecto: 8 }
+/** Las referencias («Ingredientes») que toma un video de Flow: Omni 1.2 Flash, hasta 10; Veo, 3. */
+export const referenciasDeVideo = (modelo: string) => (esOmni(modelo) ? 10 : 3)
 
 /**
  * Lo que se elige en el menú «Clips» (los estilos con `clips`) y lo que cuesta un clip de 8 s, del panel de Flow
@@ -194,13 +216,18 @@ export const A_LA_VEZ = 2
 export const ENTRE_PEDIDOS = 15_000
 export const PAUSA_CUENTA = 30_000
 export const CALMA = 60 * 60_000
+/**
+ * La calma tras un «actividad inusual» (`AVISO_INUSUAL`): más corta, porque la desconfianza es de esa cuenta, que ya
+ * descansa por su lado, y no de la conexión.
+ */
+export const CALMA_INUSUAL = 20 * 60_000
 
 /** Lo que espera el siguiente pedido para empezar, en ms. `azar` va de 0 a 1. */
 export const espacioEntrePedidos = (calma: boolean, azar: number) => (calma ? 4 : 1) * ENTRE_PEDIDOS * (1 + azar)
 
 /**
  * Por qué descansa una cuenta: Flow no empezó su pedido porque no le quedan créditos (las imágenes siguen, no gastan),
- * porque la frenó por pedir mucho (o vio «actividad inusual»), o porque perdió la sesión.
+ * porque la frenó por pedir mucho (o no le aceptó la comprobación: «actividad inusual»), o porque perdió la sesión.
  */
 export type Motivo = 'creditos' | 'frenada' | 'sesion'
 
@@ -232,6 +259,11 @@ export function descansoNuevo(motivo: Motivo, ahora: number, previo?: Descanso, 
 
 /** Lo que dice Flow cuando frena una cuenta: que pide mucho o que vio «actividad inusual» (en el idioma de la cuenta). */
 export const AVISO_FRENADA = /demasiad|too many|m[aá]s tarde|try again later|inusual|unusual|throttl/i
+/**
+ * «Notamos actividad inusual»: Google no aceptó la comprobación (reCAPTCHA) que va con el pedido, antes de generar. Nunca
+ * cobra (useapi.net, 26 de noviembre de 2026), así que el pedido puede ir a otra cuenta aunque no se pueda leer el saldo.
+ */
+export const AVISO_INUSUAL = /inusual|unusual/i
 
 /**
  * Lo que gastó un video que Flow rechazó, comparando el saldo de antes de pedirlo con el de después. `null` si no se pudo

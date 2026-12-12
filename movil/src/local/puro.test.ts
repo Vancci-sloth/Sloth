@@ -19,6 +19,11 @@ test('el agente del celular solo toca la carpeta de su hilo', () => {
 test('el costo suma la entrada, la caché, la salida y las búsquedas', () => {
   const usd = costoDe('claude-opus-5-5', { input_tokens: 1_000_000, output_tokens: 100_000, cache_read_input_tokens: 1_000_000, cache_creation_input_tokens: 0, server_tool_use: { web_search_requests: 3 } })
   assert.equal(Math.round(usd * 100) / 100, 4 + 2 + 0.2 + 0.03)
+  // Haiku cobra cinco veces más la respuesta cuyo prompt (con la caché) pasa de 100.000 tokens.
+  const corto = costoDe('claude-haiku-5-5', { input_tokens: 100_000, output_tokens: 1_000_000 })
+  assert.equal(Math.round(corto * 100) / 100, 0.01 + 0.5)
+  const largo = costoDe('claude-haiku-5-5', { input_tokens: 1000, output_tokens: 1_000_000, cache_read_input_tokens: 1_000_000 })
+  assert.equal(Math.round(largo * 10000) / 10000, 0.0005 + 2.5 + 0.05)
   // Un modelo desconocido cuesta como el de por defecto, nunca cero.
   assert.ok(costoDe('otro', { input_tokens: 1000, output_tokens: 0 }) > 0)
 })

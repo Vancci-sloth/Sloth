@@ -8,8 +8,8 @@ import type { AgentEvent, FileDraft, SessionMeta } from '../shared/types.ts'
 import { NOMBRE_AGENTE, programaDe, proveedorDe } from '../shared/providers.ts'
 import { llaveEnUso } from './acceso.ts'
 import { ORIGINAL, perfilesAgente } from './perfiles-agentes.ts'
-import { perfilClaudeAutorizando } from './cuenta.ts'
-import { perfilCodexAutorizando } from './cuenta-codex.ts'
+import { limitesClaude, perfilClaudeAutorizando } from './cuenta.ts'
+import { limitesCodex, perfilCodexAutorizando } from './cuenta-codex.ts'
 import { conRutas, sinArrancar, type AgentRun, type SkillRef } from './agent.ts'
 import { conAgente } from './agentes.ts'
 import { startClaude } from './claude.ts'
@@ -47,12 +47,36 @@ const RETOMAS = 2
  * Un error pasajero del proveedor: saturado, un 500, se tardó en contestar. Lo mismo que `errorLlano` (web/src/items.ts)
  * llama «no respondió». Un límite de uso no lo es: reintentarlo no sirve hasta que se renueve.
  */
-const PASAJERO = /overload|API Error:? 5\d\d|\b(500|502|503|504|529)\b|ETIMEDOUT|timed? ?out|service unavailable|internal server error|internal error|bad gateway/i
+const PASAJERO = /no recibió respuesta|overload|API Error:? 5\d\d|\b(500|502|503|504|529)\b|ETIMEDOUT|timed? ?out|service unavailable|internal server error|internal error|bad gateway/i
 const LIMITE = /hit your .*limit|usage limit|rate.?limit|out of usage|spend limit|credit balance|quota|\b429\b|\b402\b/i
 /** Lo que espera Sloth antes de cada reintento de un error pasajero: 30 s el primero, 60 s el segundo. */
 const ESPERA_REINTENTO = 30_000
 /** Lo que se le manda al agente al retomar, igual que «Reintentar» (`REINTENTAR` de web/src/items.ts). */
 const SIGUE = 'Sigue donde te quedaste.'
+/**
+ * El límite del plan (la sesión de 5 horas de Claude, la de ChatGPT), que vuelve solo a su hora. No el saldo de una
+ * llave, una cuota ni un 429: esos no dicen cuándo.
+ */
+const DEL_PLAN = /hit your .*limit|usage limit|out of usage/i
+/** Hasta cuánto espera Sloth sola a que vuelva el límite: el de la semana se queda en manos del usuario. */
+const ESPERA_LIMITE = 6 * 3_600_000
+/** Lo que deja pasar tras la hora que da el proveedor, por si su reloj y el de esta máquina no coinciden. */
+const MARGEN_LIMITE = 120_000
+const avisoLimite = (a: number) => `Sloth sigue sola a las ${new Date(a).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}, cuando se reinicia el límite.`
+
+/**
+ * Cuándo vuelve el límite del plan con que trabaja el hilo, leído de su cuenta (lo de «Uso»): la hora en que se reinicia
+ * la última de sus ventanas agotadas. Nada si va con llave, si no hay ninguna agotada o si el proveedor no lo dice.
+ */
+export async function vuelveLimite(meta: SessionMeta): Promise<number | undefined> {
+  const p = proveedorDe(meta.model)
+  if (p !== 'claude' && p !== 'codex') return
+  // Los de ChatGPT se leen de la cuenta activa: un hilo de otra cuenta no se adivina.
+  if (p === 'codex' && (meta.perfilCodex ?? ORIGINAL) !== perfilesAgente('codex').leer().activa) return
+  const { ventanas } = p === 'claude' ? await limitesClaude(meta.perfilClaude ?? ORIGINAL) : await limitesCodex()
+  const horas = ventanas.filter((v) => v.uso >= 99).map((v) => Date.parse(v.reinicia ?? ''))
+  return horas.length && !horas.some(Number.isNaN) ? Math.max(...horas) : undefined
+}
 /**
  * Cuánto espera el proceso de un video del lote, tras un turno que acabó bien, antes de cerrarse (cada uno ocupa cientos
  * de MB). Con margen: al acabar el turno, Claude Code aún puede abrir otro él solo, por una tarea en segundo plano que
@@ -136,6 +160,8 @@ export class Sessions {
   sinHerramientas: (meta: SessionMeta) => string[] | undefined = () => undefined
   /** Si el hilo lee algo ajeno y su agente solo puede leer (`AgentOptions.soloLeer`). */
   soloLeer: (meta: SessionMeta) => boolean = () => false
+  /** Cuándo vuelve el límite del plan del hilo (`vuelveLimite`, que abre al agente para leerlo). Sin él, nada sigue solo. */
+  vuelveLimite: (meta: SessionMeta) => Promise<number | undefined> = async () => undefined
 
   constructor(
     private dir: string,
@@ -186,6 +212,11 @@ export class Sessions {
       if (tareas.length) this.emit(meta.id, { t: 'background', tasks: [] })
       // El chat de una imagen del estudio no tiene agente que retomar: lo escribe el estudio (`hilo-imagen.ts`).
       if (!meta.imagenEstudio) this.retomar(meta, mensajes, cortado, tareas)
+    }
+    // Lo que esperaba a que volviera su límite sigue esperando. Si la hora pasó con Sloth cerrada, ya no sigue solo.
+    for (const meta of this.metas.values()) {
+      if (meta.sigueA && meta.sigueA.a > Date.now() && !meta.pendiente) this.armarLimite(meta)
+      else this.soltarLimite(meta)
     }
     // La memoria se libera sin que nada lo avise: cada tanto se mira si ya cabe el siguiente video.
     setTimeout(() => this.repartir())
@@ -328,8 +359,10 @@ export class Sessions {
   private turno(meta: SessionMeta, text: string, skill?: SkillRef, images: string[] = []) {
     if (skill) meta.skill = skill.name
     const pide = skill ?? (!meta.providerSessionId && meta.skill ? { name: meta.skill } : undefined)
-    const traspaso = meta.vieneDe ? { de: NOMBRE_AGENTE[meta.vieneDe], historial: join(this.dir, `${meta.id}.jsonl`) } : undefined
+    // Antigravity ejecuta los `/comandos` que encuentre citados en el historial: se le pasan sin que lo parezcan.
+    const traspaso = { ...(meta.vieneDe ? { de: NOMBRE_AGENTE[meta.vieneDe], historial: join(this.dir, `${meta.id}.jsonl`) } : {}), citar: proveedorDe(meta.model) === 'antigravity' }
     const antes = meta.resumir ? `${resumenDelHilo(this.load(meta.id), meta.carpeta ?? meta.lote?.carpeta, traspaso)}\n\n` : ''
+    if (antes) this.conResumen.add(meta.id)
     this.emit(meta.id, { t: 'turn_start', at: Date.now() })
     // Mientras el hilo tenga su nombre de partida, su agente le pone uno corto como parte del mismo trabajo.
     const titulo = meta.tituloPendiente === meta.title
@@ -478,6 +511,77 @@ export class Sessions {
   }
 
   /**
+   * Tras parar por el límite del plan, Sloth sigue sola cuando se reinicia (T3 Code), si es en las próximas horas y la
+   * cuenta dice cuándo. Lo deja dicho en el hilo, con «No seguir» (`noSeguir`): nada gasta sin que se sepa. Con él siguen
+   * los videos de su lote que ese límite dejó en pausa.
+   */
+  private async esperarLimite(meta: SessionMeta, cierre: number, pausa?: string) {
+    const a = await this.vuelveLimite(meta).catch(() => undefined)
+    const m = this.metas.get(meta.id)
+    if (!a || !m || m.running || m.pendiente || a <= Date.now() || a - Date.now() > ESPERA_LIMITE) return
+    const ultimo = this.load(m.id).findLast((e) => e.t === 'user' || e.t === 'turn_end')
+    if (ultimo?.t !== 'turn_end' || ultimo.at !== cierre) return
+    m.sigueA = { a: a + MARGEN_LIMITE, cierre, ...(pausa ? { pausa } : {}) }
+    // Los que esperan en su lote lo leen en su pausa.
+    this.pausaDelLimite(m, pausa, `${pausa} ${avisoLimite(m.sigueA.a)}`)
+    this.save(m)
+    this.emit(m.id, { t: 'info', text: `${avisoLimite(m.sigueA.a)} Si prefieres que no, pulsa «No seguir», abajo.` })
+    this.armarLimite(m)
+  }
+
+  private armarLimite(meta: SessionMeta) {
+    clearTimeout(this.reintentos.get(meta.id))
+    const reloj = setTimeout(() => {
+      const m = this.metas.get(meta.id)
+      const espera = m?.sigueA
+      if (!m || !espera) return
+      const ultimo = this.load(m.id).findLast((e) => e.t === 'user' || e.t === 'turn_end')
+      const sigue = !m.running && !m.pendiente && ultimo?.t === 'turn_end' && ultimo.at === espera.cierre
+      this.soltarLimite(m, sigue)
+      if (!sigue) return
+      m.retomas = (m.retomas ?? 0) + 1
+      m.pendiente = { text: SIGUE }
+      this.save(m)
+      this.repartir()
+    }, Math.max(0, meta.sigueA!.a - Date.now()))
+    reloj.unref?.()
+    this.reintentos.set(meta.id, reloj)
+  }
+
+  /** Cambia, en los que esperan en el lote del hilo, la pausa que les puso este límite: una de después (el disco lleno) se queda. */
+  private pausaDelLimite(meta: SessionMeta, de: string | undefined, a: string | undefined) {
+    if (!de || !meta.lote) return
+    for (const otro of this.metas.values()) {
+      if (otro.lote?.id !== meta.lote.id || otro.lote.pausa !== de) continue
+      if (a) otro.lote.pausa = a
+      else delete otro.lote.pausa
+      this.save(otro)
+    }
+  }
+
+  /**
+   * Deja de esperar al límite, sin decir nada: ya siguió, le escribiste o pasó la hora. Si sigue, su lote sale de la
+   * pausa; si no, se queda en ella, sin la hora.
+   */
+  private soltarLimite(meta: SessionMeta, sigue = false) {
+    const espera = meta.sigueA
+    if (!espera) return
+    delete meta.sigueA
+    clearTimeout(this.reintentos.get(meta.id))
+    this.reintentos.delete(meta.id)
+    this.pausaDelLimite(meta, espera.pausa && `${espera.pausa} ${avisoLimite(espera.a)}`, sigue ? undefined : espera.pausa)
+    this.save(meta)
+  }
+
+  /** «No seguir»: el hilo ya no sigue solo cuando vuelva el límite. Su lote se queda en pausa hasta «Seguir con el lote». */
+  noSeguir(id: string) {
+    const meta = this.metas.get(id)
+    if (!meta?.sigueA) return
+    this.soltarLimite(meta)
+    this.emit(id, { t: 'info', text: 'Ya no sigue sola. Cuando quieras, pulsa «Reintentar».' })
+  }
+
+  /**
    * Una sesión del agente que ya no sirve: se pasó del tamaño del modelo o se colgó, y retomarla no la arregla. El hilo
    * sigue en otra, que empieza con el resumen de lo hablado. Si el fallo cortó el trabajo (`seguir`), arranca sola.
    */
@@ -522,6 +626,8 @@ export class Sessions {
   async interrupt(id: string) {
     this.compactarPendiente.delete(id)
     await this.runs.get(id)?.interrupt()
+    // Con el hilo quieto, «Detener» para lo de fondo (OpenCode): que al vaciarse no se despierte al agente para «seguir».
+    if (!this.metas.get(id)?.running) this.despertados.set(id, DESPERTARES)
   }
 
   /** /compact es una operación del proveedor. Si está trabajando, se ejecuta al quedar libre. */
@@ -564,7 +670,7 @@ export class Sessions {
     // Un hilo que ya habló, aunque el agente no llegara a abrir su sesión (el límite le llegó en el primer mensaje).
     if (antes !== ahora && this.load(id).some((e) => e.t === 'user')) {
       // Dos cambios seguidos sin mensaje en medio: el resumen sigue nombrando a quien llevó el hilo.
-      if (meta.providerSessionId || !meta.vieneDe) meta.vieneDe = antes
+      if ((meta.providerSessionId && !meta.resumir) || !meta.vieneDe) meta.vieneDe = antes
       if (meta.vieneDe === ahora) delete meta.vieneDe
       delete meta.providerSessionId
       delete meta.conLlave
@@ -702,6 +808,8 @@ export class Sessions {
   private relojes = new Map<string, ReturnType<typeof setTimeout>>()
   /** Los que dejaron un despertador (ScheduleWakeup, CronCreate): vive dentro del proceso, y cerrarlo lo perdería. */
   private despertadores = new Set<string>()
+  /** Los hilos cuyo último mensaje llevó el resumen de lo hablado y aún no tiene respuesta (`SessionMeta.resumir`). */
+  private conResumen = new Set<string>()
   /** Los reintentos solos que esperan su rato, por hilo (`reintentar`). */
   private reintentos = new Map<string, ReturnType<typeof setTimeout>>()
 
@@ -711,7 +819,7 @@ export class Sessions {
    * `CALMA`: al terminar una tarea, Claude Code abre él solo un turno para leerla, y eso no es quedarse quieto. Solo con el
    * proceso del agente vivo: si se cerró o se reinició Sloth, lo de fondo se cortó, no terminó.
    *
-   * Codex y OpenCode no abren ese turno: un video de Codex cerraba el suyo con sus subagentes trabajando y se quedaba
+   * Codex no abre ese turno, y OpenCode solo al llegar el informe de lo de fondo: un video de Codex cerraba el suyo con sus subagentes trabajando y se quedaba
    * parado cuando acababan (29 de octubre). A ellos se les despierta para que sigan (`DESPERTARES`).
    */
   private avisarFondo(id: string, meta: SessionMeta, event: AgentEvent, habia: number) {
@@ -830,6 +938,7 @@ export class Sessions {
       model: meta.model,
       effort: meta.effort,
       resume: meta.providerSessionId,
+      titulo: meta.title,
       configClaude: perfilClaude ? perfilesAgente('claude').configuracion(perfilClaude) : undefined,
       configCodex: perfilCodex ? perfilesAgente('codex').configuracion(perfilCodex) : undefined,
       lote: !!meta.lote,
@@ -856,8 +965,6 @@ export class Sessions {
         // Su sesión vive en la carpeta de esa cuenta: el hilo se queda con ella.
         meta.perfilClaude = perfilClaude
         meta.perfilCodex = perfilCodex
-        delete meta.resumir
-        delete meta.vieneDe
         this.save(meta)
       }
     }
@@ -901,6 +1008,14 @@ export class Sessions {
       this.save(meta)
     }
     if (event.t === 'thinking') event.at ??= Date.now() // panel de etapas
+    // El agente ya contestó a lo que llevaba el resumen: lo siguiente va sin él. No al llegar el id de su sesión: Codex lo
+    // da antes de recibir el mensaje, y si ese primer turno fallaba, el reintento iba sin resumen a un hilo vacío.
+    if (this.conResumen.has(id) && (event.t === 'text' || event.t === 'thinking' || event.t === 'tool' || (event.t === 'turn_end' && event.ok))) {
+      this.conResumen.delete(id)
+      delete meta.resumir
+      delete meta.vieneDe
+      this.save(meta)
+    }
     // El error nombra el plan de quien falló, aunque el hilo pase luego a otro agente.
     if (event.t === 'turn_end' && !event.ok) event.agente ??= proveedorDe(meta.model)
     // Con qué modelo fue el turno, para la actividad de cada agente en Opciones (`server/actividad-agentes.ts`).
@@ -909,6 +1024,8 @@ export class Sessions {
     list.push(event)
     this.anotar(id, JSON.stringify(event) + '\n')
     this.push(id, list.length - 1, [event])
+    // Le escribiste o ya volvió a trabajar: lo que esperaba al límite ya no sigue solo encima.
+    if (event.t === 'user' || event.t === 'turn_start') this.soltarLimite(meta)
     const running = event.t === 'turn_end' ? false : event.t === 'turn_start' ? true : meta.running
     if (event.t === 'turn_end' && event.ok) delete meta.retomas
     if (event.t === 'turn_end') {
@@ -932,7 +1049,11 @@ export class Sessions {
     if (event.t === 'turn_end' && !event.ok && !event.caida) {
       const error = event.error ?? ''
       if (PASAJERO.test(error) && !LIMITE.test(error) && (meta.retomas ?? 0) < RETOMAS) this.reintentar(meta, event.at)
-      else if (meta.lote) this.pausar(meta.lote.id, `«${meta.title}»: ${error || 'se detuvo'}`)
+      else {
+        const pausa = meta.lote ? `«${meta.title}»: ${error || 'se detuvo'}` : undefined
+        if (pausa) this.pausar(meta.lote!.id, pausa)
+        if (DEL_PLAN.test(error) && (meta.retomas ?? 0) < RETOMAS) void this.esperarLimite(meta, event.at, pausa)
+      }
     }
     // Los lotes liberan pronto su proceso; un chat lo conserva para volver y se cierra tras un reposo más largo.
     this.ocioso(id, meta, event)

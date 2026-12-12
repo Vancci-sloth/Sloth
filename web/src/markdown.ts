@@ -26,7 +26,7 @@ const segura = (href: string) => {
 const deDisco = (href: string) => {
   let ruta = href
   try {
-    if (/^file:\/\//i.test(href)) ruta = decodeURI(href.replace(/^file:\/\/\/?(?=[a-z]:)|^file:\/\//i, ''))
+    if (/^file:\/\//i.test(href)) ruta = decodeURIComponent(href.replace(/^file:\/\/\/?(?=[a-z]:)|^file:\/\//i, ''))
   } catch {
     // Un `%` suelto: se queda como venía.
   }

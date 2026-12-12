@@ -13,6 +13,7 @@ o fue un hilo (turnos, costo, errores, lo que sigue de fondo, disco libre): `npm
 
 Al comprobar una compilación o publicar la app, el cobro, la nube o la página de venta, lee `docs/agents/publicacion.md`.
 Ahí están los repos, los comandos y cómo verificar cada despliegue. Si algo va lento o calienta: `docs/agents/rendimiento.md`.
+Los proyectos de otros de que sale Sloth, y qué versión se revisó de cada uno: `docs/agents/origenes.md`.
 
 ## Al editar la app
 

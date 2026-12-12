@@ -11,9 +11,10 @@ import { escribir, leer } from '../opciones.ts'
  * usuario (`server/opciones.ts`), con los nombres de siempre (`FISH_API_KEY`, `ELEVENLABS_API_KEY`), y las voces que
  * ofrecen se guardan en `data/voz/apis.json` para el menú «Voz».
  *
- * Fish Audio: el modelo S2.1 Pro, gratis (`s2.1-pro-free`) hasta el 30 de noviembre de 2026, sin garantía de servicio y
- * con lo que se pide usado para mejorarlo; después, el de pago, a 15 dólares el millón de letras (unas 12 h de voz). Si
- * Fish quita el gratis, la cabecera cae sola en el de pago, que avisa si no hay saldo. ElevenLabs: Eleven v3, con los
+ * Fish Audio: el modelo S3 Pro, gratis (`s3-pro-free`, que el 2 de diciembre de 2026 reemplazó a `s2.1-pro-free`), sin
+ * garantía de servicio y con lo que se pide usado para mejorarlo; el de pago (`s3-pro`) cuesta 15 dólares el millón de
+ * bytes (unas 12 h de voz). Una cabecera `model` que Fish no reconoce se sirve con el de pago (desde el 8 de diciembre
+ * de 2026), que avisa si no hay saldo: al cambiar el gratis de nombre hay que cambiarlo aquí. ElevenLabs: Eleven v3, con los
  * créditos del plan de cada quien (el gratis da 10.000 letras al mes); clonar una voz pide un plan de pago.
  *
  * Los dos entienden indicaciones entre corchetes (`[laughs]`, `[whispers]`) y clonan una voz de una grabación de unos
@@ -21,8 +22,8 @@ import { escribir, leer } from '../opciones.ts'
  */
 
 const FISH = 'https://api.fish.audio'
-/** El gratis. Cuando Fish lo quite, la API usa el de pago (`s2.1-pro`) sin decir nada. */
-const MODELO_FISH = 's2.1-pro-free'
+/** El gratis. Un nombre que Fish ya no reconoce lo sirve con el de pago (`s3-pro`) sin decir nada. */
+const MODELO_FISH = 's3-pro-free'
 const ELEVEN = 'https://api.elevenlabs.io'
 const MODELO_ELEVEN = 'eleven_v3'
 /** Lo que dura el respiro entre dos trozos de un guion, en segundos. */
@@ -428,7 +429,7 @@ async function motivo(m: ProveedorVoz, r: Response): Promise<string> {
     return /permission/i.test(clave) ? `A la llave de ${nombre} le falta permiso${extra} Dale los de Text to Speech y Voices, o crea otra.` : `${nombre} no aceptó la llave${extra} Revísala en Opciones → Voz.`
   if (sinSaldo)
     return m === 'fish'
-      ? `Fish Audio no tiene saldo para esta llave${extra} Lo gratis de S2.1 Pro era hasta el 30 de noviembre de 2026; después se paga en fish.audio. Mientras, pide la voz al usuario.`
+      ? `Fish Audio no tiene saldo para esta llave${extra} Si Fish Audio ya quitó su modelo gratis, la voz se paga en fish.audio. Mientras, pide la voz al usuario.`
       : `ElevenLabs se quedó sin créditos este mes, o tu plan no deja hacer esto${extra} Mientras, pide la voz al usuario.`
   if (r.status === 404) return `${nombre} no tiene esa voz${extra} Mira las que hay con la herramienta voces.`
   if (r.status === 429) return `${nombre} está saturado o llegaste a su límite${extra} Prueba en un rato.`

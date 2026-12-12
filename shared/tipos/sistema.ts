@@ -138,8 +138,8 @@ export interface LlaveAgente {
  * Sin ventanas si el proveedor no informa límites de plan (por ejemplo, con una llave de API).
  */
 export interface LimitesClaude {
-  /** `uso`, de 0 a 100; `reinicia`, la fecha ISO en que vuelve a cero. */
-  ventanas: { nombre: string; uso: number; reinicia?: string }[]
+  /** `uso`, de 0 a 100; `reinicia`, la fecha ISO en que vuelve a cero; `dura`, los minutos de la ventana, si se saben (`shared/ritmo-limite.ts`). */
+  ventanas: { nombre: string; uso: number; reinicia?: string; dura?: number }[]
   /** Se paga con la llave de API (`server/acceso.ts`): no hay plan ni límites que enseñar. */
   llave?: boolean
 }
@@ -224,6 +224,11 @@ export interface PuenteSloth {
   traer(): void
   /** La barra de título y el fondo de la ventana, del color del tema (`web/src/temas.ts`). No está en una ventana de antes. */
   pintar?(fondo: string, claro: boolean): void
+  /**
+   * Empieza a arrastrar fuera de Sloth un archivo de esta computadora, por su ruta entera (electron/arrastre.ts): se
+   * llama desde `dragstart`, cancelando el arrastre de la página. No está en una ventana de antes.
+   */
+  arrastrar?(ruta: string): void
   /** Si Sloth está anclada a la barra de tareas; `null` donde no se puede ofrecer (fuera de la app instalada en Windows). */
   anclada(): Promise<boolean | null>
   /** Pide a Windows anclarla, que pregunta en su ventana. `windows`: Windows no dejó pedirlo. */
@@ -293,6 +298,15 @@ export interface PuenteNavegador {
   oir(cb: (e: EstadoNavegador) => void): () => void
   /** Una página pide abrir una dirección en otra pestaña. Devuelve con qué dejar de oír. No está en una ventana de antes. */
   oirPestana?(cb: (hilo: string, url: string) => void): () => void
+  /**
+   * Con el foco en la página, Ctrl+L (`direccion`) o Ctrl+F (`buscar`): son del panel. Devuelve con qué dejar de oír.
+   * Esto y lo de buscar no están en la web ni en una ventana de antes.
+   */
+  oirTecla?(cb: (hilo: string, tecla: 'direccion' | 'buscar') => void): () => void
+  /** Busca en la página; vacío, deja de buscar. `seguir`: la siguiente (o la anterior, sin `adelante`) de lo ya buscado. */
+  buscar?(hilo: string, texto: string, adelante?: boolean, seguir?: boolean): void
+  /** En cuál va y cuántas veces está lo buscado. Devuelve con qué dejar de oír. */
+  oirHallados?(cb: (hilo: string, va: number, hay: number) => void): () => void
   estados(): Promise<EstadoNavegador[]>
 }
 
@@ -322,6 +336,19 @@ export interface GrupoEspacio {
   cuantos: number
   /** Si Sloth lo borra solo (cada 6 horas) y entra en «Liberar»: lo demás se borra uno por uno, con su botón. */
   seguro: boolean
+}
+
+/** Lo que ocupan en el disco las carpetas de un hilo (`server/espacio.ts`): lo que se iría con «Eliminar también sus videos». */
+export interface HiloEnDisco {
+  hilo: SessionMeta
+  bytes: number
+}
+
+export interface EspacioHilos {
+  /** Los que más ocupan, de mayor a menor. */
+  hilos: HiloEnDisco[]
+  /** Si la medida se cortó por tardar demasiado: faltan hilos, o alguno pesa más de lo que dice. */
+  parcial?: boolean
 }
 
 export interface Espacio {

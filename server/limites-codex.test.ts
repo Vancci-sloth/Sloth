@@ -5,8 +5,8 @@ import { ventanasCodex } from './limites-codex.ts'
 test('Codex conserva el porcentaje usado y convierte segundos a fecha ISO', () => {
   const r = ventanasCodex({ rateLimits: { primary: { usedPercent: 76, windowDurationMins: 300, resetsAt: 1730947200 }, secondary: { usedPercent: 19, windowDurationMins: 10080 } } })
   assert.deepEqual(r.ventanas, [
-    { nombre: 'Sesión de 5 horas', uso: 76, reinicia: '2024-11-07T02:40:00.000Z' },
-    { nombre: 'Semana', uso: 19, reinicia: undefined },
+    { nombre: 'Sesión de 5 horas', uso: 76, reinicia: '2024-11-07T02:40:00.000Z', dura: 300 },
+    { nombre: 'Semana', uso: 19, reinicia: undefined, dura: 10080 },
   ])
 })
 

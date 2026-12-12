@@ -165,6 +165,14 @@ export function rutasSesiones(ctx: CtxSesiones) {
       return true
     }
 
+    // «No seguir»: el hilo que esperaba a que volviera su límite ya no sigue solo.
+    const ns = /^\/api\/sessions\/([\w-]+)\/no-seguir$/.exec(path)
+    if (ns && method === 'POST') {
+      sessions.noSeguir(ns[1])
+      send(res, 200, { ok: true })
+      return true
+    }
+
     const l = /^\/api\/lotes\/([\w-]+)\/seguir$/.exec(path)
     if (l && method === 'POST') {
       sessions.seguirLote(l[1])

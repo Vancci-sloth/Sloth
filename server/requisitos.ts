@@ -175,7 +175,12 @@ export const ARQUITECTURA = (() => {
 })()
 /** Un Mac con Intel: no hay torch 2.8 para él, así que su Python de Sloth no lleva torch (`parakeet-solo`). */
 const SIN_TORCH = process.platform === 'darwin' && ARQUITECTURA === 'x64'
-const PYTHON_STANDALONE = `https://github.com/astral-sh/python-build-standalone/releases/download/20261013/cpython-3.12.15%2B20261013-${SISTEMA[`${process.platform}-${ARQUITECTURA}`] ?? SISTEMA['win32-x64']}-install_only.tar.gz`
+/**
+ * El CPython que se baja. La del 1 de diciembre y no una posterior: desde la del 8, en Mac y Linux las extensiones de la
+ * biblioteca estándar van aparte (`lib-dylib`), y eso no se ha probado con torch.
+ */
+const PYTHON = '3.12.16'
+const PYTHON_STANDALONE = `https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-${PYTHON}%2B20261201-${SISTEMA[`${process.platform}-${ARQUITECTURA}`] ?? SISTEMA['win32-x64']}-install_only.tar.gz`
 const TORCH = ['torch==2.8.0', 'torchaudio==2.8.0', 'torchvision==0.23.0']
 /**
  * torch pide `msvcp140.dll`, que python-build-standalone no trae (solo `vcruntime140.dll`) y un Windows sin el
@@ -215,10 +220,20 @@ export function aguantaCuda(salida: string): boolean {
   })
 }
 
+/**
+ * La carpeta donde va el Python de Sloth de esa variante (`cu128`, `cpu`, `onnx`): la que ya hay, aunque sea de un
+ * parche anterior (`3.12.15-cpu-sloth`), y si no, una con el Python de ahora. Reparar un paquete que falta no debe
+ * bajar otros 6 GB a la carpeta de al lado solo porque Sloth subió de parche.
+ */
+export function carpetaPython(hay: string[], variante: string): string {
+  const suyas = hay.filter((id) => new RegExp(`^3\\.12\\.\\d+-${variante}-sloth$`).test(id))
+  return suyas.sort((a, b) => Number(b.split('.')[2].split('-')[0]) - Number(a.split('.')[2].split('-')[0]))[0] ?? `${PYTHON}-${variante}-sloth`
+}
+
 export async function instalarPythonSloth(app: string, { raiz = PYTHONES, modelos = MODELOS, cuda }: { raiz?: string; modelos?: string; cuda?: boolean } = {}) {
   cuda ??= await correr('nvidia-smi --query-gpu=compute_cap,driver_version,memory.total --format=csv,noheader,nounits', app).then(aguantaCuda, () => false)
   const motor: Motor = cuda ? 'whisper' : SIN_TORCH ? 'parakeet-solo' : 'parakeet'
-  const carpeta = join(raiz, `3.12.15-${cuda ? 'cu128' : SIN_TORCH ? 'onnx' : 'cpu'}-sloth`)
+  const carpeta = join(raiz, carpetaPython(existsSync(raiz) ? readdirSync(raiz) : [], cuda ? 'cu128' : SIN_TORCH ? 'onnx' : 'cpu'))
   paso = 'Bajando Python'
   const python = await pythonStandalone(carpeta, app)
   paso = 'Preparando los paquetes'
