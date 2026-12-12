@@ -186,9 +186,9 @@ const OTROS: Record<OtroAgente, { titulo: string; logo: string; como: 'ventana' 
         Instala{' '}
         <a href="https://github.com/tashfeenahmed/freellmapi#readme" target="_blank" rel="noreferrer">
           FreeLLMAPI
-        </a>
-        , ponle las llaves gratis de sus proveedores y pega aquí su llave única (en su icono de la bandeja, «Copy Key»). Sloth lo busca en esta computadora. Se guarda
-        solo en Sloth, en esta computadora.
+        </a>{' '}
+        y pega aquí su llave única, la que empieza con «freellmapi-» (en su icono de la bandeja, «Copiar clave»). Ya trae encendidos los proveedores que no piden
+        llave; con las llaves gratis de los demás alcanza para más. Sloth lo busca en esta computadora. Se guarda solo en Sloth, en esta computadora.
       </>
     )
   },
@@ -401,6 +401,7 @@ export function CuentaAgente({ p, aviso = false, onFalta }: { p: OtroAgente; avi
         </p>
       )}
       {p === 'antigravity' && cuenta?.conectada && !aviso && !espera && <div className="fila-extra"><button type="button" className="boton" onClick={conectar} disabled={c.ocupado}>Agregar cuenta</button></div>}
+      {p === 'muse' && cuenta?.conectada && !aviso && <Limites proveedor="muse" />}
       {o.beta && <p className="fila-extra muted small">Está en beta: puedes probarlo, pero puede tener errores. Si te topas con uno, repórtalo en la Comunidad, en Ayuda.</p>}
       {pegando && (
         <form className="fila-extra" onSubmit={(e) => (e.preventDefault(), o.sinLlave ? void guardarLlave(LLAVE_OLLAMA) : llave.trim() && void guardarLlave(llave.trim()))}>

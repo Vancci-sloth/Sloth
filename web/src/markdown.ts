@@ -22,15 +22,19 @@ const segura = (href: string) => {
   const limpia = decodificarEntidades(decodificarEntidades(href)).replace(/[\u0000-\u0020]/g, '').toLowerCase()
   return !/^[a-z][a-z0-9+.-]+:/.test(limpia) || /^(https?|mailto|file):/.test(limpia)
 }
-/** La ruta del disco de una imagen (`C:\…`, `/Users/…` o `file:///…`); si no es del disco, vacía. */
+/**
+ * La ruta del disco de una imagen (`C:\…`, `/Users/…` o `file:///…`); si no es del disco, vacía. Un `file://` es del
+ * disco esté donde esté (en Mac, la carpeta temporal es `/var/folders/…`); el servidor solo da las de donde trabaja el hilo.
+ */
 const deDisco = (href: string) => {
   let ruta = href
+  const archivo = /^file:\/\//i.test(href)
   try {
-    if (/^file:\/\//i.test(href)) ruta = decodeURI(href.replace(/^file:\/\/\/?(?=[a-z]:)|^file:\/\//i, ''))
+    if (archivo) ruta = decodeURIComponent(href.replace(/^file:\/\/\/?(?=[a-z]:)|^file:\/\//i, ''))
   } catch {
     // Un `%` suelto: se queda como venía.
   }
-  return /^([A-Za-z]:[\\/]|\/(Users|home|Volumes|media|mnt|tmp)\/)/.test(ruta) ? ruta : ''
+  return /^([A-Za-z]:[\\/]|\/(Users|home|Volumes|media|mnt|tmp)\/)/.test(ruta) || (archivo && ruta.startsWith('/')) ? ruta : ''
 }
 /** Cómo se pide al servidor una imagen del disco; solo durante `bloquesDeMarkdown` con hilo (el navegador no abre `C:\…`). */
 let imagenDelDisco: ((ruta: string) => string) | undefined

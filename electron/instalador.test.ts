@@ -18,7 +18,7 @@ test('el instalador escribe en Sloth aunque Nsis7z no se pueda cargar, y actuali
   const payload = join(base, 'contenido')
   mkdirSync(payload)
   writeFileSync(join(payload, 'prueba.txt'), 'Sloth')
-  // En electron-builder 26.15 useZip solo cambia el archivo si differentialPackage es false (NsisTarget).
+  // En electron-builder 26 useZip solo cambia el archivo si differentialPackage es false (NsisTarget).
   assert.equal(compresionInstalador.differentialPackage, false)
   const formato = compresionInstalador.useZip ? 'zip' : '7z'
   const [nsis, plugins] = await Promise.all([getMakeNsisPath(undefined), getNsisPluginsPath(undefined)])
@@ -33,7 +33,8 @@ test('el instalador escribe en Sloth aunque Nsis7z no se pueda cargar, y actuali
     config: { nsis: compresionInstalador }, info: { metadata: {} },
     appInfo: { sanitizedName: 'sloth', version: '1.0.0' }, compression: 'normal'
   }, base, 'nsis', { refCount: 0 }])
-  const { path: archivo } = await target.buildAppPackage(payload, Arch.x64)
+  // Desde electron-builder 26.18 el archivo viene dentro de `fileInfo`.
+  const { fileInfo: { path: archivo } } = await target.buildAppPackage(payload, Arch.x64)
   const plantillas = join(dirname(require.resolve('app-builder-lib/package.json')), 'templates', 'nsis', 'include')
   const salida = join(base, 'Sloth')
   const registro = join(base, 'destino.txt')

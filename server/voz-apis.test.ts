@@ -57,7 +57,7 @@ test('Fish Audio: lee tus voces y las de español, y genera con el modelo gratis
   const { wav, segundos } = await apis.generar('fish:mia', `${'Uno. '.repeat(400)}\n\n${'Dos. '.repeat(400)}`)
   const tts = pedidos.filter((p) => p.url.endsWith('/v1/tts'))
   assert.equal(tts.length, 3) // el saturado y los dos trozos
-  assert.equal(tts[0].cabeceras.model, 's2.1-pro-free')
+  assert.equal(tts[0].cabeceras.model, 's3-pro-free')
   assert.equal(tts[0].cabeceras.authorization, 'Bearer llave-fish')
   assert.equal((tts[1].cuerpo as { reference_id: string }).reference_id, 'mia')
   // Dos trozos de 1 s a 44,1 kHz con su respiro de 0,3 s.

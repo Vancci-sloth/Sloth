@@ -17,8 +17,13 @@ import { mensajeMeta, type PedidoMeta, URL_MUSE, usoDe, type UsoMeta } from '../
 /** No abrió con la cuenta: nada se pidió. */
 export class SinSesionMeta extends Error {}
 
-/** Muse contestó sin el archivo (se negó, preguntó algo o falló). `texto`, lo que dijo. */
+/**
+ * Muse contestó sin el archivo (se negó, preguntó algo o falló). `texto`, lo que dijo. `antes` y `despues`, el uso de la
+ * semana al pedirlo y tras su respuesta, si se leyeron: así se sabe si gastó.
+ */
 export class SinArchivoMeta extends Error {
+  antes: UsoMeta | null = null
+  despues: UsoMeta | null = null
   constructor(readonly texto: string) {
     super(`Muse no lo generó${texto ? `: «${texto.slice(0, 400)}»` : '.'}`)
   }
@@ -204,7 +209,11 @@ export async function generarEnMuse(
   await compositor.click({ timeout: 10_000 })
   await compositor.fill(mensajeMeta({ ...p, imagenes: imagenes.length }))
   await page.keyboard.press('Enter')
-  await esperar(page, p.tipo)
+  await esperar(page, p.tipo).catch(async (e: unknown) => {
+    // Sin archivo: el uso de después dice si Muse gastó algo de la semana.
+    if (e instanceof SinArchivoMeta) Object.assign(e, { antes, despues: await usoEnMuse(page).catch(() => null) })
+    throw e
+  })
   const texto = await page.locator(RESPUESTA).last().innerText().catch(() => '')
   const bytes = await archivo(page, p.tipo, formatoImagen)
   return { bytes, texto: texto.replace(/\s+/g, ' ').trim(), antes, despues: await usoEnMuse(page).catch(() => null) }

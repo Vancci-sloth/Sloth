@@ -6,6 +6,7 @@ import {
   etiquetaDeFallo,
   type RegistroFlow,
   AVISO_FRENADA,
+  AVISO_INUSUAL,
   CLIPS_META,
   clipsPosible,
   creditosDe,
@@ -22,12 +23,15 @@ import {
   lineaClips,
   lineaImagenes,
   MODELO_VIDS,
+  MODELOS_IMAGEN,
   MODELOS_VIDEO,
+  modeloDeImagen,
   motivoDeAviso,
   motivoDeVids,
   esOmni,
   OPCIONES_CLIPS,
   precioClip,
+  referenciasDeVideo,
   RESOLUCIONES_OMNI,
   saldoDe,
   sinSesion,
@@ -117,7 +121,9 @@ test('sin costo escrito no hay número: así no se genera a ciegas', () => {
 
 test('las imágenes usan lo elegido si está conectado y, si no, lo que haya', () => {
   const ambos = { chatgpt: true, google: true }
-  assert.equal(imagenPosible('Nano Banana Pro', ambos), 'Nano Banana Pro')
+  assert.equal(imagenPosible('Nano Banana 3', ambos), 'Nano Banana 3')
+  // Quien tenía elegido el que Flow retiró sigue en Flow, con el que lo reemplazó, y no cae a ChatGPT.
+  assert.equal(imagenPosible('Nano Banana Pro', ambos), 'Nano Banana 3')
   assert.equal(imagenPosible(IMAGEN_CHATGPT, ambos), IMAGEN_CHATGPT)
   assert.equal(imagenPosible('', ambos), IMAGEN_CHATGPT)
   assert.equal(imagenPosible(IMAGEN_CHATGPT, { chatgpt: false, google: true }), 'Nano Banana 2.1')
@@ -126,7 +132,8 @@ test('las imágenes usan lo elegido si está conectado y, si no, lo que haya', (
 })
 
 test('la línea Imágenes dice con qué generar y sin elección no sale', () => {
-  assert.match(lineaImagenes('Nano Banana Pro'), /^Imágenes: genéralas en Google Flow con Nano Banana Pro, no con ChatGPT/)
+  assert.match(lineaImagenes('Nano Banana 3'), /^Imágenes: genéralas en Google Flow con Nano Banana 3, no con ChatGPT/)
+  assert.match(lineaImagenes('Nano Banana Pro'), /con Nano Banana 3, no con ChatGPT/)
   assert.match(lineaImagenes(IMAGEN_CHATGPT), /^Imágenes: con ChatGPT/)
   assert.equal(lineaImagenes(''), '')
 })
@@ -281,4 +288,19 @@ test('al reiniciar, lo que iba en camino se cierra diciendo si pudo cobrarse', (
   assert.equal(alReiniciar(r({ modelo: MODELO_VIDS, fase: 'configurar' }), false, 5).cargo, 'incierto', 'Vids no dice en qué fase va')
   const hecho = r({ estado: 'lista' })
   assert.equal(alReiniciar(hecho, false, 5), hecho, 'lo terminado no se toca')
+})
+
+test('Nano Banana 3 está en el menú y Pro, retirado, va a él', () => {
+  assert.ok(MODELOS_IMAGEN.includes('Nano Banana 3'))
+  assert.ok(!MODELOS_IMAGEN.includes('Nano Banana Pro'))
+  assert.equal(modeloDeImagen('Nano Banana Pro'), 'Nano Banana 3')
+  assert.equal(modeloDeImagen('Nano Banana 2 Lite'), 'Nano Banana 2 Lite')
+})
+
+test('Omni toma hasta 10 referencias y Veo 3, y «actividad inusual» se reconoce en español y en inglés', () => {
+  assert.equal(referenciasDeVideo('Omni 1.2 Flash'), 10)
+  assert.equal(referenciasDeVideo('Veo 3.1 - Lite'), 3)
+  assert.ok(AVISO_INUSUAL.test('Notamos actividad inusual. Inténtalo más tarde.'))
+  assert.ok(AVISO_INUSUAL.test('We noticed some unusual activity'))
+  assert.ok(!AVISO_INUSUAL.test('Demasiadas solicitudes. Inténtalo más tarde.'))
 })

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import type { Browser, Download, Locator, Page, Request } from 'playwright-core'
 import { paginaNueva } from '../chromium.ts'
-import { creditosDe, FORMATOS_IMAGEN, FORMATOS_VIDEO, gastoDeRechazo, PALABRA_CREDITOS, type Saldo, saldoDe, sinSesion } from '../../shared/flow.ts'
+import { creditosDe, FORMATOS_IMAGEN, FORMATOS_VIDEO, gastoDeRechazo, PALABRA_CREDITOS, type Saldo, saldoDe, SEGUNDOS_OMNI, sinSesion } from '../../shared/flow.ts'
 
 /**
  * Lo que se hace en la página de Google Flow. Se usan los iconos (el nombre de cada `mat-icon`), no los textos: Flow sale
@@ -47,6 +47,12 @@ export class SinEmpezar extends Error {
 export class SinConexion extends Error {}
 
 /**
+ * Esta cuenta no tiene el modelo pedido en su menú (Google los reparte por plan y los va soltando por cuentas): no se
+ * pidió nada. El pedido puede ir a otra cuenta, y esta no descansa, porque lo demás lo sigue haciendo.
+ */
+export class SinModelo extends Error {}
+
+/**
  * Flow empezó el pedido y lo rechazó en su tarjeta (por ejemplo, «Notamos actividad inusual»). `aviso` es lo que dice la
  * tarjeta; `gasto`, lo que bajó el saldo de la cuenta (0 si nada), o `null` si no se supo; `saldo`, el de después.
  */
@@ -74,6 +80,14 @@ const SUBIDA_MAXIMA = 6 * 60_000
 const BAJADA_QUIETA = 90_000
 const BAJADA_MAXIMA = 15 * 60_000
 /**
+ * Lo que se sigue intentando bajar un video ya pagado desde que falla la primera vez, y lo que se espera entre un intento
+ * y el siguiente. Google limita por conexión el servicio que da los enlaces de descarga: un video hecho y cobrado puede
+ * quedarse de minutos a horas sin el suyo (useapi.net, 25 de noviembre de 2026, que reintenta con un minuto o más entre
+ * intentos). Tres intentos en 15 s lo daban por perdido casi siempre; más de esto sería tener ocupada la cuenta.
+ */
+const ENLACE_MAXIMO = 12 * 60_000
+const ENTRE_BAJADAS = 60_000
+/**
  * Lo que espera a que salga la tarjeta del pedido; mientras la página siga mandando el pedido, hasta `APARECE_MAXIMO`.
  * Si no sale, antes de darlo por no empezado se comprueba recargando (`comprobarSiEmpezo`): con mala conexión la tarjeta
  * tarda, y darlo por no empezado mandaba el mismo video a otra cuenta, que lo cobraba otra vez.
@@ -93,6 +107,8 @@ export interface PedidoFlow {
   modelo: string
   /** Solo en Omni (`RESOLUCIONES_OMNI`): Veo no deja elegirla. */
   resolucion?: string
+  /** Solo en Omni (`SEGUNDOS_OMNI`); sin ellos, 8 como Veo. */
+  segundos?: number
   /** Lo más que puede costar: si cuesta más, no se genera. */
   tope: number
   /** Las imágenes de referencia, en rutas absolutas. Quien las pide ya confirmó sus derechos (ver `subir`). */
@@ -228,19 +244,21 @@ async function ponerSegundos(page: Page, segundos: number) {
       return Number(e.innerText.match(/(\d+)\s*s\b/)?.[1] ?? NaN)
     })
   await barra.focus({ timeout: 5000 })
-  for (let i = 0; i < 12; i++) {
+  // De un extremo al otro son 12 pasos (de 3 a 15 s), más la lectura del final.
+  for (let i = 0; i <= SEGUNDOS_OMNI.max - SEGUNDOS_OMNI.min + 1; i++) {
     const ahora = await dice()
     if (ahora === segundos) return
     if (Number.isNaN(ahora)) break
     await page.keyboard.press(ahora < segundos ? 'ArrowRight' : 'ArrowLeft')
     await page.waitForTimeout(150)
   }
-  throw new Error(`No pude poner el video en ${segundos} s en Flow. No se generó nada.`)
+  throw new Error(`No pude poner el video en ${segundos} s en Flow${segundos > SEGUNDOS_OMNI.gratis ? ` (más de ${SEGUNDOS_OMNI.gratis} s pide una cuenta de pago)` : ''}. No se generó nada.`)
 }
 
 /**
  * Elige `modelo` en el menú de modelos ya abierto. Si Flow ya no lo tiene (el 5 de diciembre de 2026 quita Veo 3.1 Fast,
- * Quality y Omni 1.1), falla diciendo cuáles hay: si no, el clic vencía, parecía la red y se reintentaba en vano.
+ * Quality y Omni 1.1) o esta cuenta no lo ve, falla con `SinModelo` diciendo cuáles hay: si no, el clic vencía, parecía
+ * la red y se reintentaba en vano.
  */
 export async function elegirModelo(page: Page, modelo: string) {
   const opciones = page.getByRole('menuitem')
@@ -250,7 +268,7 @@ export async function elegirModelo(page: Page, modelo: string) {
   // Cada opción es su nombre y, debajo, un aviso («Dejará de estar disponible…»); el 🍌 de Nano Banana va antes.
   const hay = (await opciones.allInnerTexts()).map((t) => t.trim().split('\n')[0].replace(/^[^\p{L}\p{N}]+/u, '').trim())
   await page.keyboard.press('Escape')
-  throw new Error(`Flow ya no tiene ${modelo}. Hoy tiene: ${hay.join(', ')}. No se generó nada.`)
+  throw new SinModelo(`Flow ya no tiene ${modelo}. Hoy tiene: ${hay.join(', ')}. No se generó nada.`)
 }
 
 /** El botón que abre el menú de proporciones de una imagen: lleva la misma flecha que el de los modelos. */
@@ -301,11 +319,11 @@ async function elegir(page: Page, p: PedidoFlow): Promise<number> {
   await elegirModelo(page, p.modelo)
   // Después del modelo: las proporciones que hay son las de ese modelo.
   await elegirFormato(page, p.tipo, p.formato)
-  // Omni enseña además la resolución (sin elegirla, 360p) y la duración, una barra de 3 a 10 s: se eligen siempre, y 8 s
-  // como Veo.
+  // Omni enseña además la resolución (sin elegirla, 360p) y la duración, una barra de 3 a 15 s (hasta 10 en una cuenta
+  // gratis): se eligen siempre, y sin pedir otra, 8 s como Veo.
   if (p.resolucion) {
     await page.getByRole('radio', { name: p.resolucion, exact: true }).click({ timeout: 10_000 })
-    await ponerSegundos(page, 8)
+    await ponerSegundos(page, p.segundos ?? SEGUNDOS_OMNI.porDefecto)
   }
   // El costo se rehace tras elegir: se lee cuando dos lecturas seguidas coinciden.
   const panel = () =>
@@ -398,8 +416,11 @@ async function adjuntar(page: Page, rutas: string[]) {
     await page.locator('.base-prompt-box button:has(mat-icon:text-is("cancel"))').first().click({ timeout: 5000 })
     await page.waitForTimeout(300)
   }
+  const mas = page.locator('.base-prompt-box button:has(mat-icon:text-is("add"))')
   for (const [i, ruta] of rutas.entries()) {
-    const subida = await subir(page, page.locator('.base-prompt-box button:has(mat-icon:text-is("add"))').first(), ruta)
+    // Pasadas las 3 de Veo, si el + ya no está es que el modelo no toma más: no es la red, y reintentar no lo arregla.
+    if (i >= 3 && !(await mas.count())) throw new Error(`Flow no deja poner más de ${i} referencias con este modelo. No se generó nada.`)
+    const subida = await subir(page, mas.first(), ruta)
     if (!subida || !(await fotos(page).nth(i).waitFor({ timeout: 30_000 }).then(() => true, () => false))) throw new SinConexion(`Flow no tomó la referencia ${ruta}${await avisos(page)}. No se gastó nada.`)
   }
 }
@@ -679,14 +700,32 @@ export async function generarEnFlow(b: Browser, page: Page, proyecto: string | u
     throw new Rechazado(e.message, e.aviso, gastoDeRechazo(saldoAntes, despues), despues)
   }
   alAvanzar?.('descargar')
-  // Ya está pagado: si la descarga no arranca, se intenta otra vez antes de rendirse (pedirlo de nuevo lo pagaría dos veces).
+  const archivo = await bajarLoHecho(page, p.tipo, () => bajar(page, tarjeta, carpeta), async () => {
+    await ir(page, page.url()).catch(() => {})
+    await tarjeta.waitFor({ timeout: 20_000 }).catch(() => {})
+  })
+  return { creditos, archivo }
+}
+
+/**
+ * Baja lo ya hecho con `bajarUna`, insistiendo: pedirlo de nuevo lo pagaría dos veces. Una imagen (gratis) se intenta
+ * tres veces seguidas. Un video se sigue intentando `ENLACE_MAXIMO` desde el primer fallo, con `ENTRE_BAJADAS` entre
+ * intentos y recargando el proyecto (`recargar`), porque Google puede tardar en dar su enlace. Si no baja, lo dice:
+ * queda en el proyecto de Flow.
+ */
+export async function bajarLoHecho(page: Pick<Page, 'keyboard' | 'waitForTimeout'>, tipo: PedidoFlow['tipo'], bajarUna: () => Promise<string>, recargar: () => Promise<void>): Promise<string> {
+  let primerFallo = 0
   for (let intento = 1; ; intento++) {
     try {
-      return { creditos, archivo: await bajar(page, tarjeta, carpeta) }
+      return await bajarUna()
     } catch (e) {
-      if (intento >= 3) throw new Error(`${primeraLinea(e)} Ya se hizo${p.tipo === 'video' ? ' (y se pagó)' : ''} en el proyecto de Flow de Sloth: no lo pidas otra vez; el usuario lo baja en Opciones → Google Flow → Abrir Flow.`)
+      primerFallo ||= Date.now()
+      const rendirse = tipo === 'video' ? Date.now() - primerFallo >= ENLACE_MAXIMO : intento >= 3
+      if (rendirse) throw new Error(`${primeraLinea(e)} Ya se hizo${tipo === 'video' ? ' (y se pagó)' : ''} en el proyecto de Flow de Sloth: no lo pidas otra vez; el usuario lo baja en Opciones → Google Flow → Abrir Flow.`)
       await page.keyboard.press('Escape').catch(() => {})
-      await page.waitForTimeout(5000 * intento)
+      // El primer fallo puede ser del menú: se reintenta pronto. Los siguientes, de Google, que tarda en dar el enlace.
+      await page.waitForTimeout(intento === 1 ? 5000 : tipo === 'video' ? ENTRE_BAJADAS : 10_000)
+      if (intento > 1) await recargar()
     }
   }
 }

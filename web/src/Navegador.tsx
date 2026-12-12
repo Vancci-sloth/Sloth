@@ -198,6 +198,10 @@ export function PanelNavegador({ hilo, trabajando }: { hilo: string; trabajando:
   // Mientras se arrastra un borde: se guarda al soltar.
   const [arrastre, setArrastre] = useState<PantallaNavegador | null>(null)
   const [fila, setFila] = useState(false)
+  // Buscar en la página (Ctrl+F con el foco en ella): lo escrito, o `null` con la fila cerrada, y en cuál va de cuántas.
+  const [busqueda, setBusqueda] = useState<string | null>(null)
+  const [hallados, setHallados] = useState<{ va: number; hay: number } | null>(null)
+  const busquedaEl = useRef<HTMLInputElement>(null)
   const pantalla = arrastre ?? guardada ?? null
   const conFila = !redes && (fila || !!guardada)
 
@@ -250,7 +254,37 @@ export function PanelNavegador({ hilo, trabajando }: { hilo: string; trabajando:
     if (activa !== hilo && !estados.get(activa)?.url) direccionEl.current?.focus()
   }, [activa, hilo])
 
+  // Con el foco en la página, Ctrl+L y Ctrl+F llegan por la ventana: son de esta barra.
+  useEffect(() => {
+    const dejarTecla = puente?.oirTecla?.((id, tecla) => {
+      if (id !== activa) return
+      if (tecla === 'direccion') return direccionEl.current?.focus()
+      setBusqueda((b) => b ?? '')
+      // La fila puede no estar aún: el foco va cuando se dibuje.
+      requestAnimationFrame(() => busquedaEl.current?.select())
+    })
+    const dejarHallados = puente?.oirHallados?.((id, va, hay) => id === activa && setHallados({ va, hay }))
+    return () => {
+      dejarTecla?.()
+      dejarHallados?.()
+    }
+  }, [activa])
+
+  // Otra pestaña: su búsqueda era de la anterior.
+  useEffect(() => () => { puente?.buscar?.(activa, ''); setBusqueda(null); setHallados(null) }, [activa])
+
   if (!puente) return null
+  /** Busca lo escrito; `seguir`: la siguiente o la anterior. */
+  function buscar(texto: string, adelante = true, seguir = false) {
+    setBusqueda(texto)
+    if (!texto) setHallados(null)
+    puente!.buscar?.(activa, texto, adelante, seguir)
+  }
+  function dejarDeBuscar() {
+    puente!.buscar?.(activa, '')
+    setBusqueda(null)
+    setHallados(null)
+  }
   function ir(ev: FormEvent) {
     ev.preventDefault()
     const url = direccion(escrito ?? '')
@@ -427,6 +461,35 @@ export function PanelNavegador({ hilo, trabajando }: { hilo: string; trabajando:
             </button>
           </span>
         </div>
+      )}
+      {busqueda !== null && (
+        <form className="navegador-fila navegador-buscar" onSubmit={(ev) => (ev.preventDefault(), busqueda && buscar(busqueda, true, true))}>
+          <Icono de="buscar" />
+          <input
+            ref={busquedaEl}
+            autoFocus
+            value={busqueda}
+            placeholder="Buscar en la página"
+            spellCheck={false}
+            aria-label="Buscar en la página"
+            onChange={(ev) => buscar(ev.target.value)}
+            onKeyDown={(ev) => {
+              if (ev.key === 'Escape') dejarDeBuscar()
+              // Mayús+Enter: la anterior.
+              if (ev.key === 'Enter' && ev.shiftKey) (ev.preventDefault(), busqueda && buscar(busqueda, false, true))
+            }}
+          />
+          <span className="muted small">{busqueda && hallados ? (hallados.hay ? `${hallados.va} de ${hallados.hay}` : 'Sin resultados') : ''}</span>
+          <button type="button" className="navegador-boton" disabled={!busqueda} title="Anterior" onClick={() => buscar(busqueda, false, true)}>
+            <Icono de="izquierda" />
+          </button>
+          <button type="button" className="navegador-boton" disabled={!busqueda} title="Siguiente" onClick={() => buscar(busqueda, true, true)}>
+            <Icono de="flecha" />
+          </button>
+          <button type="button" className="navegador-boton" title="Dejar de buscar" onClick={dejarDeBuscar}>
+            <Icono de="cerrar" />
+          </button>
+        </form>
       )}
       <div className="navegador-pagina" ref={caja}>
         {enLaWeb && e?.url && !e.error && !e.google && <PaginaRemota key={activa} id={activa} />}

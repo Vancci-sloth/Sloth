@@ -52,8 +52,8 @@ function herramientas(modelo: string): Anthropic.Beta.BetaToolUnion[] {
   const nueva = modeloDe(modelo).busquedaNueva
   const web: Anthropic.Beta.BetaToolUnion[] = nueva
     ? [
-        { type: 'web_search_20260209', name: 'web_search', max_uses: 8 },
-        { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 8 }
+        { type: 'web_search_20260318', name: 'web_search', max_uses: 8 },
+        { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 8 }
       ]
     : [
         { type: 'web_search_20250305', name: 'web_search', max_uses: 8 },

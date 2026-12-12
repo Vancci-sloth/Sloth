@@ -13,6 +13,8 @@ import type { Resumen } from './eventos'
 import { compact } from './items'
 import { invocacion, LINK, LINK_ICON, linkParts, QUOTE_EVENT, QUOTE_ICON, quoteRef, THREAD, THREAD_ICON, threadIconOf } from './etiquetas'
 import { subir } from './web'
+import { recordar, trasSubir } from './compositor'
+import { nombreMarcada } from './anotaciones'
 
 /**
  * El aviso con el que el inicio le pasa al compositor lo que se soltó fuera de él (`Soltar.tsx`): los archivos y el texto
@@ -27,7 +29,15 @@ export type Soltado = { files: File[]; texto: string }
  * avisarlo, después de soltarlo.
  */
 let deAqui = false
-addEventListener('dragstart', () => (deAqui = true), true)
+addEventListener(
+  'dragstart',
+  (e) => {
+    deAqui = true
+    // Uno que la página cancela (el que sale de Sloth con un arrastre del sistema, `arrastre.ts`) no dispara `dragend`.
+    setTimeout(() => e.defaultPrevented && (deAqui = false))
+  },
+  true
+)
 addEventListener('dragend', () => (deAqui = false), true)
 addEventListener('drop', () => setTimeout(() => (deAqui = false)), true)
 export const desdeFuera = () => !deAqui
@@ -649,6 +659,10 @@ export function Picker(props: {
  * El campo de texto y el modelo. Enter manda, Shift+Enter baja de línea. Una imagen pegada o soltada se adjunta (se ve
  * en miniatura y, si ya hay texto, como etiqueta donde está el cursor); cualquier otro archivo entra como etiqueta y
  * le llega al agente como su ruta. Un enlace pegado también se ve como etiqueta. El clip abre el explorador y hace lo mismo con lo que elijas.
+ *
+ * Se puede mandar con los adjuntos aún subiendo: el mensaje espera a que acaben y sale solo (`enEspera`). Con el campo
+ * vacío, ↑ trae lo último que mandaste en el hilo (`enviados`). Y sobre una imagen adjunta se puede dibujar antes de
+ * mandarla (el lápiz de su miniatura, `Anotar.tsx`).
  */
 export function Composer(props: {
   models: Model[]
@@ -695,10 +709,17 @@ export function Composer(props: {
   /** Si falla, el modelo vuelve al de antes y el error sale en la barra, como los de mandar. Lo mismo al detener. */
   onChoice?(choice: Choice): Promise<unknown> | void
   onStop?(): Promise<unknown> | void
+  /** Lo que ya mandaste en este hilo, del más viejo al más nuevo: con el campo vacío, ↑ lo trae. Se pide al pulsar. */
+  enviados?(): string[]
 }) {
   const [text, setText] = useState(props.draft?.text ?? '')
   const [images, setImages] = useState(props.draft?.images ?? [])
   const [uploading, setUploading] = useState(0)
+  // «Enviar» con adjuntos subiendo: el mensaje espera a que acaben. Si una subida falla mientras, ya no se manda.
+  const [enEspera, setEnEspera] = useState(false)
+  const falloSubida = useRef(false)
+  // El mensaje ya enviado que ↑ puso en el campo, mientras siga sin tocar: ↑ y ↓ se mueven desde él.
+  const recuerdo = useRef<{ indice: number; texto: string } | null>(null)
   // Con el micrófono abierto no se afina: lo dictado aún está llegando.
   const [microfono, setMicrofono] = useState(false)
   const [own, setChoice] = useState<Choice | undefined>(props.initial)
@@ -898,7 +919,8 @@ export function Composer(props: {
 
   const model = props.models.find((m) => m.id === choice?.model)
 
-  const empty = !props.vacio && !text.trim() && !images.length
+  // Una imagen que aún sube todavía no está en `images`, pero ya es algo que mandar.
+  const empty = !props.vacio && !text.trim() && !images.length && !uploading
   const trabajando = props.running || props.background
 
   // El menú de «/»: sale mientras el campo es solo `/` y unas letras. Escape lo cierra hasta que cambie lo escrito.
@@ -920,12 +942,24 @@ export function Composer(props: {
     box.current!.focus()
   }
 
-  async function submit() {
-    if (empty || !choice || busy || uploading || props.bloqueo) return
+  function submit() {
+    if (empty || !choice || busy || enEspera || props.bloqueo) return
+    // Con adjuntos subiendo no se manda a medias: espera a que acaben y sale solo (el efecto de abajo).
+    if (uploading) {
+      falloSubida.current = false
+      setError('')
+      return setEnEspera(true)
+    }
+    void mandar()
+  }
+
+  async function mandar() {
+    if (empty || !choice || busy || props.bloqueo) return
     setBusy(true)
     setError('')
     try {
       await props.onSend(text.trim(), choice, images.map((i) => i.path))
+      recuerdo.current = null
       box.current!.replaceChildren()
       setText('')
       images.forEach((i) => liberar(i.src))
@@ -938,6 +972,44 @@ export function Composer(props: {
     } finally {
       setBusy(false)
     }
+  }
+
+  useEffect(() => {
+    if (!enEspera) return
+    const que = trasSubir(uploading, falloSubida.current)
+    if (que === 'esperar') return
+    setEnEspera(false)
+    if (que === 'mandar') void mandar()
+    else setError((e) => `${e || 'No se pudo subir un adjunto.'} Tu mensaje no se mandó: sigue en el campo.`)
+  }, [enEspera, uploading])
+
+  /** Pone en el campo un mensaje ya enviado (o lo vacía), con el cursor al final. */
+  function poner(texto: string, indice: number | null) {
+    const el = box.current!
+    el.replaceChildren(...(texto ? [document.createTextNode(texto)] : []))
+    sync()
+    // Lo que se lee del campo, no lo que se puso: es con lo que se compara para saber si sigue sin tocar.
+    recuerdo.current = indice === null ? null : { indice, texto: read(el) }
+    el.focus()
+    getSelection()?.selectAllChildren(el)
+    getSelection()?.collapseToEnd()
+  }
+
+  /** La imagen marcada (`Anotar.tsx`) se sube y ocupa el lugar de la que había, en las miniaturas y en su etiqueta. */
+  async function reemplazar(image: Attached, marcada: Blob) {
+    const nombre = nombreMarcada(image.path, marcada.type)
+    const res = await subir(`/api/upload?name=${encodeURIComponent(nombre)}`, marcada)
+    const { path, error } = await res.json().catch(() => ({}))
+    if (!res.ok || typeof path !== 'string') throw new Error(`No se pudo subir la imagen marcada: ${error ?? `el servidor respondió ${res.status}`}`)
+    const src = URL.createObjectURL(marcada)
+    blobs.current.add(src)
+    const etiqueta = box.current?.querySelector<HTMLElement>(`[data-src="${image.src}"]`)
+    if (etiqueta) {
+      etiqueta.dataset.src = src
+      etiqueta.querySelector('img')?.setAttribute('src', src)
+    }
+    setImages((list) => list.map((i) => (i.path === image.path ? { ...i, path, src } : i)))
+    liberar(image.src)
   }
 
   /** El modelo cambia a la vista al elegirlo; si el servidor no lo acepta, vuelve al de antes y dice por qué. */
@@ -995,6 +1067,7 @@ export function Composer(props: {
         chips[i]?.remove()
         if (src) liberar(src)
         sync()
+        falloSubida.current = true
         setError(e instanceof Error ? e.message : String(e))
       } finally {
         setUploading((n) => n - 1)
@@ -1052,6 +1125,7 @@ export function Composer(props: {
           liberar(image.src)
           sync()
         }}
+        onAnotar={reemplazar}
       />
       {opcionActiva && (
         <div className="barra-menu">
@@ -1131,6 +1205,16 @@ export function Composer(props: {
             // Tab abre el primer hueco que queda.
             const hueco = e.key === 'Tab' && !e.shiftKey ? box.current!.querySelector<HTMLElement>('.hueco-chip') : null
             if (hueco) return e.preventDefault(), setAbierto(hueco)
+            // Con el campo vacío, ↑ trae lo último que mandaste; mientras no lo toques, ↑ y ↓ siguen por lo enviado.
+            if (props.enviados && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !e.nativeEvent.isComposing) {
+              const escrito = read(box.current!)
+              const desde = recuerdo.current && escrito === recuerdo.current.texto ? recuerdo.current.indice : null
+              // Con una imagen ya puesta en el campo no: traer lo recordado la quitaría.
+              const r = desde !== null || (!escrito.trim() && !box.current!.querySelector('[data-src]')) ? recordar(props.enviados(), desde, e.key) : undefined
+              if (r) return e.preventDefault(), poner(r.texto, r.indice)
+            }
+            // Escape suelta el mensaje que esperaba a sus adjuntos.
+            if (e.key === 'Escape' && enEspera) return e.preventDefault(), setEnEspera(false)
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
               submit()
@@ -1181,7 +1265,16 @@ export function Composer(props: {
         {props.extra}
         <span className="spacer" />
         {props.context && <Uso {...props.context} proveedor={proveedorDe(choice?.model ?? '')} flow={props.flow} gasto={props.gasto} onCompactar={props.onCompactar} />}
-        {uploading > 0 && <span className="muted small">Subiendo…</span>}
+        {enEspera ? (
+          <span className="en-espera small" role="status">
+            Se manda al terminar de subir
+            <button type="button" onClick={() => setEnEspera(false)}>
+              Cancelar
+            </button>
+          </span>
+        ) : (
+          uploading > 0 && <span className="muted small">Subiendo…</span>
+        )}
         {error && <span className="bad small">{error}</span>}
         {props.afinar && !props.running && (!!text.trim() || afinando) && (
           <button
@@ -1199,8 +1292,8 @@ export function Composer(props: {
         {(!trabajando || !empty) && (
           <button
             className="send"
-            title={props.bloqueo ?? (props.running ? 'Enviar ya, en mitad del turno (Enter)' : 'Enviar (Enter)')}
-            disabled={empty || busy || uploading > 0 || !!props.bloqueo}
+            title={props.bloqueo ?? (uploading > 0 ? 'Enviar en cuanto acaben de subir tus adjuntos (Enter)' : props.running ? 'Enviar ya, en mitad del turno (Enter)' : 'Enviar (Enter)')}
+            disabled={empty || busy || enEspera || !!props.bloqueo}
             onClick={() => submit()}
           >
             ↑

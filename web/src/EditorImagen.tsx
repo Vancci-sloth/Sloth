@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { ESTILOS_IMAGEN, HERRAMIENTAS_IMAGEN, LIMITE_MARCAS, MODELO_RECORTE, PASOS_IMAGEN, PEDIDO_RECORTE, type AjusteEdicionImagen, type HerramientaImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen, type PuntoImagen } from '../../shared/estilos-imagen'
-import { IMAGEN_CHATGPT, MODELOS_IMAGEN } from '../../shared/flow'
+import { IMAGEN_CHATGPT, modeloDeImagen, MODELOS_IMAGEN } from '../../shared/flow'
 import { proveedorDe } from '../../shared/providers'
 import type { Model } from '../../shared/types'
 import { gruposModelos, Picker } from './Composer'
@@ -148,7 +148,7 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
   const dictado = useDictadoEnCampo(4000)
   const [orquestador, setOrquestador] = useState(imagen.orquestador ?? '')
   const [modelo, setModelo] = useState(() => imagen.modelo === MODELO_RECORTE || (imagen.modelo === IMAGEN_CHATGPT ? !hayChatGPT : !hayFlow)
-    ? hayChatGPT ? IMAGEN_CHATGPT : MODELOS_IMAGEN[0] : imagen.modelo)
+    ? hayChatGPT ? IMAGEN_CHATGPT : MODELOS_IMAGEN[0] : modeloDeImagen(imagen.modelo))
   const [enviando, setEnviando] = useState('')
   const [error, setError] = useState('')
   const arrastre = useRef<{ x: number; y: number; izquierda: number; arriba: number }>(undefined)

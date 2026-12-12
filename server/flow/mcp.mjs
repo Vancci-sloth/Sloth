@@ -23,7 +23,7 @@ const HERRAMIENTAS = [
       properties: {
         prompt: PROMPT,
         formato: { type: 'string', enum: ['9:16', '16:9', '1:1', '4:3', '3:4'], description: 'La proporción; sin ella, 9:16' },
-        modelo: { type: 'string', enum: ['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'], description: 'Sin él, Nano Banana 2.1' },
+        modelo: { type: 'string', enum: ['Nano Banana 2.1', 'Nano Banana 3', 'Nano Banana 2 Lite'], description: 'Sin él, Nano Banana 2.1. Nano Banana 3 reemplazó a Nano Banana Pro' },
         referencias: { type: 'array', items: { type: 'string' }, description: 'Las rutas absolutas de las imágenes de referencia (.png, .jpg o .webp). El usuario confirma en Opciones que tiene sus derechos' },
         salida: { type: 'string', description: 'La ruta absoluta del .jpg que deja' }
       },
@@ -33,7 +33,7 @@ const HERRAMIENTAS = [
   {
     name: 'generar_video',
     description:
-      'Genera UN video de 8 s con audio (y las voces que diga el prompt) en Google Flow, con las cuentas de Google del usuario, y deja el MP4 en `salida` (720p; Omni, en la `resolucion` que pidas). GASTA los créditos del usuario: Lite 10, Omni 1.2 Flash 24 en 720p u 8 en 360p. Lee el costo antes de generar y, si pasa de `tope`, no genera. Con modelo "Google Vids · Omni" lo hace en Google Vids, con las mismas cuentas: no gasta créditos de Flow sino el cupo de video de Vids de cada cuenta (aparte; Google no dice cuánto queda), sale en 720p, dura `segundos` (3 a 15) y toma hasta 3 `referencias` PNG o JPEG, que en el prompt son «Imagen 1», «Imagen 2» e «Imagen 3»; no acepta primerCuadro. Con `primerCuadro`, el video empieza en esa imagen (y acaba en `ultimoCuadro`, si lo pasas): así salen iguales los personajes y el lugar. Con `referencias`, sigue a esos personajes sin partir de una imagen. Las dos cosas a la vez, no. Tarda cerca de un minuto; si no acaba en 40 s, devuelve un id para esperarlo con estado_flow. Si una cuenta se quedó sin créditos, pasa sola a otra. Si nada cambió desde el último archivo de esa ruta, sale al momento y sin gastar.',
+      'Genera UN video de 8 s con audio (y las voces que diga el prompt) en Google Flow, con las cuentas de Google del usuario, y deja el MP4 en `salida` (720p; Omni, en la `resolucion` que pidas). GASTA los créditos del usuario: Lite 10, Omni 1.2 Flash 24 en 720p u 8 en 360p. Omni 1.2 Flash puede durar otros `segundos` (3 a 15; más de 10, solo en cuentas de pago) y cobra por segundo: 3 créditos en 720p y 1 en 360p hasta los 10 s, y el doble cada segundo de más. Lee el costo antes de generar y, si pasa de `tope`, no genera. Con modelo "Google Vids · Omni" lo hace en Google Vids, con las mismas cuentas: no gasta créditos de Flow sino el cupo de video de Vids de cada cuenta (aparte, por segundos al mes según su plan: 60 en una cuenta personal; Vids no dice cuánto queda), sale en 720p, dura `segundos` (3 a 15) y toma hasta 3 `referencias` PNG o JPEG, que en el prompt son «Imagen 1», «Imagen 2» e «Imagen 3»; no acepta primerCuadro. Con `primerCuadro`, el video empieza en esa imagen (y acaba en `ultimoCuadro`, si lo pasas): así salen iguales los personajes y el lugar. Con `referencias`, sigue a esos personajes sin partir de una imagen. Las dos cosas a la vez, no. Tarda cerca de un minuto; si no acaba en 40 s, devuelve un id para esperarlo con estado_flow. Si una cuenta se quedó sin créditos, pasa sola a otra. Si nada cambió desde el último archivo de esa ruta, sale al momento y sin gastar.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -41,10 +41,10 @@ const HERRAMIENTAS = [
         formato: { type: 'string', enum: ['9:16', '16:9'], description: 'La proporción; sin ella, 9:16. La del primer cuadro tiene que ser la misma' },
         modelo: { type: 'string', enum: ['Veo 3.1 - Lite', 'Omni 1.2 Flash', 'Google Vids · Omni'], description: 'Sin él, Veo 3.1 - Lite' },
         resolucion: { type: 'string', enum: ['720p', '360p'], description: 'Solo con Omni de Flow; sin ella, 720p. 360p cuesta mucho menos y se ve borroso' },
-        segundos: { type: 'number', minimum: 3, maximum: 15, description: 'Solo con Google Vids: lo que dura, de 3 a 15; sin él, 8. Los de Flow duran 8' },
+        segundos: { type: 'number', minimum: 3, maximum: 15, description: 'Solo con Omni 1.2 Flash y con Google Vids: lo que dura, de 3 a 15; sin él, 8. Veo dura 8. En Omni cambia el costo: más de 8 s en 720p pasa del tope de 24' },
         primerCuadro: { type: 'string', description: 'La ruta absoluta de la imagen (.png, .jpg o .webp) donde empieza el video' },
         ultimoCuadro: { type: 'string', description: 'La ruta absoluta de la imagen donde acaba; solo con primerCuadro' },
-        referencias: { type: 'array', items: { type: 'string' }, description: 'Las rutas absolutas de hasta 3 imágenes de los personajes u objetos que salen; sin primerCuadro. En Google Vids, solo .png o .jpg' },
+        referencias: { type: 'array', items: { type: 'string' }, description: 'Las rutas absolutas de hasta 3 imágenes de los personajes u objetos que salen (hasta 10 con Omni 1.2 Flash); sin primerCuadro. En Google Vids, solo .png o .jpg' },
         salida: { type: 'string', description: 'La ruta absoluta del .mp4 que deja' },
         tope: { type: 'number', description: 'Lo más que puede costar, en créditos; sin él, 24. Súbelo solo si el usuario lo pidió.' },
         cuenta: { type: 'string', description: 'El correo de la única cuenta de Google con que se hace, si el usuario la eligió; sin ella, la que toque. Con ella no pasa a otra' },

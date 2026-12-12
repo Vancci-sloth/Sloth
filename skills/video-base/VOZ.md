@@ -41,8 +41,8 @@ pídela otra vez una sola vez; si se repite, díselo al usuario.
 
 - **Sin cuenta conectada, o se fue la sesión (AI Studio), o sin llave (Fish Audio, ElevenLabs):** dile al usuario que
   la conecte en Opciones → Voz. Mientras, pídele su voz como siempre.
-- **La cuota del día, sin saldo o sin créditos, u otro error:** dile el error tal cual y pídele su voz. Lo gratis de
-  Fish Audio era hasta el 30 de noviembre de 2026. Los créditos de las voces de Sloth los da el creador de Sloth.
+- **La cuota del día, sin saldo o sin créditos, u otro error:** dile el error tal cual y pídele su voz. Si Fish Audio dice
+  que no hay saldo, puede que haya quitado su modelo gratis. Los créditos de las voces de Sloth los da el creador de Sloth.
 - **Una voz que no existe:** `voces` dice las que hay. Usa la más parecida del mismo proveedor y díselo.
 
 Si el usuario eligió una voz, no la generes de otra forma (edge-tts, otro proveedor): o sale de donde eligió o la

@@ -23,6 +23,7 @@ export function ventanasCodex(respuesta: LimitesCodexRpc): LimitesClaude {
         nombre: id === 'codex' ? nombre : `${nombre} · ${limite.limitName || id}`,
         uso: Math.max(0, Math.min(100, v.usedPercent)),
         reinicia: fecha && Number.isFinite(fecha.getTime()) ? fecha.toISOString() : undefined,
+        ...(typeof mins === 'number' && mins > 0 ? { dura: mins } : {}),
       })
     }
   }

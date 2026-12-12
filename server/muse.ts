@@ -3,12 +3,39 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { extname, join } from 'node:path'
-import type { AgentEvent, Model, Tokens } from '../shared/types.ts'
+import type { AgentEvent, LimitesClaude, Model, Tokens } from '../shared/types.ts'
 import { conRutas, IMAGE_TYPES, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
 import { rutaAgente } from './agentes.ts'
 import { cuentaConVentana } from './cuenta-ventana.ts'
 import { conSkill, instrucciones, mcpSloth } from './instrucciones.ts'
 import { RpcLineas } from './rpc-lineas.ts'
+
+/** Lo último que Muse dijo del plan de la cuenta (`usoDeMuse`). */
+let uso: LimitesClaude = { ventanas: [] }
+
+/**
+ * El aviso `usage/changed` de Muse, como ventanas de límites (T3 Code, `provider-muse/src/server/usageLimits.ts`): lo
+ * que va de la sesión y de la semana, con cuándo se restablecen. Es de la cuenta, no de un hilo, y Muse solo lo manda
+ * mientras trabaja: no hay cómo preguntarlo. Si el aviso no trae esa forma, `undefined`.
+ */
+export function usoDeMuse(p: any): LimitesClaude | undefined {
+  const fecha = (ms: unknown) => (typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : undefined)
+  const pct = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : undefined)
+  const sesion = pct(p?.window?.usedPercent)
+  const semana = pct(p?.weekly?.usedPercent)
+  if (sesion === undefined && semana === undefined) return
+  const dura = p?.window?.windowDurationMins
+  const ventanas: LimitesClaude['ventanas'] = []
+  if (sesion !== undefined) {
+    const conDura = typeof dura === 'number' && dura > 0
+    ventanas.push({ nombre: dura === 300 ? 'Sesión de 5 horas' : 'Sesión', uso: sesion, reinicia: fecha(p.window.resetsAtMs), ...(conDura ? { dura } : {}) })
+  }
+  if (semana !== undefined) ventanas.push({ nombre: 'Semana', uso: semana, reinicia: fecha(p.weekly.resetsAtMs), dura: 7 * 24 * 60 })
+  return { ventanas }
+}
+
+/** Los límites del plan de Muse: lo último que avisó desde que arrancó Sloth. Sin un hilo de Muse que haya trabajado, nada. */
+export const limitesMuse = (): LimitesClaude => uso
 
 /**
  * Muse Code, el agente de Meta, por su protocolo (MSP: JSON-RPC por líneas, `muse serve`), como en T3 Code. Lo instala
@@ -63,6 +90,27 @@ function herramienta(tool: string, args: Record<string, any>): { name: string; i
   return { name: tool, input: args }
 }
 
+/**
+ * El aviso de que Muse reintenta. `turn/retryScheduled` trae el motivo (`reason`); `turn/modelRetryScheduled`, el fallo
+ * de la petición al modelo (`httpStatus`, `errorKind`), que antes no se oía: durante un 429 o un 503 el hilo quedaba
+ * trabajando y mudo (T3 Code).
+ */
+export function avisoReintento(p: { attempt?: number; nextAttempt?: number; maxAttempts?: number; httpStatus?: number; errorKind?: string; reason?: string }): string {
+  const causa = p.httpStatus === 429 || /rate|quota/i.test(p.errorKind ?? '') ? 'El modelo de Muse llegó a su límite por ahora' : p.httpStatus === 503 || p.httpStatus === 529 || /overload/i.test(p.errorKind ?? '') ? 'El modelo de Muse está saturado' : p.httpStatus ? `El modelo de Muse falló (HTTP ${p.httpStatus})` : 'Muse no pudo hablar con el modelo'
+  const intento = p.attempt ?? p.nextAttempt
+  return `${causa}; lo intenta otra vez${intento && p.maxAttempts ? ` (${intento} de ${p.maxAttempts})` : ''}.`
+}
+
+/**
+ * Cómo acabó «Compactar», por su elemento `compaction`: Muse compacta su última ejecución, y el fin del turno puede no
+ * llegar o llegar con otro id (T3 Code). Sin nada mientras sigue.
+ */
+export function finDeCompactar(item: { kind?: string; status?: string; outcome?: string; failureReason?: string; reason?: string } | undefined): { ok: boolean; error?: string } | undefined {
+  if (item?.kind !== 'compaction' || !item.status || item.status === 'inProgress') return
+  if (item.status === 'completed' && (!item.outcome || item.outcome === 'compacted')) return { ok: true }
+  return { ok: false, error: item.status === 'cancelled' ? 'lo detuviste' : (item.failureReason ?? item.reason ?? 'Muse Code no pudo resumir el chat.') }
+}
+
 const CERO: Tokens = { input: 0, output: 0, cacheRead: 0 }
 
 export function startMuse(opts: AgentOptions): AgentRun {
@@ -75,15 +123,20 @@ export function startMuse(opts: AgentOptions): AgentRun {
   let cerrado = false
   let detenido = false
   let primero = true
+  /** «Compactar» en curso: lo cierra su elemento `compaction` (`finDeCompactar`) o el fin del turno, lo que llegue antes. */
+  let compactando = false
+  /** Muse retomó la sesión sin su vista en vivo: no avisaría de nada de lo que pase en ella. */
+  let sinVista = false
   let tokens = CERO
   /** Los elementos que se ven: su tipo, por su id (las herramientas ya dibujadas, para no repetirlas). */
   const vistos = new Map<string, string>()
 
-  const terminar = (ok: boolean, error?: string) => {
+  const terminar = (ok: boolean, error?: string, extra?: { caida: true; relevo: 'sigue' }) => {
     if (!busy) return
     busy = false
     turnoId = ''
-    emit({ t: 'turn_end', at: Date.now(), ok, error, tokens })
+    compactando = false
+    emit({ t: 'turn_end', at: Date.now(), ok, error, tokens, ...extra })
     tokens = CERO
   }
 
@@ -127,9 +180,11 @@ export function startMuse(opts: AgentOptions): AgentRun {
         return
       case 'item/started':
       case 'item/updated':
-        return elemento(p.item, false)
-      case 'item/completed':
-        return elemento(p.item, true)
+      case 'item/completed': {
+        const fin = compactando ? finDeCompactar(p.item) : undefined
+        if (fin) return terminar(fin.ok, fin.error)
+        return elemento(p.item, method === 'item/completed')
+      }
       case 'item/delta': {
         const campo = p.field ?? 'text'
         if (campo === 'text') emit({ t: 'text', id: p.itemId, delta: p.delta })
@@ -145,8 +200,13 @@ export function startMuse(opts: AgentOptions): AgentRun {
         tokens = { input: tokens.input + (p.promptTokens ?? u.inputTokens ?? 0) - cache, output: tokens.output + (u.outputTokens ?? 0), cacheRead: tokens.cacheRead + cache }
         return
       }
+      case 'usage/changed':
+        // De la cuenta, sin sesión: se guarda para Opciones y «Uso».
+        uso = usoDeMuse(p) ?? uso
+        return
       case 'turn/retryScheduled':
-        emit({ t: 'info', text: `Muse no pudo hablar con el modelo; lo intenta otra vez (${p.nextAttempt} de ${p.maxAttempts}).` })
+      case 'turn/modelRetryScheduled':
+        emit({ t: 'info', text: avisoReintento(p ?? {}) })
         return
       case 'turn/completed':
         if (p.turnId !== turnoId && turnoId) return
@@ -179,10 +239,17 @@ export function startMuse(opts: AgentOptions): AgentRun {
     const config = { mcpServers: Object.fromEntries(Object.entries(mcpSloth(opts.lote, opts.hilo)).map(([n, s]) => [n, { transport: 'stdio', mode: 'optional', ...s }])) }
     if (opts.resume) {
       sesion = opts.resume
-      const ok = await r.request('session/resume', { commandId: uuid7(), sessionId: sesion, excludeItems: true, config, permissionProfile: ':unrestricted', ...(modelo ? { modelId: modelo } : {}) }).then(
-        () => true,
-        () => false
+      const retomada = await r.request('session/resume', { commandId: uuid7(), sessionId: sesion, excludeItems: true, config, permissionProfile: ':unrestricted', ...(modelo ? { modelId: modelo } : {}) }).then(
+        (resultado) => ({ resultado }),
+        () => null
       )
+      // Sin su vista en vivo, Muse retoma la sesión pero no avisa de lo que pasa en ella y el hilo se quedaría trabajando
+      // (T3 Code): sigue en una sesión nueva con el resumen de lo hablado (`relevo`, que atiende sessions.ts).
+      if (retomada?.resultado?.history?.noneReason === 'projectionUnavailable') {
+        sinVista = true
+        throw new Error('Muse Code no pudo retomar la conversación anterior de este hilo.')
+      }
+      const ok = !!retomada
       if (ok) await r.request('session/setApprovalMode', { commandId: uuid7(), sessionId: sesion, mode: 'allowAll' }).catch(() => {})
       else sesion = ''
     }
@@ -214,7 +281,8 @@ export function startMuse(opts: AgentOptions): AgentRun {
       await rpc!.request('turn/start', { commandId, sessionId: sesion, input: partes(text, images), displayText: text, workspaceRoots: [raiz(opts.cwd)], ifBusy: 'queue', ...(opts.effort ? { reasoningEffort: opts.effort } : {}) })
     } catch (e) {
       busy = true
-      terminar(false, errorDe(e instanceof Error ? e.message : String(e)))
+      const error = errorDe(e instanceof Error ? e.message : String(e))
+      terminar(false, error, sinVista ? { caida: true, relevo: 'sigue' } : undefined)
     }
   }
 
@@ -233,6 +301,7 @@ export function startMuse(opts: AgentOptions): AgentRun {
     },
     compact() {
       busy = true
+      compactando = true
       void ready
         .then(() => rpc!.request('session/compact', { commandId: uuid7(), sessionId: sesion }))
         .then((r) => r?.status === 'noop' && terminar(true))
@@ -303,9 +372,9 @@ export function sesionMuse(auth: unknown, llave = !!process.env.META_API_KEY): {
 
 /** La cuenta: la de `auth.json` (`sesionMuse`). Conectar abre `muse login` en su ventana. */
 export const cuentaMuse = cuentaConVentana('muse', {
-  comando: (exe) => ({ command: [exe, 'login'], env: { MUSE_NO_AUTO_UPDATE: '1' } }),
+  comando: (exe) => ((uso = { ventanas: [] }), { command: [exe, 'login'], env: { MUSE_NO_AUTO_UPDATE: '1' } }),
   // Borra la credencial de Meta que guardó al entrar; un META_API_KEY de tus variables sigue valiendo.
-  salir: (exe) => ({ command: [exe, 'logout'], env: { MUSE_NO_AUTO_UPDATE: '1' } }),
+  salir: (exe) => ((uso = { ventanas: [] }), { command: [exe, 'logout'], env: { MUSE_NO_AUTO_UPDATE: '1' } }),
   async estado() {
     const archivo = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'muse', 'auth.json')
     let auth: unknown = null

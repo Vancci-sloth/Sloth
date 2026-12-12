@@ -13,7 +13,7 @@ import { startOpenCode } from './opencode.ts'
 const GRABACION: { type: string; data: Record<string, any> }[] = JSON.parse(readFileSync(new URL('./opencode.grabacion.json', import.meta.url), 'utf8'))
 const SESION = GRABACION[0].data.sessionID
 
-function preparar(resume?: string, conCuenta = true) {
+function preparar(resume?: string, conCuenta = true, extra: { guardada?: Record<string, any>; catalogo?: Record<string, any>; interrupt?: (input: any) => unknown; model?: string; effort?: string } = {}) {
   const events: AgentEvent[] = []
   const pedidos: { metodo: string; input: any }[] = []
   const sesiones: string[] = []
@@ -24,17 +24,19 @@ function preparar(resume?: string, conCuenta = true) {
     return respuesta(input)
   }
   const client = {
-    model: { list: pedir('model.list', () => ({ data: [{ providerID: 'opencode', id: 'big-pickle', limit: { context: 200000 } }] })) },
+    model: { list: pedir('model.list', () => ({ data: [{ providerID: 'opencode', id: 'big-pickle', limit: { context: 200000 }, ...extra.catalogo }] })) },
     session: {
-      get: pedir('session.get', ({ sessionID }) => (sessionID === 'guardada' ? { id: 'guardada' } : Promise.reject(new Error('no existe')))),
+      get: pedir('session.get', ({ sessionID }) => (sessionID === 'guardada' ? { id: 'guardada', ...extra.guardada } : Promise.reject(new Error('no existe')))),
       create: pedir('session.create', () => ({ id: SESION })),
       prompt: pedir('session.prompt'),
-      interrupt: pedir('session.interrupt'),
+      interrupt: pedir('session.interrupt', extra.interrupt),
+      switchModel: pedir('session.switchModel'),
       compact: pedir('session.compact'),
       instructions: { entry: { put: pedir('instructions.put') } },
       form: { cancel: pedir('form.cancel') }
     },
     mcp: { add: pedir('mcp.add'), remove: pedir('mcp.remove') },
+    shell: { remove: pedir('shell.remove') },
     skill: { list: pedir('skill.list', () => ({ data: [{ id: 'video-explicativo' }] })) },
     permission: { reply: pedir('permission.reply') },
     credential: { list: pedir('credential.list', () => (conCuenta ? [{ id: 'cred-1', integrationID: 'opencode', label: 'yo@correo.com', active: true }] : [])) }
@@ -42,12 +44,13 @@ function preparar(resume?: string, conCuenta = true) {
   const servidor = { client, proc: { kill() {} }, oyentes, raiz: new Map(), usos: 1, cerrado: false } as any
   const run = startOpenCode(
     {
-      cwd: process.cwd(), model: 'opencode:opencode/big-pickle', effort: 'high', hilo: 'hilo-1', resume,
+      cwd: process.cwd(), model: extra.model ?? 'opencode:opencode/big-pickle', effort: extra.effort ?? 'high', hilo: 'hilo-1', resume,
       onEvent: (e) => events.push(e), onProviderSession: (id) => sesiones.push(id), onExit: (c) => salidas.push(c)
     },
     async () => servidor
   )
-  const oir = (e: { type: string; data: Record<string, any> }) => oyentes.get(e.data.sessionID ?? e.data.form?.sessionID ?? SESION)?.(e)
+  // Como `repartir`: lo de una sesión hija le llega al oyente del hilo.
+  const oir = (e: { type: string; data: Record<string, any> }) => (oyentes.get(e.data.sessionID ?? e.data.form?.sessionID ?? SESION) ?? [...oyentes.values()][0])?.(e)
   return { run, events, pedidos, sesiones, salidas, oir, oyentes }
 }
 
@@ -198,4 +201,170 @@ test('sin cuenta de OpenCode no se manda nada: el turno acaba pidiendo conectarl
   const fin = h.events.at(-1) as Extract<AgentEvent, { t: 'turn_end' }>
   assert.equal(fin.t, 'turn_end')
   assert.match(fin.error ?? '', /^Conecta tu cuenta de OpenCode/)
+})
+
+const HIJA = 'ses_hija'
+/** Un subagente de fondo, con la forma en que lo manda OpenCode 2 (transcripción `opencode2_background` de T3 Code). */
+function lanzarSubagente(h: ReturnType<typeof preparar>) {
+  const fila = { sessionID: SESION, assistantMessageID: 'm1', id: 'call-sub' }
+  h.oir({ type: 'session.tool.input.started', data: { ...fila, name: 'subagent' } })
+  h.oir({ type: 'session.tool.called', data: { ...fila, input: { agent: 'general', description: 'Buscar el material', prompt: 'Busca', background: true } } })
+  h.oir({ type: 'session.created', data: { sessionID: HIJA, parentID: SESION, title: 'Buscar el material' } })
+  h.oir({ type: 'session.tool.progress', data: { ...fila, metadata: { sessionID: HIJA, status: 'running' } } })
+  h.oir({ type: 'session.tool.success', data: { ...fila, content: [{ type: 'text', text: 'The subagent is working in the background.' }], metadata: { sessionID: HIJA, status: 'running', truncated: false } } })
+  return `${SESION}:call-sub`
+}
+const informe = (metadata: Record<string, unknown>, sessionID = SESION) =>
+  ({ type: 'session.inbox.enqueued', data: { sessionID, inboxID: 'msg_informe', item: { type: 'synthetic', payload: { text: '<informe/>', metadata }, delivery: 'steer' } } })
+const fondo = (h: ReturnType<typeof preparar>) => (h.events.findLast((e) => e.t === 'background') as any)?.tasks
+const estados = (h: ReturnType<typeof preparar>) => h.events.filter((e) => e.t === 'subagent').map((e) => (e as any).status)
+
+async function empezar(h: ReturnType<typeof preparar>) {
+  h.run.send('Haz el video', undefined, [])
+  await setImmediate()
+  await setImmediate()
+  h.oir({ type: 'session.execution.started', data: { sessionID: SESION } })
+}
+
+test('un subagente de fondo sigue trabajando tras el tool.success de su herramienta, y acaba con su informe', async () => {
+  const h = preparar()
+  await empezar(h)
+  const fila = lanzarSubagente(h)
+  // La herramienta volvió, pero el subagente sigue: no se da por terminado ni se suelta el segundo plano.
+  assert.deepEqual(estados(h), ['running'])
+  assert.deepEqual(fondo(h), ['Buscar el material'])
+  h.oir({ type: 'session.execution.succeeded', data: { sessionID: SESION } })
+  assert.equal(h.events.at(-1)?.t, 'turn_end')
+  // Lo que hace el subagente con el turno ya cerrado sigue colgando de su fila, no mezclado con el agente principal.
+  h.oir({ type: 'session.text.delta', data: { sessionID: HIJA, assistantMessageID: 'h1', ordinal: 0, delta: 'Encontré tres.' } })
+  assert.equal((h.events.at(-1) as any).parent, fila)
+  h.oir(informe({ source: 'subagent', childID: HIJA, state: 'completed' }))
+  assert.deepEqual(estados(h), ['running', 'completed'])
+  assert.deepEqual(fondo(h), [])
+  // Con el informe, OpenCode abre él solo el turno que lo lee.
+  h.oir({ type: 'session.execution.started', data: { sessionID: SESION } })
+  assert.equal(h.events.at(-1)?.t, 'turn_start')
+})
+
+test('un subagente que no va de fondo acaba con su herramienta, y lo que mande después su sesión no se mezcla en el hilo', async () => {
+  const h = preparar()
+  await empezar(h)
+  const fila = { sessionID: SESION, assistantMessageID: 'm1', id: 'call-sub' }
+  h.oir({ type: 'session.tool.input.started', data: { ...fila, name: 'subagent' } })
+  h.oir({ type: 'session.tool.called', data: { ...fila, input: { description: 'Revisar' } } })
+  h.oir({ type: 'session.created', data: { sessionID: HIJA, parentID: SESION, title: 'Revisar' } })
+  h.oir({ type: 'session.tool.success', data: { ...fila, content: [{ type: 'text', text: 'Listo' }], metadata: { sessionID: HIJA, truncated: false } } })
+  assert.deepEqual(estados(h), ['running', 'completed'])
+  const antes = h.events.length
+  // Lo despierta el informe de algo que él dejó de fondo: ya entregó, y eso no es del agente principal.
+  h.oir({ type: 'session.text.delta', data: { sessionID: HIJA, assistantMessageID: 'h2', ordinal: 0, delta: 'Ya acabó mi comando.' } })
+  assert.equal(h.events.length, antes)
+})
+
+test('un comando de fondo queda en segundo plano hasta su informe, y uno que sale con error se marca fallido', async () => {
+  const h = preparar()
+  await empezar(h)
+  const fila = { sessionID: SESION, assistantMessageID: 'm1', id: 'call-sh' }
+  h.oir({ type: 'session.tool.input.started', data: { ...fila, name: 'shell' } })
+  h.oir({ type: 'session.tool.called', data: { ...fila, input: { command: 'npm run render' } } })
+  h.oir({ type: 'session.tool.progress', data: { ...fila, metadata: { shellID: 'sh_1' } } })
+  h.oir({ type: 'session.tool.success', data: { ...fila, content: [{ type: 'text', text: 'Sigue de fondo' }], metadata: { shellID: 'sh_1', status: 'running' } } })
+  assert.deepEqual(fondo(h), ['npm run render'])
+  h.oir(informe({ source: 'shell', shellID: 'sh_1', state: 'completed' }))
+  assert.deepEqual(fondo(h), [])
+
+  const otra = { ...fila, id: 'call-mal' }
+  h.oir({ type: 'session.tool.input.started', data: { ...otra, name: 'shell' } })
+  h.oir({ type: 'session.tool.called', data: { ...otra, input: { command: 'npm test' } } })
+  h.oir({ type: 'session.tool.success', data: { ...otra, content: [{ type: 'text', text: '1 failed' }], metadata: { status: 'completed', truncated: false, exit: 1 } } })
+  const fin = h.events.findLast((e) => e.t === 'tool_update') as any
+  assert.equal(fin.error, true)
+  assert.equal(fin.output, '1 failed')
+})
+
+test('detener con el hilo quieto para lo de fondo, y el turno que abre su informe no se deja correr', async () => {
+  const h = preparar()
+  await empezar(h)
+  lanzarSubagente(h)
+  const fila = { sessionID: SESION, assistantMessageID: 'm1', id: 'call-sh' }
+  h.oir({ type: 'session.tool.input.started', data: { ...fila, name: 'shell' } })
+  h.oir({ type: 'session.tool.called', data: { ...fila, input: { command: 'sleep 600' } } })
+  h.oir({ type: 'session.tool.success', data: { ...fila, content: [{ type: 'text', text: '' }], metadata: { shellID: 'sh_2' } } })
+  h.oir({ type: 'session.execution.succeeded', data: { sessionID: SESION } })
+  await h.run.interrupt()
+  assert.deepEqual(h.pedidos.filter((p) => p.metodo === 'session.interrupt').map((p) => p.input.sessionID), [HIJA])
+  assert.equal(h.pedidos.find((p) => p.metodo === 'shell.remove')?.input.id, 'sh_2')
+  assert.deepEqual(estados(h), ['running', 'stopped'])
+  assert.deepEqual(fondo(h), [])
+  const antes = h.events.length
+  // OpenCode informa de lo que se paró y despierta al agente: ese turno se corta sin enseñarse.
+  h.oir(informe({ source: 'subagent', childID: HIJA, state: 'cancelled' }))
+  h.oir({ type: 'session.execution.started', data: { sessionID: SESION } })
+  h.oir({ type: 'session.text.delta', data: { sessionID: SESION, assistantMessageID: 'm9', ordinal: 0, delta: 'Veo que se canceló…' } })
+  h.oir({ type: 'session.execution.interrupted', data: { sessionID: SESION, reason: 'user' } })
+  assert.equal(h.events.length, antes)
+  assert.deepEqual(h.pedidos.filter((p) => p.metodo === 'session.interrupt').map((p) => p.input.sessionID), [HIJA, SESION])
+  // El siguiente turno ya se ve.
+  h.oir({ type: 'session.execution.started', data: { sessionID: SESION } })
+  assert.equal(h.events.at(-1)?.t, 'turn_start')
+})
+
+test('si OpenCode no contesta a «Detener», a los 10 s el turno se da por detenido y el hilo no se queda trabajando', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const h = preparar(undefined, true, { interrupt: () => new Promise(() => {}) })
+  await empezar(h)
+  const parado = h.run.interrupt()
+  for (let i = 0; i < 5; i++) await setImmediate()
+  assert.notEqual(h.events.at(-1)?.t, 'turn_end')
+  t.mock.timers.tick(10_000)
+  await parado
+  const fin = h.events.at(-1) as Extract<AgentEvent, { t: 'turn_end' }>
+  assert.equal(fin.t, 'turn_end')
+  assert.equal(fin.error, 'lo detuviste')
+})
+
+test('al retomar un hilo con otro modelo u otro esfuerzo, se lo cambia a la sesión guardada', async () => {
+  const otro = preparar('guardada', true, { guardada: { model: { providerID: 'opencode', id: 'otro-modelo', variant: 'high' } } })
+  otro.run.send('Sigue', undefined, [])
+  for (let i = 0; i < 4; i++) await setImmediate()
+  assert.deepEqual(otro.pedidos.find((p) => p.metodo === 'session.switchModel')?.input, { sessionID: 'guardada', model: { providerID: 'opencode', id: 'big-pickle', variant: 'high' } })
+
+  const igual = preparar('guardada', true, { guardada: { model: { providerID: 'opencode', id: 'big-pickle', variant: 'high' } } })
+  igual.run.send('Sigue', undefined, [])
+  for (let i = 0; i < 4; i++) await setImmediate()
+  assert.equal(igual.pedidos.some((p) => p.metodo === 'session.switchModel'), false)
+})
+
+test('un esfuerzo que el modelo no lista no se manda: OpenCode rechazaría el turno', async () => {
+  const h = preparar(undefined, true, { catalogo: { variants: [{ id: 'low' }] } })
+  h.run.send('Hola', undefined, [])
+  for (let i = 0; i < 3; i++) await setImmediate()
+  assert.deepEqual(h.pedidos.find((p) => p.metodo === 'session.create')!.input.model, { providerID: 'opencode', id: 'big-pickle' })
+})
+
+test('los errores se leen por su tipo: sin saldo no es un modelo gratis saturado, y «<none>» se dice con palabras', async () => {
+  const fallo = async (error: Record<string, unknown>, catalogo?: Record<string, any>) => {
+    const h = preparar(undefined, true, { catalogo })
+    h.run.send('Hola', undefined, [])
+    for (let i = 0; i < 3; i++) await setImmediate()
+    h.oir({ type: 'session.execution.failed', data: { sessionID: SESION, error } })
+    return (h.events.at(-1) as any).error as string
+  }
+  const dePago = { cost: [{ input: 3, output: 15 }] }
+  assert.match(await fallo({ type: 'provider.quota', status: 402, message: 'Insufficient balance' }, dePago), /no tiene saldo/)
+  assert.match(await fallo({ type: 'provider.rate-limit', message: 'slow down' }, dePago), /^El modelo llegó a su límite/)
+  assert.match(await fallo({ type: 'provider.rate-limit', message: 'slow down' }), /modelo gratis llegó a su límite/)
+  assert.match(await fallo({ type: 'provider.free-limit', message: 'limit' }), /Se acabó tu uso gratis de OpenCode/)
+  assert.equal(await fallo({ type: 'provider.unknown', status: 503, message: '<none>' }), 'El proveedor del modelo falló (HTTP 503).')
+})
+
+test('apply_patch se dibuja como una edición, con el archivo de la cabecera del parche', async () => {
+  const h = preparar()
+  await empezar(h)
+  const fila = { sessionID: SESION, assistantMessageID: 'm1', id: 'call-parche' }
+  h.oir({ type: 'session.tool.input.started', data: { ...fila, name: 'apply_patch' } })
+  h.oir({ type: 'session.tool.called', data: { ...fila, input: { patchText: '*** Begin Patch\n*** Update File: src/escenas.tsx\n@@\n-a\n+b\n*** End Patch' } } })
+  const tool = h.events.findLast((e) => e.t === 'tool') as any
+  assert.equal(tool.name, 'Edit')
+  assert.equal(tool.input.file_path, 'src/escenas.tsx')
 })

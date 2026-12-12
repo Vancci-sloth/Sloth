@@ -521,6 +521,11 @@ export interface SessionMeta {
   pendiente?: { text: string; images?: string[] }
   /** Un video suelto puesto en la cola (el aviso de más de dos a la vez): arranca cuando trabajen menos de dos. */
   enCola?: boolean
+  /**
+   * Paró por el límite del plan y Sloth lo sigue sola a esa hora (`a`), cuando se reinicia, salvo que le digas que no
+   * (`esperarLimite` en sessions.ts). `cierre`: el turno que falló; `pausa`: la pausa que le puso a su lote.
+   */
+  sigueA?: { a: number; cierre: number; pausa?: string }
 }
 
 export interface Lote {

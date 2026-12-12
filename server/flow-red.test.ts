@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -13,7 +13,7 @@ import type { TrabajoFlow } from '../shared/types.ts'
 import { chromiumDelSistema } from './chromium.ts'
 import type { CuentaFlow } from './flow/cuentas.ts'
 import { type EnFlow, flow } from './flow/index.ts'
-import { bajar, botonModelos, elegirFormato, elegirModelo, esperar, mirarEnvios, ponerAportar, Rechazado, SinConexion } from './flow/pagina.ts'
+import { bajar, bajarLoHecho, botonModelos, elegirFormato, elegirModelo, esperar, mirarEnvios, ponerAportar, Rechazado, SinConexion, SinModelo } from './flow/pagina.ts'
 
 // La resiliencia de red de Flow (#42) sin Google: la fila con una página de Flow de mentira y el reloj de mentira, la
 // descarga con un CDP de mentira, y `mirarEnvios` con un Chromium de verdad y la red frenada por CDP.
@@ -59,7 +59,8 @@ async function filaDeLaVoz(t: TestContext, generar: (p: Pedido) => Promise<void>
       await generar({ prompt: p.prompt, cuenta: b as unknown as string, carpeta })
       mkdirSync(carpeta, { recursive: true })
       const archivo = join(carpeta, 'hecha')
-      writeFileSync(archivo, Buffer.from([0xff, 0xd8, 0xff, 0xe0]))
+      // Un JPEG, o la cabecera de un MP4 si se pidió un video.
+      writeFileSync(archivo, p.tipo === 'video' ? Buffer.from('\0\0\0\x18ftypmp42') : Buffer.from([0xff, 0xd8, 0xff, 0xe0]))
       return { creditos: 0, archivo }
     }
   }
@@ -159,6 +160,128 @@ test('con dos fallos de red seguidos la fila va de uno en uno, y cuando uno sale
   assert.deepEqual(empiezan.slice(0, 5), ['a@voz@0', 'b@otra@15', 'a@voz@30', 'b@otra@90', 'c@voz@105'])
   assert.equal(maximoEnCalma, 1)
   assert.equal(maximoDespues, 2)
+})
+
+test('un video que Flow rechazó sin cobrar se pide solo una vez más; si lo rechaza otra vez, falla diciendo que no gastó', async (t) => {
+  const llamadas: number[] = []
+  let rechazos = 2
+  const { api, trabajo, app } = await filaDeLaVoz(t, async () => {
+    llamadas.push(pasado())
+    if (rechazos-- > 0) throw new Rechazado('Flow no lo generó: No se ha podido generar el audio.', 'No se ha podido generar el audio.', 0)
+  })
+  const video = (nombre: string) => api('/api/flow/generar', { tipo: 'video', prompt: nombre, salida: join(app, `${nombre}.mp4`) })
+  const { id } = await video('uno')
+  await vaciar()
+  let e = await trabajo(id)
+  assert.equal(e.estado, 'en-fila')
+  assert.match(e.aviso ?? '', /No gastó créditos: Sloth lo pide una vez más, no lo pidas tú\./)
+  // No es culpa de la cuenta: no descansa, y lo toma ella misma tras su pausa.
+  assert.equal((await api('/api/flow')).cuentas[0].descansa, undefined)
+  await avanzar(t, 60_000)
+  assert.equal(llamadas.length, 2)
+  e = await trabajo(id)
+  assert.equal(e.estado, 'error')
+  assert.equal(e.aviso, undefined)
+  assert.match(e.error ?? '', /Sloth ya lo pidió dos veces\. No gastó créditos/)
+  assert.equal((e as { cargo?: string }).cargo, undefined)
+  // El siguiente video rechazado una sola vez sale a la segunda.
+  rechazos = 1
+  const otro = await video('dos')
+  await avanzar(t, 120_000)
+  e = await trabajo(otro.id)
+  assert.equal(e.estado, 'lista')
+  assert.equal(e.aviso, undefined)
+})
+
+test('«actividad inusual» no cobra: aunque no se lea el saldo, el video pasa a otra cuenta, y la calma dura 20 minutos', async (t) => {
+  const cuentas: string[] = []
+  const { api, trabajo, app } = await filaDeLaVoz(t, async ({ cuenta }) => {
+    cuentas.push(cuenta)
+    if (cuenta === 'voz@gmail.com') throw new Rechazado('Flow no lo generó: Notamos actividad inusual.', 'Notamos actividad inusual.', null)
+  }, ['otra@gmail.com'])
+  const { id } = await api('/api/flow/generar', { tipo: 'video', prompt: 'clip', salida: join(app, 'clip.mp4') })
+  await avanzar(t, 180_000)
+  assert.deepEqual(cuentas, ['voz@gmail.com', 'otra@gmail.com'])
+  const e = await trabajo(id)
+  assert.equal(e.estado, 'lista')
+  assert.equal(e.cuenta, 'otra@gmail.com')
+  // La que Google vio rara descansa como frenada; las demás van con calma 20 minutos, no una hora.
+  const estado = await api('/api/flow')
+  assert.equal(estado.cuentas[0].descansa.motivo, 'frenada')
+  const ajustes = JSON.parse(readFileSync(join(app, 'data', 'flow', 'ajustes.json'), 'utf8')) as { calmaHasta: number }
+  assert.ok(ajustes.calmaHasta >= INICIO + 20 * 60_000 && ajustes.calmaHasta < INICIO + 21 * 60_000)
+})
+
+test('«actividad inusual» con el saldo más bajo sí cobró: no pasa a otra cuenta', async (t) => {
+  const cuentas: string[] = []
+  const { api, trabajo, app } = await filaDeLaVoz(t, async ({ cuenta }) => {
+    cuentas.push(cuenta)
+    throw new Rechazado('Flow no lo generó: Notamos actividad inusual.', 'Notamos actividad inusual.', 10)
+  }, ['otra@gmail.com'])
+  const { id } = await api('/api/flow/generar', { tipo: 'video', prompt: 'clip', salida: join(app, 'clip.mp4') })
+  await avanzar(t, 120_000)
+  assert.deepEqual(cuentas, ['voz@gmail.com'])
+  const e = (await trabajo(id)) as TrabajoFlow & { cargo?: string }
+  assert.equal(e.estado, 'error')
+  assert.equal(e.cargo, 'cobrado')
+  assert.match(e.error ?? '', /Flow cobró 10 créditos/)
+})
+
+test('una cuenta que no tiene el modelo no descansa: el pedido pasa a otra, y si ninguna lo tiene, dice cuáles hay', async (t) => {
+  const cuentas: string[] = []
+  let conModelo = 'otra@gmail.com'
+  const { api, trabajo, pedir } = await filaDeLaVoz(t, async ({ cuenta }) => {
+    cuentas.push(cuenta)
+    if (cuenta !== conModelo) throw new SinModelo('Flow ya no tiene Nano Banana 3. Hoy tiene: Nano Banana 2.1. No se generó nada.')
+  }, ['otra@gmail.com'])
+  const id = await pedir('a')
+  await avanzar(t, 60_000)
+  assert.deepEqual(cuentas, ['voz@gmail.com', 'otra@gmail.com'])
+  assert.equal((await trabajo(id)).estado, 'lista')
+  assert.equal((await api('/api/flow')).cuentas[0].descansa, undefined)
+  conModelo = 'ninguna'
+  const otro = await pedir('b')
+  await avanzar(t, 180_000)
+  const e = await trabajo(otro)
+  assert.equal(e.estado, 'error')
+  assert.match(e.error ?? '', /Flow ya no tiene Nano Banana 3\. Hoy tiene: Nano Banana 2\.1\..*Ninguna cuenta de Google puede generarlo ahora/)
+})
+
+/** Una página de mentira para `bajarLoHecho`: solo espera, con el reloj de mentira. */
+function paginaQueEspera(t: TestContext) {
+  t.mock.timers.enable({ apis: ['Date'], now: INICIO })
+  return { keyboard: { press: async () => {} }, waitForTimeout: async (ms: number) => void t.mock.timers.tick(ms) } as unknown as Page
+}
+
+test('un video ya pagado cuyo enlace tarda se sigue intentando con un minuto entre intentos, recargando, hasta que baja', async (t) => {
+  const page = paginaQueEspera(t)
+  const intentos: number[] = []
+  let recargas = 0
+  const archivo = await bajarLoHecho(page, 'video', async () => {
+    intentos.push(pasado() / 1000)
+    if (intentos.length < 5) throw new Error('Lo generado dejó de bajar (90 s sin llegar nada).')
+    return 'clip.mp4'
+  }, async () => void recargas++)
+  assert.equal(archivo, 'clip.mp4')
+  // El segundo, pronto (pudo ser el menú); los demás, a un minuto.
+  assert.deepEqual(intentos, [0, 5, 65, 125, 185])
+  assert.equal(recargas, 3)
+})
+
+test('un video cuyo enlace no llega en 12 minutos falla diciendo que ya se pagó; una imagen, al tercer intento', async (t) => {
+  const page = paginaQueEspera(t)
+  let intentos = 0
+  const nunca = async () => {
+    intentos++
+    throw new Error('Lo generado dejó de bajar (90 s sin llegar nada).')
+  }
+  await assert.rejects(bajarLoHecho(page, 'video', nunca, async () => {}), /dejó de bajar.*Ya se hizo \(y se pagó\) en el proyecto de Flow de Sloth: no lo pidas otra vez/)
+  // A los 0 y 5 s, y luego cada minuto hasta pasar los 12 desde el primer fallo.
+  assert.equal(intentos, 14)
+  assert.ok(pasado() >= 12 * 60_000 && pasado() < 13 * 60_000)
+  intentos = 0
+  await assert.rejects(bajarLoHecho(page, 'imagen', nunca, async () => {}), /Ya se hizo en el proyecto de Flow de Sloth/)
+  assert.equal(intentos, 3)
 })
 
 test('sin red en el primer pedido de una cuenta, «Ayudar a mejorar Flow» falla con SinConexion, y lo demás no', async () => {
@@ -356,9 +479,9 @@ test('un modelo que Flow ya no tiene falla al momento diciendo cuáles hay, sin 
   await elegirModelo(page, 'Omni 1.1 Flash')
   assert.equal(await page.title(), 'Omni 1.1 Flash', 'mientras esté, se elige aunque diga que se va')
 
-  await page.setContent(`<div role="menu">${opcion('Omni 1.2 Flash')}${opcion('🍌 Nano Banana Pro')}${opcion('Veo 3.1 - Lite')}</div>`)
+  await page.setContent(`<div role="menu">${opcion('Omni 1.2 Flash')}${opcion('🍌 Nano Banana 3')}${opcion('Veo 3.1 - Lite')}</div>`)
   // Un `Error` y no el `TimeoutError` del clic: ese parecía la red y se reintentaba.
-  await assert.rejects(elegirModelo(page, 'Veo 3.1 - Fast'), (e: Error) => e.name === 'Error' && e.message === 'Flow ya no tiene Veo 3.1 - Fast. Hoy tiene: Omni 1.2 Flash, Nano Banana Pro, Veo 3.1 - Lite. No se generó nada.')
+  await assert.rejects(elegirModelo(page, 'Veo 3.1 - Fast'), (e: Error) => e instanceof SinModelo && e.name === 'Error' && e.message === 'Flow ya no tiene Veo 3.1 - Fast. Hoy tiene: Omni 1.2 Flash, Nano Banana 3, Veo 3.1 - Lite. No se generó nada.')
 })
 
 test('la proporción de una imagen se elige en su menú, y la de un video en sus botones', { skip: exe ? false : 'no hay Chromium en esta máquina', timeout: 60_000 }, async (t) => {

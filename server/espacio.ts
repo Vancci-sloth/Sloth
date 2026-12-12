@@ -4,7 +4,8 @@ import { lstat, readdir, readFile, rm } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
-import type { Card, Espacio, GrupoEspacio, IdEspacio } from '../shared/types.ts'
+import type { Card, Espacio, EspacioHilos, GrupoEspacio, HiloEnDisco, IdEspacio, SessionMeta } from '../shared/types.ts'
+import { carpetasDelHilo, rutaReal } from './borrar-hilo.ts'
 import { renombrar } from './disco.ts'
 import { carpetasDe, folderOf, terminados } from './etapas.ts'
 import type { Sessions } from './sessions.ts'
@@ -58,6 +59,11 @@ export interface OpcionesEspacio {
 
 export function espacio(o: OpcionesEspacio) {
   let liberando = false
+  const hilos = pesoDeHilos({
+    hilos: () => o.sessions.list(),
+    estilos: () => new Set(o.cards().filter((c) => c.etapas?.length).map((c) => c.id)),
+    primero: (id) => o.sessions.primerUsuario(id)?.text
+  })
 
   /** Si un hilo de un estilo de video trabaja (o dejó algo de fondo) en esa carpeta, o en una que la contiene. */
   function enUso(carpeta: string): boolean {
@@ -190,12 +196,14 @@ export function espacio(o: OpcionesEspacio) {
   setInterval(solo, CADA).unref()
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
-    if (path !== '/api/espacio') return false
+    const deHilos = path === '/api/espacio/hilos' && req.method === 'GET'
+    if (path !== '/api/espacio' && !deHilos) return false
     const send = (status: number, data: unknown) => {
       res.writeHead(status, { 'content-type': 'application/json' })
       res.end(JSON.stringify(data))
     }
     try {
+      if (deHilos) return send(200, await hilos()), true
       if (req.method === 'GET') return send(200, await revisar()), true
       if (req.method !== 'POST') return false
       let texto = ''
@@ -209,7 +217,69 @@ export function espacio(o: OpcionesEspacio) {
     return true
   }
 
-  return { revisar, liberar, api }
+  return { revisar, liberar, hilos, api }
+}
+
+/** Cuánto se mide de una vez: lo que no alcanzó sale como `parcial` y se mide en la siguiente consulta. */
+const TOPE_HILOS = 12_000
+/** Lo que vale la medida de un hilo: volver a abrir Opciones no recorre el disco otra vez. */
+const VALE_HILO = 10 * 60_000
+const CUANTOS_HILOS = 8
+
+/**
+ * Los hilos de los estilos de video que más ocupan, por las carpetas que se borrarían con ellos (`carpetasDelHilo`): lo
+ * que comparten con otro hilo no cuenta, ni los `node_modules` enlazados. Mide uno tras otro, sin bloquear el servidor,
+ * hasta `tope` ms; cada medida vale diez minutos y dos consultas a la vez comparten la misma pasada.
+ */
+export function pesoDeHilos(o: {
+  hilos: () => SessionMeta[]
+  /** Los ids de las cards con etapas: solo sus hilos tienen carpeta propia. */
+  estilos: () => Set<string>
+  /** El primer mensaje de un hilo de antes, que dice cuál era su carpeta. */
+  primero: (id: string) => string | undefined
+  tope?: number
+  ahora?: () => number
+}): () => Promise<EspacioHilos> {
+  const ahora = o.ahora ?? Date.now
+  const medidas = new Map<string, { bytes: number; cuando: number }>()
+  let midiendo: Promise<EspacioHilos> | undefined
+
+  async function medir(): Promise<EspacioHilos> {
+    const todos = o.hilos()
+    const estilos = o.estilos()
+    const hasta = ahora() + (o.tope ?? TOPE_HILOS)
+    const vivos = new Set(todos.map((h) => h.id))
+    for (const id of medidas.keys()) if (!vivos.has(id)) medidas.delete(id)
+    // Cada ruta se resuelve una vez por pasada: `carpetasDelHilo` compara cada hilo con todos los demás.
+    const reales = new Map<string, string | undefined>()
+    const real = (ruta: string) => {
+      if (!reales.has(ruta)) reales.set(ruta, rutaReal(ruta))
+      return reales.get(ruta)
+    }
+    let parcial = false
+    for (const hilo of todos) {
+      if (!estilos.has(hilo.cardId)) continue
+      const medida = medidas.get(hilo.id)
+      if (medida && ahora() - medida.cuando < VALE_HILO) continue
+      if (ahora() > hasta) {
+        parcial = true // lo medido antes, aunque viejo, sigue saliendo
+        continue
+      }
+      await new Promise((seguir) => setImmediate(seguir)) // entre hilo e hilo, el servidor atiende lo demás
+      let bytes = 0
+      for (const carpeta of carpetasDelHilo(hilo, todos, hilo.carpetasGeneradas || !hilo.carpeta ? undefined : o.primero(hilo.id), real)) bytes += await tamano(carpeta)
+      medidas.set(hilo.id, { bytes, cuando: ahora() })
+    }
+    // Con lo de ahora: mientras se medía, un hilo pudo borrarse o ponerse a trabajar.
+    const lista: HiloEnDisco[] = o.hilos().flatMap((hilo) => {
+      const bytes = medidas.get(hilo.id)?.bytes
+      return bytes ? [{ hilo, bytes }] : []
+    })
+    lista.sort((a, b) => b.bytes - a.bytes)
+    return { hilos: lista.slice(0, CUANTOS_HILOS), ...(parcial ? { parcial } : {}) }
+  }
+
+  return () => (midiendo ??= medir().finally(() => (midiendo = undefined)))
 }
 
 const clave = (ruta: string) => resolve(ruta).toLowerCase()

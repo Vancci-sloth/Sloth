@@ -4,7 +4,7 @@ import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { aguantaCuda, bajar, descargaDanada, elegirPython, ffmpegDeBtbN, motorDe, moverPython, noAbre, pasoDePip, ponerPrograma, sinRueda } from './requisitos.ts'
+import { aguantaCuda, bajar, carpetaPython, descargaDanada, elegirPython, ffmpegDeBtbN, motorDe, moverPython, noAbre, pasoDePip, ponerPrograma, sinRueda } from './requisitos.ts'
 
 function carpetas() {
   const raiz = mkdtempSync(join(tmpdir(), 'sloth-mover-'))
@@ -72,6 +72,14 @@ test('el motor de la voz sale de la carpeta del Python de Sloth', () => {
   assert.equal(motorDe('3.12.14-cu128-2e23ffa6'), 'whisper') // el de la app de YouTube archivada
   assert.equal(motorDe('3.12.15-cpu-sloth'), 'parakeet')
   assert.equal(motorDe('3.12.15-onnx-sloth'), 'parakeet-solo')
+})
+
+test('el Python de Sloth se repara en la carpeta que ya hay, y uno nuevo estrena la de ahora', () => {
+  assert.equal(carpetaPython([], 'cpu'), '3.12.16-cpu-sloth')
+  assert.equal(carpetaPython(['3.12.15-cpu-sloth', '3.12.14-cu128-2e23ffa6'], 'cpu'), '3.12.15-cpu-sloth')
+  // La de otra variante (cambió la tarjeta) o la de la app archivada no cuentan.
+  assert.equal(carpetaPython(['3.12.15-cpu-sloth', '3.12.14-cu128-2e23ffa6'], 'cu128'), '3.12.16-cu128-sloth')
+  assert.equal(carpetaPython(['3.12.15-onnx-sloth', '3.12.16-onnx-sloth', '3.12.16-onnx-sloth.bajando'], 'onnx'), '3.12.16-onnx-sloth')
 })
 
 test('de varios Python de Sloth se usa el suyo y, entre iguales, el más nuevo', () => {

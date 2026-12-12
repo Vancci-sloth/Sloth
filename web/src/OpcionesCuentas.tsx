@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { type Proveedor, proveedorDe } from '../../shared/providers'
+import { ritmoLimite, textoRitmo } from '../../shared/ritmo-limite'
 import type { CuentaClaude as Cuenta, EstadoAgente, LimitesClaude, Model, VersionClaude } from '../../shared/types'
 import { api, leerCuenta } from './api'
 import { Picker } from './Composer'
@@ -593,8 +594,9 @@ function CuentasDelAgente({ c, p, conectar }: { c: UsoCuenta; p: 'claude' | 'cod
 
 /**
  * Cuánto va de los límites del plan de Claude o de ChatGPT, debajo de la cuenta: una barra por ventana, verde con holgura,
- * ámbar si se acerca y roja casi al tope, con cuándo vuelve a cero. Preguntarlo abre Claude Code (o Codex): solo aquí, y
- * el servidor lo guarda un minuto.
+ * ámbar si se acerca y roja casi al tope, con cuándo vuelve a cero y si a ese paso alcanza (`shared/ritmo-limite.ts`).
+ * Preguntarlo abre Claude Code (o Codex): solo aquí, y el servidor lo guarda un minuto. Los de Muse son lo último que
+ * avisó mientras trabajaba; sin eso, no sale nada.
  */
 export function Limites({ proveedor }: { proveedor: Proveedor }) {
   const [limites, setLimites] = useState<LimitesClaude | null>(null)
@@ -619,10 +621,17 @@ export function Limites({ proveedor }: { proveedor: Proveedor }) {
               Se reinicia {cuandoReinicia(new Date(v.reinicia))}
             </span>
           )}
+          <Paso v={v} />
         </div>
       ))}
     </div>
   )
+}
+
+/** Si a ese paso el límite alcanza hasta que se restablezca. */
+function Paso({ v }: { v: LimitesClaude['ventanas'][number] }) {
+  const paso = ritmoLimite(v, Date.now())
+  return paso ? <span className={paso.paso === 'rapido' ? 'rapido' : 'muted'}>{textoRitmo(paso)}</span> : null
 }
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']

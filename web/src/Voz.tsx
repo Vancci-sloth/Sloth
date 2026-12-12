@@ -387,7 +387,7 @@ function VoicesCloningOpciones({ voz }: { voz: UsoVoz }) {
 /** Lo que dice cada proveedor en Opciones: para qué, qué cuesta y dónde se saca la llave. */
 const DE: Record<ProveedorVoz, { para: string; llaves: string; ayuda: string }> = {
   fish: {
-    para: 'Voces naturales en español y la tuya clonada. Gratis hasta el 30 de noviembre de 2026; después, unos 10 centavos de dólar por 6 minutos de voz.',
+    para: 'Voces naturales en español y la tuya clonada. Sloth pide su modelo gratis (S3 Pro), que no tiene garantía de servicio; el de pago cuesta unos 10 centavos de dólar por 6 minutos de voz.',
     llaves: 'https://fish.audio/app/api-keys/',
     ayuda: 'Crea una cuenta gratis en fish.audio (sin tarjeta) y una llave en «API Keys». Mientras sea gratis, Fish puede usar lo que generes para mejorar su modelo.'
   },

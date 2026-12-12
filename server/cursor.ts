@@ -4,7 +4,7 @@ import { copyFileSync, readFileSync } from 'node:fs'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { AgentEvent, CuentaClaude, Model, Tokens } from '../shared/types.ts'
-import { conRutas, IMAGE_TYPES, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
+import { conRutas, IMAGE_TYPES, tipoImagen, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
 import { asegurarAgente, rutaAgente } from './agentes.ts'
 import { conSkill, instrucciones, mcpSloth } from './instrucciones.ts'
 import { matarArbol } from './rpc-lineas.ts'
@@ -94,6 +94,18 @@ function herramienta(t: { type?: string; args?: any }): { name: string; input: u
   return { name: t.type ?? 'Herramienta', input: a }
 }
 
+/**
+ * Si una herramienta falló. El SDK da por buena la orden que sale con un código que no es 0 y la herramienta de un MCP
+ * que contesta con error: salían en verde (T3 Code).
+ */
+export function herramientaFallo(t: { type?: string; result?: any } | undefined): boolean {
+  const r = t?.result
+  if (r?.status === 'error') return true
+  if (r?.status !== 'success') return false
+  if (t?.type === 'shell') return typeof r.value?.exitCode === 'number' && r.value.exitCode !== 0
+  return t?.type === 'mcp' && r.value?.isError === true
+}
+
 /** Lo que devolvió una herramienta, en texto. */
 function salida(r: any): string {
   if (!r) return ''
@@ -104,10 +116,47 @@ function salida(r: any): string {
   return v ? JSON.stringify(v, null, 2).slice(0, 20_000) : ''
 }
 
-/** `cursor:claude-opus-4-8` y el esfuerzo → lo que pide el SDK. */
-const seleccion = (model: string, effort?: string) => ({ id: model.replace(/^cursor:/, ''), ...(effort ? { params: [{ id: 'effort', value: effort }] } : {}) })
+/**
+ * `cursor:claude-opus-4-8` y el esfuerzo → lo que pide el SDK. Con el catálogo de la cuenta (`catalogo`), el esfuerzo va
+ * con el nombre que le da ese modelo (`effort` o `reasoning`) y los demás parámetros con su valor por defecto: algunos
+ * planes rechazan el turno si falta uno (T3 Code). El modo rápido, apagado mientras nadie lo pida. Sin catálogo, solo el
+ * esfuerzo.
+ */
+export function seleccion(model: string, effort?: string, catalogo: ModeloCursor[] = []) {
+  const id = model.replace(/^cursor:/, '')
+  const m = catalogo.find((x) => x.id === id)
+  const porDefecto = m?.variants?.find((v) => v.isDefault)?.params ?? []
+  const params: { id: string; value: string }[] = []
+  if (effort) params.push({ id: m?.parameters?.find(esEsfuerzo)?.id ?? 'effort', value: effort })
+  for (const p of m?.parameters ?? []) {
+    if (params.some((x) => x.id === p.id)) continue
+    const valor = p.id === 'fast' ? 'false' : porDefecto.find((x) => x.id === p.id)?.value
+    if (valor !== undefined && p.values.some((v) => v.value === valor)) params.push({ id: p.id, value: valor })
+  }
+  return { id, ...(params.length ? { params } : {}) }
+}
+const esEsfuerzo = (p: { id: string }) => p.id === 'effort' || p.id === 'reasoning'
+
+/**
+ * Lo que gastó un turno. `inputTokens` de Cursor ya trae lo leído y lo escrito en caché (su total es entrada más
+ * salida): lo leído va aparte, y sumarle otra vez lo escrito lo contaba dos veces (T3 Code).
+ */
+export function tokensDe(u?: { inputTokens?: number; outputTokens?: number; cacheReadTokens?: number }): Tokens {
+  if (!u) return CERO
+  const cacheRead = u.cacheReadTokens ?? 0
+  return { input: Math.max(0, (u.inputTokens ?? 0) - cacheRead), output: u.outputTokens ?? 0, cacheRead }
+}
+
+/**
+ * Un turno que ya había contestado y aun así acaba en error: tras el fin del turno, un corte de red hace que el SDK
+ * retome desde un punto anterior dentro de la misma ejecución, y si no avanza la cierra con uno de estos dos mensajes
+ * aunque la respuesta ya llegó (T3 Code).
+ */
+export const contestoYFallo = (acabo: boolean, error = '') => acabo && /Agent turn stopped after repeated resume attempts made no progress|Connection failed repeatedly/i.test(error)
 
 const CERO: Tokens = { input: 0, output: 0, cacheRead: 0 }
+/** El catálogo de la cuenta, de la última vez que se pidió (`modelosCursor`). */
+let catalogo: ModeloCursor[] = []
 
 export function startCursor(opts: AgentOptions): AgentRun {
   const emit = (e: AgentEvent) => opts.onEvent(e)
@@ -119,6 +168,8 @@ export function startCursor(opts: AgentOptions): AgentRun {
   /** Delante de `turno` en los ids: cada proceso cuenta desde 0, y lo de un hilo retomado se pegaba a lo primero del hilo. */
   const vez = Date.now().toString(36)
   let parte = 0
+  /** El turno ya dio su fin (`turn-ended`): lo que falle después no le quita la respuesta. */
+  let acabo = false
   let pendiente: string[] = []
   const herramientas = new Set<string>()
   let alAbrir!: () => void
@@ -149,13 +200,16 @@ export function startCursor(opts: AgentOptions): AgentRun {
     if (m.type === 'fin') {
       // Si no se abrió, el error es de abrir.
       alFallar(new Error(m.error ?? 'Cursor no pudo abrir la sesión.'))
-      const u = m.usage
-      const tokens = u ? { input: (u.inputTokens ?? 0) + (u.cacheWriteTokens ?? 0), output: u.outputTokens ?? 0, cacheRead: u.cacheReadTokens ?? 0 } : CERO
+      const tokens = tokensDe(m.usage)
+      const bien = m.status === 'finished' || (m.status === 'error' && contestoYFallo(acabo, m.error))
       const siguiente = pendiente.shift()
-      if (siguiente !== undefined && !detenido && m.status === 'finished') return enviar(siguiente)
+      if (siguiente !== undefined && !detenido && bien) return enviar(siguiente)
       pendiente = []
-      return terminar(m.status === 'finished', m.status === 'cancelled' || detenido ? 'lo detuviste' : m.status === 'error' ? errorDe(m.error) : undefined, tokens)
+      if (m.resumen && bien) emit({ t: 'info', text: 'Cursor resumió lo antiguo del chat para seguir.' })
+      return terminar(bien, bien ? undefined : m.status === 'cancelled' || detenido ? 'lo detuviste' : m.status === 'error' ? errorDe(m.error) : undefined, tokens)
     }
+    // Cuánto ocupa la conversación, del último punto guardado del agente.
+    if (m.type === 'contexto') return void (m.max > 0 && emit({ t: 'context', used: m.used, max: m.max }))
     // Lo metió en el turno: ya no va al acabar.
     const i = m.type === 'steer' && m.ack !== 'revert_to_followup' ? pendiente.indexOf(m.texto) : -1
     if (i >= 0) pendiente.splice(i, 1)
@@ -173,6 +227,9 @@ export function startCursor(opts: AgentOptions): AgentRun {
 
   function oir(u: any) {
     switch (u.type) {
+      case 'turn-ended':
+        acabo = true
+        return
       case 'text-delta':
       case 'thinking-delta':
         if (u.text) emit({ t: u.type === 'text-delta' ? 'text' : 'thinking', id: `${vez}:${turno}:${parte}${u.type === 'thinking-delta' ? ':pensamiento' : ''}`, delta: u.text })
@@ -187,7 +244,7 @@ export function startCursor(opts: AgentOptions): AgentRun {
         }
         if (u.type === 'tool-call-completed') {
           herramientas.delete(u.callId)
-          emit({ t: 'tool_update', id: u.callId, done: true, error: u.toolCall?.result?.status === 'error', output: salida(u.toolCall?.result) })
+          emit({ t: 'tool_update', id: u.callId, done: true, error: herramientaFallo(u.toolCall), output: salida(u.toolCall?.result) })
         }
         return
       }
@@ -203,7 +260,7 @@ export function startCursor(opts: AgentOptions): AgentRun {
     type: 'abrir',
     resume: opts.resume,
     opciones: {
-      model: seleccion(opts.model, opts.effort),
+      model: seleccion(opts.model, opts.effort, catalogo),
       name: `Sloth ${opts.hilo ?? ''}`.trim(),
       mode: 'agent',
       mcpServers,
@@ -215,11 +272,15 @@ export function startCursor(opts: AgentOptions): AgentRun {
     busy = true
     turno++
     parte = 0
+    acabo = false
     // Cursor no tiene instrucciones de sistema que el SDK deje poner: van al principio del primer mensaje.
     const text = conRutas(primero ? `<sloth>\n${instrucciones()}\n</sloth>\n\n${texto}` : texto, images)
     primero = false
-    const mensaje = images.length ? { text, images: images.map((p) => ({ mimeType: IMAGE_TYPES[extname(p).toLowerCase()] ?? 'image/png', data: readFileSync(p).toString('base64') })) } : text
-    orden({ type: 'mandar', mensaje, modelo: seleccion(opts.model, opts.effort) })
+    const mensaje = images.length ? { text, images: images.map((p) => {
+          const datos = readFileSync(p)
+          return { mimeType: tipoImagen(datos) ?? IMAGE_TYPES[extname(p).toLowerCase()] ?? 'image/png', data: datos.toString('base64') }
+        }) } : text
+    orden({ type: 'mandar', mensaje, modelo: seleccion(opts.model, opts.effort, catalogo) })
   }
 
   async function mandar(texto: string, images: string[]) {
@@ -248,9 +309,14 @@ export function startCursor(opts: AgentOptions): AgentRun {
       pendiente.push(text)
       orden({ type: 'steer', texto: text })
     },
-    // `/compress` es el comando de Cursor que resume la conversación.
+    // Con `summarize()` del SDK: `/compress` mandado como mensaje no resumía nada, y el modelo contestaba al texto (T3 Code).
     compact() {
-      void mandar('/compress', [])
+      busy = true
+      acabo = false
+      void abierto.then(
+        () => cerrado || orden({ type: 'resumir' }),
+        (e) => terminar(false, errorDe(e instanceof Error ? e.message : String(e)))
+      )
     },
     async interrupt() {
       detenido = true
@@ -287,9 +353,10 @@ export async function modelosCursor(): Promise<Model[]> {
   if (!rutaAgente('cursor')) return []
   try {
     const { modelos } = await consultar<{ modelos: ModeloCursor[] }>('modelos')
+    if (modelos.length) catalogo = modelos
     return modelos.map((m) => {
-      const esfuerzos = m.parameters?.find((p) => p.id === 'effort' || p.id === 'reasoning')?.values.map((v) => v.value) ?? []
-      const porDefecto = m.variants?.find((v) => v.isDefault)?.params.find((p) => p.id === 'effort')?.value
+      const esfuerzos = m.parameters?.find(esEsfuerzo)?.values.map((v) => v.value) ?? []
+      const porDefecto = m.variants?.find((v) => v.isDefault)?.params.find(esEsfuerzo)?.value
       return { id: `cursor:${m.id}`, label: `Cursor · ${m.displayName ?? m.id}`, efforts: esfuerzos, defaultEffort: porDefecto }
     })
   } catch {

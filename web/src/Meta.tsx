@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { CuentaMeta, EstadoMeta } from '../../shared/meta'
+import { type CuentaMeta, type EstadoMeta, type MotivoMeta } from '../../shared/meta'
 import { api } from './api'
 import { Picker } from './Composer'
 import { Confirm } from './Confirm'
@@ -13,13 +13,15 @@ import { useSondeo } from './recordado'
  */
 
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
+/** Por qué descansa una cuenta. Con las dos últimas las imágenes siguen: solo paran los videos. */
+const MOTIVO: Record<MotivoMeta, string> = { uso: 'Gastó su semana', sesion: 'Sin sesión', video: 'Sin videos por su tope de 24 h', region: 'Meta no le da video en su país' }
 
 /** Cómo está una cuenta, y la clase de su punto (`.estado`). */
 function comoEsta(c: CuentaMeta): [string, string] {
   const uso = c.uso ? `${c.uso.porcentaje} % de la semana${c.uso.detalle ? ` · ${c.uso.detalle}` : ''}` : 'uso sin leer'
   if (c.abierta) return [`Ventana abierta · ${uso}`, 'moviendo']
   if (c.generando) return [`Generando · ${uso}`, 'moviendo']
-  if (c.descansa) return [`${c.descansa.motivo === 'uso' ? 'Gastó su semana' : 'Sin sesión'} · vuelve a probar a las ${hora(c.descansa.hasta)} · ${uso}`, 'falta']
+  if (c.descansa) return [`${MOTIVO[c.descansa.motivo]} · vuelve a probar a las ${hora(c.descansa.hasta)} · ${uso}`, 'falta']
   return [`Lista · ${uso}`, '']
 }
 
@@ -66,7 +68,7 @@ export function MetaOpciones() {
       </div>
       {e?.agregando && (
         <p className="muted small fila-extra">
-          Entra con tu cuenta de Meta y, cuando veas el chat de Muse, cierra la ventana: la cuenta queda en Sloth. Muse abre cuentas en Estados Unidos, Canadá, Japón y Singapur, y el plan gratis también genera. Cuando una cuenta gasta su semana, Sloth sigue con otra. Agrega solo cuentas tuyas: usar varias para tener más uso puede hacer que Meta limite alguna.
+          Entra con tu cuenta de Meta y, cuando veas el chat de Muse, cierra la ventana: la cuenta queda en Sloth. Muse abre cuentas en Estados Unidos, Canadá, Japón, Singapur y Australia, y el plan gratis también genera. Usada desde otro país, Meta puede dejarla sin video (las imágenes siguen). Cuando una cuenta gasta su semana, Sloth sigue con otra. Agrega solo cuentas tuyas: usar varias para tener más uso puede hacer que Meta limite alguna.
         </p>
       )}
       {n > 0 && e && (

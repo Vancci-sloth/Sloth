@@ -11,7 +11,8 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   carga las skills y el CLAUDE.md del usuario. Lo traduce todo a `AgentEvent`, lo único que conoce la interfaz; otro
   proveedor sería otro adaptador que cumpla `AgentRun` (`server/agent.ts`).
 - `server/codex.ts`: adaptador de Codex; usa `server/codex-rpc.ts` y traduce sus mensajes al mismo `AgentEvent`. Su
-  costo es a precio de la API, con la tabla que `server/precios.ts` baja de LiteLLM con cada versión de Codex.
+  costo es a precio de la API, con la tabla que `server/precios.ts` baja de LiteLLM con cada versión de Codex. La imagen
+  que ChatGPT dibuja en un chat se copia a `imagenes-chatgpt/` de la carpeta del hilo y sale en el chat (`traerImagen`).
 - `server/opencode.ts`: adaptador de OpenCode 2, la versión gratis (con la cuenta de OpenCode de cada quien, que se crea
   gratis y se conecta en `server/cuenta-opencode.ts`; primero sus modelos gratis de Zen y luego los de pago), hecho
   como el de T3 Code: un solo `opencode serve` para todos los hilos, con sus datos en `data/opencode`; cada hilo es una
@@ -57,10 +58,15 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   `server/borrar-hilo.ts`): lo que comparte con otro hilo se queda, y un video en la cola de Redes o YouTube no se borra;
   lo que estaba en uso se anota en `data/por-borrar.json` y se borra al arrancar o en el siguiente borrado. Retoma la sesión
   del proveedor tras reiniciar, reparte los lotes según la máquina y cierra el proceso de un video del lote al acabar.
+  Si para por el límite del plan de Claude o ChatGPT y vuelve en menos de seis horas, sigue sola a esa hora (`sigueA`,
+  `esperarLimite`), con el aviso y «No seguir» en el hilo.
   Un chat de Claude, DeepSeek, Codex u OpenCode con su sesión guardada suelta el proceso a la media hora; los demás
   agentes lo conservan hasta comprobar que retoman. `npm run hilo -- <id>` (`scripts/hilo.mjs`) resume un hilo desde esos archivos.
   Una sesión de Antigravity que se desborda o se calla no se recupera, ni retomándola: el turno acaba con `relevo` y el hilo
   sigue en otra, con el resumen que Sloth saca de su historial (`relevar`, `server/relevo.ts`). `/compact` hace lo mismo.
+  También releva la sesión de Claude o el hilo de Codex que ya no existe al retomarlo. Claude y Codex cortan solos una
+  petición sin respuesta o un reintento del que no vuelven, y su «Detener» tiene tope (`server/silencio.ts`, que no
+  cuenta el rato con la computadora suspendida).
   Elegir un modelo de otro agente en un hilo (`setModel`) lo pasa a ese agente con el mismo resumen, la skill y la ruta
   del historial, como el traspaso de T3 Code (`vieneDe`); el aviso de un límite de uso lo ofrece con «Seguir con…»; el de Claude dice además cuánto queda y deja entrar con otra cuenta (`LimiteClaude.tsx`).
 - Lo que aguanta la máquina (ADR 0032): el aviso antes de pasar de dos videos a la vez (`shared/limites.ts`,
@@ -209,6 +215,7 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   Sus capturas y los logs de consola quedan en `data/navegador-capturas/`. Copia lo mejor del de T3 Code (`C:\dev\t3code`):
   pestañas (el agente solo usa la primera), tamaños fijos (`navegador-medidas.ts`) y bordes que se arrastran. T3 usa
   `<webview>` y Sloth una vista nativa: el tamaño fijo es `enableDeviceEmulation`, y por eso el relevo reescala los clics.
+  Se presenta a los sitios como Chrome (`electron/identidad-navegador.ts`); con el foco en la página, Ctrl+L y Ctrl+F son del panel.
   Google no deja iniciar sesión dentro de la app: ese paso se da en Edge (Chrome en Mac; en Windows sin Edge, tu predeterminado si es Chrome, Brave o Vivaldi, o el que haya; o el que elijas en Opciones → Navegador, también Opera: `server/chromium.ts`) y la sesión pasa a sus páginas (`electron/google.ts`).
 - `server/ideas/` y `web/src/Ideas.tsx`: Ideas, qué video hacer: largo en YouTube o vertical en TikTok e Instagram
   (`formato: 'vertical'`), en `trabajo/ideas/<id>/`. Investigar mide cada video contra su canal (outlier: 3× o más),
@@ -295,15 +302,22 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   (temporales de Remotion, pedazos de render, `node_modules` repetidos, cachés viejas); lo seguro lo borra solo cada
   6 horas si nada trabaja. Las skills evitan dejarlo con `espacio.py` y `remotion.cjs` de video-base. «Cambiar de disco…»
   (`electron/mudanza.ts`) lleva los videos, la IA local, los agentes y `sloth-modulos` a otra carpeta y deja enlaces en
-  su sitio, con las mismas rutas; el instalador de Windows deja elegir la carpeta (`scripts/instalador.nsh`).
+  su sitio, con las mismas rutas; el instalador de Windows deja elegir la carpeta (`scripts/instalador.nsh`). Debajo, los
+  hilos de video que más ocupan (`pesoDeHilos`, `/api/espacio/hilos`): pesa las carpetas que `carpetasDelHilo` borraría
+  con cada uno, hasta 12 s por consulta y una vez cada diez minutos, y elimina con el diálogo de siempre (`BorrarChats`).
+- `electron/despierta.ts`: mientras algo trabaja (`/api/ocupado`, lo mismo que no deja reiniciar el servidor), la ventana
+  no deja que la computadora se suspenda (`powerSaveBlocker`); cerrar la tapa sigue suspendiendo. `electron/arrastre.ts`
+  y `web/src/arrastre.ts`: el video terminado («Descargar» en la fase Entrega) y las fichas de «Mis videos» se arrastran
+  fuera de Sloth, al Explorador, al Finder o a otra app (`window.sloth.arrastrar`); solo en la ventana, no en la web.
 - `python/procesos/`: lo que las skills corren con el Python de Sloth (transcribir la voz o un video ajeno), lanzado por
   `proceso()` de `sloth.py` o `comun.py`. Con NVIDIA transcribe Whisper, ya cargado en `video-base/scripts/voz_viva.py`
   (ADR 0008); sin ella, Parakeet y `alineador.py` (`parakeet.py` dice cuál y por qué).
 - `server/cuenta.ts`, `server/version.ts` y `server/opciones.ts`: la cuenta de Claude (la de ChatGPT, en
-  `server/cuenta-codex.ts`, con sus límites de `limites-codex.ts`), la versión de Claude y de Codex
+  `server/cuenta-codex.ts`, con sus límites de `limites-codex.ts`; cada ventana lleva lo que dura, y con eso
+  `shared/ritmo-limite.ts` dice si a ese paso alcanza; los de Muse son su último aviso, `limitesMuse`), la versión de Claude y de Codex
   (la que trae Sloth: se ponen al día al subirlas en package.json y publicar) y las credenciales de YouTube e Instagram (en las variables de entorno del usuario).
   `server/acceso.ts`: si Claude y Codex pagan con la suscripción o con una llave de API (Opciones → Agentes), guardada en
-  `data/agentes.json`.
+  `data/agentes.json`. En Linux le quita al servidor el entorno del AppImage (`sinAppImage`), que los agentes heredarían.
   Varias cuentas de Claude y de ChatGPT (`server/perfiles-agentes.ts`): la original sigue donde estaba y las agregadas viven en
   `data/cuentas-<agente>/<id>`; la activa es la de los hilos nuevos y cada hilo se queda con la suya (`perfilClaude`,
   `perfilCodex`). Al llegar al límite, el hilo sigue con otra con el resumen (`cambiarCuentaClaude`, `LimiteClaude.tsx`).
@@ -334,6 +348,9 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   «Afinar», junto a enviar (`server/afinar.ts`, `POST /api/afinar`): el agente elegido reescribe el pedido con la card, su
   SKILL.md, la marca y «Sobre ti»; lo que solo decide el usuario queda como hueco en el campo (`huecoChip` en
   `Composer.tsx`), con sus opciones. Un hueco sin llenar le llega al agente como «Decídelo tú».
+  Se puede mandar con adjuntos aún subiendo (el mensaje sale al acabar; `compositor.ts`), ↑ con el campo vacío trae lo
+  ya enviado en ese hilo, y el lápiz de una miniatura deja marcar la imagen antes de mandarla (`Anotar.tsx`, sobre
+  `LienzoZonas.tsx`).
 - El dictado (`web/src/Dictado.tsx`, `server/dictado.ts`, `server/dictado-vivo.ts`): el micrófono del compositor manda tu
   voz a Deepgram y lo dicho entra al campo sin mandarse. Solo para quien apoya: va por el cobro
   (`licencias/src/dictado.ts`), que tiene las llaves de Sloth y salta a la siguiente cuando una se acaba, con tope al

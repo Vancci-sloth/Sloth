@@ -89,5 +89,10 @@ test('Otra API: un 429 o un 402 dicen qué hacer; lo demás sale como llegó', (
   assert.match(conConsejo('API Error: 402 Insufficient credits'), /No alcanza el saldo/)
   // Lo que dijo Claude Code con el FreeLLMAPI de verdad detenido.
   assert.match(conConsejo('API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)'), /FreeLLMAPI está cerrado: ábrelo/)
+  // Lo que contesta FreeLLMAPI por un modelo fijado que se apagó, y por una imagen sin modelo con visión.
+  assert.match(conConsejo(`API Error: 404 {"type":"error","error":{"type":"not_found_error","message":"Model 'x' is disabled. Use 'auto'"}}`, 'freellmapi:x'), /ya no está en tu FreeLLMAPI: elige otro o Auto/)
+  assert.match(conConsejo('API Error: 404 model: a/b not found', 'openrouter:a/b'), /Ese modelo ya no está: elige otro\.$/)
+  assert.match(conConsejo('API Error: 422 {"error":{"code":"no_vision_model"}}', 'freellmapi:auto'), /Ningún modelo de tu FreeLLMAPI ve imágenes/)
+  assert.equal(conConsejo('API Error: 422 Unprocessable', 'openrouter:a/b'), 'API Error: 422 Unprocessable')
   assert.equal(conConsejo('lo detuviste'), 'lo detuviste')
 })

@@ -35,5 +35,10 @@ flecha de Flow: el texto decía «no lo pidas otra vez», pero nada lo impedía.
 
 - No se recupera solo el MP4 de un pedido `incierto` o `cobrado`: queda en el proyecto de Flow de Sloth y el usuario lo
   baja a mano. Reconocer su tarjeta tras un reinicio pide verificarlo en el Flow de verdad.
+- Desde el 11 de diciembre de 2026, antes de darlo por `cobrado` sin MP4, la descarga de un video se sigue intentando 12
+  minutos, con un minuto entre intentos (`bajarLoHecho`): Google limita por conexión el servicio que da los enlaces y un
+  video ya hecho puede tardar en tener el suyo (lo documentó useapi.net). «Actividad inusual» ya no queda `incierto`:
+  es la comprobación que Google no aceptó antes de generar y no cobra, así que el pedido pasa a otra cuenta salvo que
+  el saldo leído haya bajado. Un video rechazado sin cobrar se pide una vez más.
 - El diagnóstico abre el proyecto y cambia el modo y el modelo del compositor (como cualquier pedido), sin generar. Sus
   selectores se probaron solo con páginas de mentira.

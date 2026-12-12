@@ -70,16 +70,17 @@ const OPENCODE = `@opencode/cli-${process.platform === 'win32' ? 'windows' : pro
 const GROK = join('node_modules', '@xai-official', `grok-${plataforma}`, 'bin', WINDOWS ? 'grok.exe' : 'grok')
 
 /**
- * El servidor ACP de Antigravity, la versión que usa T3 Code: de la 1.4.2 a la 1.4.4 escriben una skill suya en la
- * carpeta de cada sesión. Con su huella, para no correr un zip que no sea el de Google.
+ * El servidor ACP de Antigravity, la última de la serie 1.4 que T3 Code probó (la 1.5 ya es otro programa, la CLI `agy`,
+ * con otras cuentas). De la 1.4.2 a la 1.4.5 escriben una skill suya en la carpeta de cada sesión si no se les quita la
+ * herramienta (`server/antigravity.ts`). Con su huella, comprobada contra el zip de Google, para no correr otro.
  */
 const ANTIGRAVITY: Record<string, { url: string; sha256: string }> = {
-  'darwin-arm64': { url: 'macos/agy-acp-server-1.4.1-darwin-arm64.zip', sha256: 'f9bdd68291ae78c38d2141e63bc86b84e6cc7b9f60f71652c68435a7943deb17' },
-  'darwin-x64': { url: 'macos/agy-acp-server-1.4.1-darwin-x86_64.zip', sha256: '27e31f096874704f14167b07ef9e84cc77134615ee41d024f7b1c957add85307' },
-  'linux-x64': { url: 'linux/agy-acp-server-1.4.1-linux-x86_64.zip', sha256: '2e37012ceb2a5c7fc7309b6e6596234fb637ee3c62a5199f65d4cbe777871384' },
-  'linux-arm64': { url: 'linux/agy-acp-server-1.4.1-linux-arm64.zip', sha256: '609336a1c97545487e3ddd55dbd153dc0f40f4e6534486cc1c5f4c0ebb85c2da' },
-  'win32-x64': { url: 'windows/agy-acp-server-1.4.1-windows-x86_64.zip', sha256: '5f5b7d0328df17c128b2be338d4567b0d24e56ace8196e88794fec37d1372554' },
-  'win32-arm64': { url: 'windows/agy-acp-server-1.4.1-windows-arm64.zip', sha256: '24c52bbc12aae20f55eb53d373669412d95a9c44fd59be4ea4e355918b91fbf7' }
+  'darwin-arm64': { url: 'macos/agy-acp-server-1.4.5-darwin-arm64.zip', sha256: '886fff7767d08994ca39eb02c3d01a7532c7325a94aa33aaf52d52068733284f' },
+  'darwin-x64': { url: 'macos/agy-acp-server-1.4.5-darwin-x86_64.zip', sha256: 'b39f3573c03b9acb9df028853f647527f1f3133f32bd77e78b796e48a205114a' },
+  'linux-x64': { url: 'linux/agy-acp-server-1.4.5-linux-x86_64.zip', sha256: '923923a0d7dc8073f66cc6f78647a3107e3a7ee2b7e1a24df8b3927b5188013b' },
+  'linux-arm64': { url: 'linux/agy-acp-server-1.4.5-linux-arm64.zip', sha256: '7d64246633ae094f67e3bbcd2d679e89048f91346d5339313336e7483f40f056' },
+  'win32-x64': { url: 'windows/agy-acp-server-1.4.5-windows-x86_64.zip', sha256: 'd24f4c73c9f96d4f44384e281c855a56c72d8eaa9c5b0fad7ccb1635c6b63f50' },
+  'win32-arm64': { url: 'windows/agy-acp-server-1.4.5-windows-arm64.zip', sha256: 'ab0a9aac8349e08ef289be6d16da8f89e3abe60eba5158032ef78c4a1220261c' }
 }
 
 /**
@@ -87,12 +88,12 @@ const ANTIGRAVITY: Record<string, { url: string; sha256: string }> = {
  * lo que pesa. En Linux, el de glibc: el de musl es para Alpine, donde Sloth no corre.
  */
 const OMP: Record<string, { archivo: string; sha256: string; mb: number }> = {
-  'win32-x64': { archivo: 'omp-windows-x64.exe', sha256: '4e18f472975bb87f9b1992f1d5981b9a1403fd559cdb3eb96f1f1a7d709096ef', mb: 260 },
-  'win32-arm64': { archivo: 'omp-windows-arm64.exe', sha256: 'e4f49878210729893ee7ef69f7a13d8ce539d0b6a30b957b9f6be7b5d74b32b3', mb: 245 },
-  'darwin-arm64': { archivo: 'omp-darwin-arm64', sha256: 'd5a3324acd98375a01698a1b0c018be48caed2956c8aa9044ad137fe43bc0400', mb: 235 },
-  'darwin-x64': { archivo: 'omp-darwin-x64', sha256: '6ffecb22a9fe01a98f90f91a2ef04a697850a23bf4dde83adad2fe80e51a8353', mb: 245 },
-  'linux-x64': { archivo: 'omp-linux-x64', sha256: '04e9490f9394da6d6804474cc2e41eb3d18f8e26215df4b34bdd4ad4c0d8a401', mb: 300 },
-  'linux-arm64': { archivo: 'omp-linux-arm64', sha256: 'f022f720c4899eb24c6e5e34dcbbae98ae05f5532bb03e97dffc02cfc8dd9a6f', mb: 255 }
+  'win32-x64': { archivo: 'omp-windows-x64.exe', sha256: '4731537808323f3d9b9a8517944fba1429b6fb953868cc7fbffd46479fc5d5a4', mb: 330 },
+  'win32-arm64': { archivo: 'omp-windows-arm64.exe', sha256: '737b9be6c2895dfc4a5db68733731460217d44bc62034c31a402e2d2bca66911', mb: 310 },
+  'darwin-arm64': { archivo: 'omp-darwin-arm64', sha256: 'e2db3221f66bdd5651dde165d12a9a3d966e20bf90e3dd090ed66c1ae4684023', mb: 300 },
+  'darwin-x64': { archivo: 'omp-darwin-x64', sha256: 'f874fc8320d3c27ffd5f59519b7d583ad481f305dd2d1a97c7595c90968a8a4e', mb: 315 },
+  'linux-x64': { archivo: 'omp-linux-x64', sha256: '121da09c31e57240efcad8d0de15bbd0f6274b8dc662eba7e37821d1f03424c9', mb: 325 },
+  'linux-arm64': { archivo: 'omp-linux-arm64', sha256: '133f47568ac5cdaa4490f1b4b4a62766a11f94d8674902efa518efcf77cc0345', mb: 320 }
 }
 const OMP_EXE = WINDOWS ? 'omp.exe' : 'omp'
 
@@ -123,7 +124,7 @@ const AGENTES: Record<Programa, Agente> = {
   },
   grok: {
     nombre: 'Grok',
-    version: '1.0.70',
+    version: '1.0.106',
     async instalar(dir) {
       await npm(dir, `@xai-official/grok-${plataforma}@${this.version}`)
       const exe = join(dir, GROK)
@@ -137,7 +138,7 @@ const AGENTES: Record<Programa, Agente> = {
   },
   pi: {
     nombre: 'Pi',
-    version: '1.4.0',
+    version: '1.9.1',
     // Es de Node: corre con el de Sloth (`comandoAgente`).
     paquete() {
       return `@earendil-works/pi-coding-agent@${this.version}`
@@ -147,7 +148,7 @@ const AGENTES: Record<Programa, Agente> = {
   },
   gemini: {
     nombre: 'Gemini CLI',
-    version: '0.66.0',
+    version: '0.73.0',
     // También es de Node.
     paquete() {
       return `@google/gemini-cli@${this.version}`
@@ -157,7 +158,7 @@ const AGENTES: Record<Programa, Agente> = {
   },
   cursor: {
     nombre: 'Cursor',
-    version: '1.2.0',
+    version: '1.5.7',
     // Corre dentro de Sloth (`server/cursor.ts` lo importa de aquí), con sus ayudantes de cada sistema al lado.
     paquete() {
       return `@cursor/sdk@${this.version}`
@@ -192,7 +193,7 @@ const AGENTES: Record<Programa, Agente> = {
   },
   antigravity: {
     nombre: 'Antigravity',
-    version: '1.4.1',
+    version: '1.4.5',
     async instalar(dir) {
       const a = ANTIGRAVITY[plataforma]
       if (!a) throw new Error(`Antigravity no trae un programa para esta computadora (${plataforma}).`)
@@ -215,7 +216,7 @@ const AGENTES: Record<Programa, Agente> = {
   },
   omp: {
     nombre: 'omp',
-    version: '19.1.1',
+    version: '19.5.0',
     // De su release de GitHub: su paquete de npm es para Bun. Se escribe mientras baja (pesa cientos de MB) y se borra si
     // su huella no es la de `OMP`. Si ya hay un omp instalado, no se baja (`ompDelSistema`).
     async instalar(dir) {
@@ -234,7 +235,7 @@ const AGENTES: Record<Programa, Agente> = {
       if (!WINDOWS) chmodSync(exe, 0o755)
     },
     exe: (r) => join(r, OMP_EXE),
-    pesa: `${OMP[plataforma]?.mb ?? 260} MB`
+    pesa: `${OMP[plataforma]?.mb ?? 330} MB`
   }
 }
 
@@ -505,7 +506,8 @@ export function asegurarAgente(proveedor: Proveedor): Promise<string> {
  * diario, con los modelos nuevos. «Actualizar los agentes», arriba del hilo nuevo, baja la más nueva de los que ya están,
  * sin esperar a la siguiente Sloth. Cada versión va en su carpeta (`versiones`): los hilos abiertos siguen con la de antes
  * y los nuevos van con la nueva. Solo dentro de las cifras que fija Sloth (`fijas`): el SDK de Claude cambia su API en la
- * 0.4 y el cliente de OpenCode es de la 2.2; Codex pasa a cualquier 0.x, porque Sloth solo le habla a su app-server.
+ * 0.4 y el cliente de OpenCode es de la 2.5 (cada 2.x cambia cómo trabaja su servidor: la 2.3 mandó los subagentes al
+ * fondo, la 2.4 trajo automatizaciones); Codex pasa a cualquier 0.x, porque Sloth solo le habla a su app-server.
  * `registro` es el paquete que se pregunta a npm; `base`, el que trae la app.
  */
 const AL_DIA: Partial<Record<Programa, { registro: string; base: string; fijas: number }>> = {

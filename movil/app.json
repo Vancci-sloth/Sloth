@@ -2,7 +2,7 @@
   "expo": {
     "name": "Sloth",
     "slug": "sloth",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -34,7 +34,7 @@
     },
     "android": {
       "package": "org.vancci.sloth",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#0f0e0c",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -104,7 +104,8 @@
           }
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-status-bar"
     ]
   }
 }
