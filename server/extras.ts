@@ -53,7 +53,7 @@ export const ponerExtras = (e: ExtrasServidor) => void (extras = e)
 
 export async function cargarExtras(): Promise<ExtrasServidor> {
   try {
-    // @ts-ignore: sin privado/ no existe, y esbuild (`npm run compilar`) deja la importación sin resolver dentro de un try.
+    // @ts-ignore: sin privado/ no existe; al compilar sin ella (`scripts/compilar.mjs`) es un módulo vacío.
     extras = ((await import('../privado/servidor.ts')) as { default: ExtrasServidor }).default
   } catch (e) {
     const falta = (e as NodeJS.ErrnoException).code === 'ERR_MODULE_NOT_FOUND' && /privado[\\/]servidor\.ts/.test(String(e))

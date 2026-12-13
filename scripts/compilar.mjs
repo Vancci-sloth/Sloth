@@ -118,7 +118,18 @@ const { metafile } = await esbuild({
   packages: 'external',
   define: { __VENTA__: 'true', __NUBE__: JSON.stringify(nube.outputFiles[0].text) },
   minifySyntax: true,
-  plugins: [{ name: 'sin-ideas', setup: (b) => b.onLoad({ filter: IDEAS }, () => ({ contents: SIN_IDEAS, loader: 'js' })) }],
+  plugins: [
+    { name: 'sin-ideas', setup: (b) => b.onLoad({ filter: IDEAS }, () => ({ contents: SIN_IDEAS, loader: 'js' })) },
+    // Sin `privado/` (`server/extras.ts`), su importación es un módulo vacío: así no queda fuera del paquete ni se busca en disco.
+    {
+      name: 'sin-privado',
+      setup: (b) => {
+        if (existsSync(join(REPO, 'privado', 'servidor.ts'))) return
+        b.onResolve({ filter: /privado[\\/]servidor\.ts$/ }, () => ({ path: 'privado', namespace: 'sin-privado' }))
+        b.onLoad({ filter: /.*/, namespace: 'sin-privado' }, () => ({ contents: 'export default {}', loader: 'js' }))
+      }
+    }
+  ],
   metafile: true,
   logLevel: 'warning'
 })
