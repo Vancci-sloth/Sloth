@@ -17,6 +17,7 @@ import { folderOf, mismaCwd } from './etapas.ts'
 import { cuerpo as body, json as send } from './http.ts'
 import type { Sessions } from './sessions.ts'
 import { skillRef } from './skills.ts'
+import { responderPermiso, type Decision } from './permisos.ts'
 import { pedidoParaTitulo, tituloInicial } from './titulos.ts'
 import { carpetaTrabajo } from './trabajo.ts'
 
@@ -288,6 +289,11 @@ export function rutasSesiones(ctx: CtxSesiones) {
         if (meta && quieto(meta) && pideConfirmar(req, res, input.masDeDos, 1, sessions.sumaVideo(meta))) return true
         sessions.empezarYa(id)
         send(res, 200, { ok: true })
+      } else if (action === 'permiso' && method === 'POST') {
+        // La respuesta a una tarjeta «Sloth pide permiso» del hilo (`server/permisos.ts`).
+        const input = await body<{ id: string; decision: Decision }>(req)
+        if (!['permitido', 'siempre', 'negado'].includes(input.decision)) return send(res, 400, { error: 'Respuesta no válida.' }), true
+        send(res, responderPermiso(id, String(input.id), input.decision) ? 200 : 409, { ok: true })
       } else if (action === 'stop' && method === 'POST') {
         await sessions.interrupt(id)
         send(res, 200, { ok: true })

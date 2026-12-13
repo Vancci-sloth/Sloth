@@ -9,6 +9,7 @@ import { Icon, type Choice } from './Composer'
 import { LimiteClaude } from './LimiteClaude'
 import { LINK, LINK_ICON, linkParts, pedirMejora, QUOTE, QUOTE_EVENT, QUOTE_ICON, quoteText, THREAD, THREAD_ICON, threadIconOf } from './etiquetas'
 import { MarcaAgente } from './Logos'
+import { Icono } from './Iconos'
 import { imageUrl, Thumbs } from './Images'
 import { buildTimeline, compact, delHilo, duration, errorLlano, finDeRuta, REINTENTAR, REINTENTAR_POR_PARTES, toolSummary, type Item, type Subagente } from './items'
 import { bloquesDeMarkdown } from './markdown'
@@ -558,8 +559,56 @@ const Row = memo(function Row({ item, sessionId, anidado, proveedor, onAbrir, on
       return <div className="info">{item.text}</div>
     case 'arranque':
       return <Arranque texto={`${item.nombre} está arrancando: la primera vez tarda cerca de un minuto`} desde={item.desde} dura={item.dura} />
+    case 'permiso':
+      return <Permiso item={item} sessionId={sessionId} />
   }
 })
+
+const DECIDIDO: Record<string, string> = { permitido: 'Permitido', siempre: 'Permitido siempre en este hilo', negado: 'No permitido', vencido: 'Sin respuesta' }
+
+/**
+ * «Sloth pide permiso» (`server/permisos.ts`): lo que Claude Code no aprueba solo sale aquí, con el comando o la
+ * ruta, y espera tu respuesta. Ya contestado (o vencido), queda como una línea.
+ */
+function Permiso({ item, sessionId }: { item: Extract<Item, { kind: 'permiso' }>; sessionId?: string }) {
+  const [enviando, setEnviando] = useState(false)
+  const [fallo, setFallo] = useState('')
+  const contestar = (decision: 'permitido' | 'siempre' | 'negado') => {
+    if (!sessionId) return
+    setEnviando(true)
+    setFallo('')
+    api(`/api/sessions/${sessionId}/permiso`, { id: item.id, decision }).catch((e) => (setEnviando(false), setFallo(e instanceof Error ? e.message : String(e))))
+  }
+  if (item.decision)
+    return (
+      <div className={`info permiso-hecho ${item.decision === 'negado' || item.decision === 'vencido' ? 'bad' : ''}`}>
+        {DECIDIDO[item.decision]}: {item.titulo ?? item.herramienta} · <code>{item.detalle.slice(0, 140)}</code>
+      </div>
+    )
+  return (
+    <div className="permiso" role="group" aria-label="Sloth pide permiso">
+      <div className="permiso-titulo">
+        <Icono de="escudo" /> {item.titulo ?? `El agente quiere usar ${item.herramienta}`}
+      </div>
+      <pre className="permiso-detalle">{item.detalle}</pre>
+      {item.motivo && <p className="muted small">{item.motivo}</p>}
+      <div className="respuestas">
+        <button className="primary" disabled={enviando} onClick={() => contestar('permitido')}>
+          Permitir
+        </button>
+        {!item.sinSiempre && (
+          <button disabled={enviando} onClick={() => contestar('siempre')}>
+            Permitir siempre en este hilo
+          </button>
+        )}
+        <button disabled={enviando} onClick={() => contestar('negado')}>
+          No permitir
+        </button>
+        {fallo && <span className="bad small">{fallo}</span>}
+      </div>
+    </div>
+  )
+}
 
 /**
  * Las respuestas que el agente propuso a su pregunta, un botón por cada una. Pulsar una le manda su texto, como si lo

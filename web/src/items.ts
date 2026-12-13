@@ -10,6 +10,8 @@ export type Item =
   | { kind: 'turn_end'; key: string; ok: boolean; error?: string; caida?: boolean; costUsd?: number; agente?: Proveedor; ms: number; pedido?: Pedido }
   | { kind: 'info'; key: string; text: string }
   | { kind: 'arranque'; key: string; nombre: string; desde: number; dura: number; acabado?: boolean }
+  /** Claude Code pide permiso: sin `decision`, espera la respuesta. */
+  | { kind: 'permiso'; key: string; id: string; herramienta: string; titulo?: string; detalle: string; motivo?: string; sinSiempre?: boolean; decision?: Extract<AgentEvent, { t: 'permiso_fin' }>['decision'] }
 
 /** Lo que pediste en un turno que acabó sin que el agente hiciera nada: «Reintentar» lo vuelve a mandar tal cual. */
 export interface Pedido {
@@ -182,6 +184,10 @@ function leer(a: Armado, e: AgentEvent, i: number) {
     }
     case 'turn_end':
       acabarArranque(a)
+      for (let k = 0; k < bloques.length; k++) {
+        const it = bloques[k]
+        if (it.kind === 'permiso' && !it.decision) bloques[k] = { ...it, decision: 'vencido' }
+      }
       poner({ kind: 'turn_end', key: `end${i}`, ok: e.ok, error: e.error, caida: e.caida, costUsd: e.costUsd, agente: e.agente, ms: a.turnStart ? e.at - a.turnStart : 0, pedido: e.ok ? undefined : sinRespuesta(bloques) })
       // Lo que quedó a medias cuando el turno acabó (cortado o con error) ya no va a terminar. Lo de un subagente sí
       // puede: trabaja aparte, y lo suyo se cierra con él.
@@ -195,6 +201,15 @@ function leer(a: Armado, e: AgentEvent, i: number) {
     case 'info':
       poner({ kind: 'info', key: `i${i}`, text: e.text })
       break
+    case 'permiso':
+      donde.set(`permiso:${e.id}`, poner({ kind: 'permiso', key: `p${i}`, id: e.id, herramienta: e.herramienta, titulo: e.titulo, detalle: e.detalle, motivo: e.motivo, sinSiempre: e.sinSiempre }))
+      break
+    case 'permiso_fin': {
+      const k = donde.get(`permiso:${e.id}`)
+      const it = k === undefined ? undefined : bloques[k]
+      if (it?.kind === 'permiso') bloques[k!] = { ...it, decision: e.decision }
+      break
+    }
     case 'arranque':
       if (e.listo) acabarArranque(a)
       else a.arranque = poner({ kind: 'arranque', key: `a${i}`, nombre: e.nombre, desde: e.desde, dura: e.dura })

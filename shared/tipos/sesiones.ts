@@ -457,6 +457,12 @@ export type AgentEvent =
    * cae el proceso no llega el fin: el subagente se cortó con él.
    */
   | { t: 'subagent'; id: string; status: 'running' | 'completed' | 'failed' | 'stopped'; at: number }
+  /**
+   * Claude Code pide permiso para algo (`server/permisos.ts`): el hilo enseña la tarjeta hasta que llega su
+   * `permiso_fin`. `titulo` es la frase de Claude Code («Claude quiere leer…»); `sinSiempre`, que no se ofrece «siempre».
+   */
+  | { t: 'permiso'; id: string; herramienta: string; titulo?: string; detalle: string; motivo?: string; sinSiempre?: boolean; at: number }
+  | { t: 'permiso_fin'; id: string; decision: 'permitido' | 'siempre' | 'negado' | 'vencido' }
 
 export interface Tokens {
   input: number
