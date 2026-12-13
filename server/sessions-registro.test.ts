@@ -4,6 +4,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { join, resolve } from 'node:path'
 import test from 'node:test'
 import type { AgentOptions } from './agent.ts'
+import { guardar } from './disco.ts'
 import { Sessions } from './sessions.ts'
 
 test('el registro abierto escribe cada evento en el disco al momento, y el hilo se borra con él abierto', (t) => {
@@ -66,6 +67,32 @@ test('una línea que quedó a medias (el disco lleno) no se come el evento sigui
   const otra = crear()
   assert.deepEqual(otra.get(meta.id)!.events.map((e) => e.t), ['user', 'turn_start', 'turn_end'])
   otra.closeAll()
+})
+
+test('un hilo cuyo historial no se deja leer al abrir no impide abrir Sloth ni los demás hilos', (t) => {
+  const base = resolve('data')
+  mkdirSync(base, { recursive: true })
+  const dir = mkdtempSync(join(base, 'prueba-sesiones-registro-'))
+  const crear = () => new Sessions(dir, () => {}, () => {}, () => {}, () => {}, () => ({ send() {}, steer() {}, async interrupt() {}, close() {} }))
+  const a = crear()
+  const roto = a.create({ cardId: 'prueba', title: 'Roto', model: 'codex:prueba', cwd: dir })
+  const sano = a.create({ cardId: 'prueba', title: 'Sano', model: 'codex:prueba', cwd: dir })
+  a.closeAll()
+  guardar(join(dir, `${sano.id}.jsonl`), JSON.stringify({ t: 'user', text: 'Hola', at: 1 }) + '\n')
+  // Trabajaba cuando se apagó la computadora: al abrir se lee su historial, que no se puede (aquí, una carpeta).
+  const meta = JSON.parse(readFileSync(join(dir, `${roto.id}.json`), 'utf8'))
+  guardar(join(dir, `${roto.id}.json`), JSON.stringify({ ...meta, running: true }))
+  rmSync(join(dir, `${roto.id}.jsonl`), { force: true })
+  mkdirSync(join(dir, `${roto.id}.jsonl`))
+  const errores = t.mock.method(console, 'error', () => {})
+  const b = crear()
+  t.after(() => {
+    b.closeAll()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  assert.ok(b.meta(roto.id), 'sigue en la lista')
+  assert.equal(b.get(sano.id)!.events[0].t, 'user')
+  assert.ok(errores.mock.calls.some((c) => String(c.arguments[0]).includes(`historial del hilo ${roto.id}`)), 'avisa en el registro')
 })
 
 test('si Windows no deja borrar el archivo del hilo, el hilo se queda entero', (t) => {

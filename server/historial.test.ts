@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import test from 'node:test'
-import { leerHistorial, primerUsuario } from './historial.ts'
+import { cadaLinea, leerHistorial, primerUsuario } from './historial.ts'
 import { guardar } from './disco.ts'
 import { buildTimeline } from '../web/src/items.ts'
 
@@ -60,4 +60,30 @@ test('el primer mensaje se lee del principio, aunque el registro sea enorme o te
   appendFileSync(file, '\n' + JSON.stringify(usuario))
   assert.deepEqual(primerUsuario(file), usuario, 'la última línea, sin salto al final, también cuenta')
   assert.equal(primerUsuario(join(dir, 'no-existe.jsonl')), undefined)
+})
+
+test('el registro se lee por líneas, sin juntarlo en una sola cadena, aunque una línea ocupe varios trozos', (t) => {
+  const base = resolve('data')
+  mkdirSync(base, { recursive: true })
+  const dir = mkdtempSync(join(base, 'prueba-cada-linea-'))
+  t.after(() => {
+    assert.ok(dir.startsWith(base + '\\') || dir.startsWith(base + '/'))
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const file = join(dir, 'hilo.jsonl')
+  const larga = '漢🦥'.repeat(50000) // 350 KB: varios trozos, con letras partidas entre ellos
+  const leer = () => {
+    const lineas: string[] = []
+    const aMedias = cadaLinea(file, (l) => void lineas.push(l.toString()))
+    return { lineas, aMedias }
+  }
+  guardar(file, `uno\n\n${larga}\ndos\n`)
+  assert.deepEqual(leer(), { lineas: ['uno', '', larga, 'dos'], aMedias: false })
+  appendFileSync(file, `tres${larga}`)
+  assert.deepEqual(leer(), { lineas: ['uno', '', larga, 'dos', `tres${larga}`], aMedias: true }, 'la última, sin su salto, también llega')
+  const vistas: string[] = []
+  cadaLinea(file, (l) => (vistas.push(l.toString()), vistas.length === 3))
+  assert.deepEqual(vistas, ['uno', '', larga], 'deja de leer cuando se le pide')
+  guardar(file, '')
+  assert.deepEqual(leer(), { lineas: [], aMedias: false })
 })

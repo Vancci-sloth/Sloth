@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { sinRetirados } from '../shared/retirados.ts'
 import { historialLigero } from '../shared/historial.ts'
 import { decodificarTitulo, tituloGenerado, tituloInicial } from './titulos.ts'
-import { leerHistorial, primerUsuario } from './historial.ts'
+import { cadaLinea, leerHistorial, primerUsuario } from './historial.ts'
 import type { AgentEvent, FileDraft, SessionMeta } from '../shared/types.ts'
 import { NOMBRE_AGENTE, programaDe, proveedorDe } from '../shared/providers.ts'
 import { llaveEnUso } from './acceso.ts'
@@ -192,28 +192,12 @@ export class Sessions {
         continue
       }
       this.metas.set(meta.id, meta)
-      // Los hilos de antes se llamaban como la ruta de su primer adjunto: se les pone su primer mensaje, limpio.
-      if (/^["']?[A-Za-z]:[\\/]/.test(meta.title)) {
-        const primero = this.load(meta.id).find((e) => e.t === 'user')
-        if (primero?.t === 'user' && meta.title === primero.text.split('\n')[0].slice(0, 80)) {
-          meta.title = tituloInicial(primero.text, meta.title)
-          this.save(meta)
-        }
+      try {
+        this.abrir(meta)
+      } catch (error) {
+        // Tampoco su historial: si no se deja leer, el hilo sale en la lista y los demás abren.
+        console.error(`No se pudo abrir el historial del hilo ${meta.id}: ${error instanceof Error ? error.message : error}`)
       }
-      const cortado = meta.running
-      // Los hilos de antes de guardar cómo acabó su último turno lo leen una vez de su historial.
-      if (!cortado && meta.acaboBien === undefined) {
-        const cierre = this.load(meta.id).findLast((e) => e.t === 'turn_end')
-        if (cierre?.t === 'turn_end') (meta.acaboBien = cierre.ok), this.save(meta)
-      }
-      const tareas = meta.background ?? []
-      const mensajes = cortado ? sinLeer(this.load(meta.id)) : []
-      // Un turno que seguía abierto cuando el servidor se cayó ya no va a terminar: se cierra a la vista.
-      if (cortado) this.emit(meta.id, { t: 'turn_end', at: Date.now(), ok: false, error: 'el servidor se cerró a mitad del turno.', caida: true })
-      // Lo que corría en segundo plano murió con el servidor.
-      if (tareas.length) this.emit(meta.id, { t: 'background', tasks: [] })
-      // El chat de una imagen del estudio no tiene agente que retomar: lo escribe el estudio (`hilo-imagen.ts`).
-      if (!meta.imagenEstudio) this.retomar(meta, mensajes, cortado, tareas)
     }
     // Lo que esperaba a que volviera su límite sigue esperando. Si la hora pasó con Sloth cerrada, ya no sigue solo.
     for (const meta of this.metas.values()) {
@@ -223,6 +207,32 @@ export class Sessions {
     // La memoria se libera sin que nada lo avise: cada tanto se mira si ya cabe el siguiente video.
     setTimeout(() => this.repartir())
     setInterval(() => (this.repartir(), this.cerrarRegistros()), 20_000).unref()
+  }
+
+  /** Lo que un hilo hace al abrir Sloth: lo de antes se pone al día, y lo que el cierre cortó se cierra y se retoma. */
+  private abrir(meta: SessionMeta) {
+    // Los hilos de antes se llamaban como la ruta de su primer adjunto: se les pone su primer mensaje, limpio.
+    if (/^["']?[A-Za-z]:[\\/]/.test(meta.title)) {
+      const primero = this.load(meta.id).find((e) => e.t === 'user')
+      if (primero?.t === 'user' && meta.title === primero.text.split('\n')[0].slice(0, 80)) {
+        meta.title = tituloInicial(primero.text, meta.title)
+        this.save(meta)
+      }
+    }
+    const cortado = meta.running
+    // Los hilos de antes de guardar cómo acabó su último turno lo leen una vez de su historial.
+    if (!cortado && meta.acaboBien === undefined) {
+      const cierre = this.load(meta.id).findLast((e) => e.t === 'turn_end')
+      if (cierre?.t === 'turn_end') (meta.acaboBien = cierre.ok), this.save(meta)
+    }
+    const tareas = meta.background ?? []
+    const mensajes = cortado ? sinLeer(this.load(meta.id)) : []
+    // Un turno que seguía abierto cuando el servidor se cayó ya no va a terminar: se cierra a la vista.
+    if (cortado) this.emit(meta.id, { t: 'turn_end', at: Date.now(), ok: false, error: 'el servidor se cerró a mitad del turno.', caida: true })
+    // Lo que corría en segundo plano murió con el servidor.
+    if (tareas.length) this.emit(meta.id, { t: 'background', tasks: [] })
+    // El chat de una imagen del estudio no tiene agente que retomar: lo escribe el estudio (`hilo-imagen.ts`).
+    if (!meta.imagenEstudio) this.retomar(meta, mensajes, cortado, tareas)
   }
 
   list(): SessionMeta[] {
@@ -1089,18 +1099,20 @@ export class Sessions {
           return list
         }
       } catch { /* La vista es regenerable; el registro original sigue siendo la fuente de verdad. */ }
-      const texto = existsSync(file) ? readFileSync(file, 'utf8') : ''
-      // Una línea a medias (se cortó al escribirla) se salta, en vez de perder el hilo entero. Si es la última, se cierra
-      // para que lo siguiente no se pegue a ella.
-      if (texto && !texto.endsWith('\n')) escribir(() => appendFileSync(file, '\n'))
-      list = []
-      for (const linea of texto.split('\n').filter(Boolean)) {
+      const leidos: AgentEvent[] = []
+      // Por líneas: un registro de más de 512 MB no cabe en una cadena, y leído entero tiraba el servidor al abrir. Una
+      // línea a medias (se cortó al escribirla) se salta, en vez de perder el hilo entero. Si es la última, se cierra para
+      // que lo siguiente no se pegue a ella.
+      const aMedias = existsSync(file) && cadaLinea(file, (linea) => {
+        if (!linea.length) return
         try {
-          list.push(JSON.parse(linea))
+          leidos.push(JSON.parse(linea.toString()))
         } catch {
           console.error(`El hilo ${id} tiene una línea dañada, y se salta.`)
         }
-      }
+      })
+      if (aMedias) escribir(() => appendFileSync(file, '\n'))
+      list = leidos
       this.events.set(id, list)
       this.soltar(id)
     }

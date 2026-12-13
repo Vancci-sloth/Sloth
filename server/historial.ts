@@ -8,39 +8,52 @@ import { guardar } from './disco.ts'
 type Usuario = Extract<AgentEvent, { t: 'user' }>
 
 /**
+ * Cada línea de un archivo, leída por trozos y sin el salto: un registro de más de 512 MB no cabe en una sola cadena de
+ * Node (`ERR_STRING_TOO_LONG`), y leerlo de golpe tiraba el servidor cada vez que abría. La línea es del búfer de lectura:
+ * `cada` la usa al momento, y devuelve `true` para dejar de leer. Dice si el archivo acaba con una línea a medias.
+ */
+export function cadaLinea(file: string, cada: (linea: Buffer) => boolean | void): boolean {
+  const fd = openSync(file, 'r')
+  try {
+    // Pequeño: `primerUsuario` lee así el principio de cada hilo, y su primera línea casi siempre cabe en uno.
+    const trozo = Buffer.alloc(64 * 1024)
+    // Lo que quedó sin su salto al final de cada trozo, copiado: el siguiente trozo se lee en el mismo búfer.
+    let partes: Buffer[] = []
+    for (let n; (n = readSync(fd, trozo)); ) {
+      const leido = trozo.subarray(0, n)
+      let inicio = 0
+      for (let fin; (fin = leido.indexOf(10, inicio)) !== -1; inicio = fin + 1) {
+        const linea = partes.length ? Buffer.concat([...partes, leido.subarray(inicio, fin)]) : leido.subarray(inicio, fin)
+        partes = []
+        if (cada(linea)) return false
+      }
+      if (inicio < n) partes.push(Buffer.from(leido.subarray(inicio)))
+    }
+    if (!partes.length) return false
+    cada(Buffer.concat(partes))
+    return true
+  } finally {
+    closeSync(fd)
+  }
+}
+
+/**
  * El primer mensaje del usuario de un registro, leído desde el principio hasta dar con él (casi siempre es la primera
  * línea). Ideas y Mejoras unen los hilos por ese mensaje: cargar entero el historial de cada uno, unos 400 MB, congelaba
  * el servidor medio segundo al abrirlas.
  */
 export function primerUsuario(file: string): Usuario | undefined {
-  let fd: number
+  let usuario: Usuario | undefined
   try {
-    fd = openSync(file, 'r')
-  } catch {
-    return undefined
-  }
-  const leer = (linea: Buffer): Usuario | undefined => {
-    try {
-      const e = JSON.parse(linea.toString()) as AgentEvent
-      return e.t === 'user' ? e : undefined
-    } catch {
-      return undefined // una línea dañada no tapa las siguientes
-    }
-  }
-  try {
-    const trozo = Buffer.alloc(64 * 1024)
-    let resto = Buffer.alloc(0)
-    for (let n; (n = readSync(fd, trozo)); ) {
-      resto = Buffer.concat([resto, trozo.subarray(0, n)])
-      for (let fin; (fin = resto.indexOf(10)) !== -1; resto = resto.subarray(fin + 1)) {
-        const e = leer(resto.subarray(0, fin))
-        if (e) return e
-      }
-    }
-    return leer(resto)
-  } finally {
-    closeSync(fd)
-  }
+    cadaLinea(file, (linea) => {
+      try {
+        const e = JSON.parse(linea.toString()) as AgentEvent
+        if (e.t === 'user') usuario = e
+      } catch { /* una línea dañada no tapa las siguientes */ }
+      return !!usuario
+    })
+  } catch { /* sin registro, no hay mensaje */ }
+  return usuario
 }
 
 /** Vista regenerable del JSONL: solo la última salida de cada herramienta, con los mismos índices que el original. */
