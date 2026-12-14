@@ -201,3 +201,13 @@ test('el agente no abre archivos de la computadora, páginas internas ni scripts
   await mandar({ id: 6, method: 'Page.navigate', params: { url: 'https://example.com/file:x' }, sessionId })
   assert.equal(enviados.filter((e) => e.metodo === 'Page.navigate').length, 1)
 })
+
+test('si Page.setDownloadBehavior falla en Electron, el relevo anota igual la carpeta y no tumba connectOverCDP', async () => {
+  const { carpetas, salida, mandar } = probar(async (metodo) => {
+    if (metodo === 'Page.setDownloadBehavior') throw new Error('Browser context management is not supported.')
+    return { ok: metodo }
+  })
+  await mandar({ id: 1, method: 'Browser.setDownloadBehavior', params: { behavior: 'allowAndName', downloadPath: '/tmp/voz', eventsEnabled: true } })
+  assert.deepEqual(carpetas, ['/tmp/voz'])
+  assert.deepEqual(salida[0], { id: 1, result: {} })
+})

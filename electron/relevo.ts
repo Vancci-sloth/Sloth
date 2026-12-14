@@ -106,10 +106,11 @@ export function crearRelevo(pagina: PaginaDelRelevo, escribir: (texto: string) =
         const negar = c.params?.behavior === 'deny'
         // El de `Browser` sin contexto cae en la sesión de la interfaz de Sloth: su «Descargar» se iba a la carpeta del
         // agente. El de `Page` es de esta página, y dónde queda cada archivo lo decide `will-download`.
-        // La carpeta se anota antes: la voz (`server/voz`) cuenta con ella aunque el comando falle.
+        // La carpeta se anota antes: la voz (`server/voz`) cuenta con ella aunque el comando falle, y si Electron rechaza
+        // `Page.setDownloadBehavior` («Browser context management is not supported.») no se tumba `connectOverCDP`.
         pagina.descargas(!negar && typeof carpeta === 'string' ? carpeta : null)
         avisarDescargas = c.params?.eventsEnabled === true
-        return pagina.enviar('Page.setDownloadBehavior', { behavior: negar ? 'deny' : 'default' })
+        return pagina.enviar('Page.setDownloadBehavior', { behavior: negar ? 'deny' : 'default' }).catch(() => ({}))
       }
       case 'Browser.getVersion':
         return { protocolVersion: '1.3', product: 'Electron', revision: '', userAgent: pagina.agente(), jsVersion: '' }
