@@ -117,3 +117,12 @@ Donde tu skill dice `estado_flow`, usa `estado_meta`, y en vez de créditos dile
   error dice cuándo vuelven; que agregue otra o revise la sesión en Opciones → Meta Muse. Si Muse contestó sin el
   archivo (se negó o preguntó algo), el error trae lo que dijo y si gastó de la semana: cambia el pedido, no lo repitas
   igual.
+
+## Magnific, con la llave del usuario
+
+Si el usuario conectó su llave (Opciones → Voz e imágenes → Magnific; `magnific.py estado` lo dice), `scripts/magnific.py`
+sube la resolución de una imagen (`imagen`, ×2 o ×4) o de un video terminado (`video`, a 1K, 2K o 4K), o crea una imagen
+con Mystic (`mystic`, sin referencias: no sirve para que un personaje salga igual). Cada pedido **gasta créditos de su
+cuenta**: úsalo solo cuando el usuario lo pida, nunca por tu cuenta ni para reemplazar la línea `Imágenes:`. Un video
+tarda minutos y cuesta según sus cuadros: dile antes cuál vas a mejorar y a qué resolución. La salida mejorada va aparte;
+no pises el original.

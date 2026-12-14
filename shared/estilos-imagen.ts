@@ -48,6 +48,7 @@ export const PASOS_IMAGEN = {
   configurar: 'Configurando modelo y formato…',
   generar: 'Generando la imagen…',
   recortar: 'Quitando el fondo en tu equipo…',
+  mejorar: 'Mejorando la resolución con Magnific…',
   descargar: 'Descargando el resultado…',
   guardar: 'Guardando en la galería…'
 } as const
@@ -142,4 +143,6 @@ export interface ImagenEstudio {
   raiz?: string
   marcas?: MarcaImagen[]
   ajustesEdicion?: AjusteEdicionImagen[]
+  /** Cuánto se subió la resolución (las de Magnific, `MODELO_MEJORA`). */
+  escala?: number
 }

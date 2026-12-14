@@ -13,3 +13,7 @@
 .final-cambios button:hover:not(:disabled) { color: var(--text); border-color: var(--muted); }
 .final-cambios button.on { color: var(--amber); border-color: var(--amber); background: var(--amber-tinte); opacity: 1; }
 
+
+/* Mejorar con Magnific (`Magnific.tsx`), con las clases de los subtítulos: su logo, del tamaño del título. */
+.subt-titulo .logo.chico { width: 20px; height: 20px; border-radius: 6px; box-shadow: none; }
+.subt-titulo .logo.chico svg { width: 12px; height: 12px; }

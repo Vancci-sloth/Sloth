@@ -13,6 +13,7 @@ import type { EstadoFlow, GastoFlow, SaldoFlow, TrabajoFlow } from '../../shared
 import { VENTA } from '../../shared/venta.ts'
 import type { ImagenDelPlan } from '../extras.ts'
 import { AJUSTES_EDICION_IMAGEN, areaDeContorno, ESTILOS_IMAGEN, HERRAMIENTAS_IMAGEN, LIMITE_MARCAS, LIMITE_PUNTOS_MARCA, MODELO_RECORTE, MODELO_SUBIDA, PEDIDO_RECORTE, planDeFusion, REGLA_ZONAS_IMAGEN, REGLAS_EDICION_IMAGEN, type EstiloImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen, type PlanFusion } from '../../shared/estilos-imagen.ts'
+import { ESCALAS_MAGNIFIC, IMAGEN_MYSTIC, MODELO_MEJORA, PROPORCIONES_MYSTIC, pedidoMejora, type TrabajoMagnific } from '../../shared/magnific.ts'
 import { guardar } from '../disco.ts'
 import { cuerpo, json } from '../http.ts'
 import { type CuentaFlow, cuentasFlow, nombreNavegador } from './cuentas.ts'
@@ -70,7 +71,8 @@ import { generarEnVids, paginaVids } from './vids.ts'
  *
  * El estudio de Imágenes (`/api/flow/estudio`, `web/src/EstudioImagenes.tsx`): cada quien pide una imagen sin agente, con un
  * estilo (`shared/estilos-imagen.ts`), un modelo de Flow (por la misma fila y las mismas cuentas de aquí), ChatGPT
- * (`imagen-codex.ts`) o el recorte local que quita el fondo (`recorte.ts`). Editar una de la galería la manda como
+ * (`imagen-codex.ts`), Mystic de Magnific, o el recorte local que quita el fondo (`recorte.ts`); Magnific también le sube
+ * la resolución a una (`MODELO_MEJORA`), por su propia fila (`server/magnific.ts`). Editar una de la galería la manda como
  * referencia, con las zonas que marcaste (cambiar, quitar, conservar) y los ajustes de un clic (`AJUSTES_EDICION_IMAGEN`)
  * dichos en el pedido; también una imagen tuya, subida con `/api/flow/estudio/subir`. Con un modelo de «Prompt», un
  * agente escribe antes el pedido (`preparar`) y el estudio lo guarda como un chat de la imagen (`hilo-imagen.ts`). Todo
@@ -150,6 +152,11 @@ interface MotoresEstudio {
   /** Los modelos de imágenes del plan de `privado/` (`server/extras.ts`), y dibujar con uno. */
   premium?: { imagenes: ImagenDelPlan[]; dibujar(modelo: string, prompt: string, formato: string, referencia?: string): Promise<Uint8Array> }
   quitarFondo?(referencia: string, marcas: MarcaImagen[]): Promise<Uint8Array>
+  /**
+   * Magnific (`server/magnific.ts`): mejorar una imagen o crear con Mystic. Escribe la salida y su `.huella` él mismo, así
+   * que lo ya pagado sale en la galería aunque Sloth se cierre a medias.
+   */
+  magnific?: { conectada(): boolean; hacer(p: Pick<TrabajoMagnific, 'tipo' | 'entrada' | 'salida' | 'huella' | 'escala' | 'prompt' | 'formato'>): Promise<unknown> }
   /** Funde la editada sobre su original según el plan (`server/flow/fundir.ts`); `null` si no se pudo. */
   fundir?(original: string, editada: string, plan: PlanFusion, png: boolean): Promise<Uint8Array | null>
   registrar?: ReturnType<typeof registroDeImagen>
@@ -247,14 +254,15 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   }
   const encargos = new Map<string, EncargoImagen>()
   /**
-   * El estudio atiende en dos carriles, cada uno de uno en uno: lo que va a Google Flow, y lo que no (ChatGPT y quitar
-   * fondo, que corre en esta computadora). Con uno solo, un recorte esperaba detrás de todo lo que Flow tuviera en fila,
-   * también los videos de un Modelo UGC o de un agente.
+   * El estudio atiende en tres carriles, cada uno de uno en uno: lo que va a Google Flow, lo de Magnific, y lo demás
+   * (ChatGPT y quitar fondo, que corre en esta computadora). Con uno solo, un recorte esperaba detrás de todo lo que Flow
+   * tuviera en fila, también los videos de un Modelo UGC o de un agente.
    */
-  const procesandoEstudio = { flow: false, local: false }
+  const procesandoEstudio = { flow: false, local: false, magnific: false }
   const delPlan = (modelo: string | undefined) => motores?.premium?.imagenes.find((x) => x.id === modelo)
-  const carrilDe = (p: EncargoImagen) => (p.modelo === 'chatgpt' || p.modelo === MODELO_RECORTE || delPlan(p.modelo) ? 'local' : 'flow')
-  const estudioOcupado = () => procesandoEstudio.flow || procesandoEstudio.local || [...encargos.values()].some((p) => p.estado === 'en-fila')
+  const carrilDe = (p: EncargoImagen) =>
+    p.modelo === IMAGEN_MYSTIC || p.modelo === MODELO_MEJORA ? 'magnific' : p.modelo === 'chatgpt' || p.modelo === MODELO_RECORTE || delPlan(p.modelo) ? 'local' : 'flow'
+  const estudioOcupado = () => Object.values(procesandoEstudio).some(Boolean) || [...encargos.values()].some((p) => p.estado === 'en-fila')
   const descargas = join(carpeta, 'descargas')
   const archivoAjustes = join(carpeta, 'ajustes.json')
   let ajustes: Ajustes = {}
@@ -786,19 +794,21 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     }
   }
 
-  const procesarEstudio = () => Promise.all([procesarCarril('flow'), procesarCarril('local')])
+  const procesarEstudio = () => Promise.all([procesarCarril('flow'), procesarCarril('local'), procesarCarril('magnific')])
 
-  async function procesarCarril(carril: 'flow' | 'local') {
+  async function procesarCarril(carril: keyof typeof procesandoEstudio) {
     if (procesandoEstudio[carril]) return
     procesandoEstudio[carril] = true
     try {
       for (const actual of encargos.values()) {
         if (actual.estado !== 'en-fila' || carrilDe(actual) !== carril) continue
-        const { id, prompt, estilo, modelo, formato, orquestador, origen, marcas, ajustesEdicion } = actual
+        const { id, prompt, estilo, modelo, formato, orquestador, origen, marcas, ajustesEdicion, escala } = actual
         const chatgpt = modelo === 'chatgpt'
         const recorte = modelo === MODELO_RECORTE
         const premium = !!delPlan(modelo)
-        const deFlow = !chatgpt && !recorte && !premium
+        const mystic = modelo === IMAGEN_MYSTIC
+        const mejora = modelo === MODELO_MEJORA
+        const deFlow = !chatgpt && !recorte && !premium && !mystic && !mejora
         let registro: ReturnType<NonNullable<MotoresEstudio['registrar']>>
         let referencia: string | undefined
         try {
@@ -824,6 +834,14 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
             actual.paso = 'guardar'
             guardar(salida, bytes)
             guardar(`${salida}.huella`, MODELO_RECORTE)
+            registro?.terminar()
+            encargos.delete(id)
+            continue
+          }
+          if (mejora) {
+            actual.estado = 'generando'
+            actual.paso = 'mejorar'
+            await motores!.magnific!.hacer({ tipo: 'imagen', entrada: join(estudio, `${origen}.jpg`), salida, escala: escala as 2 | 4, huella: MODELO_MEJORA })
             registro?.terminar()
             encargos.delete(id)
             continue
@@ -864,6 +882,9 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
             actual.paso = 'guardar'
             guardar(salida, bytes)
             guardar(`${salida}.huella`, 'chatgpt')
+          } else if (mystic) {
+            actual.paso = 'generar'
+            await motores!.magnific!.hacer({ tipo: 'mystic', prompt: texto.slice(0, 4000), formato, salida, huella: IMAGEN_MYSTIC })
           } else if (premium) {
             actual.paso = 'generar'
             const bytes = await motores!.premium!.dibujar(modelo, texto, formato, referencia)
@@ -922,7 +943,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
         .filter((n) => completa(n.slice(0, -5)))
         .sort().reverse().slice(0, 60).map((n) => n === `${imagenId}.json` ? seleccionada : leerImagenEstudio(n)))
       const terminadas = new Set(imagenes.flatMap((imagen) => imagen ? [imagen.id] : []))
-      return json(res, 200, { imagenes: imagenes.filter(Boolean), pedidos: pedidos.filter((p) => !terminadas.has(p.id)), conectado: cuentas().length > 0, chatgpt: !!motores, recorte: !!motores?.quitarFondo, derechos: !!ajustes.derechos,
+      return json(res, 200, { imagenes: imagenes.filter(Boolean), pedidos: pedidos.filter((p) => !terminadas.has(p.id)), conectado: cuentas().length > 0, chatgpt: !!motores, recorte: !!motores?.quitarFondo, magnific: !!motores?.magnific?.conectada(), derechos: !!ajustes.derechos,
         ...(imagenId === null ? {} : { imagen: await seleccionada }) })
     }
     if (path === '/api/flow/estudio' && metodo === 'POST') {
@@ -932,8 +953,11 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       const chatgpt = modelo === 'chatgpt'
       const recorte = modelo === MODELO_RECORTE
       const premium = delPlan(modelo)
-      const deFlow = !chatgpt && !recorte && !premium
-      const prompt = recorte ? PEDIDO_RECORTE : typeof d.prompt === 'string' ? d.prompt.trim() : ''
+      const mystic = modelo === IMAGEN_MYSTIC
+      const mejora = modelo === MODELO_MEJORA
+      const deFlow = !chatgpt && !recorte && !premium && !mystic && !mejora
+      const escala = mejora ? (d.escala ?? 2) : undefined
+      const prompt = recorte ? PEDIDO_RECORTE : mejora ? pedidoMejora(Number(escala)) : typeof d.prompt === 'string' ? d.prompt.trim() : ''
       if (!prompt || prompt.length > 4000) return json(res, 400, { error: 'Escribe una descripción de hasta 4000 caracteres.' })
       if (typeof estilo !== 'string' || !Object.hasOwn(ESTILOS_IMAGEN, estilo) || !modelo || (deFlow && !MODELOS_IMAGEN.includes(modelo)) ||
           typeof formato !== 'string' || !Object.hasOwn(FORMATOS_IMAGEN, formato))
@@ -953,6 +977,11 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
         return json(res, 400, { error: 'Elige una imagen y usa solo marcas de conservación para el recorte local.' })
       if (premium && origen && !premium.edita) return json(res, 400, { error: 'Ese modelo solo crea imágenes nuevas. Para editar usa GPT Image, ChatGPT o Google Flow.' })
       if (recorte && !motores?.quitarFondo) return json(res, 409, { error: 'El recorte local no está disponible.' })
+      if (mejora && (!origen || orquestador || marcas?.length || ajustesEdicion?.length || !(ESCALAS_MAGNIFIC as readonly unknown[]).includes(escala)))
+        return json(res, 400, { error: `Elige una imagen de la galería y una escala (${ESCALAS_MAGNIFIC.map((e) => `×${e}`).join(' o ')}) para mejorarla con Magnific.` })
+      if (mystic && origen) return json(res, 400, { error: 'Mystic solo crea imágenes nuevas. Para editar usa ChatGPT o Google Flow; para subir la resolución, «Mejorar con Magnific».' })
+      if (mystic && !Object.hasOwn(PROPORCIONES_MYSTIC, formato as string)) return json(res, 400, { error: 'Mystic no tiene ese formato.' })
+      if ((mystic || mejora) && !motores?.magnific?.conectada()) return json(res, 409, { error: 'Conecta tu llave de Magnific en Opciones → Voz e imágenes → Magnific.' })
       if (origen && deFlow && !ajustes.derechos) return json(res, 409, { error: SIN_DERECHOS })
       if (deFlow && !cuentas().length) return json(res, 409, { error: sinCuenta() })
       const pausa = deFlow && pausaEstudio()
@@ -962,7 +991,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       const creada = Date.now()
       const id = `${creada}-${randomBytes(6).toString('hex')}`
       const imagen = { id, prompt, estilo: estilo as EstiloImagen, modelo, formato, creada,
-        ...(orquestador ? { orquestador } : {}), ...(origen ? { origen, marcas } : {}), ...(ajustesEdicion?.length ? { ajustesEdicion: [...new Set(ajustesEdicion)] } : {}) }
+        ...(orquestador ? { orquestador } : {}), ...(origen ? { origen, marcas } : {}), ...(ajustesEdicion?.length ? { ajustesEdicion: [...new Set(ajustesEdicion)] } : {}), ...(escala ? { escala } : {}) }
       mkdirSync(estudio, { recursive: true })
       guardar(join(estudio, `${id}.json`), JSON.stringify(imagen))
       const actual: EncargoImagen = { ...imagen, estado: 'en-fila' }

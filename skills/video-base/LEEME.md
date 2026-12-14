@@ -130,6 +130,7 @@ Todos dicen cómo se usan si los corres sin argumentos. Node sin dependencias y 
 | `render.cjs <salida.mp4> --id=<composición>` | El render de un proyecto de Remotion con un solo Chrome, diciendo cuánto falta, y puesto en su sitio aunque el estudio tenga abierto el de antes. `--antes=<módulo>` prepara algo en el paquete antes de dibujar (el documental saca ahí los cuadros de sus clips: 6 veces más rápido) |
 | `remotion.cjs` (librería) | `empaquetar(raiz)`: el `bundle()` de Remotion en una carpeta de %TEMP% que se borra al terminar (la de Remotion se quedaba, con una copia de `public/`). Todo script que empaquete usa este |
 | `recorte.py foto.jpg salida.png [--borde]` | Quita el fondo con rembg (o respeta el alfa que traiga) y corta al contenido; con `--borde`, un borde blanco de tijera. También una carpeta entera |
+| `magnific.py imagen\|mystic\|video …` | Magnific con la llave del usuario, por Sloth: sube la resolución de una imagen (`--escala 2\|4`) o de un video (`--resolucion 1k\|2k\|4k`), o crea una imagen con Mystic. Gasta sus créditos: solo si lo pide ([FLOW.md](FLOW.md), «Magnific») |
 | `fundir.py original editada salida --plan='{…}'` | Funde una imagen editada por IA sobre su original: solo lo de dentro de las zonas del plan viene de la editada, y lo demás son los píxeles del original (iguala antes el color). Lo usa el editor de Imágenes; sale con 3 si cambió la proporción |
 
 ## Cambiar la base

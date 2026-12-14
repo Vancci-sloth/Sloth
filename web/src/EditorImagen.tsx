@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { ESTILOS_IMAGEN, HERRAMIENTAS_IMAGEN, LIMITE_MARCAS, MODELO_RECORTE, PASOS_IMAGEN, PEDIDO_RECORTE, type AjusteEdicionImagen, type HerramientaImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen, type PuntoImagen } from '../../shared/estilos-imagen'
 import { IMAGEN_CHATGPT, modeloDeImagen, MODELOS_IMAGEN } from '../../shared/flow'
+import { ESCALAS_MAGNIFIC, esMagnific, MODELO_MEJORA, pedidoMejora } from '../../shared/magnific'
+import { VENTA } from '../../shared/venta'
 import { EXTRAS, imagenDelPlan } from './extras'
 import { proveedorDe } from '../../shared/providers'
 import type { Model } from '../../shared/types'
@@ -16,7 +18,8 @@ import { LienzoZonas, puntosSvg } from './LienzoZonas'
  * El editor de una imagen del estudio (`#/imagenes/editar/<id>`): a la izquierda la imagen, donde se dibuja a mano alzada
  * alrededor de lo que se quiere cambiar, quitar o conservar (hasta `LIMITE_MARCAS` zonas, `LienzoZonas.tsx`); a la
  * derecha, el chat de sus versiones, los ajustes de un clic (`AJUSTES_EDICION_IMAGEN`, cada uno con su ejemplo) y el
- * campo para pedir el cambio. «Quitar fondo» lo hace aquí mismo, sin gastar (`server/flow/recorte.ts`). Cada edición es
+ * campo para pedir el cambio. «Quitar fondo» lo hace aquí mismo, sin gastar (`server/flow/recorte.ts`), y «Mejorar con
+ * Magnific» le sube la resolución con la llave de cada quien (`server/magnific.ts`). Cada edición es
  * otra imagen de la galería, que guarda de cuál salió (`origen`).
  */
 
@@ -96,16 +99,18 @@ function TurnoEdicion({ version, actual, reciente, url, abrir }: {
   abrir(): void
 }) {
   const local = version.modelo === MODELO_RECORTE
-  const proveedor = local ? undefined : version.modelo === IMAGEN_CHATGPT ? 'codex' : imagenDelPlan(version.modelo) ? 'sloth' : 'gemini'
+  const mejora = version.modelo === MODELO_MEJORA
+  const proveedor = local ? undefined : mejora ? 'magnific' : version.modelo === IMAGEN_CHATGPT ? 'codex' : imagenDelPlan(version.modelo) ? 'sloth' : 'gemini'
   const fallida = version.estado === 'error'
   const estado = fallida ? 'La edición se interrumpió' : version.estado === 'en-fila' ? 'En cola'
     : version.paso ? PASOS_IMAGEN[version.paso] : 'Preparando la edición…'
+  const nombre = local ? 'Recorte local' : mejora ? `Magnific ×${version.escala ?? 2}` : version.modelo === IMAGEN_CHATGPT ? 'ChatGPT' : imagenDelPlan(version.modelo)?.label ?? version.modelo
   return <article className="editor-imagen-turno" data-reciente={reciente || undefined}>
     <div className="user-msg"><div className="bubble">{version.prompt}</div></div>
-    <div className="assistant editor-imagen-respuesta" data-scroll-imagen={version.estado ? undefined : url} data-scroll-respuesta={version.estado ? estado : local ? 'Fondo eliminado' : 'Imagen editada con ' + (proveedor === 'codex' ? 'ChatGPT' : imagenDelPlan(version.modelo)?.label ?? version.modelo)}>
+    <div className="assistant editor-imagen-respuesta" data-scroll-imagen={version.estado ? undefined : url} data-scroll-respuesta={version.estado ? estado : local ? 'Fondo eliminado' : mejora ? 'Resolución mejorada' : 'Imagen editada con ' + nombre}>
       <div className="editor-imagen-respuesta-modelo">
-        {local ? <Icono de="imagen" /> : <Logo de={proveedor === 'codex' ? 'codex' : proveedor === 'sloth' ? (imagenDelPlan(version.modelo)?.logo ?? 'sloth') : 'flow'} chico />}
-        <span>{local ? 'Recorte local' : version.modelo === IMAGEN_CHATGPT ? 'ChatGPT' : imagenDelPlan(version.modelo)?.label ?? version.modelo}</span>
+        {local ? <Icono de="imagen" /> : <Logo de={proveedor === 'codex' ? 'codex' : proveedor === 'magnific' ? 'magnific' : proveedor === 'sloth' ? (imagenDelPlan(version.modelo)?.logo ?? 'sloth') : 'flow'} chico />}
+        <span>{nombre}</span>
       </div>
       {version.promptPreparado && <VerPrompt texto={version.promptPreparado} />}
       {version.estado ? <div key={estado} className="editor-imagen-paso">
@@ -127,7 +132,7 @@ function TurnoEdicion({ version, actual, reciente, url, abrir }: {
   </article>
 }
 
-export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow, derechos, hayChatGPT, hayRecorte, abrir, editar }: {
+export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow, derechos, hayChatGPT, hayRecorte, hayMagnific, abrir, editar }: {
   imagen: ImagenEstudio
   inicial: ImagenEstudio
   url(imagen: ImagenEstudio): string
@@ -137,8 +142,9 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
   derechos: boolean
   hayChatGPT: boolean
   hayRecorte: boolean
+  hayMagnific: boolean
   abrir(imagen: ImagenEstudio): void
-  editar(prompt: string, modelo: string, marcas: MarcaImagen[], orquestador?: string, ajustesEdicion?: AjusteEdicionImagen[]): Promise<void>
+  editar(prompt: string, modelo: string, marcas: MarcaImagen[], orquestador?: string, ajustesEdicion?: AjusteEdicionImagen[], escala?: number): Promise<void>
 }) {
   const [marcas, setMarcas] = useState<TrazoImagen[]>([])
   const [ajustes, setAjustes] = useState<AjusteEdicionImagen[]>([])
@@ -161,7 +167,7 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
   const hayPlan = models.some((m) => proveedorDe(m.id) === 'sloth')
   const [modelo, setModelo] = useState(() => {
     const suyo = imagenDelPlan(imagen.modelo)
-    const vale = suyo ? suyo.edita && hayPlan : imagen.modelo !== MODELO_RECORTE && (imagen.modelo === IMAGEN_CHATGPT ? hayChatGPT : hayFlow)
+    const vale = suyo ? suyo.edita && hayPlan : imagen.modelo !== MODELO_RECORTE && !esMagnific(imagen.modelo) && (imagen.modelo === IMAGEN_CHATGPT ? hayChatGPT : hayFlow)
     return vale ? (suyo ? imagen.modelo : modeloDeImagen(imagen.modelo)) : hayChatGPT ? IMAGEN_CHATGPT : MODELOS_IMAGEN[0]
   })
   const [enviando, setEnviando] = useState('')
@@ -197,13 +203,17 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
     if (panel && seguirChat.current) panel.scrollTop = panel.scrollHeight
   }, [versiones, enviando])
 
-  const enviar = async (recorte = false) => {
-    if (recorte ? !hayRecorte || ocupado || dictado.activo : !puedeEnviar) return
+  /** Sin argumento, la edición escrita; `recorte`, quitar el fondo aquí; un número, mejorar con Magnific a esa escala. */
+  const enviar = async (especial?: 'recorte' | number) => {
+    const recorte = especial === 'recorte'
+    const escala = typeof especial === 'number' ? especial : undefined
+    if (recorte ? !hayRecorte || ocupado || dictado.activo : escala ? !hayMagnific || ocupado || dictado.activo : !puedeEnviar) return
     seguirChat.current = true
-    setEnviando(recorte ? PEDIDO_RECORTE : prompt)
+    setEnviando(recorte ? PEDIDO_RECORTE : escala ? pedidoMejora(escala) : prompt)
     setError('')
     try {
       if (recorte) await editar(PEDIDO_RECORTE, MODELO_RECORTE, marcas.filter((m) => m.herramienta === 'conservar'))
+      else if (escala) await editar(pedidoMejora(escala), MODELO_MEJORA, [], undefined, undefined, escala)
       else {
         await editar(prompt, modelo, marcas, modeloPrompt?.id, ajustes.length ? ajustes : undefined)
         dictado.setTexto('')
@@ -267,7 +277,10 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
   }
 
   function elegirComposicion(id: string) {
-    if (id === 'recorte') { void enviar(true); return }
+    if (id === 'recorte') { void enviar('recorte'); return }
+    if (id === 'magnific') { location.hash = '#/opciones/creacion/magnific'; return }
+    const escala = /^mejora-(\d+)$/.exec(id)?.[1]
+    if (escala) { void enviar(Number(escala)); return }
     agregarAjuste(id)
   }
 
@@ -319,7 +332,11 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
               menuClassName="editor-imagen-menu-herramientas" menuWidth={248} label={<OpcionEdicion icono="imagen" nombre="Composición" />}
               value="" disabled={bloqueado} onChange={elegirComposicion} groups={[
                 ...menuAjustes(ajustesComposicion),
-                ...(hayRecorte ? [{ label: 'Exportar con transparencia', options: [{ value: 'recorte', label: <OpcionEdicion icono="descargar" nombre="Quitar fondo · PNG" /> }] }] : [])
+                ...(hayRecorte ? [{ label: 'Exportar con transparencia', options: [{ value: 'recorte', label: <OpcionEdicion icono="descargar" nombre="Quitar fondo · PNG" /> }] }] : []),
+                // Magnific, por ahora solo en la copia de desarrollo.
+                ...(VENTA ? [] : [{ label: 'Mejorar con Magnific', options: hayMagnific
+                  ? ESCALAS_MAGNIFIC.map((e) => ({ value: `mejora-${e}`, label: <OpcionEdicion icono="acercar" nombre={`Subir la resolución ×${e}`} />, detalle: 'Créditos de Magnific' }))
+                  : [{ value: 'magnific', label: <OpcionEdicion icono="acercar" nombre="Conectar Magnific…" /> }] }])
               ]} />
           </div>
           <div className="editor-imagen-grupo editor-imagen-grupo-vista">

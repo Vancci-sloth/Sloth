@@ -227,6 +227,16 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   edición lleva `REGLAS_EDICION_IMAGEN` (no tocar color, nitidez ni encuadre de lo demás) y, con zonas marcadas,
   `planDeFusion` (`shared/estilos-imagen.ts`) decide qué se toma de la editada; `server/flow/fundir.ts` la funde sobre
   el original con `video-base/scripts/fundir.py` (Pillow). Si no puede (sin Python, otra proporción), queda la editada.
+- Magnific (`server/magnific.ts`, `shared/magnific.ts`, `web/src/Magnific.tsx`): su API con la llave de cada quien
+  (Opciones → Voz e imágenes → Magnific, en `MAGNIFIC_API_KEY`). Una sola fila (`data/magnific/trabajos.json`) para
+  subir la resolución de una imagen (Precision V2: el editor de Imágenes, `MODELO_MEJORA`, junto a «Quitar fondo»),
+  crear con Mystic (`IMAGEN_MYSTIC`, en el menú del estudio; no edita) y mejorar el video terminado desde la Entrega
+  (a `magnific/` de su carpeta). Tras un cierre, lo que ya tenía número en Magnific (`tarea`) solo se consulta. El
+  video, Magnific solo lo baja de una dirección pública: Sloth lo sirve un rato con un túnel rápido de Cloudflare
+  (`tunelDeCloudflare` de `web.ts`) hacia un servidor de un solo archivo. Los agentes, con
+  `video-base/scripts/magnific.py`, solo si el usuario lo pide (`FLOW.md`); Mystic no va en la línea `Imágenes:`
+  porque no toma referencias de personaje. Por ahora solo en la copia de desarrollo: con `VENTA` no contesta ninguna
+  ruta ni sale en la interfaz; sacarlo a la venta es quitar esos `VENTA`.
 - El navegador de cada hilo (`electron/navegador.ts`, el globo de `web/src/Navegador.tsx`): el Playwright MCP del agente
   (`server/navegador-agente.ts`, lanzado a demanda por `server/navegador-mcp.mjs`) entra en él por CDP. Sin ventana, un Chrome con `data/navegador`; en lotes, uno limpio.
   Sus capturas y los logs de consola quedan en `data/navegador-capturas/`. Copia lo mejor del de T3 Code (`C:\dev\t3code`):

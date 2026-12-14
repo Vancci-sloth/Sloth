@@ -18,6 +18,7 @@ import { Icono, type NombreIcono } from './Iconos'
 import { SuscripcionOpciones, VersionYApoyo } from './Licencia' // apoyo
 import { Logo } from './Logos'
 import { MetaOpciones } from './Meta' // Meta Muse
+import { MagnificOpciones } from './Magnific' // Magnific
 import { BotonNavegador } from './Navegador'
 import { abrirNovedades } from './Novedades'
 import { Apariencia, Avisos, Grupo, Interruptor, Llave, NavegadorDeGoogle, VueltaWeb } from './OpcionesBase'
@@ -261,8 +262,11 @@ type Apartado = readonly [id: string, titulo: string, icono: NombreIcono]
 
 const CREACION = [
   ['google', 'Google AI Studio', 'microfono'], ['sloth', 'Voces de Sloth', 'sonido'], ['externos', 'Proveedores externos', 'globo'],
-  ['flow', 'Google Flow y Vids', 'imagen'], ['privacidad', 'Privacidad de Flow', 'escudo'], ['meta', 'Meta Muse', 'imagen']
+  ['flow', 'Google Flow y Vids', 'imagen'], ['privacidad', 'Privacidad de Flow', 'escudo'], ['meta', 'Meta Muse', 'imagen'],
+  ['magnific', 'Magnific', 'imagen']
 ] as const satisfies readonly Apartado[]
+/** Magnific, por ahora solo en la copia de desarrollo: la app que se vende (`VENTA`) aún no lo lleva. */
+const CREACION_VISIBLES = VENTA ? CREACION.filter(([id]) => id !== 'magnific') : CREACION
 
 const EQUIPO = [
   ['rendimiento', 'Rendimiento', 'pulso'], ['disco', 'Espacio en disco', 'basura'], ['herramientas', 'Herramientas de video', 'descargar'],
@@ -282,9 +286,9 @@ function NavegacionOpciones({ seccion, titulo, apartados, activa, children }: { 
 
 function OpcionesCreacion({ apartado }: { apartado?: string }) {
   const voz = useVoz()
-  const [activa, titulo] = CREACION.find(([id]) => id === apartado) ?? CREACION[0]
+  const [activa, titulo] = CREACION_VISIBLES.find(([id]) => id === apartado) ?? CREACION[0]
   const esFlow = activa === 'flow' || activa === 'privacidad'
-  return <NavegacionOpciones seccion="creacion" titulo="Voz e imágenes" apartados={CREACION} activa={activa}>
+  return <NavegacionOpciones seccion="creacion" titulo="Voz e imágenes" apartados={CREACION_VISIBLES} activa={activa}>
     <header className="opciones-apartados-cabecera"><h2>{titulo}</h2>
       {activa === 'google' && <p>Conecta tu cuenta de Google para generar narraciones. También puedes usarla en Google Flow.</p>}
       {activa === 'sloth' && <p>Gestiona tu clave, tus créditos y las voces que aparecen en el compositor.</p>}
@@ -292,9 +296,10 @@ function OpcionesCreacion({ apartado }: { apartado?: string }) {
       {activa === 'flow' && <p>Gestiona las cuentas y los créditos para generar imágenes con Nano Banana y clips con Veo. Google Vids hace clips con estas mismas cuentas, con su propio cupo y sin gastar créditos.</p>}
       {activa === 'privacidad' && <p>Decide si Flow puede usar tus generaciones para mejorar sus productos y si puedes enviar imágenes de referencia.</p>}
       {activa === 'meta' && <p>Agrega tus cuentas de Meta para generar imágenes y videos con Muse; Sloth reparte los pedidos entre ellas.</p>}
+      {activa === 'magnific' && <p>Conecta tu llave de Magnific para subir la resolución de imágenes y videos y crear imágenes con Mystic.</p>}
     </header>
     <div className={`panel${activa === 'externos' ? ' opciones-proveedores' : ''}`}>
-      {activa === 'meta' ? <MetaOpciones /> : esFlow ? <FlowOpciones voz={voz} privacidad={activa === 'privacidad'} /> : <VozOpciones voz={voz} vista={activa} />}
+      {activa === 'magnific' ? <MagnificOpciones /> : activa === 'meta' ? <MetaOpciones /> : esFlow ? <FlowOpciones voz={voz} privacidad={activa === 'privacidad'} /> : <VozOpciones voz={voz} vista={activa} />}
     </div>
   </NavegacionOpciones>
 }

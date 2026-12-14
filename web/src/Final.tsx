@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import type { Card, SessionMeta, VideoFinal } from '../../shared/types'
 import { api } from './api'
 import { arrastrable, PISTA_ARRASTRE } from './arrastre'
+import { VENTA } from '../../shared/venta'
+import { MagnificEntrega } from './Magnific'
 import { SubtitulosEntrega } from './Subtitulos'
 import { YoutubeBoton } from './Youtube'
 import './Final.css'
@@ -9,7 +11,8 @@ import { abrirRuta } from './web'
 
 /**
  * Lo que se hace con un video terminado, arriba de la fase Entrega del estudio: bajarlo, verlo en su carpeta y pedirle
- * un cambio de un clic, o ponerle subtítulos gratis (`Subtitulos.tsx`). Los cambios le llegan al agente como si los
+ * un cambio de un clic, ponerle subtítulos gratis (`Subtitulos.tsx`) o subirle la resolución con Magnific
+ * (`Magnific.tsx`, con la llave de cada quien). Los cambios le llegan al agente como si los
  * escribieras, y no se pueden pedir mientras trabaja.
  */
 
@@ -76,6 +79,8 @@ export function Final({ session, card, carpeta, finales }: { session: SessionMet
         </button>
       </div>
       <SubtitulosEntrega key={session.id} sessionId={session.id} finales={finales} />
+      {/* Magnific, por ahora solo en la copia de desarrollo. */}
+      {!VENTA && <MagnificEntrega key={`magnific:${session.id}`} sessionId={session.id} finales={finales} />}
       <div className="final-cambios">
         <span className="muted small">¿Algún cambio?</span>
         {cambios.map((c) => (

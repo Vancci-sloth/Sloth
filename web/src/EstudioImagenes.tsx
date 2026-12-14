@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { usePegarImagenes } from './pegar'
 import { ESTILOS_IMAGEN, MODELO_RECORTE, MODELO_SUBIDA, PASOS_IMAGEN, type AjusteEdicionImagen, type EstiloImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen } from '../../shared/estilos-imagen'
 import { FORMATOS_IMAGEN, IMAGEN_CHATGPT, MODELOS_IMAGEN } from '../../shared/flow'
+import { IMAGEN_MYSTIC, MODELO_MEJORA } from '../../shared/magnific'
+import { VENTA } from '../../shared/venta'
 import { proveedorDe } from '../../shared/providers'
 import type { Model } from '../../shared/types'
 import { api } from './api'
@@ -16,7 +18,7 @@ import './EstudioImagenes.css'
 
 /**
  * «Imágenes» (`#/imagenes`, `server/flow/index.ts` → `/api/flow/estudio`): pides una imagen sin abrir un chat, con un
- * estilo, un modelo (los de Google Flow, con tus cuentas de Opciones, o ChatGPT) y un formato. Con «Prompt» y un modelo,
+ * estilo, un modelo (los de Google Flow, con tus cuentas de Opciones, ChatGPT o Mystic de Magnific) y un formato. Con «Prompt» y un modelo,
  * un agente escribe antes el pedido. Las hechas quedan en la galería; «Editar» abre el editor (`EditorImagen.tsx`,
  * `#/imagenes/editar/<id>`).
  */
@@ -25,14 +27,15 @@ import './EstudioCreacion.css'
 
 const RUTA = '/api/flow/estudio'
 type Pedido = ImagenEstudio & { estado: string; error?: string; paso?: PasoImagen }
-type Estado = { imagenes: ImagenEstudio[]; pedidos: Pedido[]; imagen?: ImagenEstudio | null; conectado: boolean; chatgpt?: boolean; recorte?: boolean; derechos?: boolean }
+type Estado = { imagenes: ImagenEstudio[]; pedidos: Pedido[]; imagen?: ImagenEstudio | null; conectado: boolean; chatgpt?: boolean; recorte?: boolean; magnific?: boolean; derechos?: boolean }
 const activo = (p: Pedido) => p.estado === 'en-fila' || p.estado === 'generando' || p.estado === 'preparando'
 function avisoDeImagen(error: string) {
   if (!/actividad inusual|unusual activity|limitó temporalmente/i.test(error)) return null
   const hora = /(?:después de las|desde las)\s+(\d{1,2}:\d{2}(?:\s*[ap]\.\s*m\.)?)/i.exec(error)?.[1]
   return hora ? `Flow pausó la generación. Puedes volver a probar después de las ${hora}.` : 'Flow pausó la generación temporalmente.'
 }
-const nombreModelo = (id: string) => id === IMAGEN_CHATGPT ? 'ChatGPT' : id === MODELO_RECORTE ? 'Recorte local' : id === MODELO_SUBIDA ? 'Subida' : imagenDelPlan(id)?.label ?? id
+const nombreModelo = (id: string) => id === IMAGEN_CHATGPT ? 'ChatGPT' : id === MODELO_RECORTE ? 'Recorte local' : id === MODELO_SUBIDA ? 'Subida'
+  : id === IMAGEN_MYSTIC ? 'Magnific Mystic' : id === MODELO_MEJORA ? 'Magnific' : imagenDelPlan(id)?.label ?? id
 const unirDictado = (base: string, texto: string) => (base.trimEnd() + (base.trim() ? ' ' : '') + texto.trim()).slice(0, 4000)
 const formatos = {
   '1:1': 'Cuadrado',
@@ -154,11 +157,13 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
   const galeria = useRef<HTMLElement>(null)
   const desplazamiento = useRef(0)
   const esChatGPT = modelo === IMAGEN_CHATGPT
+  const esMystic = modelo === IMAGEN_MYSTIC
   const premium = imagenDelPlan(modelo)
   // Con plan activo hay modelos suyos en el catálogo: entonces salen también los que dibujan.
   const hayPlan = models.some((m) => proveedorDe(m.id) === 'sloth')
-  const faltaFlow = !!estado && !esChatGPT && !premium && !estado.conectado
-  const disponible = premium ? hayPlan : esChatGPT ? estado?.chatgpt : estado?.conectado
+  const faltaFlow = !!estado && !esChatGPT && !esMystic && !premium && !estado.conectado
+  const faltaMagnific = !!estado && esMystic && !estado.magnific
+  const disponible = premium ? hayPlan : esChatGPT ? estado?.chatgpt : esMystic ? estado?.magnific : estado?.conectado
   const modeloPrompt = models.find((m) => m.id === orquestador)
   const puedeGenerar = !dictando && !enviando && !!prompt.trim() && !!disponible
 
@@ -206,8 +211,8 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
     finally { setEnviando(false) }
   }
   const url = (imagen: ImagenEstudio) => `${RUTA}/${imagen.id}`
-  const editar = async (origen: ImagenEstudio, prompt: string, modelo: string, marcas: MarcaImagen[], orquestador?: string, ajustesEdicion?: AjusteEdicionImagen[]) => {
-    const nuevo = await api<Pedido>(RUTA, { prompt, modelo, marcas, orquestador, ajustesEdicion, origen: origen.id, formato: origen.formato, estilo: origen.estilo })
+  const editar = async (origen: ImagenEstudio, prompt: string, modelo: string, marcas: MarcaImagen[], orquestador?: string, ajustesEdicion?: AjusteEdicionImagen[], escala?: number) => {
+    const nuevo = await api<Pedido>(RUTA, { prompt, modelo, marcas, orquestador, ajustesEdicion, escala, origen: origen.id, formato: origen.formato, estilo: origen.estilo })
     setEstado((anterior) => anterior && { ...anterior, pedidos: [...anterior.pedidos.filter((p) => p.id !== nuevo.id), nuevo] })
     setActualizar((n) => n + 1)
   }
@@ -251,7 +256,7 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
     if (dictando) return
     setPrompt(imagen.prompt)
     setEstilo(imagen.estilo)
-    if (imagen.modelo !== MODELO_RECORTE && imagen.modelo !== MODELO_SUBIDA) setModelo(imagen.modelo)
+    if (imagen.modelo !== MODELO_RECORTE && imagen.modelo !== MODELO_SUBIDA && imagen.modelo !== MODELO_MEJORA) setModelo(imagen.modelo)
     setFormato(imagen.formato)
     setOrquestador(imagen.orquestador ?? '')
     setError('')
@@ -265,8 +270,8 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
       <p role="status">{consulta?.imagenId === imagenId ? consulta.error || 'Esta imagen ya no está disponible.' : 'Abriendo imagen…'}</p>
     </section>
     return <EditorImagen key={imagen.id} imagen={imagen} url={url} models={models} {...hiloDeImagen(imagen, estado)}
-      hayFlow={!!estado?.conectado} derechos={!!estado?.derechos} hayChatGPT={!!estado?.chatgpt} hayRecorte={!!estado?.recorte}
-      abrir={(version) => abrir(version.id)} editar={(prompt, modelo, marcas, orquestador, ajustesEdicion) => editar(imagen, prompt, modelo, marcas, orquestador, ajustesEdicion)} />
+      hayFlow={!!estado?.conectado} derechos={!!estado?.derechos} hayChatGPT={!!estado?.chatgpt} hayRecorte={!!estado?.recorte} hayMagnific={!!estado?.magnific}
+      abrir={(version) => abrir(version.id)} editar={(prompt, modelo, marcas, orquestador, ajustesEdicion, escala) => editar(imagen, prompt, modelo, marcas, orquestador, ajustesEdicion, escala)} />
   }
 
   const abrirEditor = (id: string) => {
@@ -310,12 +315,14 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
               groups={[{ label: 'Directo', options: [{ value: '', label: 'Mi descripción' }] }, ...gruposModelos(models)]} />
           </div>
           {EXTRAS && <EXTRAS.BotonPlan models={models} />}
-          <div className="imagen-selector" data-proveedor={premium ? 'sloth' : esChatGPT ? 'codex' : 'gemini'} data-marca={premium?.marca}>
+          <div className="imagen-selector" data-proveedor={premium ? 'sloth' : esChatGPT ? 'codex' : esMystic ? 'magnific' : 'gemini'} data-marca={premium?.marca}>
             <Picker flotante value={modelo} onChange={setModelo}
               label={`Imágenes: ${nombreModelo(modelo)}`}
               groups={[
                 { label: 'ChatGPT', options: [{ value: IMAGEN_CHATGPT, label: 'ChatGPT', logo: 'codex' }] },
                 { label: 'Google Flow · 0 créditos', options: MODELOS_IMAGEN.map((m) => ({ value: m, label: m, logo: 'flow' })) },
+                // Magnific, por ahora solo en la copia de desarrollo.
+                ...(VENTA ? [] : [{ label: 'Magnific · con tu llave', options: [{ value: IMAGEN_MYSTIC, label: 'Mystic', logo: 'magnific', detalle: estado?.magnific ? 'Créditos de Magnific' : 'Sin conectar' }] }]),
                 ...(hayPlan && EXTRAS ? [{ label: 'Premium · Sloth Agents', options: EXTRAS.imagenes.map((m) => ({ value: m.value, label: m.label, logo: m.logo, detalle: m.usd ? `$${m.usd} c/u` : 'Gratis' })) }] : [])
               ]} />
           </div>
@@ -339,9 +346,11 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
             <button className="send" type="submit" disabled={!puedeGenerar} title="Generar imagen (Ctrl + Enter)" aria-label="Generar imagen">↑</button>
           </div>
         </div>
-        {(faltaFlow || esChatGPT || premium || error) && <div className="imagen-estado">
+        {(faltaFlow || esChatGPT || esMystic || premium || error) && <div className="imagen-estado">
           {premium && <p>{!hayPlan ? 'Tu plan Sloth Agents no está activo.' : premium.edita ? 'Va con tu plan Sloth Agents. También sirve para editar.' : 'Va con tu plan Sloth Agents. Solo crea imágenes nuevas.'}</p>}
           {faltaFlow && <a href="#/opciones/creacion/flow">Conectar Google Flow en Opciones</a>}
+          {faltaMagnific && <a href="#/opciones/creacion/magnific">Conectar Magnific en Opciones</a>}
+          {esMystic && !faltaMagnific && <p>Gasta créditos de tu cuenta de Magnific. Solo crea imágenes nuevas; para subirles la resolución, ábrelas en el editor.</p>}
           {esChatGPT && <p>Usa tu cuenta de <a href="#/opciones/agentes">ChatGPT en Sloth</a>. La proporción se pide al modelo y puede variar.</p>}
           {error && <p className="bad" role="alert">{error}</p>}
         </div>}
