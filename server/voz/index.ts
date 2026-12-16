@@ -38,8 +38,9 @@ import { voicesCloning } from './voices-cloning.ts'
  * evento `download` de Playwright, `bajarWav`). Si el texto y la voz no cambiaron desde el último WAV de ese sitio
  * (`.huella`), no se pide nada.
  *
- * Los botones se buscan por su texto en inglés, que es como sale AI Studio en cualquier idioma de la cuenta (solo
- * cambian los de la cuenta y el de cerrar el panel). Si la página cambia, falla con una captura en `data/voz/error.png`.
+ * Los botones se buscan por su texto en inglés, que es como sale AI Studio en cualquier idioma de la cuenta (cambian
+ * los de la cuenta, el de cerrar el panel y, desde el 16 de diciembre de 2026, el de bajar el audio, que se busca por su
+ * clase). Si la página cambia, falla con una captura en `data/voz/error.png`.
  *
  * Desde noviembre de 2026 Google le niega la voz a muchas cuentas (403, a veces 404; su foro está lleno de casos): a
  * unas un rato y a otras hasta que las verifican en `VERIFICAR`. Se pide hasta `INTENTOS_STUDIO` veces, y si sigue,
@@ -433,7 +434,8 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       // Llega por partes (la página ya reproduce el principio): Download baja lo que haya, así que se espera a que acabe.
       const corte = await r.finished()
       if (corte) throw new Error(`AI Studio cortó la voz a medias (${corte}). Vuelve a pedirla una vez; si se repite, pide la voz al usuario.`)
-      const bajar = p.page.getByRole('button', { name: 'Download' }).first()
+      // Su nombre sale en el idioma de la cuenta («Descargar» en español desde diciembre de 2026): va por su clase.
+      const bajar = p.page.locator('button.download-button').or(p.page.getByRole('button', { name: /^(download|descargar)$/i })).first()
       await bajar.waitFor({ timeout: 120_000 }).catch(async () => {
         const motivo = motivoDeStudio('', await avisos(p.page))
         throw new Error(`AI Studio no dio el audio${motivo ? `: ${motivo}` : ''}.`)
