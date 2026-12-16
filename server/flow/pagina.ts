@@ -26,6 +26,11 @@ import { creditosDe, FORMATOS_IMAGEN, FORMATOS_VIDEO, gastoDeRechazo, PALABRA_CR
  * Comprobado otra vez el 12 de diciembre, con Edge 159: el diagnóstico de video (Lite), imagen (Nano Banana 2.1) y
  * fotogramas (Omni 1.2) sin generar, y una imagen con referencia hasta bajarla. Lo único que cambió fue la descarga
  * (`bajar`).
+ *
+ * Comprobado el 15 de diciembre: en la vista `fluid` de las tarjetas (`<flow-video-tile>`), Flow cambió el icono del
+ * video terminado de `play_arrow` a `play_circle`. `esperar` solo buscaba `play_arrow`, así que todo video terminado
+ * parecía rechazado tras 2 minutos y quedaba como cobrado sin MP4. Ahora acepta ambos iconos y el botón de descarga
+ * propio de `<flow-video-tile>`, y `bajar` cierra antes el fondo de `flow-mobile-long-press-menu` si quedó abierto.
  */
 
 /** Flow no empezó a generar, así que no gastó: el pedido puede ir a otra cuenta. `aviso` es lo que dijo, si dijo algo. */
@@ -552,7 +557,8 @@ export async function esperar(page: Page, tarjeta: Locator, tipo: PedidoFlow['ti
       .evaluate((d, video) => {
         const texto = (d as HTMLElement).innerText
         const img = d.querySelector('img')
-        return { avanza: /\d+\s*%/.test(texto), lista: !/\d+\s*%/.test(texto) && (video ? /play_arrow/.test(texto) : !!img?.complete && img.naturalWidth > 0), texto }
+        const videoListo = /play_(?:arrow|circle)\w*/.test(texto) || !!d.querySelector('flow-video-tile .download-button, flow-video-tile video')
+        return { avanza: /\d+\s*%/.test(texto), lista: !/\d+\s*%/.test(texto) && (video ? videoListo : !!img?.complete && img.naturalWidth > 0), texto }
       }, tipo === 'video')
       .catch(() => ({ avanza: false, lista: false, texto: '' }))
     if (e.lista) return
@@ -607,6 +613,9 @@ export async function bajar(page: Page, tarjeta: Locator, carpeta: string): Prom
       soltar = () => page.off('download', ok)
     })
     await cdp.send('Network.enable').catch(() => {})
+    // En ventana angosta, el clic derecho abre `flow-mobile-long-press-menu`, que no se cierra con Escape: si quedó de un intento anterior, tapa la tarjeta.
+    const fondo = page.locator('flow-mobile-long-press-menu .backdrop')
+    if (typeof fondo?.count === 'function' && (await fondo.count().catch(() => 0))) await fondo.first().click({ force: true, timeout: 2000 }).catch(() => {})
     await tarjeta.click({ button: 'right', timeout: 15_000 })
     await page.getByRole('menuitem').filter({ has: page.locator('mat-icon:text-is("download")') }).first().click({ timeout: 10_000 })
     const d = await descarga

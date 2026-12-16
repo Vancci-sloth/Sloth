@@ -528,3 +528,36 @@ test('la proporción de una imagen se elige en su menú, y la de un video en sus
   await botonModelos(page).click()
   assert.equal(await page.title(), 'modelos')
 })
+
+test('un video terminado se reconoce tanto con play_circle (15 dic 2026) como con play_arrow o su hotbar, y no se confunde con una imagen', { skip: exe ? false : 'no hay Chromium en esta máquina', timeout: 60_000 }, async (t) => {
+  const b = await chromium.launch({ executablePath: exe, headless: true })
+  t.after(() => b.close())
+  const page = await b.newPage()
+  const tarjeta = page.locator('flow-tile-container').first()
+
+  // Tarjeta de video actual de Flow (`fluid`, 15 de diciembre de 2026): icono `play_circle`.
+  await page.setContent('<flow-tile-container><flow-video-tile><mat-icon>play_circle</mat-icon><span>El perro que escuchaba</span></flow-video-tile></flow-tile-container>')
+  await esperar(page, tarjeta, 'video', 'sloth-01.jpg')
+
+  // Tarjeta de video anterior: icono `play_arrow`.
+  await page.setContent('<flow-tile-container><mat-icon>play_arrow</mat-icon><span>El perro que escuchaba</span></flow-tile-container>')
+  await esperar(page, tarjeta, 'video', 'sloth-01.jpg')
+
+  // Aunque Flow vuelva a cambiar el icono del pie, `<flow-video-tile>` con su botón de descarga ya está listo.
+  await page.setContent('<flow-tile-container><flow-video-tile><button class="download-button"><mat-icon>download</mat-icon></button><span>El perro que escuchaba</span></flow-video-tile></flow-tile-container>')
+  await esperar(page, tarjeta, 'video', 'sloth-01.jpg')
+
+  // Mientras enseña el % (aunque ya tenga su contenedor), sigue esperando hasta que acaba.
+  await page.setContent('<flow-tile-container><flow-video-tile><span>42 %</span></flow-video-tile></flow-tile-container>')
+  setTimeout(() => void page.setContent('<flow-tile-container><flow-video-tile><mat-icon>play_circle</mat-icon><span>Listo</span></flow-video-tile></flow-tile-container>').catch(() => {}), 300)
+  await esperar(page, tarjeta, 'video', 'sloth-01.jpg')
+  assert.match(await tarjeta.innerText(), /Listo/)
+
+  // Una imagen (`<flow-image-tile>`, aunque tenga `.download-button`) no pasa por video terminado.
+  await page.setContent('<flow-tile-container><flow-image-tile><button class="download-button"><mat-icon>download</mat-icon></button><span>sloth-01.jpg</span></flow-image-tile></flow-tile-container>')
+  const esVideo = await tarjeta.evaluate((d) => {
+    const texto = (d as HTMLElement).innerText
+    return /play_(?:arrow|circle)\w*/.test(texto) || !!d.querySelector('flow-video-tile .download-button, flow-video-tile video')
+  })
+  assert.equal(esVideo, false)
+})
