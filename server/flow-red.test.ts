@@ -553,6 +553,13 @@ test('un video terminado se reconoce tanto con play_circle (15 dic 2026) como co
   await esperar(page, tarjeta, 'video', 'sloth-01.jpg')
   assert.match(await tarjeta.innerText(), /Listo/)
 
+  // La que aún genera (15 dic 2026, de noche) trae `play_circle` dentro de `<flow-pending-tile>`, a veces sin su % todavía:
+  // no está lista hasta que la cambia la terminada.
+  await page.setContent('<flow-tile-container><flow-video-tile><flow-pending-tile><flow-soupy-overlay></flow-soupy-overlay></flow-pending-tile><mat-icon>play_circle</mat-icon><span>A sloth in a misty rainforest</span></flow-video-tile></flow-tile-container>')
+  setTimeout(() => void page.setContent('<flow-tile-container><flow-video-tile><img><flow-video-hotbar><button class="download-button"><mat-icon>download</mat-icon></button></flow-video-hotbar><mat-icon>play_circle</mat-icon><span>Terminado</span></flow-video-tile></flow-tile-container>').catch(() => {}), 2500)
+  await esperar(page, tarjeta, 'video', 'sloth-01.jpg')
+  assert.match(await tarjeta.innerText(), /Terminado/)
+
   // Una imagen (`<flow-image-tile>`, aunque tenga `.download-button`) no pasa por video terminado.
   await page.setContent('<flow-tile-container><flow-image-tile><button class="download-button"><mat-icon>download</mat-icon></button><span>sloth-01.jpg</span></flow-image-tile></flow-tile-container>')
   const esVideo = await tarjeta.evaluate((d) => {

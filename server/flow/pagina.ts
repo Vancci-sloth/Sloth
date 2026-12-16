@@ -31,6 +31,10 @@ import { creditosDe, FORMATOS_IMAGEN, FORMATOS_VIDEO, gastoDeRechazo, PALABRA_CR
  * video terminado de `play_arrow` a `play_circle`. `esperar` solo buscaba `play_arrow`, así que todo video terminado
  * parecía rechazado tras 2 minutos y quedaba como cobrado sin MP4. Ahora acepta ambos iconos y el botón de descarga
  * propio de `<flow-video-tile>`, y `bajar` cierra antes el fondo de `flow-mobile-long-press-menu` si quedó abierto.
+ * Generando un video de punta a punta (15 de diciembre, de noche): la tarjeta que aún genera también enseña
+ * `play_circle`, dentro de `<flow-pending-tile>` y a veces aún sin su %. `esperar` la daba por terminada al segundo de
+ * pedirla y `bajar` insistía sobre una tarjeta sin archivo; si Flow tardaba más que `ENLACE_MAXIMO`, o lo rechazaba,
+ * quedaba «cobrado sin MP4». Ahora una tarjeta con `<flow-pending-tile>` nunca está lista.
  */
 
 /** Flow no empezó a generar, así que no gastó: el pedido puede ir a otra cuenta. `aviso` es lo que dijo, si dijo algo. */
@@ -557,7 +561,9 @@ export async function esperar(page: Page, tarjeta: Locator, tipo: PedidoFlow['ti
       .evaluate((d, video) => {
         const texto = (d as HTMLElement).innerText
         const img = d.querySelector('img')
-        const videoListo = /play_(?:arrow|circle)\w*/.test(texto) || !!d.querySelector('flow-video-tile .download-button, flow-video-tile video')
+        // La que aún genera (`flow-pending-tile`) también trae `play_circle`: sin esto se bajaba antes de acabar.
+        const pendiente = !!d.querySelector('flow-pending-tile')
+        const videoListo = !pendiente && (/play_(?:arrow|circle)\w*/.test(texto) || !!d.querySelector('flow-video-tile .download-button, flow-video-tile video'))
         return { avanza: /\d+\s*%/.test(texto), lista: !/\d+\s*%/.test(texto) && (video ? videoListo : !!img?.complete && img.naturalWidth > 0), texto }
       }, tipo === 'video')
       .catch(() => ({ avanza: false, lista: false, texto: '' }))
