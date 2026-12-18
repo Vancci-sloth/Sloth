@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { NOMBRE_AGENTE, type Proveedor } from '../../shared/providers'
-import { NAVEGADOR_REDES } from '../../shared/types'
+import { api } from './api'
+import { NAVEGADOR_REDES, type Opciones as Datos } from '../../shared/types'
 import { VENTA } from '../../shared/venta'
 import { EXTRAS, PROVEEDORES_VISIBLES } from './extras'
 import { ActividadAgente } from './ActividadAgente'
@@ -21,7 +22,7 @@ import { MetaOpciones } from './Meta' // Meta Muse
 import { MagnificOpciones } from './Magnific' // Magnific
 import { BotonNavegador } from './Navegador'
 import { abrirNovedades } from './Novedades'
-import { Apariencia, Avisos, Grupo, Interruptor, Llave, NavegadorDeGoogle, VueltaWeb } from './OpcionesBase'
+import { Apariencia, Avisos, Fallo, Grupo, Interruptor, Llave, NavegadorDeGoogle, VueltaWeb } from './OpcionesBase'
 import { Agentes, AvisoPrimerAgente, CuentaCodex, OTROS_AGENTES, useConAgente, useSinClaude } from './OpcionesCuentas'
 import { CuentaAgente, CuentaClaude, CuentaOpenCode } from './OpcionesOtrosAgentes'
 import { Herramientas, Notificaciones, Requisitos, useRequisitos } from './OpcionesRequisitos'
@@ -122,6 +123,9 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, volverUgc,
       {activa === 'perfil' && <>
       <Grupo titulo="Sobre ti" nota="A qué te dedicas, tu canal, tu público y cómo te gusta que te hablen. Todos los agentes lo leen al empezar cada chat, así no lo repites en cada video. Lo que pidas en un mensaje manda sobre esto.">
         <SobreTi />
+      </Grupo>
+      <Grupo titulo="Permisos" nota="Lo que el agente pide permiso para hacer (mover archivos, buscar en la web, salir de la carpeta del hilo) sale como una tarjeta en el hilo. Con «Permitir todo» no pregunta nada, en ningún hilo: sirve para usar Sloth a distancia o dejarla trabajando sola.">
+        <PermitirTodo />
       </Grupo>
       <Grupo titulo="Avisos">
         <Avisos />
@@ -317,4 +321,32 @@ function OpcionesEquipo({ apartado }: { apartado?: string }) {
 function HerramientasEquipo() {
   const req = useRequisitos(true)
   return <Herramientas req={req} />
+}
+
+/** Opciones → Permisos: «Permitir todo» (`server/permisos.ts`). */
+function PermitirTodo() {
+  const [on, setOn] = useState<boolean>()
+  const [error, setError] = useState('')
+  useEffect(() => {
+    api<Datos>('/api/opciones').then((d) => setOn(d.permitirTodo), (e) => setError(e.message))
+  }, [])
+  const cambiar = (si: boolean) => {
+    setError('')
+    api<Datos>('/api/opciones/permisos', { todo: si }).then((d) => setOn(d.permitirTodo), (e) => setError(e.message))
+  }
+  return (
+    <div className="item">
+      <div className="fila">
+        <span className="logo" aria-hidden>
+          <Icono de="escudo" />
+        </span>
+        <div className="fila-nombre">
+          <strong>Permitir todo</strong>
+          <span>{on ? 'Los agentes hacen lo que necesiten sin preguntarte.' : 'Cada permiso se pregunta en el hilo.'}</span>
+        </div>
+        <Interruptor on={!!on} disabled={on === undefined} onCambiar={cambiar} etiqueta="Permitir todo" />
+      </div>
+      <Fallo error={error} />
+    </div>
+  )
 }
