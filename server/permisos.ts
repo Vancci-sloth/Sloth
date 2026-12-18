@@ -1,5 +1,9 @@
 import type { CanUseTool, PermissionResult, SDKPermissionDenial } from '@anthropic-ai/claude-agent-sdk'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { AgentEvent } from '../shared/types.ts'
+import { guardar } from './disco.ts'
 
 /**
  * Los permisos que pide Claude Code en un hilo. Sloth corre a Claude en `bypassPermissions`, pero desde Claude Code
@@ -11,9 +15,34 @@ import type { AgentEvent } from '../shared/types.ts'
  * «Permitir siempre en este hilo» y «No permitir»; la respuesta llega por `POST /api/sessions/<id>/permiso` y
  * `responderPermiso`. En un lote nadie mira: se permite salvo lo que borra en grande (`peligroso`). Si nadie contesta en
  * `ESPERA`, se niega con un motivo que el agente entiende.
+ *
+ * «Permitir todo» (la cuarta respuesta, o Opciones → Permisos) deja de preguntar en todos los hilos, también en los que
+ * se usan a distancia, donde nadie está frente a la tarjeta. Se guarda en `data/permisos.json` y sobrevive al reinicio.
  */
 
-export type Decision = 'permitido' | 'siempre' | 'negado'
+export type Decision = 'permitido' | 'siempre' | 'todo' | 'negado'
+
+const ARCHIVO_TODO = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'data', 'permisos.json')
+let todo = (() => {
+  try {
+    return existsSync(ARCHIVO_TODO) && JSON.parse(readFileSync(ARCHIVO_TODO, 'utf8')).todo === true
+  } catch {
+    return false
+  }
+})()
+
+/** Si Sloth aprueba todo sin preguntar. */
+export const todoPermitido = () => todo
+
+/** Enciende o apaga «Permitir todo». Al encenderlo, lo que esperaba respuesta se permite. `guardarlo: false` en los tests. */
+export function permitirTodo(si: boolean, guardarlo = true) {
+  todo = si
+  if (guardarlo) {
+    mkdirSync(dirname(ARCHIVO_TODO), { recursive: true })
+    guardar(ARCHIVO_TODO, JSON.stringify({ todo: si }))
+  }
+  if (si) for (const p of [...pendientes.values()]) p.resolver('permitido')
+}
 
 /** Lo más que se espera una respuesta. Después se niega y el agente sigue por otro lado. */
 export const ESPERA = 30 * 60_000
@@ -58,10 +87,11 @@ export function peligroso(herramienta: string, entrada: Record<string, unknown>)
 }
 
 /** El `canUseTool` de un hilo. `emit` pone los eventos en el hilo. */
-export function permisosDeHilo(o: { hilo?: string; lote?: boolean; emit(e: AgentEvent): void; espera?: number }): CanUseTool {
+export function permisosDeHilo(o: { hilo?: string; lote?: boolean; emit(e: AgentEvent): void; espera?: number; guardarTodo?: boolean }): CanUseTool {
   return async (herramienta, entrada, { signal, suggestions, blockedPath, decisionReason, toolUseID, title, description, suppressAlwaysAllowRule }) => {
     const permitir = (): PermissionResult => ({ behavior: 'allow', updatedInput: entrada, ...(toolUseID ? { toolUseID } : {}) })
     if (herramienta === 'AskUserQuestion') return { behavior: 'deny', message: PREGUNTA_CON_OPCIONES }
+    if (todo) return permitir()
     const k = clave(herramienta, entrada)
     if (o.hilo && siempre.get(o.hilo)?.has(k)) return permitir()
     if (o.lote || !o.hilo) {
@@ -94,6 +124,10 @@ export function permisosDeHilo(o: { hilo?: string; lote?: boolean; emit(e: Agent
       pendientes.set(id, { hilo, resolver: fin })
     })
     o.emit({ t: 'permiso_fin', id, decision })
+    if (decision === 'todo') {
+      permitirTodo(true, o.guardarTodo ?? true)
+      return permitir()
+    }
     if (decision === 'siempre' && !suppressAlwaysAllowRule) {
       if (!siempre.has(hilo)) siempre.set(hilo, new Set())
       siempre.get(hilo)!.add(k)

@@ -292,7 +292,7 @@ export function rutasSesiones(ctx: CtxSesiones) {
       } else if (action === 'permiso' && method === 'POST') {
         // La respuesta a una tarjeta «Sloth pide permiso» del hilo (`server/permisos.ts`).
         const input = await body<{ id: string; decision: Decision }>(req)
-        if (!['permitido', 'siempre', 'negado'].includes(input.decision)) return send(res, 400, { error: 'Respuesta no válida.' }), true
+        if (!['permitido', 'siempre', 'todo', 'negado'].includes(input.decision)) return send(res, 400, { error: 'Respuesta no válida.' }), true
         send(res, responderPermiso(id, String(input.id), input.decision) ? 200 : 409, { ok: true })
       } else if (action === 'stop' && method === 'POST') {
         await sessions.interrupt(id)

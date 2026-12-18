@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { AgentEvent } from '../shared/types.ts'
-import { cancelarPermisos, clave, detalle, peligroso, permisosDeHilo, PREGUNTA_CON_OPCIONES, responderPermiso, textoNegados } from './permisos.ts'
+import { cancelarPermisos, clave, detalle, peligroso, permisosDeHilo, permitirTodo, PREGUNTA_CON_OPCIONES, responderPermiso, textoNegados, todoPermitido } from './permisos.ts'
 
 const opciones = (extra: Record<string, unknown> = {}) => ({ signal: new AbortController().signal, toolUseID: 'tu1', ...extra }) as never
 
@@ -66,4 +66,19 @@ test('peligroso, clave, detalle y textoNegados', () => {
   assert.equal(detalle({ file_path: '/a/b' }), '/a/b')
   assert.equal(textoNegados([]), '')
   assert.match(textoNegados([{ tool_name: 'Bash', tool_use_id: '1', tool_input: { command: 'mv a b' } }]), /no dejó una acción/)
+})
+
+test('«Permitir todo» deja pasar lo que esperaba y ya no pregunta en ningún hilo', async () => {
+  const eventos: AgentEvent[] = []
+  const pedir = permisosDeHilo({ hilo: 'ht', emit: (e) => eventos.push(e), guardarTodo: false })
+  const r = pedir('Bash', { command: 'mv a b' }, opciones({ toolUseID: 't1' }))
+  await new Promise((ok) => setImmediate(ok))
+  assert.equal(responderPermiso('ht', 't1', 'todo'), true)
+  assert.equal((await r)?.behavior, 'allow')
+  assert.equal(todoPermitido(), true)
+  const otro = await permisosDeHilo({ hilo: 'otro-hilo', emit: (e) => eventos.push(e) })('WebSearch', { query: 'x' }, opciones({ toolUseID: 't2' }))
+  assert.equal(otro?.behavior, 'allow')
+  assert.equal(eventos.filter((e) => e.t === 'permiso').length, 1)
+  permitirTodo(false, false)
+  assert.equal(todoPermitido(), false)
 })

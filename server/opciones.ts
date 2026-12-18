@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Opciones } from '../shared/types.ts'
 import { guardar } from './disco.ts'
+import { todoPermitido } from './permisos.ts'
 import { preguntarAlRegistro } from './registro.ts'
 
 /**
@@ -97,7 +98,8 @@ export function opciones(): Opciones {
   if (meta) void mirarCaduca(meta)
   return {
     youtube: final(leer(YOUTUBE)),
-    meta: meta ? { final: meta.slice(-4), caduca: caducaMeta?.token === meta ? caducaMeta.en : undefined } : null
+    meta: meta ? { final: meta.slice(-4), caduca: caducaMeta?.token === meta ? caducaMeta.en : undefined } : null,
+    permitirTodo: todoPermitido()
   }
 }
 

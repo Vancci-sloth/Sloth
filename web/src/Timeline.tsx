@@ -564,7 +564,7 @@ const Row = memo(function Row({ item, sessionId, anidado, proveedor, onAbrir, on
   }
 })
 
-const DECIDIDO: Record<string, string> = { permitido: 'Permitido', siempre: 'Permitido siempre en este hilo', negado: 'No permitido', vencido: 'Sin respuesta' }
+const DECIDIDO: Record<string, string> = { permitido: 'Permitido', siempre: 'Permitido siempre en este hilo', todo: 'Permitido todo (se apaga en Opciones → Permisos)', negado: 'No permitido', vencido: 'Sin respuesta' }
 
 /**
  * «Sloth pide permiso» (`server/permisos.ts`): lo que Claude Code no aprueba solo sale aquí, con el comando o la
@@ -573,7 +573,7 @@ const DECIDIDO: Record<string, string> = { permitido: 'Permitido', siempre: 'Per
 function Permiso({ item, sessionId }: { item: Extract<Item, { kind: 'permiso' }>; sessionId?: string }) {
   const [enviando, setEnviando] = useState(false)
   const [fallo, setFallo] = useState('')
-  const contestar = (decision: 'permitido' | 'siempre' | 'negado') => {
+  const contestar = (decision: 'permitido' | 'siempre' | 'todo' | 'negado') => {
     if (!sessionId) return
     setEnviando(true)
     setFallo('')
@@ -601,6 +601,9 @@ function Permiso({ item, sessionId }: { item: Extract<Item, { kind: 'permiso' }>
             Permitir siempre en este hilo
           </button>
         )}
+        <button disabled={enviando} onClick={() => contestar('todo')} title="No vuelve a preguntar en ningún hilo. Se apaga en Opciones → Permisos.">
+          Permitir todo
+        </button>
         <button disabled={enviando} onClick={() => contestar('negado')}>
           No permitir
         </button>
