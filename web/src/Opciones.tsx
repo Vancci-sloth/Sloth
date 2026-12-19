@@ -31,6 +31,8 @@ import { RespaldoOpciones } from './Respaldo' // tu Sloth en otra computadora
 import { SlothWebOpciones } from './SlothWeb' // Sloth en la web
 import { SobreTi } from './SobreTi'
 import { useVoz, VozOpciones } from './Voz' // voz de AI Studio
+import { VigiaOpciones } from './Vigia' // vigía de Flow y AI Studio
+import { useEsCreador } from './admin-acceso'
 import { enLaNube, enLaWeb } from './web'
 import { YoutubeOpciones } from './Youtube'
 import './Opciones.css'
@@ -263,10 +265,12 @@ type Apartado = readonly [id: string, titulo: string, icono: NombreIcono]
 const CREACION = [
   ['google', 'Google AI Studio', 'microfono'], ['sloth', 'Voces de Sloth', 'sonido'], ['externos', 'Proveedores externos', 'globo'],
   ['flow', 'Google Flow y Vids', 'imagen'], ['privacidad', 'Privacidad de Flow', 'escudo'], ['meta', 'Meta Muse', 'imagen'],
-  ['magnific', 'Magnific', 'imagen']
+  ['magnific', 'Magnific', 'imagen'], ['vigia', 'Vigía de Google', 'escudo']
 ] as const satisfies readonly Apartado[]
 /** Magnific, por ahora solo en la copia de desarrollo: la app que se vende (`VENTA`) aún no lo lleva. */
 const CREACION_VISIBLES = VENTA ? CREACION.filter(([id]) => id !== 'magnific') : CREACION
+/** La vigía de Google, solo en la computadora del creador (ADR 0037). */
+const SIN_VIGIA = CREACION_VISIBLES.filter(([id]) => id !== 'vigia')
 
 const EQUIPO = [
   ['rendimiento', 'Rendimiento', 'pulso'], ['disco', 'Espacio en disco', 'basura'], ['herramientas', 'Herramientas de video', 'descargar'],
@@ -286,9 +290,10 @@ function NavegacionOpciones({ seccion, titulo, apartados, activa, children }: { 
 
 function OpcionesCreacion({ apartado }: { apartado?: string }) {
   const voz = useVoz()
-  const [activa, titulo] = CREACION_VISIBLES.find(([id]) => id === apartado) ?? CREACION[0]
+  const apartados = useEsCreador() ? CREACION_VISIBLES : SIN_VIGIA
+  const [activa, titulo] = apartados.find(([id]) => id === apartado) ?? CREACION[0]
   const esFlow = activa === 'flow' || activa === 'privacidad'
-  return <NavegacionOpciones seccion="creacion" titulo="Voz e imágenes" apartados={CREACION_VISIBLES} activa={activa}>
+  return <NavegacionOpciones seccion="creacion" titulo="Voz e imágenes" apartados={apartados} activa={activa}>
     <header className="opciones-apartados-cabecera"><h2>{titulo}</h2>
       {activa === 'google' && <p>Conecta tu cuenta de Google para generar narraciones. También puedes usarla en Google Flow.</p>}
       {activa === 'sloth' && <p>Gestiona tu clave, tus créditos y las voces que aparecen en el compositor.</p>}
@@ -297,9 +302,10 @@ function OpcionesCreacion({ apartado }: { apartado?: string }) {
       {activa === 'privacidad' && <p>Decide si Flow puede usar tus generaciones para mejorar sus productos y si puedes enviar imágenes de referencia.</p>}
       {activa === 'meta' && <p>Agrega tus cuentas de Meta para generar imágenes y videos con Muse; Sloth reparte los pedidos entre ellas.</p>}
       {activa === 'magnific' && <p>Conecta tu llave de Magnific para subir la resolución de imágenes y videos y crear imágenes con Mystic.</p>}
+      {activa === 'vigia' && <p>Cuando Google cambia Flow o AI Studio, Sloth se da cuenta y abre en tu T3 Code un hilo que lo arregla. Solo en tu computadora.</p>}
     </header>
     <div className={`panel${activa === 'externos' ? ' opciones-proveedores' : ''}`}>
-      {activa === 'magnific' ? <MagnificOpciones /> : activa === 'meta' ? <MetaOpciones /> : esFlow ? <FlowOpciones voz={voz} privacidad={activa === 'privacidad'} /> : <VozOpciones voz={voz} vista={activa} />}
+      {activa === 'vigia' ? <VigiaOpciones /> : activa === 'magnific' ? <MagnificOpciones /> : activa === 'meta' ? <MetaOpciones /> : esFlow ? <FlowOpciones voz={voz} privacidad={activa === 'privacidad'} /> : <VozOpciones voz={voz} vista={activa} />}
     </div>
   </NavegacionOpciones>
 }

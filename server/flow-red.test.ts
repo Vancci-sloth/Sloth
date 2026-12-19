@@ -335,7 +335,8 @@ function descarga(t: TestContext) {
   const cdp = Object.assign(new EventEmitter(), { send: async () => {}, detach: async () => { soltado = true } })
   const page = Object.assign(new EventEmitter(), {
     context: () => ({ newCDPSession: async () => cdp }),
-    getByRole: () => ({ filter: () => ({ first: () => ({ click: async () => {} }) }) }),
+    // La opción de bajar, siempre a la vista (`hallar` de `server/curar.ts` la busca así).
+    getByRole: () => ({ filter: () => ({ first: () => ({ isVisible: async () => true, click: async () => {} }) }) }),
     locator: () => ({})
   }) as unknown as Page
   const tarjeta = { click: async () => {} } as unknown as Locator

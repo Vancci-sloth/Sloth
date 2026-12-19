@@ -499,7 +499,8 @@ async function cuentasDe(env: Env, externos: string[]): Promise<Record<string, {
 
 /**
  * Quién pide: el creador, con su llave (`delCreador`), o una cuenta o un apoyo activos en una computadora que lo usa.
- * `pidio` es lo que se anota al vigilar a quien no viene de la app. También lo usa el dictado (`dictado.ts`).
+ * `pidio` es lo que se anota al vigilar a quien no viene de la app. También lo usan el dictado (`dictado.ts`) y la vigía
+ * (`vigia.ts`).
  */
 export async function quien(req: Request, env: Env, pidio = 'pidió voces de Voices Cloning'): Promise<Quien> {
   if (delCreador(req, env)) return { externo: CREADOR_VOZ, creador: true }

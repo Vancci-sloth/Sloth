@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import type { Browser, Download, Locator, Page, Request } from 'playwright-core'
 import { paginaNueva } from '../chromium.ts'
+import { hallar, type PasoCurable, por } from '../curar.ts'
 import { creditosDe, FORMATOS_IMAGEN, FORMATOS_VIDEO, gastoDeRechazo, PALABRA_CREDITOS, type Saldo, saldoDe, SEGUNDOS_OMNI, sinSesion } from '../../shared/flow.ts'
 
 /**
@@ -623,7 +624,7 @@ export async function bajar(page: Page, tarjeta: Locator, carpeta: string): Prom
     const fondo = page.locator('flow-mobile-long-press-menu .backdrop')
     if (typeof fondo?.count === 'function' && (await fondo.count().catch(() => 0))) await fondo.first().click({ force: true, timeout: 2000 }).catch(() => {})
     await tarjeta.click({ button: 'right', timeout: 15_000 })
-    await page.getByRole('menuitem').filter({ has: page.locator('mat-icon:text-is("download")') }).first().click({ timeout: 10_000 })
+    await (await hallar(page, DESCARGAR, 10_000)).click({ timeout: 10_000 })
     const d = await descarga
     const ruta = join(carpeta, basename(d.suggestedFilename()) || 'descarga')
     await d.saveAs(ruta)
@@ -635,6 +636,23 @@ export async function bajar(page: Page, tarjeta: Locator, carpeta: string): Prom
     soltar()
     await cdp.detach().catch(() => {})
   }
+}
+
+/**
+ * La opción de bajar del menú de la tarjeta (clic derecho). Respaldos: el botón de descarga propio de la tarjeta de video
+ * (`flow-video-tile`) y la opción por su nombre. Bajar no gasta: si nada de eso está, Haiku la busca (`server/curar.ts`).
+ */
+const DESCARGAR: PasoCurable = {
+  servicio: 'flow',
+  paso: 'descargar',
+  describe: 'la opción o el botón que descarga la imagen o el video generado (en el menú que abre el clic derecho sobre la tarjeta)',
+  formas: [
+    { como: 'menuitem con el icono download', buscar: (r) => r.getByRole('menuitem').filter({ has: r.locator('mat-icon:text-is("download")') }) },
+    por.css('flow-video-tile .download-button'),
+    por.rol('menuitem', /^(descargar|download)/i),
+    por.css('[role=menuitem]:has(.google-symbols:text-is("download"), .material-symbols-outlined:text-is("download"))')
+  ],
+  ia: true
 }
 
 /** Un fallo de la red o una página que tardó, no algo que Flow dijo: antes de pedir nada, se puede reintentar. */

@@ -18,7 +18,10 @@ import { guardar } from '../disco.ts'
 import { cuerpo, json } from '../http.ts'
 import { type CuentaFlow, cuentasFlow, nombreNavegador } from './cuentas.ts'
 import { registroFlow } from './registro.ts'
-import { diagnosticarEnFlow, generarEnFlow, leerSaldo, paginaFlow, type PasoDiagnostico, ponerAportar, Rechazado, saldoEnFlow, SinConexion, SinEmpezar, SinModelo, URL_FLOW } from './pagina.ts'
+import { Atascado, diagnosticarEnFlow, generarEnFlow, leerSaldo, paginaFlow, type PasoDiagnostico, ponerAportar, Rechazado, saldoEnFlow, SinConexion, SinEmpezar, SinModelo, URL_FLOW } from './pagina.ts'
+import { arbolDe } from '../curar.ts'
+import { avisarVigia } from '../vigia.ts'
+import { esDeLaPagina } from '../../shared/vigia.ts'
 import type { PromptPreparado, registroDeImagen } from './hilo-imagen.ts'
 import { generarEnVids, paginaVids } from './vids.ts'
 
@@ -512,6 +515,9 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     }
   }
 
+  /** Cómo se llama cada fase para la vigía. */
+  const PASO_DE_FASE: Record<FaseFlow, string> = { turno: 'abrir Flow', configurar: 'preparar el pedido', enviado: 'esperar lo generado', descargar: 'descargar' }
+
   /**
    * Dónde falló `t`: la fase, lo que no se pudo pulsar, la página y su captura, con la cuenta tapada (su botón lleva el
    * correo y la foto). Queda en el registro, para ver qué cambió Flow sin volver a pedirlo.
@@ -522,6 +528,13 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     const captura = registro.captura(t.id)
     const hecha = await (async () => page.screenshot({ path: captura, mask: [page.locator('.header-user-button')] }))().then(() => existsSync(captura), () => false)
     t.fallo = { fase: t.fase, mensaje: texto.split('\n')[0], etiqueta: etiquetaDeFallo(texto), ...(url ? { url } : {}), ...(hecha ? { captura } : {}), cuando: Date.now() }
+    // Si la página de Flow cambió (no la red, la sesión, la cuota o un rechazo de Google), la vigía abre el hilo que lo
+    // arregla. Google Vids no es de Flow.
+    const otraCosa = e instanceof SinConexion || e instanceof SinEmpezar || e instanceof SinModelo || e instanceof Rechazado
+    if (!esVids(t.modelo) && (e instanceof Atascado || (!otraCosa && esDeLaPagina(texto)))) {
+      const detalle = e instanceof Atascado ? `${texto}\n${e.detalle}` : texto
+      avisarVigia({ fuente: 'local', servicio: 'flow', paso: PASO_DE_FASE[t.fase], mensaje: t.fallo.mensaje, detalle, etiqueta: etiquetaDeFallo(detalle), url, ...(hecha ? { captura } : {}), arbol: await arbolDe(page).catch(() => undefined), cuando: t.fallo.cuando })
+    }
   }
 
   /**

@@ -12,7 +12,10 @@ import { dictadoVivo } from './dictado-vivo.ts'
 import { json as send } from './http.ts'
 import { ideas } from './ideas/index.ts' // ideas
 import { avances } from './avances.ts'
-import { claudeModels } from './claude.ts'
+import { claudeModels, elegirConHaiku } from './claude.ts'
+import { configurarCuracion } from './curar.ts' // auto-curación de Flow y AI Studio
+import { vigia as vigiaDeGoogle } from './vigia.ts' // vigía de Flow y AI Studio
+import { whatsappVigia } from './vigia-whatsapp.ts' // vigía: el grupo de WhatsApp
 import { codexModels } from './codex.ts'
 import { alBajarAgente, bajandoAgente, rutaAgente } from './agentes.ts'
 import { opencodeModels } from './opencode.ts'
@@ -506,6 +509,24 @@ const generarFlow = flow(APP, narrar.google, {
 }) // Google Flow
 // Las imágenes y videos de Meta Muse, con la cuenta de Meta del usuario, en su propio Edge.
 const generarMeta = meta(APP) // Meta Muse
+// El grupo de WhatsApp de la gente de Sloth, que la vigía lee (solo en la computadora del creador: su `api` y `leer`
+// lo comprueban). Solo lee.
+const grupoWhatsapp = whatsappVigia({ carpeta: join(APP, 'data', 'whatsapp') }) // vigía: WhatsApp
+// La vigía de Flow y AI Studio (ADR 0037): en la computadora del creador, lo que se rompe porque Google cambió su página
+// abre solo un hilo en su T3 Code que lo arregla; en la de un cliente, se le avisa al cobro sin nada suyo. La
+// auto-curación busca de otra forma lo que ya no está, y si lo salva, también avisa.
+const vigiaGoogle = vigiaDeGoogle({
+  app: APP,
+  version: JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).version,
+  creador: () => !!llaveDelCreador(),
+  compartido: process.env.APPDATA ? join(process.env.APPDATA, 'sloth', 'licencias', 'vigia.json') : join(APP, 'data', 'vigia.json'),
+  expedientes: join(carpetaTrabajo(APP), 'vigia'),
+  nube: (ruta, init) => comunidadApi.nube(ruta, init),
+  local: `http://127.0.0.1:${PORT}`,
+  soloCanario: process.env.SLOTH_SOLO_CANARIO === '1',
+  whatsapp: grupoWhatsapp
+}) // vigía
+configurarCuracion({ archivo: join(APP, 'data', 'curar.json'), alCurar: (s) => vigiaGoogle.senal(s), preguntar: elegirConHaiku }) // auto-curación
 
 /** Lo que se le pide al agente de «Prompt» en Modelos UGC: el encargo trae qué juntar y cómo; solo devuelve el prompt. */
 const PROMPT_UGC = 'Escribes el prompt final para un generador de video UGC. Sigue el encargo que te llega y devuelve solo ese prompt, sin herramientas ni archivos.'
@@ -578,6 +599,7 @@ function ocupado(): string | null {
   if (narrar.ocupado()) return narrar.ocupado() // voz de AI Studio: una a medias
   if (generarFlow.ocupado()) return generarFlow.ocupado() // Google Flow: un pedido a medias
   if (generarMeta.ocupado()) return generarMeta.ocupado() // Meta Muse: un pedido a medias
+  if (grupoWhatsapp.ocupado()) return grupoWhatsapp.ocupado() // vigía: vinculando o leyendo WhatsApp
   if (acciones3d.ocupado()) return acciones3d.ocupado() // modelos 3D: una importación a medias
   if (subtitular.ocupado()) return subtitular.ocupado() // subtítulos: uno a medias
   if (mejorar.ocupado()) return mejorar.ocupado() // Magnific: un pedido a medias
@@ -693,6 +715,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (await movil.api(req, res, path)) return true // tu celular
   if (await narrar.api(req, res, path)) return true // voz de AI Studio
   if (await generarFlow.api(req, res, path)) return true // Google Flow
+  if (await vigiaGoogle.api(req, res, url)) return true // vigía de Flow y AI Studio
   if (await generarMeta.api(req, res, path)) return true // Meta Muse
   if (await atenderUgc(req, res, url)) return true // Modelos UGC
 

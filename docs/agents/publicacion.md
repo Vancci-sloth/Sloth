@@ -200,6 +200,8 @@ La entrada vive en su propio dominio, `web.sloth.vancci.org` (una ruta `custom_d
 `wrangler.jsonc`, que `deploy` crea). Comprueba con `curl https://web.sloth.vancci.org` (la página de entrada, 200).
 La rifa necesita la migración `0025_rifas.sql` y el Worker desplegado; con créditos, además, las voces ya abiertas.
 Su sección y su ruleta llegan a la Administrador instalada con la siguiente versión de la app.
+La vigía (ADR 0037, `licencias/src/vigia.ts`) necesita la migración `0045_vigia.sql` y el Worker desplegado antes de
+publicar la versión de la app que manda las señales de los clientes (`POST /vigia/senal`).
 Un reparto en `enviando` o `revisar` requiere comprobar el movimiento en el proveedor antes de volver a sumarlo: su API
 no documenta idempotencia para créditos. No se reintenta esa suma automáticamente.
 Para guardar uno que el usuario copió, pásalo desde Git Bash: `tr -d ' \r\n' < /dev/clipboard | npm run licencias -- secret

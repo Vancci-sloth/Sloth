@@ -60,7 +60,8 @@
  *
  * Y la comunidad (`/comunidad/*`, en `comunidad.ts`), de quien tiene una licencia activa, y la voz de Voices Cloning
  * (`/voz/*`, en `voz.ts`), que guarda aquí la llave del socio. Y la copia de cada Sloth, para traerla a otra computadora
- * con la misma clave (`/respaldo*`, en `respaldo.ts`).
+ * con la misma clave (`/respaldo*`, en `respaldo.ts`). Y la vigía (`/vigia/*`, en `vigia.ts`): las Sloth de los clientes
+ * avisan, sin decir quiénes son, cuando Google Flow o AI Studio les fallan, y la del creador lo lee.
  */
 import { actualizarCelular } from './actualizar-celular.ts'
 import {
@@ -145,6 +146,7 @@ import { avisoCorreo } from './aviso-correo.ts'
 import { bajarApoyo, reanudarPausadas } from './bajar-apoyo.ts'
 import { bajarCadaMes, comoBaja, comoSigue, pasoEn, precioDe, siVuelves, tuPrecioSeQueda } from './escalera.ts'
 import { olvidarRespaldos, respaldo } from './respaldo.ts'
+import { olvidarSenales, vigia } from './vigia.ts'
 import { LOGO_PNG } from './logo-correo.ts'
 import { HOST_ENTRADA, olvidarWeb, web } from './web.ts'
 import { firmaDeMercadoPago, firmaDeNowpayments, webhook, webhookCripto, webhookStripe, type Otros } from './webhooks.ts'
@@ -276,6 +278,7 @@ export default {
     ctx.waitUntil(olvidarSueltos(env).catch((e) => console.error('Archivos sueltos de la comunidad', e instanceof Error ? e.message : e)))
     ctx.waitUntil(olvidarRespaldos(env).catch((e) => console.error('Copias que nadie renueva', e instanceof Error ? e.message : e)))
     ctx.waitUntil(olvidarWeb(env).catch((e) => console.error('Sloth en la web', e instanceof Error ? e.message : e)))
+    ctx.waitUntil(olvidarSenales(env).catch((e) => console.error('Señales de la vigía', e instanceof Error ? e.message : e)))
   }
 } satisfies ExportedHandler<Env>
 
@@ -314,6 +317,7 @@ async function atender(req: Request, env: Env, ctx: ExecutionContext, url: URL):
     if (url.pathname === '/dictado' || url.pathname.startsWith('/dictado/')) return await dictado(req, env, ctx, url)
     if (url.pathname === '/respaldo' || url.pathname.startsWith('/respaldo/')) return await respaldo(req, env, url)
     if (url.pathname === '/youtube' || url.pathname.startsWith('/youtube/')) return await youtube(req, env, url)
+    if (url.pathname.startsWith('/vigia/')) return await vigia(req, env, url)
     if (url.pathname === '/web' || url.pathname.startsWith('/web/')) return await web(req, env, url)
     const suya = await (await extras()).rutas?.(req, env, ctx, url)
     if (suya) return suya

@@ -15,6 +15,10 @@ import { guardar } from '../disco.ts'
 import { edgeDe, nombreNavegador as nombreEdge } from '../flow/cuentas.ts'
 import { bytes, cuerpo } from '../http.ts'
 import { integrado } from '../navegador-agente.ts'
+import { arbolDe, hallar, type PasoCurable, por } from '../curar.ts'
+import { avisarVigia } from '../vigia.ts'
+import { esDeLaPagina } from '../../shared/vigia.ts'
+import { etiquetaDeFallo } from '../../shared/flow.ts'
 import { vozPorApi } from './apis.ts'
 import { enviarAudio, muestras } from './muestras.ts'
 import { voicesCloning } from './voices-cloning.ts'
@@ -70,6 +74,23 @@ const ESPERA_MAXIMA = 50_000
 const PRUEBA_MAXIMA = 240
 /** Cuántas pruebas se guardan en `data/voz/pruebas`. */
 const PRUEBAS_GUARDADAS = 80
+
+/**
+ * El botón que baja el WAV: por su clase (desde el 16 de diciembre de 2026, que sale «Descargar» con la cuenta en español);
+ * de respaldo, por su nombre o por su icono. Bajar no gasta: sin nada de eso, Haiku lo busca (`server/curar.ts`).
+ */
+const DESCARGAR_VOZ: PasoCurable = {
+  servicio: 'aistudio',
+  paso: 'descargar la voz',
+  describe: 'el botón que descarga el audio generado (download, descargar)',
+  formas: [
+    por.css('button.download-button'),
+    por.rol('button', /^(download|descargar)( audio)?$/i),
+    por.css('button:has(.material-symbols-outlined:text-is("download"), mat-icon:text-is("download"), .google-symbols:text-is("download"))'),
+    por.css('button[aria-label*="ownload" i], button[aria-label*="escargar" i]')
+  ],
+  ia: true
+}
 
 type Trabajo = TrabajoVoz & { texto: string; salida: string; huella: string }
 type Cookie = { name: string; value: string; domain: string; path: string; expires: number; httpOnly: boolean; secure: boolean; sameSite?: string; partitionKey?: unknown }
@@ -336,6 +357,40 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     }
   }
 
+  /**
+   * El diagnóstico de AI Studio sin gastar (para el canario de la vigía, `server/vigia.ts`): la sesión, la caja del
+   * texto, el hablante y su panel de voces, y que esté el botón de generar, que NUNCA se pulsa. Cada paso dice si salió;
+   * tras uno que impide seguir, para. Va en su turno, como una voz.
+   */
+  async function diagnosticar(): Promise<{ paso: string; ok: boolean; detalle?: string }[]> {
+    const pasos: { paso: string; ok: boolean; detalle?: string }[] = []
+    const p = await pagina()
+    const paso = async (nombre: string, fn: () => Promise<string>) => {
+      try {
+        pasos.push({ paso: nombre, ok: true, detalle: await fn() })
+        return true
+      } catch (e) {
+        pasos.push({ paso: nombre, ok: false, detalle: String(e instanceof Error ? e.message : e).split('\n').slice(0, 3).join(' ') })
+        return false
+      }
+    }
+    try {
+      if (!(await paso('sesión y caja del texto', async () => (await abrirDialogo(p.page), cuenta ?? 'con sesión')))) return pasos
+      await paso('hablante y su panel de voces', async () => {
+        const puesta = await vozPuesta(p.page)
+        const hay = await conPanel(p.page, async (panel) => panel.locator('input[aria-label="Search voices"]').waitFor({ timeout: 10_000 }).then(() => 'con buscador'))
+        return `${puesta || 'sin voz'}, ${hay}`
+      })
+      await paso('botón de generar (sin pulsarlo)', async () => {
+        await p.page.locator('button:has-text("Run")').last().waitFor({ state: 'attached', timeout: 10_000 })
+        return 'está'
+      })
+      return pasos
+    } finally {
+      await p.soltar()
+    }
+  }
+
   // ── Conectar la cuenta ─────────────────────────────────────────────────────────────────────────────────────────
 
   /**
@@ -405,10 +460,15 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     t.estado = 'generando'
     const p = await pagina()
     const bajada = join(descargas, t.id)
+    // En qué paso va, para la vigía si falla.
+    let paso = 'abrir AI Studio'
     try {
       const caja = await abrirDialogo(p.page)
+      paso = 'elegir la voz'
       t.voz = await ponerVoz(p.page, t.voz)
+      paso = 'escribir el texto'
       await caja.fill(t.texto)
+      paso = 'generar'
       rmSync(bajada, { recursive: true, force: true })
       mkdirSync(bajada, { recursive: true })
       await p.bajarA(bajada)
@@ -434,11 +494,12 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       // Llega por partes (la página ya reproduce el principio): Download baja lo que haya, así que se espera a que acabe.
       const corte = await r.finished()
       if (corte) throw new Error(`AI Studio cortó la voz a medias (${corte}). Vuelve a pedirla una vez; si se repite, pide la voz al usuario.`)
-      // Su nombre sale en el idioma de la cuenta («Descargar» en español desde diciembre de 2026): va por su clase.
-      const bajar = p.page.locator('button.download-button').or(p.page.getByRole('button', { name: /^(download|descargar)$/i })).first()
-      await bajar.waitFor({ timeout: 120_000 }).catch(async () => {
+      // Su nombre sale en el idioma de la cuenta («Descargar» en español desde diciembre de 2026): va por su clase, y si
+      // Google la cambia, por su nombre o su icono; sin nada de eso, Haiku lo busca (`server/curar.ts`).
+      paso = 'descargar la voz'
+      const bajar = await hallar(p.page, DESCARGAR_VOZ, 120_000).catch(async (e: unknown) => {
         const motivo = motivoDeStudio('', await avisos(p.page))
-        throw new Error(`AI Studio no dio el audio${motivo ? `: ${motivo}` : ''}.`)
+        throw new Error(`AI Studio no dio el audio${motivo ? `: ${motivo}` : ''}.`, { cause: e })
       })
       // El botón sale antes de que el audio esté listo, y ese primer clic no baja nada: se repite hasta que baje.
       const wav = await bajarWav(p.page, bajar, bajada, () => completo(bajada))
@@ -451,7 +512,13 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     } catch (e) {
       t.estado = 'error'
       t.error = mensaje(e)
-      await p.page.screenshot({ path: join(carpeta, 'error.png') }).catch(() => {})
+      const captura = join(carpeta, 'error.png')
+      await p.page.screenshot({ path: captura }).catch(() => {})
+      // Si es de que la página cambió (no de Google, la cuota o la sesión), la vigía abre el hilo que lo arregla.
+      const detalle = [e, e instanceof Error ? e.cause : undefined].filter(Boolean).map((x) => String(x instanceof Error ? x.message : x)).join('\n')
+      if (!negada && esDeLaPagina(detalle)) {
+        avisarVigia({ fuente: 'local', servicio: 'aistudio', paso, mensaje: t.error.split('\n')[0], detalle, etiqueta: etiquetaDeFallo(detalle), url: p.page.url(), captura, arbol: await arbolDe(p.page).catch(() => undefined), cuando: Date.now() })
+      }
     } finally {
       rmSync(bajada, { recursive: true, force: true })
       await p.soltar()
@@ -555,6 +622,10 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     if (path === '/api/voz/verificar' && metodo === 'POST') {
       void enTurno(() => lanzarEdge(true, VERIFICAR)).catch((e) => void (error = mensaje(e)))
       return enviar(200, estado()), true
+    }
+    if (path === '/api/voz/diagnostico' && metodo === 'POST') {
+      if (!cuenta) return enviar(409, { error: 'Sin cuenta de Google conectada.' }), true
+      return enviar(200, { pasos: await enTurno(diagnosticar).catch((e: unknown) => [{ paso: 'abrir AI Studio', ok: false, detalle: mensaje(e) }]) }), true
     }
     if (path === '/api/voz/voces' && metodo === 'POST') {
       if (!cuenta) return enviar(409, { error: 'Sin cuenta de Google conectada.' }), true

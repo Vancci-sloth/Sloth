@@ -210,6 +210,12 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   que pudo cobrarse sin MP4 (`incierto`) no se pide otra vez sin `repetir`; `/api/flow/diagnostico` revisa las cuentas
   sin generar. ADR 0035. Si ninguna cuenta puede porque Google las pausó («actividad inusual», motivo `frenada`), el
   error lleva la hora en `TrabajoFlow.vuelve`: Modelos UGC la espera y lo manda solo (ADR 0036).
+- La vigía de Google (`server/vigia.ts`, `shared/vigia.ts`, ADR 0037): lo que falla en Flow o AI Studio porque Google
+  cambió su página, el canario de cada 3 h, las Sloth de los clientes (`licencias/src/vigia.ts`), la comunidad y el grupo
+  de WhatsApp (`server/vigia-whatsapp.ts`) abren en la computadora del creador un hilo de T3 Code que lo arregla
+  (`t3 thread start`). La auto-curación (`server/curar.ts`, `hallar`) busca de otra forma lo que ya no está y, en lo que
+  no gasta, le pregunta a Haiku. Se ve en Opciones → Voz e imágenes → Vigía de Google. Los hilos de arreglo leen
+  `docs/agents/vigia.md`.
 - `server/meta/` y `web/src/Meta.tsx`: imágenes y videos de 10 s de Meta Muse (muse.ai), con las cuentas de Meta que se
   agregan en Opciones → Meta Muse, cada una en su Edge (`edgeDe` de `flow/cuentas.ts`). El reparto (a la de menos uso de
   la semana) está en `shared/meta.ts`. `pagina.ts` le pide en un chat nuevo y saca el archivo de la página; lee el uso
