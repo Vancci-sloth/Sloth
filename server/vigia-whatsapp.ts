@@ -488,23 +488,32 @@ async function recorrerLista(page: Page, de: string): Promise<Map<string, string
 
 /**
  * Los mensajes que hay en la página del chat abierto. El texto es el de `.selectable-text`, con los emojis (que son
- * imágenes) por su `alt`. Si una fila tiene dos (un mensaje citado y la respuesta), queda el último, que es la respuesta.
+ * imágenes) por su `alt`, sin el del mensaje citado: al responder citando, la cita (`quoted-message`) va primero en la
+ * burbuja y también es `.selectable-text`; tomarla guardaba la cita en vez de la respuesta. Una respuesta sin texto (un
+ * sticker) queda sin texto. Si una fila tiene dos, queda el último.
+ *
+ * Los del creador van a la derecha del chat. Desde diciembre de 2026 WhatsApp Web ya no los marca con `true_` en el
+ * `data-id` ni con `message-out`: se ve dónde cae la burbuja, y la colita `tail-out` de la primera de una tanda.
  */
 const mensajesEnPagina = (page: Page): Promise<MensajeCrudo[]> =>
   page.evaluate((sel) => {
+    const chat = document.querySelector('#main')?.getBoundingClientRect()
     const filas = new Map<string, { id?: string; pre: string; texto: string; propio: boolean }>()
     document.querySelectorAll(sel).forEach((el, i) => {
       const fila = el.closest('[data-id]')
       const id = fila?.getAttribute('data-id') ?? undefined
-      const raiz = el.querySelector('.selectable-text') ?? el
+      const cita = '[data-testid="quoted-message"], .quoted-mention'
+      const raiz = [...el.querySelectorAll('.selectable-text')].find((t) => !t.closest(cita)) ?? (el.querySelector(cita) ? null : el)
       let texto = ''
-      const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
-      for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const w = raiz ? document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT) : null
+      for (let n = w?.nextNode(); w && n; n = w.nextNode()) {
         if (n.nodeType === Node.TEXT_NODE) texto += n.nodeValue ?? ''
         else if ((n as Element).tagName === 'IMG') texto += (n as HTMLImageElement).alt
         else if ((n as Element).tagName === 'BR') texto += '\n'
       }
-      const propio = !!id?.startsWith('true_') || !!el.closest('.message-out')
+      const caja = (el.closest('[data-testid="msg-container"]') ?? el).getBoundingClientRect()
+      const aLaDerecha = !!chat && caja.width > 0 && chat.right - caja.right < caja.left - chat.left
+      const propio = !!id?.startsWith('true_') || !!el.closest('.message-out') || !!fila?.querySelector('[data-testid="tail-out"]') || aLaDerecha
       filas.set(id ?? `#${i}`, { id, pre: el.getAttribute('data-pre-plain-text') ?? '', texto, propio })
     })
     return [...filas.values()]
@@ -585,7 +594,15 @@ async function leerChat(page: Page, o: { limite: number; plazo: number; orden?: 
   let sincroniza = false
   while (Date.now() < fin && quietas < (sincroniza ? QUIETAS_SINCRONIZANDO : QUIETAS) && viejo > o.limite) {
     // Sin scroll (-1), todo cabe en la pantalla: es como estar en la cima.
-    enCima = (await desplazar(page, MENSAJE, 'arriba')) < 1
+    const donde = await desplazar(page, MENSAJE, 'arriba')
+    enCima = donde < 1
+    // Ya en la cima, volver a poner el scroll en 0 no avisa a WhatsApp, y no trae los anteriores: se baja un poco y se
+    // vuelve a subir. Sin eso, la lectura daba el historial por completo con días de menos.
+    if (donde === 0) {
+      await desplazar(page, MENSAJE, 'abajo')
+      await page.waitForTimeout(250)
+      await desplazar(page, MENSAJE, 'inicio')
+    }
     await page.waitForTimeout(enCima ? (quietas ? 5000 : 2500) : 400)
     if ((await juntarPagina()) || !enCima) quietas = 0
     else {
