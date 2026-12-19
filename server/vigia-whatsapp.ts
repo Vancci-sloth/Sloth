@@ -13,6 +13,12 @@ import { cuerpo, json } from './http.ts'
  * Flow» o «la voz ya no sale», es otra señal de que Google cambió su página. Aquí solo se leen los mensajes; cuál es una
  * queja lo decide `servicioDeQueja` (`shared/vigia.ts`). Solo corre en la computadora del creador.
  *
+ * Además guarda cada mensaje con texto del grupo, también los del creador, en `mensajes/<grupo>.json`, para que los
+ * hilos lo lean (un sorteo, lo que piden, lo que se quejaron): `GET /api/vigia/whatsapp/mensajes`, y
+ * `POST /api/vigia/whatsapp/leer` para leer ya (`docs/agents/whatsapp.md`). La primera vez sube por el grupo hasta donde
+ * WhatsApp Web tenga, que es el historial que el celular le pasó al vincularlo (`SUBIDAS_HISTORIAL`); después, cada
+ * lectura sube hasta lo último guardado. La vigía toma de ahí lo nuevo de los demás (`mensajesNuevos`), lea quien lea.
+ *
  * Solo lee. Nunca escribe en un chat ni manda nada: abre WhatsApp Web, abre el grupo (eso marca sus mensajes como leídos,
  * como abrirlo a mano) y copia lo que se ve. Si el grupo no está a la vista en la lista de chats, escribe su nombre en el
  * buscador de chats, que no sale del navegador.
@@ -41,12 +47,18 @@ const GUARDAR_SESION = 15_000
 const PLAZO_CHATS = 2 * 60_000
 /** Con los chats a la vista, lo que se deja bajar lo que llegó con Edge cerrado antes de abrir el grupo. */
 const ASENTAR = 10_000
-/** Los mensajes que da `leer`, a lo más: los más nuevos. */
+/** Los mensajes que `leer` le da a la vigía, a lo más: los más nuevos. Lo guardado no tiene tope. */
 export const MAX_MENSAJES = 80
-/** Cuánto antes de `desde` mira `leer`, por la hora sin segundos y lo que llegó tarde. */
+/** Cuánto antes de `desde` mira `leer`, y antes de lo último guardado cada lectura: la hora va sin segundos y algo llega tarde. */
 export const MARGEN_LECTURA = 60 * 60_000
-/** Los mensajes ya dados que se recuerdan. */
+/** Los mensajes ya dados a la vigía que se recuerdan. */
 const MAX_VISTOS = 500
+/** Lo más que sube por el grupo una lectura, y la primera (todo el historial que haya; unos 25 minutos a lo más). */
+const SUBIDAS = 40
+const SUBIDAS_HISTORIAL = 600
+/** Los mensajes que da `GET /api/vigia/whatsapp/mensajes` sin `limite`, y su tope. */
+export const LIMITE_RUTA = 500
+const MAX_LIMITE_RUTA = 5000
 
 /**
  * Lo que se busca en la página, por lo que WhatsApp Web no cambia con el idioma: `#pane-side` (la lista de chats) y
@@ -61,11 +73,17 @@ const QUE_MUESTRA = `document.querySelector(${JSON.stringify(LISTA)}) ? 'lista' 
 
 const DESVINCULADO = 'WhatsApp se desvinculó de Sloth: pulsa «Conectar WhatsApp» y escanea el código otra vez desde tu celular.'
 const SIN_VINCULAR = 'WhatsApp aún no está vinculado: pulsa «Conectar WhatsApp» y escanea el código desde tu celular.'
+const SIN_GRUPO = 'Aún no eliges el grupo de WhatsApp: Opciones → Voz e imágenes → Vigía de Google.'
 
 export interface EstadoWhatsapp {
   conectado: boolean
   grupo?: string
   ultimaLectura?: number
+  /** Los mensajes guardados del grupo, y la hora del más viejo. */
+  guardados?: number
+  primero?: number
+  /** Cuándo se notó que WhatsApp ya no estaba vinculado: la app avisa una vez por cada vez. */
+  desvinculadoEn?: number
   error?: string
   /** La ventana para vincularlo está abierta. */
   conectando?: boolean
@@ -92,16 +110,27 @@ export interface MensajeCrudo {
 /** El orden de la fecha según el idioma de la cuenta: 17/12/2026 o 12/17/2026. */
 export type OrdenFecha = 'dm' | 'md'
 
+/** Un mensaje del grupo como se guarda: `id` es su `data-id` de WhatsApp (o, sin él, `claveDe`); `propio`, si es tuyo. */
+export interface MensajeGuardado extends MensajeWhatsapp {
+  id: string
+  propio?: boolean
+}
+
 /** Lo que se guarda en `data/whatsapp/vigia.json`. */
 interface Guardado {
   conectado?: boolean
   grupo?: string
   ultimaLectura?: number
   vistos?: string[]
+  /** El orden de las fechas de la cuenta, una vez que un mensaje lo dijo: los de un 5/12 solos no lo dicen. */
+  orden?: OrdenFecha
+  desvinculadoEn?: number
 }
 
 /** WhatsApp Web enseña el código para vincular: no hay sesión. */
 class SinVincular extends Error {}
+/** No se puede leer aún: sin vincular, sin grupo o con la ventana para vincular abierta. */
+class NoSePuede extends Error {}
 
 // Los espacios finos y las marcas de dirección que WhatsApp pone en la hora («10:32 p. m.») y antes del autor.
 const INVISIBLES = /[‎‏‪-‮⁦-⁩﻿]/g
@@ -190,29 +219,104 @@ export function leerPrefijo(pre: string, o: { orden?: OrdenFecha; ahora?: number
 export const claveDe = (m: MensajeCrudo) => m.id || `${limpiar(m.pre)}\u0000${m.texto.trim()}`
 
 /**
- * Los mensajes de otros, con texto, que no estén en `vistos` y sean de `desde` menos `margen` en adelante: los `max` más
- * nuevos, el más viejo primero. Los del creador (`propio`) no cuentan: la vigía escucha a los demás.
+ * Los mensajes con texto de la página, como se guardan: autor, hora y si son tuyos, en el orden de la página y sin
+ * repetir. Lo que no trae texto (una foto sin pie, un sticker) o cuyo prefijo no se entiende no se guarda. El orden de
+ * las fechas, si no se sabe, sale de todos juntos.
  */
-export function mensajesNuevos(
-  crudos: MensajeCrudo[],
-  desde: number,
-  o: { vistos?: Iterable<string>; ahora?: number; max?: number; margen?: number; orden?: OrdenFecha } = {}
-): (MensajeWhatsapp & { id: string })[] {
-  const vistos = new Set(o.vistos ?? [])
+export function aGuardar(crudos: MensajeCrudo[], o: { ahora?: number; orden?: OrdenFecha } = {}): MensajeGuardado[] {
   const orden = o.orden ?? ordenDeFechas(crudos.map((c) => c.pre)) ?? undefined
-  const limite = desde - (o.margen ?? MARGEN_LECTURA)
-  const unicos = new Map<string, MensajeWhatsapp & { id: string; i: number }>()
-  crudos.forEach((c, i) => {
+  const unicos = new Map<string, MensajeGuardado>()
+  for (const c of crudos) {
     const texto = c.texto.replace(INVISIBLES, '').trim()
     const id = claveDe(c)
-    if (c.propio || !texto || vistos.has(id) || unicos.has(id)) return
+    if (!texto || unicos.has(id)) continue
     const p = leerPrefijo(c.pre, { orden, ahora: o.ahora })
-    if (p && p.cuando >= limite) unicos.set(id, { id, autor: p.autor, texto, cuando: p.cuando, i })
-  })
+    if (p) unicos.set(id, { id, autor: p.autor, texto, cuando: p.cuando, ...(c.propio ? { propio: true } : {}) })
+  }
   return [...unicos.values()]
-    .sort((a, b) => a.cuando - b.cuando || a.i - b.i)
-    .slice(-(o.max ?? MAX_MENSAJES))
-    .map(({ i: _, ...m }) => m)
+}
+
+/**
+ * Lo guardado con lo recién leído, el más viejo primero y sin repetir: lo leído reemplaza a lo guardado con su mismo
+ * `id` (por si lo editaron). Lo leído llega en el orden de la página, que se respeta entre los del mismo minuto.
+ */
+export function juntar(guardados: MensajeGuardado[], leidos: MensajeGuardado[]): MensajeGuardado[] {
+  const nuevos = new Set(leidos.map((m) => m.id))
+  return [...guardados.filter((m) => !nuevos.has(m.id)), ...leidos].sort((a, b) => a.cuando - b.cuando)
+}
+
+/**
+ * Para la vigía: de lo guardado, los mensajes de otros que no estén en `vistos` y sean de `desde` menos `margen` en
+ * adelante; los `max` más nuevos, el más viejo primero. Los del creador (`propio`) no cuentan: la vigía escucha a los demás.
+ */
+export function mensajesNuevos(guardados: MensajeGuardado[], desde: number, o: { vistos?: Iterable<string>; max?: number; margen?: number } = {}): MensajeGuardado[] {
+  const vistos = new Set(o.vistos ?? [])
+  const limite = desde - (o.margen ?? MARGEN_LECTURA)
+  return guardados.filter((m) => !m.propio && !vistos.has(m.id) && m.cuando >= limite).slice(-(o.max ?? MAX_MENSAJES))
+}
+
+/** Sin acentos ni mayúsculas, para buscar: «Canción» y «cancion» son lo mismo. */
+const sencillo = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+/**
+ * Para los hilos: lo guardado entre `desde` y `hasta` (incluidos), con `buscar` en el texto y `autor` en el autor (sin
+ * acentos ni mayúsculas). Da cuántos coinciden y los `limite` más nuevos de ellos, el más viejo primero.
+ */
+export function buscarMensajes(
+  guardados: MensajeGuardado[],
+  b: { desde?: number; hasta?: number; buscar?: string; autor?: string; limite?: number }
+): { total: number; mensajes: MensajeGuardado[] } {
+  const texto = sencillo(b.buscar?.trim() ?? '')
+  const autor = sencillo(b.autor?.trim() ?? '')
+  const hallados = guardados.filter(
+    (m) =>
+      (b.desde === undefined || m.cuando >= b.desde) &&
+      (b.hasta === undefined || m.cuando <= b.hasta) &&
+      (!texto || sencillo(m.texto).includes(texto)) &&
+      (!autor || sencillo(m.autor).includes(autor))
+  )
+  const limite = Math.max(1, Math.min(Math.floor(b.limite ?? LIMITE_RUTA), MAX_LIMITE_RUTA))
+  return { total: hallados.length, mensajes: hallados.slice(-limite) }
+}
+
+/**
+ * Una fecha de la consulta: milisegundos, «2026-12-01» (ese día en esta computadora; con `finDelDia`, hasta su último
+ * instante) o lo que entienda `Date.parse`. `undefined` si no viene; `null` si no se entiende.
+ */
+export function fechaDeConsulta(valor: string | null, finDelDia = false): number | undefined | null {
+  const v = valor?.trim()
+  if (!v) return undefined
+  if (/^\d{9,}$/.test(v)) return Number(v)
+  const dia = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v)
+  if (dia) {
+    const [a, m, d] = [Number(dia[1]), Number(dia[2]), Number(dia[3])]
+    if (!fechaValida(a, m, d)) return null
+    return finDelDia ? new Date(a, m - 1, d + 1).getTime() - 1 : new Date(a, m - 1, d).getTime()
+  }
+  const t = Date.parse(v)
+  return Number.isNaN(t) ? null : t
+}
+
+const dos = (n: number) => String(n).padStart(2, '0')
+/** «2026-12-17 10:32», en la hora de esta computadora, como la enseña WhatsApp Web. */
+export function fechaLegible(ms: number): string {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}:${dos(d.getMinutes())}`
+}
+
+/** El archivo de cada grupo, por su nombre, sin lo que Windows no deja en el nombre de un archivo. */
+export const archivoDeGrupo = (grupo: string) =>
+  `${
+    grupo
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+      .trim()
+      .replace(/[. ]+$/, '')
+      .slice(0, 100) || 'grupo'
+  }.json`
+
+const esGuardado = (m: unknown): m is MensajeGuardado => {
+  const x = m as MensajeGuardado
+  return !!x && typeof x.id === 'string' && typeof x.autor === 'string' && typeof x.texto === 'string' && typeof x.cuando === 'number'
 }
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -325,8 +429,11 @@ async function abrirChat(page: Page, nombre: string) {
   if (!abierto) throw new Error(`WhatsApp Web no abrió «${nombre}».`)
 }
 
-/** Lee el grupo abierto: espera a que deje de llegar lo nuevo y sube hasta `limite` (o unas veces). */
-async function leerChat(page: Page, limite: number): Promise<MensajeCrudo[]> {
+/**
+ * Lee el grupo abierto: espera a que deje de llegar lo nuevo y sube hasta pasar `limite`, a lo más `subidas` veces. Al
+ * subir, WhatsApp Web trae los anteriores; si dos veces seguidas no llega nada, ya no tiene más.
+ */
+async function leerChat(page: Page, limite: number, subidas: number): Promise<MensajeCrudo[]> {
   await page.locator(MENSAJE).first().waitFor({ timeout: 30_000 }).catch(() => {})
   const juntos = new Map<string, MensajeCrudo>()
   const juntar = async () => {
@@ -343,14 +450,15 @@ async function leerChat(page: Page, limite: number): Promise<MensajeCrudo[]> {
   const masViejo = () => {
     const lista = [...juntos.values()]
     const orden = ordenDeFechas(lista.map((m) => m.pre)) ?? undefined
-    return Math.min(...lista.map((m) => leerPrefijo(m.pre, { orden })?.cuando ?? Infinity))
+    // Con un `reduce`: con miles de mensajes, `Math.min(...)` pasaría del tope de argumentos.
+    return lista.reduce((min, m) => Math.min(min, leerPrefijo(m.pre, { orden })?.cuando ?? Infinity), Infinity)
   }
-  for (let i = 0; i < 5 && juntos.size && masViejo() > limite; i++) {
+  for (let i = 0, quietas = 0; i < subidas && quietas < 2 && juntos.size && masViejo() > limite; i++) {
     const n = juntos.size
     if (!(await desplazar(page, MENSAJE, 'inicio'))) break
-    await page.waitForTimeout(2500)
+    await page.waitForTimeout(quietas ? 5000 : 2500)
     await juntar()
-    if (juntos.size === n) break
+    quietas = juntos.size === n ? quietas + 1 : 0
   }
   return [...juntos.values()]
 }
@@ -366,7 +474,9 @@ export function whatsappVigia(o: { carpeta: string }) {
       conectado: leido.conectado === true,
       ...(typeof leido.grupo === 'string' && leido.grupo ? { grupo: leido.grupo } : {}),
       ...(typeof leido.ultimaLectura === 'number' ? { ultimaLectura: leido.ultimaLectura } : {}),
-      vistos: Array.isArray(leido.vistos) ? leido.vistos.filter((v) => typeof v === 'string') : []
+      vistos: Array.isArray(leido.vistos) ? leido.vistos.filter((v) => typeof v === 'string') : [],
+      ...(leido.orden === 'dm' || leido.orden === 'md' ? { orden: leido.orden } : {}),
+      ...(typeof leido.desvinculadoEn === 'number' ? { desvinculadoEn: leido.desvinculadoEn } : {})
     }
   } catch {
     // Aún no se vincula.
@@ -376,15 +486,42 @@ export function whatsappVigia(o: { carpeta: string }) {
   let trabajando = 0
   let error: string | undefined
 
-  const estado = (): EstadoWhatsapp => ({
-    conectado: !!datos.conectado,
-    ...(datos.grupo ? { grupo: datos.grupo } : {}),
-    ...(datos.ultimaLectura ? { ultimaLectura: datos.ultimaLectura } : {}),
-    ...(error ? { error } : {}),
-    conectando: !!conectando,
-    leyendo: trabajando > 0,
-    navegador: nombreNavegador()
-  })
+  // ── Lo guardado del grupo: `mensajes/<grupo>.json`, un mensaje por renglón; en memoria el del grupo elegido ──
+  const carpetaMensajes = join(o.carpeta, 'mensajes')
+  let enMemoria: { grupo: string; mensajes: MensajeGuardado[] } | undefined
+  function guardadosDe(grupo: string): MensajeGuardado[] {
+    if (enMemoria?.grupo !== grupo) {
+      let mensajes: MensajeGuardado[] = []
+      try {
+        const leido = JSON.parse(readFileSync(join(carpetaMensajes, archivoDeGrupo(grupo)), 'utf8')) as { mensajes?: unknown[] }
+        if (Array.isArray(leido.mensajes)) mensajes = leido.mensajes.filter(esGuardado)
+      } catch {
+        // Aún no se lee este grupo.
+      }
+      enMemoria = { grupo, mensajes }
+    }
+    return enMemoria.mensajes
+  }
+  function guardarMensajes(grupo: string, mensajes: MensajeGuardado[]) {
+    mkdirSync(carpetaMensajes, { recursive: true })
+    guardar(join(carpetaMensajes, archivoDeGrupo(grupo)), `{"grupo":${JSON.stringify(grupo)},"mensajes":[\n${mensajes.map((m) => JSON.stringify(m)).join(',\n')}\n]}\n`)
+    enMemoria = { grupo, mensajes }
+  }
+
+  const estado = (): EstadoWhatsapp => {
+    const guardados = datos.grupo ? guardadosDe(datos.grupo) : []
+    return {
+      conectado: !!datos.conectado,
+      ...(datos.grupo ? { grupo: datos.grupo } : {}),
+      ...(datos.ultimaLectura ? { ultimaLectura: datos.ultimaLectura } : {}),
+      ...(guardados.length ? { guardados: guardados.length, primero: guardados[0].cuando } : {}),
+      ...(datos.desvinculadoEn && !datos.conectado ? { desvinculadoEn: datos.desvinculadoEn } : {}),
+      ...(error ? { error } : {}),
+      conectando: !!conectando,
+      leyendo: trabajando > 0,
+      navegador: nombreNavegador()
+    }
+  }
 
   /** WhatsApp Web sin ventana, con sus chats a la vista; `fn` con su página. Si enseña el código QR, ya no está vinculado. */
   async function conChats<T>(fn: (page: Page) => Promise<T>): Promise<T> {
@@ -398,6 +535,7 @@ export function whatsappVigia(o: { carpeta: string }) {
           await esperarChats(page)
           if (!datos.conectado) {
             datos.conectado = true
+            delete datos.desvinculadoEn
             guardarDatos()
           }
           return await fn(page)
@@ -411,6 +549,7 @@ export function whatsappVigia(o: { carpeta: string }) {
     } catch (e) {
       if (e instanceof SinVincular) {
         error = datos.conectado ? DESVINCULADO : SIN_VINCULAR
+        if (datos.conectado) datos.desvinculadoEn = Date.now()
         datos.conectado = false
         guardarDatos()
         throw new SinVincular(error)
@@ -441,6 +580,7 @@ export function whatsappVigia(o: { carpeta: string }) {
         return
       }
       datos.conectado = true
+      delete datos.desvinculadoEn
       guardarDatos()
     } catch (e) {
       error = mensaje(e)
@@ -477,27 +617,80 @@ export function whatsappVigia(o: { carpeta: string }) {
     guardarDatos()
   }
 
-  /** Los mensajes nuevos del grupo, el más viejo primero. Nunca lanza: si algo falla, da [] y lo dice en `estado().error`. */
+  let actualizando: Promise<number> | undefined
+  /**
+   * Abre el grupo y guarda lo nuevo: sube hasta lo último guardado o, la primera vez, hasta donde tenga WhatsApp Web.
+   * Da cuántos mensajes se agregaron. Si ya está leyendo, espera esa misma lectura.
+   */
+  function actualizar(): Promise<number> {
+    actualizando ??= (async () => {
+      const grupo = datos.grupo
+      if (conectando) throw new NoSePuede('Termina de vincular WhatsApp en su ventana, o ciérrala.')
+      if (!datos.conectado) throw new NoSePuede(datos.desvinculadoEn ? DESVINCULADO : SIN_VINCULAR)
+      if (!grupo) throw new NoSePuede(SIN_GRUPO)
+      const antes = guardadosDe(grupo)
+      const ultimo = antes.at(-1)?.cuando
+      try {
+        const crudos = await conChats(async (page) => {
+          await page.waitForTimeout(ASENTAR)
+          await abrirChat(page, grupo)
+          return ultimo === undefined ? leerChat(page, 0, SUBIDAS_HISTORIAL) : leerChat(page, ultimo - MARGEN_LECTURA, SUBIDAS)
+        })
+        datos.orden ??= ordenDeFechas(crudos.map((c) => c.pre)) ?? undefined
+        // `guardadosDe(grupo)` otra vez, no `antes`: si mientras leía se eligió otro grupo, la memoria ya es de ese.
+        const juntos = juntar(guardadosDe(grupo), aGuardar(crudos, { orden: datos.orden }))
+        const agregados = juntos.length - guardadosDe(grupo).length
+        guardarMensajes(grupo, juntos)
+        datos.ultimaLectura = Date.now()
+        error = undefined
+        guardarDatos()
+        return agregados
+      } catch (e) {
+        if (!(e instanceof SinVincular)) error = `No pude leer «${grupo}»: ${mensaje(e)}`
+        throw e
+      }
+    })().finally(() => (actualizando = undefined))
+    return actualizando
+  }
+
+  /**
+   * Para la vigía: lee el grupo y da lo nuevo de los demás desde `desde`, el más viejo primero. Lo toma de lo guardado,
+   * así que también sale lo que trajo una lectura pedida por un hilo. Nunca lanza: si leer falla, lo dice en
+   * `estado().error` y da lo que ya estaba guardado.
+   */
   async function leer(desde: number): Promise<MensajeWhatsapp[]> {
     const grupo = datos.grupo
     if (!datos.conectado || !grupo || conectando) return []
-    const base = Number.isFinite(desde) ? desde : 0
-    try {
-      const crudos = await conChats(async (page) => {
-        await page.waitForTimeout(ASENTAR)
-        await abrirChat(page, grupo)
-        return leerChat(page, base - MARGEN_LECTURA)
-      })
-      const nuevos = mensajesNuevos(crudos, base, { vistos: datos.vistos })
+    await actualizar().catch(() => {})
+    const nuevos = mensajesNuevos(guardadosDe(grupo), Number.isFinite(desde) ? desde : 0, { vistos: datos.vistos })
+    if (nuevos.length) {
       datos.vistos = [...(datos.vistos ?? []), ...nuevos.map((m) => m.id)].slice(-MAX_VISTOS)
-      datos.ultimaLectura = Date.now()
-      error = undefined
       guardarDatos()
-      return nuevos.map(({ autor, texto, cuando }) => ({ autor, texto, cuando }))
-    } catch (e) {
-      if (!(e instanceof SinVincular)) error = `No pude leer «${grupo}»: ${mensaje(e)}`
-      return []
     }
+    return nuevos.map(({ autor, texto, cuando }) => ({ autor, texto, cuando }))
+  }
+
+  /** `GET /api/vigia/whatsapp/mensajes`: lo guardado del grupo, para los hilos (`docs/agents/whatsapp.md`). */
+  function mensajes(url: URL, res: ServerResponse) {
+    const grupo = datos.grupo
+    if (!grupo) return json(res, 409, { error: SIN_GRUPO })
+    const p = url.searchParams
+    const desde = fechaDeConsulta(p.get('desde'))
+    const hasta = fechaDeConsulta(p.get('hasta'), true)
+    if (desde === null || hasta === null) return json(res, 400, { error: 'No entiendo la fecha: usa 2026-12-01 o milisegundos.' })
+    const limite = p.get('limite') === null ? undefined : Number(p.get('limite'))
+    if (limite !== undefined && !(limite >= 1)) return json(res, 400, { error: `«limite» va de 1 a ${MAX_LIMITE_RUTA}.` })
+    const todos = guardadosDe(grupo)
+    const r = buscarMensajes(todos, { desde, hasta, buscar: p.get('buscar') ?? undefined, autor: p.get('autor') ?? undefined, limite })
+    return json(res, 200, {
+      grupo,
+      guardados: todos.length,
+      ...(todos.length ? { primero: fechaLegible(todos[0].cuando), ultimo: fechaLegible(todos.at(-1)!.cuando) } : {}),
+      ...(datos.ultimaLectura ? { ultimaLectura: fechaLegible(datos.ultimaLectura) } : {}),
+      ...(datos.conectado ? {} : { error: datos.desvinculadoEn ? DESVINCULADO : SIN_VINCULAR }),
+      total: r.total,
+      mensajes: r.mensajes.map((m) => ({ fecha: fechaLegible(m.cuando), cuando: m.cuando, autor: m.autor, texto: m.texto, ...(m.propio ? { tuyo: true } : {}) }))
+    })
   }
 
   async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
@@ -521,6 +714,15 @@ export function whatsappVigia(o: { carpeta: string }) {
       if (typeof nombre !== 'string' || !nombre.trim() || nombre.length > 200) return json(res, 400, { error: 'Elige un grupo de la lista.' })
       elegirGrupo(nombre)
       return json(res, 200, estado())
+    }
+    if (ruta === '/api/vigia/whatsapp/mensajes' && metodo === 'GET') return mensajes(url, res)
+    if (ruta === '/api/vigia/whatsapp/leer' && metodo === 'POST') {
+      try {
+        const nuevos = await actualizar()
+        return json(res, 200, { nuevos, ...estado() })
+      } catch (e) {
+        return json(res, e instanceof NoSePuede || e instanceof SinVincular ? 409 : 500, { error: mensaje(e) })
+      }
     }
     return false
   }

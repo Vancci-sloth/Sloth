@@ -50,7 +50,15 @@ Flow que no gasta. Nadie lo miraba solo.
   `data/curar.json` por 21 días. Para entonces el hilo ya lo arregló en el código.
 - **WhatsApp por su página.** No hay API oficial para leer un grupo propio, y las no oficiales guardan la sesión
   fuera. Sloth abre WhatsApp Web en un perfil de Edge solo para esto, enlazado una vez con el QR. Solo lee: nunca
-  escribe ni manda nada (`server/vigia-whatsapp.ts`).
+  escribe ni manda nada (`server/vigia-whatsapp.ts`). El MCP oficial de Meta (WhatsApp Business Tools, en prueba desde
+  el 15 de septiembre de 2026) tampoco sirve: configura números de empresa, plantillas y webhooks, y no lee mensajes ni
+  grupos (revisado el 19 de diciembre de 2026).
+- **El grupo queda guardado para los hilos** (19 de diciembre de 2026). Cada mensaje con texto, también los del
+  creador, va a `data/whatsapp/mensajes/<grupo>.json`, y un hilo lo pide con `/api/vigia/whatsapp/mensajes` para un
+  sorteo o para ver qué pide la gente (`docs/agents/whatsapp.md`). La primera lectura sube por el grupo hasta donde
+  WhatsApp Web tenga, el historial que el celular le pasó al vincularse. La vigía toma lo nuevo de ahí. Si WhatsApp se
+  desvincula, la app del creador avisa con una notificación, porque sin eso el grupo deja de guardarse sin que nadie lo
+  note.
 
 ## Consecuencias
 

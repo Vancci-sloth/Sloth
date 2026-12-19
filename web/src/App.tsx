@@ -42,6 +42,7 @@ import { PerfilDe, VistaPerfil } from './Perfil' // comunidad: el perfil de otro
 import { aProyecto, nombresDeProyectos, ProyectoFila, proyectosDe } from './Proyectos'
 import { avisarTanda, ConNavegadorRedes } from './Redes' // redes
 import { apartadoRedes, rutaRedes, type ApartadoRedes } from './redes-ruta'
+import { useAvisoWhatsapp } from './VigiaWhatsapp' // vigía: avisa si WhatsApp se desvinculó
 import { respuesta, SessionView } from './VistaHilo'
 import { RevisionYoutube } from './YoutubeProgramar'
 import './Barra.css'
@@ -468,6 +469,7 @@ export function App() {
     return () => removeEventListener('sloth-estilos-incompletos', oir)
   }, [])
   const esCreador = useEsCreador()
+  useAvisoWhatsapp(esCreador, () => go({ kind: 'opciones', seccion: 'creacion', apartado: 'vigia' }))
   useEffect(() => {
     let sabidos = 0
     let pedida = 0

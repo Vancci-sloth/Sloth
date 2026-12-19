@@ -215,7 +215,8 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   de WhatsApp (`server/vigia-whatsapp.ts`) abren en la computadora del creador un hilo de T3 Code que lo arregla
   (`t3 thread start`). La auto-curación (`server/curar.ts`, `hallar`) busca de otra forma lo que ya no está y, en lo que
   no gasta, le pregunta a Haiku. Se ve en Opciones → Voz e imágenes → Vigía de Google. Los hilos de arreglo leen
-  `docs/agents/vigia.md`.
+  `docs/agents/vigia.md`. El grupo de WhatsApp, además, queda guardado en `data/whatsapp/mensajes/` para los hilos
+  (`/api/vigia/whatsapp/mensajes`, `docs/agents/whatsapp.md`).
 - `server/meta/` y `web/src/Meta.tsx`: imágenes y videos de 10 s de Meta Muse (muse.ai), con las cuentas de Meta que se
   agregan en Opciones → Meta Muse, cada una en su Edge (`edgeDe` de `flow/cuentas.ts`). El reparto (a la de menos uso de
   la semana) está en `shared/meta.ts`. `pagina.ts` le pide en un chat nuevo y saca el archivo de la página; lee el uso
