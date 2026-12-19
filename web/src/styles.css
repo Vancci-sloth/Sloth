@@ -605,6 +605,13 @@ a.link-chip:hover { border-color: var(--amber); }
 .desplegable > .picker-trigger:disabled { opacity: 0.6; cursor: default; }
 .desplegable > .picker-trigger:focus-visible { outline: 1px solid var(--amber); outline-offset: 2px; }
 .desplegable-valor { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* La foto de una opción (un chat de WhatsApp), redonda como en WhatsApp; sin foto, su hueco. */
+.desplegable-con-foto { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.desplegable-foto { flex: none; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: var(--panel-2); }
+/* Los grupos de WhatsApp que lee la vigía (VigiaWhatsapp.tsx): foto, nombre, lo guardado y quitar. */
+.whatsapp-grupos { display: grid; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
+.whatsapp-grupos li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.whatsapp-grupos li > .link { display: inline-grid; place-items: center; margin-left: auto; padding: 2px; }
 .desplegable.campo > .picker-trigger { width: 100%; min-height: 34px; justify-content: space-between; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
 .desplegable.campo > .picker-trigger:hover:not(:disabled), .desplegable.campo.open > .picker-trigger { border-color: var(--muted); background: var(--bg); }
 /* La lista de modelos dentro de Avanzado conserva el menú de Sloth y sale por encima de su panel. */

@@ -169,7 +169,7 @@ export interface OpcionesVigia {
   nube?: (ruta: string, init?: { metodo?: string; cuerpo?: string }) => Promise<Response>
   /** La API de esta Sloth, para el canario: `http://127.0.0.1:<PORT>`. */
   local: string
-  whatsapp?: { estado(): { conectado: boolean; grupo?: string }; leer(desde: number): Promise<{ autor: string; texto: string; cuando: number }[]>; api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> }
+  whatsapp?: { estado(): { conectado: boolean; grupos: unknown[] }; leer(desde: number): Promise<{ autor: string; texto: string; cuando: number }[]>; api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> }
   /** Para los tests. */
   t3?: typeof correrT3
   ahora?: () => number
@@ -464,7 +464,7 @@ export function vigia(o: OpcionesVigia) {
       }
     }
     // WhatsApp abre su Edge y tarda medio minuto: cada `CADA_WHATSAPP`, no en cada vuelta.
-    if (o.whatsapp?.estado().conectado && o.whatsapp.estado().grupo && marca - (c.leido.whatsapp ?? 0) >= CADA_WHATSAPP) {
+    if (o.whatsapp?.estado().conectado && o.whatsapp.estado().grupos.length && marca - (c.leido.whatsapp ?? 0) >= CADA_WHATSAPP) {
       const desde = c.leido.whatsapp ?? marca - 3_600_000
       const mensajes = await o.whatsapp.leer(desde).catch(() => [])
       cambiar((c) => (c.leido.whatsapp = Math.max(marca, ...mensajes.map((m) => m.cuando))))

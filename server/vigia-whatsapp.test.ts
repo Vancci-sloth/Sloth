@@ -12,7 +12,9 @@ import {
   claveDe,
   fechaDeConsulta,
   fechaLegible,
+  fotoComoDato,
   juntar,
+  juntarChats,
   leerPrefijo,
   MARGEN_LECTURA,
   type MensajeCrudo,
@@ -180,28 +182,75 @@ test('el archivo de un grupo lleva su nombre sin lo que Windows no deja', () => 
   assert.equal(archivoDeGrupo('...'), 'grupo.json')
 })
 
-test('la ruta de mensajes da lo guardado del grupo elegido, con su búsqueda, y la vigía no lo lee sin vincular', async (t) => {
+test('los chats: primero los de la lista, luego los archivados, sin repetir nombre y con la foto que se les vio', () => {
+  const lista: [string, string | undefined][] = [['Sloth', 'f1'], ['Mamá', undefined]]
+  const archivados: [string, string | undefined][] = [['Trabajo', 'f2'], ['Sloth', 'f3'], ['Viejo', undefined]]
+  assert.deepEqual(juntarChats(lista, archivados), [
+    { nombre: 'Sloth', foto: 'f1' },
+    { nombre: 'Mamá' },
+    { nombre: 'Trabajo', archivado: true, foto: 'f2' },
+    { nombre: 'Viejo', archivado: true }
+  ])
+})
+
+test('la foto de un chat se baja solo de WhatsApp y queda como data:, si es una imagen y no pesa de más', async () => {
+  const pedidas: string[] = []
+  const bajar = (async (u: URL | string) => {
+    pedidas.push(String(u))
+    const tipo = String(u).includes('texto') ? 'text/html' : 'image/jpeg'
+    return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': tipo } })
+  }) as typeof fetch
+  assert.equal(await fotoComoDato('https://pps.whatsapp.net/v/t61/foto.jpg', bajar), 'data:image/jpeg;base64,AQID')
+  assert.equal(await fotoComoDato('https://pps.whatsapp.net/texto', bajar), undefined)
+  assert.equal(await fotoComoDato('https://otro.com/foto.jpg', bajar), undefined)
+  assert.equal(await fotoComoDato('http://pps.whatsapp.net/foto.jpg', bajar), undefined)
+  assert.equal(await fotoComoDato('https://static.whatsapp.net/emoji.png', bajar), undefined)
+  assert.equal(await fotoComoDato('blob:https://web.whatsapp.com/1', bajar), undefined)
+  assert.deepEqual(pedidas, ['https://pps.whatsapp.net/v/t61/foto.jpg', 'https://pps.whatsapp.net/texto'])
+  // Una que ya viene como data: se queda si es una foto; un gif (los emojis) o un svg no.
+  assert.equal(await fotoComoDato('data:image/png;base64,AQID', bajar), 'data:image/png;base64,AQID')
+  assert.equal(await fotoComoDato('data:image/gif;base64,AQID', bajar), undefined)
+  const fallida = (async () => {
+    throw new Error('sin red')
+  }) as typeof fetch
+  assert.equal(await fotoComoDato('https://pps.whatsapp.net/foto.jpg', fallida), undefined)
+})
+
+test('la ruta de mensajes da lo guardado de los grupos, juntos o uno, con su búsqueda, y la vigía no lee sin vincular', async (t) => {
   const carpeta = mkdtempSync(join(tmpdir(), 'sloth-whatsapp-'))
   let servidor: Server | undefined
   t.after(() => (servidor?.closeAllConnections(), servidor?.close(), rmSync(carpeta, { recursive: true, force: true })))
-  writeFileSync(join(carpeta, 'vigia.json'), JSON.stringify({ conectado: false, grupo: 'Sloth: gente', desvinculadoEn: 5 }))
+  writeFileSync(join(carpeta, 'vigia.json'), JSON.stringify({ conectado: false, grupos: [{ nombre: 'Sloth: gente', foto: 'data:image/jpeg;base64,AQID' }, { nombre: 'Mejoras' }], desvinculadoEn: 5 }))
   mkdirSync(join(carpeta, 'mensajes'))
-  const guardados = [msj('a', 9, 0, 'Me apunto al sorteo'), { ...msj('b', 10, 0, 'gracias a todos', 'Vancci'), propio: true }, msj('c', 11, 0, 'otro', 'Beto')]
-  writeFileSync(join(carpeta, 'mensajes', archivoDeGrupo('Sloth: gente')), `{"grupo":"Sloth: gente","mensajes":[\n${guardados.map((m) => JSON.stringify(m)).join(',\n')}\n]}\n`)
+  const archivar = (grupo: string, mensajes: MensajeGuardado[]) =>
+    writeFileSync(join(carpeta, 'mensajes', archivoDeGrupo(grupo)), `{"grupo":${JSON.stringify(grupo)},"mensajes":[\n${mensajes.map((m) => JSON.stringify(m)).join(',\n')}\n]}\n`)
+  archivar('Sloth: gente', [msj('a', 9, 0, 'Me apunto al sorteo'), { ...msj('b', 10, 0, 'gracias a todos', 'Vancci'), propio: true }, msj('c', 11, 0, 'otro', 'Beto')])
+  archivar('Mejoras', [msj('m', 9, 30, 'Que haya modo oscuro', 'Caro')])
   const w = whatsappVigia({ carpeta })
   servidor = createServer((req, res) => void w.api(req, res, new URL(req.url ?? '/', 'http://x')).then((si) => si || (res.statusCode = 404, res.end())))
   await new Promise<void>((ok) => servidor!.listen(0, '127.0.0.1', ok))
   const base = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}/api/vigia/whatsapp`
+  type Respuesta = { grupos: { nombre: string; guardados: number; primero?: string }[]; total: number; error?: string; mensajes: { fecha: string; grupo: string; autor: string; texto: string; tuyo?: boolean }[] }
 
-  const todo = (await (await fetch(`${base}/mensajes`)).json()) as { grupo: string; guardados: number; total: number; primero: string; error?: string; mensajes: { id?: string; fecha: string; autor: string; texto: string; tuyo?: boolean }[] }
-  assert.equal(todo.grupo, 'Sloth: gente')
-  assert.equal(todo.guardados, 3)
-  assert.equal(todo.total, 3)
-  assert.equal(todo.primero, '2026-12-17 09:00')
+  // Todos juntos, el más viejo primero, cada uno con su grupo.
+  const todo = (await (await fetch(`${base}/mensajes`)).json()) as Respuesta
+  assert.deepEqual(todo.grupos, [
+    { nombre: 'Sloth: gente', guardados: 3, primero: '2026-12-17 09:00', ultimo: '2026-12-17 11:00' },
+    { nombre: 'Mejoras', guardados: 1, primero: '2026-12-17 09:30', ultimo: '2026-12-17 09:30' }
+  ])
+  assert.equal(todo.total, 4)
   assert.match(todo.error ?? '', /se desvinculó/)
-  assert.deepEqual(todo.mensajes[1], { fecha: '2026-12-17 10:00', cuando: hora(2026, 12, 17, 10, 0), autor: 'Vancci', texto: 'gracias a todos', tuyo: true })
+  assert.deepEqual(todo.mensajes.map((m) => m.grupo), ['Sloth: gente', 'Mejoras', 'Sloth: gente', 'Sloth: gente'])
+  assert.deepEqual(todo.mensajes[2], { fecha: '2026-12-17 10:00', cuando: hora(2026, 12, 17, 10, 0), grupo: 'Sloth: gente', autor: 'Vancci', texto: 'gracias a todos', tuyo: true })
 
-  const sorteo = (await (await fetch(`${base}/mensajes?buscar=SORTEO&desde=2026-12-17&hasta=2026-12-17`)).json()) as { total: number; mensajes: { autor: string }[] }
+  // Uno, por parte de su nombre sin acentos ni mayúsculas.
+  const mejoras = (await (await fetch(`${base}/mensajes?grupo=MEJORAS`)).json()) as Respuesta
+  assert.deepEqual([mejoras.grupos.map((g) => g.nombre), mejoras.total], [['Mejoras'], 1])
+  const otro = await fetch(`${base}/mensajes?grupo=ventas`)
+  assert.equal(otro.status, 400)
+  assert.match(((await otro.json()) as { error: string }).error, /«Sloth: gente», «Mejoras»/)
+
+  const sorteo = (await (await fetch(`${base}/mensajes?buscar=SORTEO&desde=2026-12-17&hasta=2026-12-17`)).json()) as Respuesta
   assert.deepEqual([sorteo.total, sorteo.mensajes.map((m) => m.autor)], [1, ['Ana']])
   assert.equal((await fetch(`${base}/mensajes?desde=ayer`)).status, 400)
   assert.equal((await fetch(`${base}/mensajes?limite=0`)).status, 400)
@@ -210,9 +259,21 @@ test('la ruta de mensajes da lo guardado del grupo elegido, con su búsqueda, y 
   const leer = await fetch(`${base}/leer`, { method: 'POST' })
   assert.equal(leer.status, 409)
   assert.match(((await leer.json()) as { error: string }).error, /se desvinculó/)
-  const estado = (await (await fetch(base)).json()) as { guardados: number; primero: number; desvinculadoEn: number }
-  assert.deepEqual([estado.guardados, estado.primero, estado.desvinculadoEn], [3, hora(2026, 12, 17, 9, 0), 5])
+  const estado = (await (await fetch(base)).json()) as { grupos: { nombre: string; foto?: string; guardados: number; primero?: number }[]; desvinculadoEn: number }
+  assert.deepEqual(estado.grupos, [
+    { nombre: 'Sloth: gente', foto: 'data:image/jpeg;base64,AQID', guardados: 3, primero: hora(2026, 12, 17, 9, 0) },
+    { nombre: 'Mejoras', guardados: 1, primero: hora(2026, 12, 17, 9, 30) }
+  ])
+  assert.equal(estado.desvinculadoEn, 5)
   assert.deepEqual(await w.leer(0), [])
+
+  // Añadir y quitar grupos: el mismo no se repite, y al quitarlo lo guardado se queda.
+  const elegir = async (cuerpo: object) => (await (await fetch(`${base}/grupo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) })).json()) as { grupos: { nombre: string }[] }
+  assert.deepEqual((await elegir({ nombre: 'Ventas' })).grupos.map((g) => g.nombre), ['Sloth: gente', 'Mejoras', 'Ventas'])
+  assert.deepEqual((await elegir({ nombre: 'Ventas' })).grupos.map((g) => g.nombre), ['Sloth: gente', 'Mejoras', 'Ventas'])
+  assert.deepEqual((await elegir({ nombre: 'Mejoras', quitar: true })).grupos.map((g) => g.nombre), ['Sloth: gente', 'Ventas'])
+  assert.match(readFileSync(join(carpeta, 'mensajes', archivoDeGrupo('Mejoras')), 'utf8'), /modo oscuro/)
+  assert.deepEqual((JSON.parse(readFileSync(join(carpeta, 'vigia.json'), 'utf8')) as { grupos: { nombre: string }[] }).grupos.map((g) => g.nombre), ['Sloth: gente', 'Ventas'])
   // Lo guardado sigue igual.
   assert.match(readFileSync(join(carpeta, 'mensajes', archivoDeGrupo('Sloth: gente')), 'utf8'), /Me apunto al sorteo/)
 })

@@ -53,12 +53,16 @@ Flow que no gasta. Nadie lo miraba solo.
   escribe ni manda nada (`server/vigia-whatsapp.ts`). El MCP oficial de Meta (WhatsApp Business Tools, en prueba desde
   el 15 de septiembre de 2026) tampoco sirve: configura números de empresa, plantillas y webhooks, y no lee mensajes ni
   grupos (revisado el 19 de diciembre de 2026).
-- **El grupo queda guardado para los hilos** (19 de diciembre de 2026). Cada mensaje con texto, también los del
-  creador, va a `data/whatsapp/mensajes/<grupo>.json`, y un hilo lo pide con `/api/vigia/whatsapp/mensajes` para un
-  sorteo o para ver qué pide la gente (`docs/agents/whatsapp.md`). La primera lectura sube por el grupo hasta donde
-  WhatsApp Web tenga, el historial que el celular le pasó al vincularse. La vigía toma lo nuevo de ahí. Si WhatsApp se
-  desvincula, la app del creador avisa con una notificación, porque sin eso el grupo deja de guardarse sin que nadie lo
-  note.
+- **Los grupos quedan guardados para los hilos** (19 de diciembre de 2026). El creador elige varios grupos (la gente
+  de Sloth está repartida en los de su comunidad), de sus chats o de los archivados, con su foto. Cada mensaje con
+  texto, también los del creador, va a `data/whatsapp/mensajes/<grupo>.json`, y un hilo lo pide con
+  `/api/vigia/whatsapp/mensajes` para un sorteo o para ver qué pide la gente (`docs/agents/whatsapp.md`). Cada grupo
+  nuevo se sube hasta el principio de lo que WhatsApp Web tenga, de pantalla en pantalla, y se vuelve a subir mientras
+  el celular siga pasando el historial. La vigía toma lo nuevo de ahí. Si WhatsApp se desvincula, la app del creador
+  avisa con una notificación, porque sin eso los grupos dejan de guardarse sin que nadie lo note.
+- **Cada chat se busca por su título.** Los grupos de una comunidad llevan el nombre de la comunidad en otra etiqueta
+  de su fila: buscar «Sloth» en toda la fila abría «Sloth General». La lista de chats y `abrirChat` leen el título
+  (`cell-frame-title`).
 
 ## Consecuencias
 

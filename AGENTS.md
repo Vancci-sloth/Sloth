@@ -9,7 +9,7 @@ galerías, redes, navegador, Ideas, radar, comunidad, requisitos, React y la app
 Los campos de una card están en `Card` (`shared/types.ts`).
 
 Para mirar o mover la cola de TikTok e Instagram, o decidir qué se publica, lee `docs/agents/redes.md`. Lo que se escribe
-en el grupo de WhatsApp de Sloth (sorteos, quejas, pedidos) se lee como dice `docs/agents/whatsapp.md`. Para ver cómo va
+en los grupos de WhatsApp de Sloth (sorteos, quejas, pedidos) se lee como dice `docs/agents/whatsapp.md`. Para ver cómo va
 o fue un hilo (turnos, costo, errores, lo que sigue de fondo, disco libre): `npm run hilo -- <id>`.
 
 Al comprobar una compilación o publicar la app, el cobro, la nube o la página de venta, lee `docs/agents/publicacion.md`.
