@@ -91,7 +91,7 @@ const LLAMADAS = {
     return renglones.join('\n')
   },
   async generar_voz({ voz, texto, archivo, salida }) {
-    const t = await pedir('/api/voz/generar', { voz, texto, archivo, salida })
+    const t = await pedir('/api/voz/generar', { voz, texto, archivo, salida, hilo: process.env.SLOTH_HILO })
     return contar(t.estado === 'lista' || t.estado === 'error' ? t : await pedir(`/api/voz/trabajos/${t.id}?esperar=${ESPERA}`))
   },
   async estado_voz({ id }) {

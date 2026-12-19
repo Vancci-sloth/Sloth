@@ -9,10 +9,8 @@ import { OPCIONES, UN_VIDEO_POR_HILO } from './claude.ts'
 import { conSobreTi } from './sobre-ti.ts'
 import { rutaAgente } from './agentes.ts'
 import { CodexRpc } from './codex-rpc.ts'
-import { navegadorAgente, USA_EL_NAVEGADOR } from './navegador-agente.ts'
-import { mcpVoz } from './voz/index.ts'
-import { mcpFlow } from './flow/index.ts'
-import { mcpMeta } from './meta/index.ts'
+import { USA_EL_NAVEGADOR } from './navegador-agente.ts'
+import { herramientasHilo } from './herramientas-hilo.ts'
 import { costoCodex } from './precios.ts'
 import { perfilActivo } from './perfiles-agentes.ts'
 import { rutaSkill, SKILLS } from './skills.ts'
@@ -306,7 +304,7 @@ export function startCodex(opts: AgentOptions, connect: Conectar = (notify, exit
     padreDe.clear()
     segundoPlano()
   }, {
-    mcp_servers: Object.fromEntries(Object.entries({ ...navegadorAgente(opts.lote, opts.hilo), ...mcpVoz(), ...mcpFlow(), ...mcpMeta() }).map(([name, server]) => [name, { command: server.command, args: server.args ?? [], ...(server.env ? { env: server.env } : {}) }]))
+    mcp_servers: Object.fromEntries(Object.entries(herramientasHilo(opts.lote, opts.hilo)).map(([name, server]) => [name, { command: server.command, args: server.args ?? [], ...(server.env ? { env: server.env } : {}) }]))
   }, llave)
   const ready = (async () => {
     await rpc.ready

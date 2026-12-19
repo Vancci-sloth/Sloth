@@ -1,3 +1,4 @@
+import { BotonMedios } from './Medios'
 import { useEffect, useState } from 'react'
 import { CLIPS_META, esVids, IMAGEN_CHATGPT, MODELOS_IMAGEN, OPCIONES_CLIPS } from '../../shared/flow'
 import type { CuentaClaude, CuentaEnFlow, EstadoFlow, GastoFlow } from '../../shared/types'
@@ -208,6 +209,7 @@ export function FlowOpciones({ voz, privacidad }: { voz: UsoVoz; privacidad: boo
               : 'Agrega una cuenta aquí o conéctala en Google AI Studio.'}
           </span>
         </div>
+        <BotonMedios />
         {e?.agregando ? (
           <span className="estado moviendo">Entra con Google en la ventana de {e.navegador}…</span>
         ) : (

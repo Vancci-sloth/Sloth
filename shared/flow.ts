@@ -384,7 +384,7 @@ export const sinSesion = (url: string) => url.startsWith('https://accounts.googl
  * En qué va un pedido (#33). La raya que importa es `enviado`: hasta pulsar la flecha de Flow no se gasta nada; desde
  * ahí un video pudo cobrarse aunque no baje. `descargar`: la tarjeta ya acabó, así que se cobró.
  */
-export type FaseFlow = 'turno' | 'configurar' | 'enviado' | 'descargar'
+export type FaseFlow = 'turno' | 'configurar' | 'enviando' | 'enviado' | 'descargar'
 /** Lo que se sabe del cobro de un pedido que no dejó su archivo: nada, cobrado (sin MP4) o sin poder demostrarlo. */
 export type CargoFlow = 'ninguno' | 'cobrado' | 'incierto'
 /** Dónde falló un pedido: la fase, lo que no se pudo pulsar o esperar (`etiqueta`), la página y su captura. */
@@ -399,7 +399,12 @@ export interface FalloFlow {
 /** Un pedido como lo dice la API (`/api/flow/trabajos/<id>`): con su fase, su cobro y su fallo, si los hay. */
 export type TrabajoFlowPublico = TrabajoFlow & { fase?: FaseFlow; cargo?: CargoFlow; fallo?: FalloFlow; cuentaFija?: string }
 /** Un pedido en el registro de disco (`data/flow/trabajos.json`), que sobrevive a un reinicio. */
-export type RegistroFlow = TrabajoFlowPublico & { fase: FaseFlow; salida: string; huella: string; creado: number; cambio: number }
+export type RegistroFlow = TrabajoFlowPublico & {
+  fase: FaseFlow; salida: string; huella: string; creado: number; cambio: number
+  hilo?: string; proyecto?: string; indicacion?: string; tarjeta?: string; anteriores?: string[]
+  formato?: string; reservado?: number; recuperado?: boolean
+  pendiente?: { prompt: string; formato: string; tope: number; referencias: string[]; cuadros: string[]; desde?: number; pausas?: number; cuentas: string[] }
+}
 
 /** El cobro de un pedido que falló, por su fase. Las imágenes no gastan créditos. `gasto`: lo que bajó el saldo, si se leyó. */
 export function cargoDeFallo(tipo: 'imagen' | 'video', fase: FaseFlow, gasto?: number | null): CargoFlow {
@@ -431,7 +436,7 @@ export function alReiniciar(r: RegistroFlow, hecho: boolean, ahora: number): Reg
   if (r.estado !== 'en-fila' && r.estado !== 'generando') return r
   const base = { ...r, cambio: ahora, aviso: undefined }
   if (hecho) return { ...base, estado: 'lista', archivo: r.salida }
-  const enviado = r.estado === 'generando' && (r.fase === 'enviado' || r.fase === 'descargar' || esVids(r.modelo))
+  const enviado = r.estado === 'generando' && (r.fase === 'enviando' || r.fase === 'enviado' || r.fase === 'descargar' || esVids(r.modelo))
   const cargo: CargoFlow = !enviado || r.tipo === 'imagen' ? 'ninguno' : esVids(r.modelo) ? 'incierto' : cargoDeFallo(r.tipo, r.fase)
   const error = cargo === 'ninguno'
     ? `Sloth se reinició antes de acabarlo${enviado ? '' : ' y antes de pedirlo a Flow'}: no se gastó nada. Pídelo otra vez.`

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { activo } from '../../shared/actividad-medios.ts'
 import { alReiniciar, pagadoSinArchivo, type RegistroFlow } from '../../shared/flow.ts'
 import { guardar } from '../disco.ts'
 
@@ -20,14 +21,23 @@ export function registroFlow(carpeta: string, ahora = Date.now()) {
   const archivo = join(carpeta, 'trabajos.json')
   const fallos = join(carpeta, 'fallos')
   let lista: RegistroFlow[] = []
-  try {
-    lista = JSON.parse(readFileSync(archivo, 'utf8'))
-  } catch {
-    // Aún no se usó.
+  let error: string | undefined
+  if (existsSync(archivo)) {
+    try {
+      lista = JSON.parse(readFileSync(archivo, 'utf8'))
+      if (!Array.isArray(lista) || lista.some((r) => !r?.id || typeof r.salida !== 'string')) throw new Error()
+    } catch {
+      lista = []
+      error = 'No se pudo leer el historial de Flow. Revisa flow/trabajos.json antes de generar.'
+    }
   }
+  const retomar: RegistroFlow[] = []
+  const recuperar: RegistroFlow[] = []
   const escribir = () => {
     const desde = Date.now() - DIAS * 86_400_000
-    lista = lista.filter((r) => r.cambio >= desde).slice(-MAXIMO)
+    const conservar = (r: RegistroFlow) => activo(r) || pagadoSinArchivo(r)
+    const ultimos = lista.filter((r) => !conservar(r) && r.cambio >= desde).slice(-MAXIMO)
+    lista = lista.filter((r) => conservar(r) || ultimos.includes(r))
     mkdirSync(dirname(archivo), { recursive: true })
     guardar(archivo, JSON.stringify(lista, null, 1))
   }
@@ -35,22 +45,31 @@ export function registroFlow(carpeta: string, ahora = Date.now()) {
   let cerrados = 0
   lista = lista.map((r) => {
     const cerrado = alReiniciar(r, existeConHuella(r.salida, r.huella), ahora)
-    if (cerrado !== r) cerrados++
+    if (cerrado !== r) {
+      cerrados++
+      if (cerrado.estado === 'error' && r.pendiente && r.fase === 'turno' && ahora - r.creado < 24 * 3600_000) retomar.push(r)
+      if (cerrado.estado === 'error' && r.proyecto && r.tarjeta && r.fase === 'descargar' && ahora - r.creado < 24 * 3600_000) recuperar.push(r)
+      delete cerrado.pendiente
+    }
     return cerrado
   })
   if (cerrados) escribir()
 
   return {
     /** Apunta (o pone al día) un pedido. */
+    error,
     apuntar(r: RegistroFlow) {
+      if (error) throw new Error(error)
       const i = lista.findIndex((x) => x.id === r.id)
       if (i >= 0) lista[i] = r
       else lista.push(r)
       escribir()
     },
+    retomar, recuperar,
+    todos: () => lista.slice(),
     buscar: (id: string) => lista.find((r) => r.id === id),
     /** El último pedido igual (misma salida y huella) que pudo pagarse sin dejar su archivo. */
-    pagado: (salida: string, huella: string) => lista.findLast((r) => r.salida === salida && r.huella === huella && pagadoSinArchivo(r)),
+    pagado: (salida: string, huella: string, hilo?: string) => lista.findLast((r) => (r.salida === salida || (!!hilo && r.hilo === hilo)) && r.huella === huella && pagadoSinArchivo(r)),
     /** Dónde va la captura del fallo de `id`. Borra las más viejas. */
     captura(id: string) {
       mkdirSync(fallos, { recursive: true })

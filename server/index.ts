@@ -1,3 +1,4 @@
+import { medios } from './medios.ts'
 import { existsSync, mkdirSync, readFileSync, statSync, watch } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { createServer as servidorTcp } from 'node:net'
@@ -342,10 +343,9 @@ const subtitular = subtitulos({
   python: rutaPythonSloth,
   banderas: BANDERAS
 }) // subtítulos
-// El Audio Studio de Modelos UGC transcribe con el mismo transcriptor local.
-transcriptorAudios(transcriptorPython(rutaPythonSloth, BANDERAS, join(carpetaSkill('video-base') ?? join(APP, 'skills', 'video-base'), 'scripts'), () => motorSloth() !== 'whisper'))
-// El Audio Studio de Modelos UGC transcribe con el mismo transcriptor local.
-transcriptorAudios(transcriptorPython(rutaPythonSloth, BANDERAS, join(carpetaSkill('video-base') ?? join(APP, 'skills', 'video-base'), 'scripts'), () => motorSloth() !== 'whisper'))
+// El Audio Studio y la revisión de las voces usan el transcriptor local de subtítulos.
+const transcribirMedios = transcriptorPython(rutaPythonSloth, BANDERAS, join(carpetaSkill('video-base') ?? join(APP, 'skills', 'video-base'), 'scripts'), () => motorSloth() !== 'whisper')
+transcriptorAudios(transcribirMedios)
 // El buscador propio de noticias de tecnología: lee sus fuentes en segundo plano y las skills buscan ahí.
 const noticias = radar(APP) // radar
 // Tus estilos en un archivo para compartirlos, y los de otros, instalados entre los tuyos.
@@ -506,6 +506,7 @@ const generarFlow = flow(APP, narrar.google, {
 }) // Google Flow
 // Las imágenes y videos de Meta Muse, con la cuenta de Meta del usuario, en su propio Edge.
 const generarMeta = meta(APP) // Meta Muse
+const atenderMedios = medios(sessions, generarFlow, narrar, transcribirMedios, generarMeta)
 
 /** Lo que se le pide al agente de «Prompt» en Modelos UGC: el encargo trae qué juntar y cómo; solo devuelve el prompt. */
 const PROMPT_UGC = 'Escribes el prompt final para un generador de video UGC. Sigue el encargo que te llega y devuelve solo ese prompt, sin herramientas ni archivos.'
@@ -691,6 +692,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
   if (await disco.api(req, res, path)) return true // espacio en disco
   if (await maquina.api(req, res, path)) return true // tu equipo
   if (await movil.api(req, res, path)) return true // tu celular
+  if (path.startsWith('/api/medios/')) return atenderMedios(req, res, url)
   if (await narrar.api(req, res, path)) return true // voz de AI Studio
   if (await generarFlow.api(req, res, path)) return true // Google Flow
   if (await generarMeta.api(req, res, path)) return true // Meta Muse

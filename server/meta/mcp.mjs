@@ -76,7 +76,7 @@ function contar(t) {
 }
 
 async function generar(tipo, datos) {
-  const t = await pedir('/api/meta/generar', { ...datos, tipo })
+  const t = await pedir('/api/meta/generar', { ...datos, tipo, hilo: process.env.SLOTH_HILO })
   return contar(t.estado === 'lista' || t.estado === 'error' ? t : await pedir(`/api/meta/trabajos/${t.id}?esperar=${ESPERA}`))
 }
 

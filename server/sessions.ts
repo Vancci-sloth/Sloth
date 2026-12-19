@@ -165,6 +165,8 @@ export class Sessions {
   /** Cuándo vuelve el límite del plan del hilo (`vuelveLimite`, que abre al agente para leerlo). Sin él, nada sigue solo. */
   vuelveLimite: (meta: SessionMeta) => Promise<number | undefined> = async () => undefined
 
+  mediosDelHilo: (id: string) => string = () => ''
+
   constructor(
     private dir: string,
     private push: (sessionId: string, from: number, events: AgentEvent[]) => void,
@@ -373,7 +375,7 @@ export class Sessions {
     const pide = skill ?? (!meta.providerSessionId && meta.skill ? { name: meta.skill } : undefined)
     // Antigravity ejecuta los `/comandos` que encuentre citados en el historial: se le pasan sin que lo parezcan.
     const traspaso = { ...(meta.vieneDe ? { de: NOMBRE_AGENTE[meta.vieneDe], historial: join(this.dir, `${meta.id}.jsonl`) } : {}), citar: proveedorDe(meta.model) === 'antigravity' }
-    const antes = meta.resumir ? `${resumenDelHilo(this.load(meta.id), meta.carpeta ?? meta.lote?.carpeta, traspaso)}\n\n` : ''
+    const antes = meta.resumir ? `${resumenDelHilo(this.load(meta.id), meta.carpeta ?? meta.lote?.carpeta, traspaso)}${this.mediosDelHilo(meta.id)}\n\n` : ''
     if (antes) this.conResumen.add(meta.id)
     this.emit(meta.id, { t: 'turn_start', at: Date.now() })
     // Mientras el hilo tenga su nombre de partida, su agente le pone uno corto como parte del mismo trabajo.

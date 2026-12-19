@@ -1,3 +1,4 @@
+import { pasoDePagina } from '../actividad-medios.ts'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
@@ -26,6 +27,7 @@ const ALTO = 1000
 const TERMINA = 6 * 60_000
 
 export interface PedidoVids {
+  avanzar?(fase: 'enviando' | 'descargar'): void
   prompt: string
   formato: string
   segundos: number
@@ -135,12 +137,15 @@ const AVISO = /l[ií]mite|limit|cuota|quota|no se (ha )?podido|couldn.?t|unable|
  * gastó (`SinEmpezar`): el pedido puede ir a otra cuenta. Otro aviso es `Rechazado`, sin saber si gastó: Vids no dice lo
  * que le queda a la cuenta hasta que casi se acaba.
  */
-async function esperar(page: Page): Promise<string> {
+async function esperar(page: Page, p: PedidoVids): Promise<string> {
   const antes = new Set(await generados(page))
   const dichos = new Set(await renglones(page))
+  await pasoDePagina(page, 'Preparando el envío')
+  p.avanzar?.('enviando')
   await page.locator('.collapsiblePromptBoxGenerateButton').first().click({ force: true, timeout: 10_000 })
   const fin = Date.now() + TERMINA
   while (Date.now() < fin) {
+    await pasoDePagina(page, 'Esperando el video')
     await page.waitForTimeout(2000)
     const nuevo = (await generados(page)).find((s) => !antes.has(s))
     if (nuevo) {
@@ -172,10 +177,20 @@ export async function generarEnVids(page: Page, archivo: string | undefined, p: 
   await page.waitForTimeout(800)
   for (const [i, ruta] of p.referencias.entries()) await subir(page, ruta, i + 1)
   await ajustar(page, p)
-  const fuente = await esperar(page)
-  const r = await page.context().request.get(fuente, { timeout: 120_000 })
-  const bytes = r.ok() ? await r.body() : Buffer.alloc(0)
-  if (tipoDeArchivo(bytes) !== 'video') throw new Error(`Lo que bajó de Google Vids no es un video (respondió ${r.status()}).`)
+  const fuente = await esperar(page, p)
+  p.avanzar?.('descargar')
+  // Solo se vuelve a bajar el mismo archivo del reproductor, sin salir de la pestaña.
+  const descargar = async () => {
+    const r = await page.context().request.get(fuente, { timeout: 120_000 })
+    const bytes = r.ok() ? await r.body() : Buffer.alloc(0)
+    if (tipoDeArchivo(bytes) !== 'video') throw new Error(`Lo que bajó de Google Vids no es un video (respondió ${r.status()}).`)
+    return bytes
+  }
+  await pasoDePagina(page, 'Descargando el video')
+  const bytes = await descargar().catch(async () => {
+    await pasoDePagina(page, 'Reintentando la descarga')
+    return descargar()
+  })
   mkdirSync(carpeta, { recursive: true })
   const ruta = join(carpeta, 'vids.mp4')
   writeFileSync(ruta, bytes)

@@ -552,7 +552,7 @@ const flow: Adaptador = {
     if (!p.carpeta) throw new Error('Falta la carpeta del trabajo.')
     // Sin `resolucion`: Veo no la deja elegir, y mandarle otra que 720p es un rechazo.
     const r = await pedirLocal('/api/flow/generar', {
-      tipo: 'video', prompt: promptFlow(p.guion), formato: p.formato, modelo: MODELO_FLOW,
+      tipo: 'video', hilo: 'ugc-' + basename(p.carpeta), prompt: promptFlow(p.guion), formato: p.formato, modelo: MODELO_FLOW,
       salida: join(p.carpeta, p.salida ?? SALIDA_FLOW),
       // La foto original va primero y el cuadro de corte guía el gesto. Solo los reintentos antiguos usan fotogramas.
       ...(p.desde && !p.conFoto ? { primerCuadro: p.desde.ruta } : { referencias: p.desde ? [p.foto.ruta, p.desde.ruta] : [p.foto.ruta] })

@@ -1,3 +1,5 @@
+import { BotonMedios } from './Medios'
+import { abrirHilo } from './Estilos'
 import { useEffect, useRef, useState } from 'react'
 import { AVISOS_UGC, clipsUgc, CORRIENDO_UGC, esFlowUgc, ESTILOS_UGC, MODOS_UGC, modoUgc, type ModoUgc, IDIOMA_UGC_POR_DEFECTO, IDIOMAS_UGC, MAX_GUION_UGC, estiloDe, idiomaDe, impideUgc, revisarPiezaUgc, tipoPiezaUgc, type EstiloUgc, type FormatoUgc, type IdiomaUgc, type PiezaUgc, type ProveedorEstudioUgc, type ResolucionUgc, type TrabajoUgc } from '../../shared/ugc-estudio'
 import type { Model, SessionMeta } from '../../shared/types'
@@ -452,6 +454,7 @@ export function ModelosUgc({ abierto, onAbrir, modelosIA = [], sessions = [], on
   /** El audio del Audio Studio adjunto al modelo que se está escribiendo: lo que dice va por detrás, no en la caja. */
   const [audioPuesto, setAudioPuesto] = useState<AudioUgc>()
   /** Quién escribe el prompt del modelo nuevo: el id de un modelo de IA, o vacío («Directo»). Como en Imágenes. */
+  const [agenteChat, setAgenteChat] = useState('')
   const [orquestador, setOrquestador] = useState('')
   const modeloPrompt = modelosIA.find((m) => m.id === orquestador)
   /** En qué idioma habla el modelo nuevo. Solo cuenta con Google Flow, que hace la voz. */
@@ -805,6 +808,7 @@ export function ModelosUgc({ abierto, onAbrir, modelosIA = [], sessions = [], on
                 <Icono de="musica" /> Audio Studio
               </button>
             </div>
+            <BotonMedios hilo={t ? 'ugc-' + t.id : undefined} />
             {t && vista === 'modelos' && <button className="ghost" onClick={() => abrir()}>Ver todos</button>}
           </div>
         </header>
@@ -854,6 +858,14 @@ export function ModelosUgc({ abierto, onAbrir, modelosIA = [], sessions = [], on
                 <input {...borradorTitulo} disabled={trabajando} maxLength={120} aria-label="Cómo se llama" placeholder="Ponle un nombre"
                   onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
               </label>
+              {!t.hilo && !!modelosIA.length && <Picker flotante seguirAncla buscar="Buscar agente…" menuWidth={330} className="ugc-pildora" etiqueta="Agente del chat"
+                value={agenteChat || t.orquestador || modelosIA[0].id} label={modelosIA.find((m) => m.id === (agenteChat || t.orquestador))?.label ?? modelosIA[0].label}
+                groups={gruposModelos(modelosIA)} onChange={setAgenteChat} />}
+              <button className="boton" disabled={ocupado} onClick={() => hacer(async () => {
+                const trabajo = await api<TrabajoUgc>('/api/ugc/estudio/chat', { id: t.id, modelo: agenteChat || t.orquestador || modelosIA[0]?.id })
+                if (trabajo.hilo) abrirHilo(trabajo.hilo)
+                return trabajo
+              })}>Abrir chat</button>
               <button className="audio-vidrio grande ugc-borrar" disabled={ocupado || seGenera} title={seGenera ? 'Se está generando: cancélalo primero y bórralo después.' : 'Borrar este video'}
                 onClick={() => setConfirma('borrar')}><Icono de="basura" />Borrar</button>
             </div>
