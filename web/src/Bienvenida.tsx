@@ -164,7 +164,12 @@ export function Bienvenida({ models }: { models: Model[] }) {
           <Paso n={anclada === null ? 4 : 5} titulo="Haz tu primer video">
             Elige un estilo, escribe el tema o pega un enlace y pulsa <b>↑</b>. Cuando el guion está listo, Sloth te pide tu voz:
             grábalo con el celular y súbelo en la etapa «Tu voz». Luego arma el video y lo revisa. El Diff tarda de una a dos
-            horas; el Video explicativo, unos 40 minutos. Cuando acaba, lo descargas desde el video o en «Mis videos».
+            horas; el Video explicativo, unos 40 minutos. Cuando acaba, lo descargas desde el video o en «Mis videos». En el inicio,
+            «Tu primer video» te lleva paso a paso, y está la{' '}
+            <a href="https://www.youtube.com/watch?v=WwYuEcfI5Gg" target="_blank" rel="noreferrer">
+              clase de cómo usar Sloth desde 0
+            </a>
+            .
           </Paso>
           <Paso n={anclada === null ? 5 : 6} titulo="Lo que gasta">
             Cada video usa una parte de los límites de tu plan, que ves en Opciones. Las cifras en dólares que salen en cada

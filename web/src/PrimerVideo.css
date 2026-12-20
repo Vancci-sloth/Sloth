@@ -1,0 +1,31 @@
+/* «Tu primer video» (`PrimerVideo.tsx`): sobre la card elegida, en el inicio. */
+.primer-video { flex: none; padding: 10px 14px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 13.5px; text-align: left; }
+.primer-video header { display: flex; align-items: center; gap: 10px; }
+.primer-video header strong { font-size: 14px; }
+.primer-video header .muted { font-size: 12.5px; }
+.primer-video-clase { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--suave); font-size: 12.5px; text-decoration: none; }
+.primer-video-clase:hover { color: var(--amber); }
+.primer-video-clase .ico, .primer-video-cerrar .ico { width: 15px; height: 15px; }
+.primer-video-cerrar { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; color: var(--muted); }
+.primer-video-cerrar:is(:hover, :focus-visible) { color: var(--text); background: var(--panel-2); }
+
+.primer-video ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.primer-video ol button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 4px 8px; border: 1px solid transparent; border-radius: 10px; color: var(--muted); text-align: left; line-height: 1.25; }
+.primer-video ol button:hover { background: var(--panel-2); color: var(--text); }
+.primer-video ol button.elegido { border-color: var(--line); background: var(--bg); color: var(--text); }
+.primer-video-n { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--amber-tinte); color: var(--amber); font-size: 12px; font-weight: 650; }
+.primer-video .hecho .primer-video-n { background: transparent; border: 1.5px solid var(--ok); color: var(--ok); }
+.primer-video .opcional .primer-video-n { background: transparent; border: 1px solid var(--line-hover); color: var(--muted); }
+.primer-video-n .ico { width: 12px; height: 12px; }
+
+.primer-video-ahora { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.primer-video-ahora p { flex: 1; margin: 0; color: var(--muted); line-height: 1.5; }
+.primer-video-ahora b, .primer-video-ahora q { color: var(--text); }
+.primer-video-acciones { display: flex; flex: none; flex-wrap: wrap; gap: 8px; }
+.primer-video-acciones .primary { padding: 7px 14px; font-size: 13px; }
+.primer-video-acciones .boton { display: inline-flex; align-items: center; min-height: 32px; text-decoration: none; }
+
+@media (max-width: 720px) {
+  .primer-video ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .primer-video-ahora { flex-direction: column; align-items: flex-start; }
+}
