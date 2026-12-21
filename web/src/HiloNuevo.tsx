@@ -21,6 +21,7 @@ import { Rejilla, VideoDe } from './MisVideos'
 import { CON_CHATGPT, conOpenCode, conPrimero, elegirModelos, lineaSubagentes, Modelos, type Avanzado } from './Modelos'
 import { useEntradaEstilo } from './Movimiento'
 import { CuentaClaude, useSinClaude } from './Opciones'
+import { PrimerVideo } from './PrimerVideo'
 import { useRecordado } from './recordado'
 import { usePublicar } from './Redes'
 import { Segmento } from './Segmento'
@@ -327,6 +328,7 @@ export function NewSession(props: {
         )}
       </div>
       <div className="new-bottom">
+        <PrimerVideo card={card} cards={props.cards} sessions={props.sessions} models={models} google={!!voz.estado?.cuenta || !!flow.estado?.cuentas.length} />
         <div ref={cabecera} className="new-head superficie-ascii">
           <CampoAscii variante="orbita" />
           <div className="new-head-fila">

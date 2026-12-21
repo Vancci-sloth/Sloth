@@ -519,6 +519,8 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   Se puede mandar con adjuntos aún subiendo (el mensaje sale al acabar; `compositor.ts`), ↑ con el campo vacío trae lo
   ya enviado en ese hilo, y el lápiz de una miniatura deja marcar la imagen antes de mandarla (`Anotar.tsx`, sobre
   `LienzoZonas.tsx`).
+  Sobre la card, «Tu primer video» (`web/src/PrimerVideo.tsx`) lleva a quien empieza por cuatro pasos que se marcan
+  solos (agente, Google si la card hace clips, pedirlo con un ejemplo, verlo trabajar) y se va con el primer video.
 - El dictado (`web/src/Dictado.tsx`, `server/dictado.ts`, `server/dictado-vivo.ts`): el micrófono del compositor manda tu
   voz a Deepgram y lo dicho entra al campo sin mandarse. Solo para quien apoya: va por el cobro
   (`licencias/src/dictado.ts`), que tiene las llaves de Sloth y salta a la siguiente cuando una se acaba, con tope al
