@@ -14,6 +14,12 @@ const YOUTUBE = 'YOUTUBE_API_KEY'
 /** El token de Meta (inicio de sesión con Facebook) con que Ideas lee Instagram. No es el de la nube, que publica. */
 const META = 'INSTAGRAM_META_TOKEN'
 const GRAPH = 'https://graph.facebook.com/v25.0'
+/**
+ * Las de Pexels y Pixabay, gratis: fotos y clips de stock para los videos (`skills/video-base/scripts/stock.py`, que las
+ * lee de aquí mismo). Sin ellas, los estilos siguen con lo que ya hacían.
+ */
+const PEXELS = 'PEXELS_API_KEY'
+const PIXABAY = 'PIXABAY_API_KEY'
 
 /**
  * Lo leído del registro. Cada `reg query` es un proceso que para el servidor hasta que acaba, y se pedían en cada vista
@@ -97,6 +103,8 @@ export function opciones(): Opciones {
   if (meta) void mirarCaduca(meta)
   return {
     youtube: final(leer(YOUTUBE)),
+    pexels: final(leer(PEXELS)),
+    pixabay: final(leer(PIXABAY)),
     meta: meta ? { final: meta.slice(-4), caduca: caducaMeta?.token === meta ? caducaMeta.en : undefined } : null
   }
 }
@@ -137,6 +145,33 @@ export async function guardarYoutube(llave: string | null): Promise<Opciones> {
     }
   }
   escribir(YOUTUBE, llave)
+  return opciones()
+}
+
+/**
+ * Las de stock, probadas con una búsqueda de una foto (un pedido de los 200 por hora de Pexels o de los 100 por minuto
+ * de Pixabay). `pedir` es para las pruebas. `null` la quita.
+ */
+export async function guardarPexels(llave: string | null, pedir: typeof fetch = fetch): Promise<Opciones> {
+  if (llave) {
+    const res = await pedir('https://api.pexels.com/v1/search?query=cafe&per_page=1', { headers: { Authorization: llave } }).catch(() => null)
+    if (!res) throw new Error('No contesta Pexels. ¿Hay internet?')
+    if (res.status === 401 || res.status === 403) throw new Error('Pexels no aceptó esa llave. Cópiala otra vez de tu página de la API.')
+    if (!res.ok) throw new Error(`Pexels respondió ${res.status}.`)
+  }
+  escribir(PEXELS, llave)
+  return opciones()
+}
+
+export async function guardarPixabay(llave: string | null, pedir: typeof fetch = fetch): Promise<Opciones> {
+  if (llave) {
+    const res = await pedir(`https://pixabay.com/api/?key=${encodeURIComponent(llave)}&q=cafe&per_page=3`).catch(() => null)
+    if (!res) throw new Error('No contesta Pixabay. ¿Hay internet?')
+    // Pixabay contesta 400 con «Invalid or missing API key»; el texto no se repite, que lleva la dirección con la clave.
+    if (res.status === 400 || res.status === 401 || res.status === 403) throw new Error('Pixabay no aceptó esa llave. Cópiala otra vez de su página de la API.')
+    if (!res.ok) throw new Error(`Pixabay respondió ${res.status}.`)
+  }
+  escribir(PIXABAY, llave)
   return opciones()
 }
 

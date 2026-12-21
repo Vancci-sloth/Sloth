@@ -36,11 +36,30 @@ sus errores), `leer`, `parar` (todos los ✗ juntos), `guardar`, `Reloj` (los pa
 que mira quien cambia un director: `hoja`, `tiras` (dos cuadros por segundo: con uno cada 1,5 s no se ve el
 movimiento) y `pares` (el antes y el después lado a lado).
 
+## Material de stock: `scripts/stock.py`
+
+Un momento puede pedir una foto o un clip real de **Pexels o Pixabay** en vez de generarlo con IA o buscarlo a mano:
+`"stock": "tráiler de café en la calle"`, y separado por comas lo que haga falta (`foto` o `clip`, `vertical` u
+`horizontal`, `pexels` o `pixabay`), o un objeto `{"buscar", "tipo", "orientacion", "fuente"}`. Sirve para lugares,
+objetos y gente real, y no gasta créditos. El `hacer.py` lo resuelve con `stock.para_momento(raiz, pedido, segundos,
+ancho, alto)`: busca en español, baja una vez por id a la caché de todos los videos, recorta el clip al largo del momento
+y al tamaño del video (o deja la foto tal cual) y lo apunta en `CREDITOS.md` y `creditos-stock.json` de la carpeta del
+video, con el autor y la licencia, y la línea para la descripción. La misma frase da lo mismo en cada corrida; otra
+frase no repite lo que el video ya usa. Cumple los límites de las dos APIs (Pexels, 200 búsquedas por hora; Pixabay,
+100 por minuto, contadas entre todos los videos) y guarda cada búsqueda un día, como pide Pixabay.
+
+Las llaves son gratis y van en Opciones → Voz e imágenes → Fotos y videos de stock (`PEXELS_API_KEY`,
+`PIXABAY_API_KEY`). **Sin llave, el estilo sigue como siempre**: `para_momento` da None, el motor lo dice una vez y el
+momento usa lo demás que pida (su respaldo). `stock.py estado` dice si hay llave; `stock.py buscar "<texto>"` enseña lo
+que hay sin bajar nada. Lo usan el documental (`stock` es lo que se ve y `ve`, el respaldo; o una cosa de `material`
+con `stock`, que acepta `look` y `foco`) y el explicativo (la foto de la tarjeta `imagen`). Un estilo nuevo que lo
+quiera llama a `para_momento` donde trae su material y valida con `stock.errores_del_pedido` en su `--revisa`.
+
 ## Lo de cada estilo
 
 | | Explicativo | Documental | El Diff | Low-Poly | Motion Graphics |
 |---|---|---|---|---|---|
 | De qué parte | un tema: escribe `guion.md` | tu grabación: `nuevo.py` la transcribe | un tema o un video: escribe `guion.md` y los datos con su cita | un proceso que pasa en un lugar: escribe `guion.md` | una marca y un mensaje: no hay guion, el montaje es `momentos.json` |
 | Qué pone un momento | `cosa` 3D, `tarjeta`, `pose`, `camara` | `ve` (material real), `forma`, `entra`, `grande` | `fuente` y `cita`, `clip`, `meme`, `diagrama`, `titular`; encima, `rotulo`, `logo`, `sello`, `ovalo` | `en` (un lugar del mapa), `bandera`, `entra` (cosas facetadas) | `plano` (de nueve) y sus textos; `compases`, lo que dura |
-| De dónde sale lo que se ve | la biblioteca de modelos 3D y fotos | internet: `buscar.py` y las URL, que baja `material.py` | la página de cada cita (`capturar.mjs`), logos, memes y recortes, que baja `hacer.py` | nada de fuera: el mundo y sus cosas se arman en código | nada de fuera: tipografía, figuras y tramas dibujadas en canvas |
+| De dónde sale lo que se ve | la biblioteca de modelos 3D y fotos (también de stock) | internet: `buscar.py` y las URL, que baja `material.py`, y el stock | la página de cada cita (`capturar.mjs`), logos, memes y recortes, que baja `hacer.py` | nada de fuera: el mundo y sus cosas se arman en código | nada de fuera: tipografía, figuras y tramas dibujadas en canvas |
 | Su director | `plantilla/src/director` (React) | `components/director.py` (los dispositivos medidos) | `scripts/director.py`, que escribe `guion.json` para la plantilla | `kit/low-poly.js` (three.js con su kit de render por acumulación), desde `revision/plan.json` | `kit/motion.js` (canvas 2D sobre una rejilla de compases), desde `revision/plan.json` |

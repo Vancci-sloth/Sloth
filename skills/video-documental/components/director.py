@@ -13,6 +13,8 @@ en tinta sobre lo claro), la rejilla, los clics y el cierre. Lo usa `scripts/hac
 
 Qué puede pedir un momento (lo dice entero SKILL.md):
   ve      el nombre de una cosa de `material`, una lista de ellas, o `cara`, `negro`, `maquina`
+  stock   una foto o un clip de Pexels o Pixabay («tráiler de café en la calle»): con llave, es lo que se ve y `ve`
+          queda de respaldo; sin llave, va `ve` (video-base/scripts/stock.py)
   forma   con una lista: `serie` (una por palabra), `rafaga`, `tarjetas`, `muro`, `triptico`, `mundo`
   entra   `corte`, `mosaico`, `enfoque`, `negativo`, `blanco`, `glitch`
   grande  la palabra enorme (`clave`, `titulo`, `choque`); en la cara, `mega`: roja y detrás de la cabeza
@@ -30,6 +32,7 @@ sys.path.insert(0, str(AQUI.parent.parent / 'video-base' / 'scripts'))
 from ev1_more import *          # noqa: E402,F401,F403  (los dispositivos: ev1_devices + ev1_more)
 import ev1_treat                # noqa: E402
 from momentos import anclar, busca, normal, palabras_de  # noqa: E402,F401
+import stock                    # noqa: E402
 from sonido import mezclar      # noqa: E402
 
 ESPECIALES = ('cara', 'negro', 'maquina')
@@ -115,8 +118,29 @@ def directas(material, momentos):
             de_ref[ref] = id_
         return de_ref[ref]
 
+    def de_stock(pedido):
+        clave = json.dumps(pedido, ensure_ascii=False, sort_keys=True)
+        if clave not in de_ref:
+            texto = stock.entender(pedido)['texto']
+            base = 'stock-' + ('-'.join(w for w in (normal(p) for p in texto.split()) if w)[:30].strip('-') or 'cosa')
+            id_, n = base, 2
+            while id_ in material:
+                id_, n = f'{base}-{n}', n + 1
+            material[id_] = {'stock': pedido}
+            de_ref[clave] = id_
+        return de_ref[clave]
+
+    # Con llave de Pexels o Pixabay, lo que pide `stock` es lo que se ve (y `ve`, el respaldo); sin llave, se dice una
+    # vez y el momento sigue con su `ve`.
+    con_stock = any(mo.get('stock') for mo in momentos) and bool(stock.fuentes())
+    if any(mo.get('stock') for mo in momentos) and not con_stock:
+        stock.avisar_sin_clave()
     fuera = []
     for mo in momentos:
+        if con_stock and mo.get('stock') and not stock.errores_del_pedido(mo['stock']):
+            mo = {**mo, 've': de_stock(mo['stock'])}
+            if mo.get('forma') in ('rafaga', 'tarjetas', 'muro', 'triptico'):
+                mo = {k: v for k, v in mo.items() if k != 'forma'}
         ve = mo.get('ve')
         if isinstance(ve, str) and ve not in material and REFERENCIA.match(ve):
             mo = {**mo, 've': nombre(ve)}
@@ -173,8 +197,11 @@ def plan(m, words):
         que = f"momento {x['k'] + 1} («{x.get('palabra', '')}»)"
         ve = lista_ve(x)
         d = (x.get('t1', 0) - x.get('t0', 0)) if x['i0'] is not None else 0
+        if x.get('stock'):
+            errores += [f"{que}: {e}" for e in stock.errores_del_pedido(x['stock'])]
         if not ve:
-            errores.append(f"{que}: falta `ve` (una cosa de `material`, una lista, o `cara`, `negro`, `maquina`)")
+            errores.append(f"{que}: pide `stock` y no hay llave de Pexels ni de Pixabay: ponle también `ve` (con buscar.py), que es lo que se ve sin llave"
+                           if x.get('stock') else f"{que}: falta `ve` (una cosa de `material`, una lista, o `cara`, `negro`, `maquina`)")
             continue
         especial = ve[0] in ESPECIALES
         if especial and len(ve) > 1:
@@ -223,8 +250,8 @@ def plan(m, words):
                 errores.append(f"{que}: {d:.1f} s seguidos de cara: pártelo con material en medio (la cara va en tramos de 1,2 a 2,5 s)")
         elif ve[0] not in ESPECIALES:
             con_material += 1
-            tipos = [next((t for t in ('clip', 'foto', 'pagina', 'post', 'logo', 'archivo') if t in (material.get(i) or {})), None) for i in ve]
-            if 'clip' in tipos or any(str((material.get(i) or {}).get('archivo', '')).lower().endswith(('.mp4', '.mov', '.webm')) for i in ve):
+            tipos = [next((t for t in ('clip', 'foto', 'pagina', 'post', 'logo', 'archivo', 'stock') if t in (material.get(i) or {})), None) for i in ve]
+            if 'clip' in tipos or any(stock.entender(material[i]['stock'])['tipo'] == 'clip' for i, t in zip(ve, tipos) if t == 'stock') or any(str((material.get(i) or {}).get('archivo', '')).lower().endswith(('.mp4', '.mov', '.webm')) for i in ve):
                 clips += 1
             if forma in ('rafaga', None) and len(ve) == 1 and d > 6.0 and not errs:
                 errores.append(f"{que}: {d:.1f} s con una sola imagen: pártelo en dos momentos con otra cosa (la imagen cambia cada 0,6–1,5 s)")

@@ -88,6 +88,11 @@ Lo que decide si parece un documental o una presentación es lo que eliges, no e
   `archive:…`, `nasa:…`; `yt:<id>`; la URL de una imagen, de un `.mp4`, de una página o de un post de X), el nombre de
   una cosa de `material`, una lista de ellas, o `cara` (tú, con la cámara cruda), `negro` (la tarjeta negra) o
   `maquina` (con `texto`: una cita real tecleada sobre negro).
+- **`stock`**: una foto o un clip de Pexels o Pixabay, buscado por lo que se ve («tráiler de café en la calle», «…,
+  foto»): sirve para lugares, objetos y gente genérica, no para lo que se nombra (eso es la página o la foto de verdad).
+  Con llave, es lo que se ve y `ve` queda de respaldo; sin llave, va `ve` (y si no hay, `--revisa` lo dice).
+  `python -B -X utf8 <base>/scripts/stock.py estado` dice si hay llave. Los créditos quedan en `CREDITOS.md`
+  ([MOTOR.md](../video-base/MOTOR.md), «Material de stock»).
 - **`material`**: solo lo que pide algo más que su referencia, con un nombre corto (minúsculas y guiones):
   - `pagina`: la URL, con `marca`: el texto, tal cual está en la página, que se resalta (la captura baja hasta él;
     de teléfono si el video es vertical). `selector`: solo ese bloque, como tarjeta.

@@ -265,7 +265,7 @@ type Apartado = readonly [id: string, titulo: string, icono: NombreIcono]
 const CREACION = [
   ['google', 'Google AI Studio', 'microfono'], ['sloth', 'Voces de Sloth', 'sonido'], ['externos', 'Proveedores externos', 'globo'],
   ['flow', 'Google Flow y Vids', 'imagen'], ['privacidad', 'Privacidad de Flow', 'escudo'], ['meta', 'Meta Muse', 'imagen'],
-  ['magnific', 'Magnific', 'imagen'], ['vigia', 'Vigía de Google', 'escudo']
+  ['stock', 'Fotos y videos de stock', 'video'], ['magnific', 'Magnific', 'imagen'], ['vigia', 'Vigía de Google', 'escudo']
 ] as const satisfies readonly Apartado[]
 /** Magnific, por ahora solo en la copia de desarrollo: la app que se vende (`VENTA`) aún no lo lleva. */
 const CREACION_VISIBLES = VENTA ? CREACION.filter(([id]) => id !== 'magnific') : CREACION
@@ -301,11 +301,12 @@ function OpcionesCreacion({ apartado }: { apartado?: string }) {
       {activa === 'flow' && <p>Gestiona las cuentas y los créditos para generar imágenes con Nano Banana y clips con Veo. Google Vids hace clips con estas mismas cuentas, con su propio cupo y sin gastar créditos.</p>}
       {activa === 'privacidad' && <p>Decide si Flow puede usar tus generaciones para mejorar sus productos y si puedes enviar imágenes de referencia.</p>}
       {activa === 'meta' && <p>Agrega tus cuentas de Meta para generar imágenes y videos con Muse; Sloth reparte los pedidos entre ellas.</p>}
+      {activa === 'stock' && <p>Fotos y clips reales de Pexels y Pixabay para tus videos, gratis y sin gastar créditos de IA. Sin llave, los estilos siguen como siempre.</p>}
       {activa === 'magnific' && <p>Conecta tu llave de Magnific para subir la resolución de imágenes y videos y crear imágenes con Mystic.</p>}
       {activa === 'vigia' && <p>Cuando Google cambia Flow o AI Studio, Sloth se da cuenta y abre en tu T3 Code un hilo que lo arregla. Solo en tu computadora.</p>}
     </header>
     <div className={`panel${activa === 'externos' ? ' opciones-proveedores' : ''}`}>
-      {activa === 'vigia' ? <VigiaOpciones /> : activa === 'magnific' ? <MagnificOpciones /> : activa === 'meta' ? <MetaOpciones /> : esFlow ? <FlowOpciones voz={voz} privacidad={activa === 'privacidad'} /> : <VozOpciones voz={voz} vista={activa} />}
+      {activa === 'vigia' ? <VigiaOpciones /> : activa === 'stock' ? <><Llave id="pexels" /><Llave id="pixabay" /></> : activa === 'magnific' ? <MagnificOpciones /> : activa === 'meta' ? <MetaOpciones /> : esFlow ? <FlowOpciones voz={voz} privacidad={activa === 'privacidad'} /> : <VozOpciones voz={voz} vista={activa} />}
     </div>
   </NavegacionOpciones>
 }

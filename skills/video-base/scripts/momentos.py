@@ -6,7 +6,8 @@ comparten; el contrato entero, en MOTOR.md de video-base.
     import sys; sys.path.insert(0, "<base>/scripts")
     from momentos import Reloj, anclar, busca, hoja, leer, normal, palabras_de, parar, tiras, pares
 
-La portada con IA también es de todos (`con_imagenes`, `pedir_portada`, `esperar_portada`; PORTADA.md).
+La portada con IA también es de todos (`con_imagenes`, `pedir_portada`, `esperar_portada`; PORTADA.md). Lo que un
+momento pide en `stock` (fotos y clips de Pexels y Pixabay) lo resuelve `stock.py` (`para_momento`; MOTOR.md).
 
 Solo la biblioteca estándar y FFmpeg: corre con el `python` del sistema y con el de Sloth.
 """

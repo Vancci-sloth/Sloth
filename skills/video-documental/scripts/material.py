@@ -14,6 +14,8 @@ Una referencia es:
   post    la URL de un post de X (se captura su tarjeta)
   logo    el dominio de la marca (`anthropic.com`) o la URL de su imagen
   archivo una ruta del disco (lo que adjuntó el usuario): imagen o video
+  stock   lo que se busca en Pexels o Pixabay («tráiler de café en la calle», «…, foto»), con la llave del usuario
+          (video-base/scripts/stock.py: la caché, el límite de pedidos y los créditos en CREDITOS.md)
 Las referencias de `mixkit:`, `archive:`, `commons:` y `nasa:` las da `buscar.py`.
 """
 
@@ -42,13 +44,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(BASE))
 import ev1_clip  # noqa: E402
 import ev1_treat  # noqa: E402
+import stock  # noqa: E402
 from formato import tamano  # noqa: E402
 
 AGENTE = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36",
           "Accept-Language": "es,en;q=0.8"}
 # Wikimedia pide un agente que diga quién es y dónde encontrarlo; a uno genérico le contesta 429 enseguida.
 API = {"User-Agent": os.environ.get("EV1_CONTACT_UA", "SlothDocumental/2.0 (https://sloth.vancci.org; edicion de video)")}
-TIPOS = ("foto", "clip", "pagina", "post", "logo", "archivo")
+TIPOS = ("foto", "clip", "pagina", "post", "logo", "archivo", "stock")
 LOOKS_FOTO = ("natural", "mono", "teal", "warm", "deep", "invert")
 LOOKS_CLIP = tuple(ev1_clip.LOOKS)
 # Los tratamientos por omisión, en el reparto medido en las referencias (look.md): de cada ocho imágenes, tres al
@@ -464,6 +467,24 @@ def hacer_archivo(id_: str, c: dict, destino: Path, crudos: Path, dura: float, k
     return {**r, "origen": origen}
 
 
+def hacer_stock(id_: str, c: dict, destino: Path, crudos: Path, dura: float, k: int, raiz: Path) -> dict:
+    """Lo que pide `stock`, de Pexels o Pixabay (ya en la caché si se bajó antes), tratado como cualquier clip o foto."""
+    W, H = tamano()
+    try:
+        t = stock.traer(raiz, c["stock"], "clip", "vertical" if H > W else "horizontal", dura + 0.6, lado=min(W, H))
+    except stock.Falla as e:
+        raise Falla(f"{e} (cambia lo que pide `stock` o usa otra cosa en `ve`)") from None
+    cr = t["credito"]
+    fuente = stock.NOMBRES[cr["fuente"]]
+    origen = {"pagina": cr.get("pagina", ""), "licencia": f"{cr.get('licencia', '')}: {cr.get('autor') or 'sin autor'} en {fuente}",
+              "revisar": ""}
+    if t["tipo"] == "clip":
+        r = hacer_clip(id_, {**c, "clip": str(t["archivo"])}, {"url": str(t["archivo"])}, destino, crudos, dura, k)
+    else:
+        r = hacer_foto(id_, c, t["archivo"].read_bytes(), destino, k)
+    return {**r, "origen": origen}
+
+
 def capturar(trabajos: list[dict], crudos: Path) -> dict:
     """Las páginas y los posts, con `capture.mjs`, en hasta tres Chrome a la vez. De cada uno, su PNG y lo que se marca."""
     if not trabajos:
@@ -553,6 +574,9 @@ def revisar(material: dict) -> list[str]:
             continue
         tipo = tipo_de(c)
         ref = str(c[tipo])
+        if tipo == "stock":
+            errores += [f"{que}: {e}" for e in stock.errores_del_pedido(c["stock"])]
+            continue
         if tipo == "clip" and ref.startswith("http") and not ref.lower().split("?")[0].endswith(VIDEO):
             errores.append(f"{que}: `clip` con una URL pide la del archivo de video (.mp4, .webm); de una página no sale. "
                            "Usa una referencia de buscar.py (`mixkit:`, `archive:`, `commons:`, `nasa:`) o `yt:<id>`")
@@ -633,9 +657,11 @@ def traer(raiz: Path, material: dict, duras: dict[str, float]) -> tuple[dict, li
                 r = hacer_logo(id_, c, destino)
             elif tipo == "archivo":
                 r = hacer_archivo(id_, c, destino, crudos, max(0.6, duras.get(id_, 1.5)), k, raiz)
+            elif tipo == "stock":
+                r = hacer_stock(id_, c, destino, crudos, max(0.6, duras.get(id_, 1.5)), k, raiz)
             else:
                 return id_, None, ""
-            return id_, {**r, "tipo": tipo if tipo != "archivo" else ("clip" if "clip" in r else "foto"), "firma": firmas[id_],
+            return id_, {**r, "tipo": tipo if tipo not in ("archivo", "stock") else ("clip" if "clip" in r else "foto"), "firma": firmas[id_],
                          "s": round(time.time() - inicio, 1)}, ""
         except Falla as e:
             return id_, None, str(e)
