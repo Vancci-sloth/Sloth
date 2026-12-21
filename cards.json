@@ -605,7 +605,7 @@
         "fase": "video"
       },
       {
-        "nombre": "Clips",
+        "nombre": "Video",
         "listo": "clips/esc-*.mp4",
         "fase": "video"
       },
@@ -719,6 +719,50 @@
       { "nombre": "Revisión", "listo": "revision/hoja.png", "fase": "video" },
       { "nombre": "Video", "listo": "out/!(render*|borrador*|_*).mp4", "fase": "video" },
       { "nombre": "Portada", "listo": "portada.png", "fase": "entrega" }
+      ]
+    },
+    {
+    "id": "clips-video-largo",
+    "title": "Clips de un video largo",
+    "description": "Le das un video largo o un stream (el archivo o su enlace de YouTube) y saca sus mejores momentos como clips verticales para TikTok, Reels y Shorts: cada uno se entiende solo, engancha en los primeros 3 segundos, va centrado en quien habla, con subtítulos palabra por palabra, su portada y su título sugerido.",
+    "skill": "clips-video-largo",
+    "version": "1.0",
+    "icon": "movil",
+    "voz": false,
+    "guia": {
+      "das": "El video largo (súbelo o pega su enlace de YouTube) y, si quieres, cuántos clips y de qué largo; si no, salen 5 de 30 a 60 segundos.",
+      "entrega": "Los clips verticales (u horizontales, si eliges ese formato), cada uno con su portada y su título sugerido en una lista.",
+      "ejemplo": "Sácame 4 clips de 30 a 45 segundos de este video: https://www.youtube.com/watch?v=…",
+      "herramientas": ["codigo", "internet"],
+      "agentes": ["claude"]
+    },
+    "etapas": [
+      {
+        "nombre": "Video largo",
+        "listo": "fuentes/video/transcripcion.txt",
+        "espera": "Sube el video largo aquí o pega su enlace en el chat.",
+        "fase": "idea"
+      },
+      {
+        "nombre": "Momentos elegidos",
+        "listo": "momentos.json",
+        "fase": "guion"
+      },
+      {
+        "nombre": "Video",
+        "listo": "out/!(render*|borrador*|_*).mp4",
+        "fase": "video"
+      },
+      {
+        "nombre": "Portadas",
+        "listo": "portada/*.png",
+        "fase": "entrega"
+      },
+      {
+        "nombre": "Títulos",
+        "listo": "clips.md",
+        "fase": "entrega"
+      }
     ]
   },
   {

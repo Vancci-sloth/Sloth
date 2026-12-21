@@ -144,6 +144,10 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   dibuja cuadro por cuadro en Chrome con la tarjeta. Anime (`skills/video-anime`) también: `scripts/material.py` genera en
   Flow (o con ChatGPT) la hoja de cada personaje, los fondos y un cuadro por momento con ellos de referencia, y su
   director (`kit/anime.js`, canvas 2D) les pone cámara, efectos y subtítulos.
+- Clips de un video largo (`skills/clips-video-largo`): sin Remotion. `nuevo.py` baja o toma el video y lo transcribe
+  palabra por palabra una sola vez; el agente elige los momentos en `momentos.json`, y `clips.py` corta cada uno con
+  FFmpeg, encuadra el vertical en la cara más grande (OpenCV), graba los subtítulos (`.ass`, como los de la Entrega) y
+  pone la portada.
 - La carpeta del video: un hilo de video nace con su carpeta nombrada por Sloth, y el mensaje lleva la línea
   `Carpeta: <nombre>`, que leen las skills. Con `lote`, varios enlaces pueden ser un video cada uno
   (`lote-MMDD-HHMM-NN`, ver `skills/video-base/LOTE.md`). Cambiar la carpeta desde el estudio usa una que ya existe.

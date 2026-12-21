@@ -11,6 +11,8 @@ Lo que comparten los estilos de vídeo: el lote, los errores ya vistos y los scr
   `--bpm`), `masterizar.mjs`, `portada.mjs`, `comprobar.mjs`, la hoja y `personajes.py` (los planos generados con
   personajes); su kit y su director son suyos. **`video-anime`**, lo mismo (sin la música a compás) más `portada_ia.py`
   para generar sus imágenes y clips en Flow o con ChatGPT.
+  **`clips-video-largo`** no renderiza: corta con FFmpeg. Usa `bajar` de `fuente.py`, `sloth.py` (`proceso`,
+  `wav16k`, `ffmpeg_h264`), `masterizar.mjs`, `comprobar.mjs`, `portada_sin_ia.mjs`, `portada.mjs` y la hoja.
 - **`video-el-diff`** se hace con el motor común ([`MOTOR.md`](MOTOR.md), `scripts/momentos.py`), pero su plantilla y
   su director son suyos: el usuario los afina a mano, y desde aquí no se les mueve nada. Además toma prestados
   `chrome.mjs`, `recorte.py`, la portada (`PORTADA.md`, `portada_sin_ia.mjs`) y `sloth.py` (con su `ffmpeg_h264`), así
