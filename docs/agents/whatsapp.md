@@ -39,4 +39,14 @@ por renglón y con `cuando` en milisegundos. Solo léelos: los escribe Sloth.
 - Un `409` o un `error` en la respuesta dice que WhatsApp se desvinculó o no hay grupos. El creador lo arregla en
   Opciones → Voz e imágenes → Vigía de Google, escaneando el código. No lo vincules tú, ni elijas ni quites grupos.
 
+## Sacar a alguien (solo si el creador lo pide)
+
+Se hace en WhatsApp Web con el perfil de la vigía (`data\whatsapp\perfil`), sin que la vigía esté leyendo: un proceso a la vez.
+
+- De un grupo: info del grupo → «Administrar todos» → lupa «Buscar miembros» → su casilla → «Quitar a 1 del grupo» →
+  «Quitar». La primera casilla de la lista marca a todos: comprueba que el pie diga «1 seleccionado».
+- De la comunidad y todos sus grupos (Avisos incluido): Comunidades → Sloth → Información → «Ver todos» → buscar → clic
+  en su fila → «Quitar de la comunidad».
+- Sus mensajes solo se borran para todos los primeros días; después WhatsApp ofrece nada más «Eliminar para mí».
+
 Lo de los grupos es de la gente: úsalo para lo que te pidieron, y no lo copies al repo ni a otro lado.
