@@ -147,10 +147,11 @@ export function opcionDeCalidad(textos: string[], calidad: CalidadClip): number 
  */
 export function ladoCortoDeMp4(b: Uint8Array): number | null {
   const vista = new DataView(b.buffer, b.byteOffset, b.byteLength)
-  for (let i = 4; i + 100 <= b.length; i++) {
+  for (let i = 4; i + 88 <= b.length; i++) {
     // 't' 'k' 'h' 'd'
     if (b[i] !== 0x74 || b[i + 1] !== 0x6b || b[i + 2] !== 0x68 || b[i + 3] !== 0x64) continue
     const ancho = b[i + 4] === 1 ? i + 92 : i + 80
+    if (ancho + 8 > b.length) continue
     const w = vista.getUint32(ancho) / 65536
     const h = vista.getUint32(ancho + 4) / 65536
     // La pista de audio también trae `tkhd`, con 0 × 0.

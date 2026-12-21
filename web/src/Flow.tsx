@@ -281,7 +281,7 @@ export function FlowOpciones({ voz, privacidad }: { voz: UsoVoz; privacidad: boo
           </div>
           <Picker
             className="acciones"
-            label={<span className="estado">{e.calidad}</span>}
+            label={e.calidad}
             nombre="Calidad de los clips"
             value={e.calidad}
             groups={[{ label: 'Al bajar cada clip de Veo u Omni', options: CALIDADES_CLIP.map((c) => ({ value: c, label: c, detalle: c === '1080p' ? 'tarda más' : 'como sale' })) }]}

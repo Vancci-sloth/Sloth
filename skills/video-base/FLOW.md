@@ -39,7 +39,9 @@ Los clips, cuando el usuario los pida o tu skill lo diga.
   están: Flow los quita el 5 de diciembre de 2026; si tu skill los nombra, usa Lite. Una cuenta gratis tiene 50 al día.
   Solo Omni 1.2 Flash deja elegir `segundos` (de 3 a 15; más de 10, en cuentas de pago): cobra 3 créditos por segundo
   en 720p y 1 en 360p hasta los 10 s, y el doble después. Otra duración solo si el usuario o tu skill la piden.
-  `salida` es un `.mp4` en ruta absoluta. Parte de una de estas:
+  `salida` es un `.mp4` en ruta absoluta. Si el usuario eligió 1080p en Opciones → Google Flow, baja en 1080p (tarda
+  cerca de un minuto más); si su cuenta no la tiene, baja en 720p y la respuesta lo dice: el clip sirve igual, no lo pidas
+  otra vez. Tus scripts ya lo escalan al tamaño del video. Parte de una de estas:
   - **Solo texto.**
   - **`primerCuadro`** (y, si quieres, `ultimoCuadro`): el video empieza en esa imagen. Es lo más fiable para que los
     personajes y el lugar salgan iguales de un clip a otro: arma el cuadro con `generar_imagen` y las hojas de los
