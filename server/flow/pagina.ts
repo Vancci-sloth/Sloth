@@ -4,7 +4,7 @@ import { basename, extname, join } from 'node:path'
 import type { Browser, Download, Locator, Page, Request } from 'playwright-core'
 import { paginaNueva } from '../chromium.ts'
 import { hallar, type PasoCurable, por } from '../curar.ts'
-import { creditosDe, FORMATOS_IMAGEN, FORMATOS_VIDEO, gastoDeRechazo, PALABRA_CREDITOS, type Saldo, saldoDe, SEGUNDOS_OMNI, sinSesion } from '../../shared/flow.ts'
+import { type CalidadClip, creditosDe, creditosDe1080, FORMATOS_IMAGEN, FORMATOS_VIDEO, gastoDeRechazo, opcionDeCalidad, PALABRA_CREDITOS, type Saldo, saldoDe, SEGUNDOS_OMNI, sinSesion } from '../../shared/flow.ts'
 
 /**
  * Lo que se hace en la página de Google Flow. Se usan los iconos (el nombre de cada `mat-icon`), no los textos: Flow sale
@@ -117,6 +117,10 @@ const BAJADA_MAXIMA = 15 * 60_000
  * intentos). Tres intentos en 15 s lo daban por perdido casi siempre; más de esto sería tener ocupada la cuenta.
  */
 const ENLACE_MAXIMO = 12 * 60_000
+/** Lo que se espera a la versión en 1080p desde que se pide: Flow la sube en sus servidores (cerca de un minuto) y la trae. */
+const ESCALA_MAXIMA = 6 * 60_000
+/** Lo que se espera a que el menú de descarga enseñe sus calidades. */
+const MENU_CALIDAD = 3000
 const ENTRE_BAJADAS = 60_000
 /**
  * Lo que espera a que salga la tarjeta del pedido; mientras la página siga mandando el pedido, hasta `APARECE_MAXIMO`.
@@ -146,6 +150,8 @@ export interface PedidoFlow {
   referencias?: string[]
   /** Un video que empieza en la primera imagen y, si hay segunda, acaba en ella («Fotogramas»). Sin referencias. */
   cuadros?: string[]
+  /** Con qué calidad se baja un video (Opciones → Google Flow); sin ella, 720p, como sale. */
+  calidad?: CalidadClip
 }
 
 export const paginaFlow = (b: Browser): Promise<Page> => paginaNueva(b, { ancho: ANCHO, alto: ALTO })
@@ -590,8 +596,16 @@ export async function esperar(page: Page, tarjeta: Locator, tipo: PedidoFlow['ti
   throw new Error(`Flow no acabó en ${TERMINA / 60_000} minutos.`)
 }
 
+/** Lo que tiene a mano quien pide la descarga (`recibir`): cambiar el plazo, fallar antes y saber si ya llegó. */
+interface Recibo {
+  plazo(quieta: number, maxima: number): void
+  fallar(e: Error): void
+  llego(): boolean
+  alAcabar(fn: () => void): void
+}
+
 /**
- * Baja lo de la tarjeta, con la opción de su menú, a `carpeta`. Devuelve la ruta.
+ * Recibe la descarga que dispara `pedir`, a `carpeta`. Devuelve la ruta.
  *
  * Desde diciembre de 2026 Flow trae el archivo a la página y lo da como `blob:`: la descarga que Sloth le pedía a Edge por
  * CDP (`Browser.setDownloadBehavior`) salía cancelada al momento, con lo generado ya pagado (comprobado el 12 de
@@ -599,32 +613,51 @@ export async function esperar(page: Page, tarjeta: Locator, tipo: PedidoFlow['ti
  *
  * Lo lento con mala conexión es que la página traiga el archivo, antes de la descarga: un tope fijo cortaba lo ya pagado.
  * Mientras sigan llegando bytes a la página se espera, hasta `BAJADA_MAXIMA`; solo falla si pasan `BAJADA_QUIETA` sin
- * recibir nada.
+ * recibir nada. `pedir` puede cambiar ese plazo (`plazo`): la de 1080p espera a que Flow la suba.
  */
-export async function bajar(page: Page, tarjeta: Locator, carpeta: string): Promise<string> {
+async function recibir(page: Page, carpeta: string, pedir: (r: Recibo) => Promise<void>): Promise<string> {
   mkdirSync(carpeta, { recursive: true })
   const cdp = await page.context().newCDPSession(page)
   let reloj: NodeJS.Timeout | undefined
   let soltar = () => {}
+  let llego = false
+  const alAcabar: (() => void)[] = []
+  let quieta = BAJADA_QUIETA
+  let tope = Date.now() + BAJADA_MAXIMA
+  let maxima = BAJADA_MAXIMA
+  let fallar: (e: Error) => void = () => {}
+  let vigilar = () => {}
   try {
     const descarga = new Promise<Download>((ok, mal) => {
-      const tope = Date.now() + BAJADA_MAXIMA
-      const vigilar = () => {
+      fallar = mal
+      vigilar = () => {
         clearTimeout(reloj)
         const falta = tope - Date.now()
-        reloj = setTimeout(() => mal(new Error(falta <= BAJADA_QUIETA ? `Lo generado no bajó en ${BAJADA_MAXIMA / 60_000} minutos.` : `Lo generado dejó de bajar (${BAJADA_QUIETA / 1000} s sin llegar nada).`)), Math.max(0, Math.min(BAJADA_QUIETA, falta))).unref()
+        reloj = setTimeout(() => mal(new Error(falta <= quieta ? `Lo generado no bajó en ${maxima / 60_000} minutos.` : `Lo generado dejó de bajar (${quieta / 1000} s sin llegar nada).`)), Math.max(0, Math.min(quieta, falta))).unref()
       }
       vigilar()
       cdp.on('Network.dataReceived', vigilar)
-      page.once('download', ok)
-      soltar = () => page.off('download', ok)
+      const recibida = (d: Download) => {
+        llego = true
+        ok(d)
+      }
+      page.once('download', recibida)
+      soltar = () => page.off('download', recibida)
     })
+    // Si `pedir` falla, la descarga ya no llega: que su rechazo no quede suelto.
+    descarga.catch(() => {})
     await cdp.send('Network.enable').catch(() => {})
-    // En ventana angosta, el clic derecho abre `flow-mobile-long-press-menu`, que no se cierra con Escape: si quedó de un intento anterior, tapa la tarjeta.
-    const fondo = page.locator('flow-mobile-long-press-menu .backdrop')
-    if (typeof fondo?.count === 'function' && (await fondo.count().catch(() => 0))) await fondo.first().click({ force: true, timeout: 2000 }).catch(() => {})
-    await tarjeta.click({ button: 'right', timeout: 15_000 })
-    await (await hallar(page, DESCARGAR, 10_000)).click({ timeout: 10_000 })
+    await pedir({
+      plazo: (q, m) => {
+        quieta = q
+        maxima = m
+        tope = Date.now() + m
+        vigilar()
+      },
+      fallar: (e) => fallar(e),
+      llego: () => llego,
+      alAcabar: (fn) => void alAcabar.push(fn)
+    })
     const d = await descarga
     const ruta = join(carpeta, basename(d.suggestedFilename()) || 'descarga')
     await d.saveAs(ruta)
@@ -633,8 +666,117 @@ export async function bajar(page: Page, tarjeta: Locator, carpeta: string): Prom
     return ruta
   } finally {
     clearTimeout(reloj)
+    for (const fn of alAcabar) fn()
     soltar()
     await cdp.detach().catch(() => {})
+  }
+}
+
+/** Abre el menú de la tarjeta (clic derecho). */
+async function abrirMenu(page: Page, tarjeta: Locator) {
+  // En ventana angosta, el clic derecho abre `flow-mobile-long-press-menu`, que no se cierra con Escape: si quedó de un intento anterior, tapa la tarjeta.
+  const fondo = page.locator('flow-mobile-long-press-menu .backdrop')
+  if (typeof fondo?.count === 'function' && (await fondo.count().catch(() => 0))) await fondo.first().click({ force: true, timeout: 2000 }).catch(() => {})
+  await tarjeta.click({ button: 'right', timeout: 15_000 })
+}
+
+/** Baja lo de la tarjeta, con la opción de su menú, a `carpeta`, como sale de Flow (un video, en 720p). Devuelve la ruta. */
+export async function bajar(page: Page, tarjeta: Locator, carpeta: string): Promise<string> {
+  return recibir(page, carpeta, async () => {
+    await abrirMenu(page, tarjeta)
+    await (await hallar(page, DESCARGAR, 10_000)).click({ timeout: 10_000 })
+  })
+}
+
+/** Lo que es una opción de un menú de Flow: el de la tarjeta, su submenú de descarga o el de la vista angosta. */
+const OPCIONES_MENU = '[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=option], .mat-mdc-menu-item, flow-mobile-long-press-menu button'
+
+/**
+ * El índice, entre `OPCIONES_MENU`, de la opción visible de esa calidad (`opcionDeCalidad`), esperándola hasta `espera`
+ * ms; -1 si no salió o si antes pasó `parar` (ya llegó la descarga).
+ */
+async function opcionVisible(page: Page, calidad: CalidadClip, espera: number, parar = () => false): Promise<number> {
+  const fin = Date.now() + espera
+  for (;;) {
+    const textos = await page
+      .locator(OPCIONES_MENU)
+      .evaluateAll((els) => els.map((e) => {
+        const r = e.getBoundingClientRect()
+        return r.width > 0 && r.height > 0 ? (e as HTMLElement).innerText : ''
+      }))
+      .catch(() => [] as string[])
+    const i = opcionDeCalidad(textos, calidad)
+    if (i >= 0 || parar() || Date.now() >= fin) return i
+    await page.waitForTimeout(250)
+  }
+}
+
+/** Lo que dice Flow cuando no pudo subirlo a 1080p («Upscaling failed», «No se pudo mejorar»), en su aviso de abajo. */
+const ESCALA_FALLIDA = /fail|fall[oó]|no se (?:pudo|ha podido)|could not|couldn.t|error/i
+
+/** No hubo 1080p: ni la opción ni la de 720p en su lugar. Se baja como siempre (`bajar`). */
+class Sin1080 extends Error {}
+
+/**
+ * Baja el video en 1080p: en el menú de la tarjeta, «Descargar» abre sus calidades (al pasar por encima o al pulsarlo) y
+ * se elige la de 1080p, que Flow sube en sus servidores antes de darla (`ESCALA_MAXIMA`). Si la cuenta no la tiene (Flow
+ * la da solo con un plan de pago), se queda con la de 720p de ese mismo menú, o con lo que bajó el clic si «Descargar» no
+ * tenía calidades, y lo dice en `nota`.
+ */
+async function bajarEn1080(page: Page, tarjeta: Locator, carpeta: string): Promise<{ ruta: string; nota?: string }> {
+  let nota: string | undefined
+  const ruta = await recibir(page, carpeta, async (r) => {
+    await abrirMenu(page, tarjeta)
+    const descargar = await hallar(page, DESCARGAR, 10_000)
+    await descargar.hover({ timeout: 5000 }).catch(() => {})
+    let i = await opcionVisible(page, '1080p', MENU_CALIDAD)
+    if (i < 0) {
+      await descargar.click({ timeout: 10_000 })
+      i = await opcionVisible(page, '1080p', MENU_CALIDAD, r.llego)
+      if (i < 0 && r.llego()) {
+        nota = 'Flow no ofreció 1080p en su menú de descarga y bajó la de siempre.'
+        return
+      }
+    }
+    if (i < 0) {
+      const j = await opcionVisible(page, '720p', 1000)
+      if (j < 0) throw new Sin1080('Flow no enseñó la opción de 1080p al bajarlo.')
+      nota = 'Flow no ofrece 1080p a esta cuenta (la da con un plan de pago de Google, AI Pro o Ultra).'
+      await page.locator(OPCIONES_MENU).nth(j).click({ timeout: 10_000 })
+      return
+    }
+    await page.locator(OPCIONES_MENU).nth(i).click({ timeout: 10_000 })
+    // Desde aquí Flow lo sube a 1080p: no llegan bytes un rato, y si falla lo dice en un aviso.
+    r.plazo(ESCALA_MAXIMA, ESCALA_MAXIMA)
+    const aviso = setInterval(() => {
+      void page
+        .locator('mat-snack-bar-container, [role=alert]')
+        .evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText).join(' '))
+        .then((texto) => {
+          if (ESCALA_FALLIDA.test(texto)) r.fallar(new Sin1080(`Flow no pudo subirlo a 1080p: ${texto.replace(/\s+/g, ' ').trim().slice(0, 160)}`))
+        }, () => {})
+    }, 2000)
+    aviso.unref?.()
+    r.alAcabar(() => clearInterval(aviso))
+  })
+  return { ruta, nota }
+}
+
+/**
+ * Baja el video de la tarjeta en la `calidad` pedida. En 1080p, si Flow no la da (la cuenta no tiene el plan, la página
+ * cambió, falló al subirla o tardó más de `ESCALA_MAXIMA`), baja la de 720p y lo dice en `nota`: el video no se rompe por
+ * eso. `calidad` vuelve en 720p si la de 1080p ya falló, para que los reintentos de `bajarLoHecho` no la esperen otra vez.
+ */
+export async function bajarClip(page: Page, tarjeta: Locator, carpeta: string, pedida: { calidad: CalidadClip }): Promise<{ ruta: string; nota?: string }> {
+  if (pedida.calidad !== '1080p') return { ruta: await bajar(page, tarjeta, carpeta) }
+  try {
+    return await bajarEn1080(page, tarjeta, carpeta)
+  } catch (e) {
+    pedida.calidad = '720p'
+    const por = primeraLinea(e).replace(/\.$/, '')
+    await page.keyboard.press('Escape').catch(() => {})
+    const ruta = await bajar(page, tarjeta, carpeta)
+    return { ruta, nota: `${e instanceof Sin1080 ? por : `No bajó en 1080p (${por})`}.` }
   }
 }
 
@@ -733,7 +875,7 @@ export async function diagnosticarEnFlow(page: Page, proyecto: string | undefine
  * sabe si se puede pedir de nuevo sin pagarlo dos veces.
  */
 /** `alAvanzar`: en qué paso va, para el estudio de Imágenes (`PASOS_IMAGEN`). */
-export async function generarEnFlow(b: Browser, page: Page, proyecto: string | undefined, p: PedidoFlow, carpeta: string, alEntrar: (proyecto: string) => void, alAvanzar?: (paso: 'configurar' | 'generar' | 'descargar') => void) {
+export async function generarEnFlow(b: Browser, page: Page, proyecto: string | undefined, p: PedidoFlow, carpeta: string, alEntrar: (proyecto: string) => void, alAvanzar?: (paso: 'configurar' | 'generar' | 'descargar') => void): Promise<{ creditos: number; archivo: string; nota?: string }> {
   // El saldo, antes de entrar al proyecto: el menú de la cuenta no siempre se cierra con Escape, y abierto tapa el
   // compositor (el clic en la caja del prompt fallaba). Entrar al proyecto recarga la página y lo cierra.
   const saldoAntes = p.tipo === 'video' ? await saldoEnFlow(page).catch(() => null) : null
@@ -778,11 +920,19 @@ export async function generarEnFlow(b: Browser, page: Page, proyecto: string | u
     throw new Rechazado(e.message, e.aviso, gastoDeRechazo(saldoAntes, despues), despues)
   }
   alAvanzar?.('descargar')
-  const archivo = await bajarLoHecho(page, p.tipo, () => bajar(page, tarjeta, carpeta), async () => {
+  // Subirlo a 1080p cobra los segundos de más de 10: si con eso pasa del tope, se baja en 720p.
+  const extra = p.tipo === 'video' && p.calidad === '1080p' ? creditosDe1080(p.segundos) : 0
+  const pedida: { calidad: CalidadClip } = { calidad: p.tipo === 'video' && p.calidad === '1080p' && creditos + extra <= p.tope ? '1080p' : '720p' }
+  let nota = p.tipo === 'video' && p.calidad === '1080p' && pedida.calidad === '720p' ? `Bajó en 720p: subirlo a 1080p cuesta ${extra} créditos más y pasaba del tope (${p.tope}).` : undefined
+  const archivo = await bajarLoHecho(page, p.tipo, async () => {
+    const hecho = await bajarClip(page, tarjeta, carpeta, pedida)
+    nota = hecho.nota ?? nota
+    return hecho.ruta
+  }, async () => {
     await ir(page, page.url()).catch(() => {})
     await tarjeta.waitFor({ timeout: 20_000 }).catch(() => {})
   })
-  return { creditos, archivo }
+  return { creditos, archivo, nota }
 }
 
 /**
