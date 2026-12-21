@@ -8,6 +8,9 @@ out/<carpeta>.mp4 con su portada y su hoja de cuadros. Sigue el motor común (vi
     python -B -X utf8 <skill>/scripts/hacer.py                               otra vez, con la voz que ya hay
     --muestras <n>   un borrador más rápido (el video final va con las 64 del estilo)
     --imagenes <con> la portada con IA: `chatgpt` o el modelo de Flow de la línea `Imágenes:` (se recuerda en el proyecto)
+    --tramo <s>      solo una escena de una mezcla (estilo-libre; «Un tramo de una mezcla» en video-base/MOTOR.md): dura
+                     <s> segundos, con la voz que ya dejó la mezcla, no pide cerrar en «todo» ni banderas, y para tras el
+                     render (revision/_imagen.mp4 y revision/_efectos.wav), sin mezcla ni portada
 
 Sin voz (`"voz": false` en momentos.json, como la referencia): cada momento va en su `segundo` en vez de en una
 palabra, guion.md solo hace falta para el título, y el sonido es la mezcla completa del kit (música, ambiente y
@@ -24,7 +27,6 @@ Desde la raíz del proyecto. En orden, y para en el primer ✗ diciendo qué arr
    como mucho); si no, o si falla, un cuadro del video con su título.
 """
 
-import difflib
 import hashlib
 import json
 import os
@@ -38,7 +40,7 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parent.parent
 BASE = (Path(os.environ["SLOTH_SKILLS"]) if os.environ.get("SLOTH_SKILLS") else SKILL.parent) / "video-base" / "scripts"
 sys.path.insert(0, str(BASE))
-from momentos import Reloj, anclar, con_imagenes, esperar_portada, guardar, hoja, leer, normal, opcion, palabras_de, parar, pedir_portada  # noqa: E402
+from momentos import Reloj, a_la_voz, anclar, con_imagenes, esperar_portada, guardar, hoja, leer, normal, opcion, palabras_de, parar, pedir_portada  # noqa: E402
 from voz import conseguir as conseguir_voz, palabras as palabras_de_la_voz  # noqa: E402
 
 RAIZ = Path.cwd()
@@ -127,8 +129,9 @@ def entradas(mo: dict) -> list[dict]:
     return [x if isinstance(x, dict) else {"tipo": x} for x in (e if isinstance(e, list) else [e])]
 
 
-def comprobar(m: dict, dichas: list[str], donde: str) -> tuple[list[int], list[str]]:
-    """Todo lo que falla de una vez: cada ✗ suelto le cuesta al agente una vuelta."""
+def comprobar(m: dict, dichas: list[str], donde: str, tramo: bool = False) -> tuple[list[int], list[str]]:
+    """Todo lo que falla de una vez: cada ✗ suelto le cuesta al agente una vuelta. En un `tramo` de una mezcla, el
+    video no empieza ni acaba aquí: no pide banderas ni cerrar viendo el mundo entero."""
     errores = []
     if m.get("formato", "vertical") not in ("vertical", "horizontal"):
         errores.append("`formato` es «vertical» o «horizontal» (la línea `Formato:` del mensaje)")
@@ -228,23 +231,14 @@ def comprobar(m: dict, dichas: list[str], donde: str) -> tuple[list[int], list[s
                 errores.append(f"{que}: `a` solo lo llevan el camión y el barco")
     if banderas > 7:
         errores.append(f"hay {banderas} banderas: siete como mucho, una por etapa del proceso")
-    if not banderas:
+    if not banderas and not tramo:
         errores.append("ninguna bandera: cada etapa del proceso clava la suya, con su nombre (es lo que se lee sin sonido)")
     for tipo, n in solos.items():
         if n > 1:
             errores.append(f"«{tipo}» entra {n} veces: hay uno solo en el mapa")
-    if lugar_de(ms[-1].get("en")) != "todo":
+    if lugar_de(ms[-1].get("en")) != "todo" and not tramo:
         errores.append("el último momento va `en: \"todo\"`: la cámara sale a ver el mundo entero con el resultado")
     return indices, errores
-
-
-def mapa(guion: list[str], dichas: list[str]) -> dict[int, int]:
-    """De cada palabra del guion a la que dijo la voz en ese sitio: el transcriptor escribe a su modo lo que no conoce."""
-    m: dict[int, int] = {}
-    for op, a0, a1, b0, b1 in difflib.SequenceMatcher(None, guion, dichas, autojunk=False).get_opcodes():
-        for k in range(a1 - a0):
-            m[a0 + k] = b0 + min(k, max(0, b1 - b0 - 1))
-    return m
 
 
 def huella(*partes) -> str:
@@ -264,14 +258,17 @@ def palabras(reloj: Reloj) -> list[dict]:
     return palabras_de_la_voz(RAIZ, reloj)
 
 
-def plan(m: dict, ps: list[dict], guion: list[str], indices: list[int]) -> tuple[dict, list[str]]:
-    """revision/plan.json: cada momento en el segundo en que la voz dice su palabra (sin voz, en su `segundo`)."""
+def plan(m: dict, ps: list[dict], guion: list[str], indices: list[int], dura: float | None = None) -> tuple[dict, list[str]]:
+    """revision/plan.json: cada momento en el segundo en que la voz dice su palabra (sin voz, en su `segundo`). `dura`,
+    los segundos de la escena si es un tramo de una mezcla (los manda la mezcla)."""
     sin_voz = m.get("voz") is False
     dichas = [normal(p["w"]) for p in ps]
-    a_voz = mapa(guion, dichas)
+    a_voz = a_la_voz(guion, dichas)
     vertical = m.get("formato", "vertical") == "vertical"
     # El último segundo y medio se queda quieto, con el resultado a la vista (en la referencia, 1,65 s tras el anillo).
-    if sin_voz:
+    if dura:
+        duracion = round(dura, 3)
+    elif sin_voz:
         duracion = round(float(m.get("dura") or m["momentos"][-1]["segundo"] + 1.65), 2)
     else:
         duracion = round(ps[-1]["e"] + 1.6, 2)
@@ -311,10 +308,12 @@ def main() -> None:
     args = sys.argv[1:]
     m = leer(RAIZ)
     con = con_imagenes(RAIZ, opcion(args, "--imagenes"))
+    tramo = opcion(args, "--tramo")
+    dura_tramo = float(tramo) if tramo else None
     sin_voz = m.get("voz") is False
     guion_txt = texto_del_guion(not sin_voz)
     guion = palabras_de(guion_txt)
-    indices, errores = comprobar(m, guion, "el guion")
+    indices, errores = comprobar(m, guion, "el guion", tramo=bool(tramo))
     if "--dura" in args and not sin_voz:
         pide, n = float(args[args.index("--dura") + 1]), len(guion)
         if abs(n / POR_SEGUNDO - pide) > pide * 0.1:
@@ -334,13 +333,13 @@ def main() -> None:
         return
 
     reloj = Reloj(RAIZ)
-    con_ia = pedir_la_portada(m, con, guion_txt)
+    con_ia = None if tramo else pedir_la_portada(m, con, guion_txt)
     ps = []
     if not sin_voz:
         voz(args, guion_txt, reloj)
         ps = palabras(reloj)
         reloj.paso(f"voz: {len(ps)} palabras, {ps[-1]['e']:.1f} s")
-    p, errores = plan(m, ps, guion, indices)
+    p, errores = plan(m, ps, guion, indices, dura_tramo)
     parar(errores, "los tiempos de la voz")
     guardar(RAIZ / "revision" / "plan.json", p)
 
@@ -366,6 +365,10 @@ def main() -> None:
         if r.returncode:
             sys.exit("✗ render:\n" + (r.stdout + r.stderr)[-2500:])
         guardar(hecho, {"clave": clave})
+    if tramo:
+        # Una escena de una mezcla: la voz, la música, la portada y el master los pone la mezcla (estilo-libre).
+        reloj.listo(imagen, [efectos])
+        return
 
     reloj.paso("mezcla y master…")
     mezcla, cruda = RAIZ / "revision" / "_mezcla.wav", RAIZ / "revision" / "_mezcla-cruda.wav"

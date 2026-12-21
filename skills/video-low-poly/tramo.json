@@ -1,0 +1,17 @@
+{
+  "nombre": "Low-Poly",
+  "alias": ["low-poly", "lowpoly", "papel"],
+  "sirve": "un proceso que pasa en un lugar: cosas que brotan en un mundo en miniatura de papel facetado, con su bandera, y una grúa de cámara que las recorre",
+  "momento": "`en` (el lugar del mapa), `bandera`, `entra` (cosas de la tabla o piezas de piezas/), `camara`; ver «momentos.json» en su SKILL.md",
+  "fps": 30,
+  "formatos": ["vertical", "horizontal"],
+  "efectos": "revision/_efectos.wav",
+  "entra": "fundido",
+  "render": 9,
+  "gasta": "no gasta créditos: se dibuja en tu equipo",
+  "pasa": ["--muestras"],
+  "comparte": ["piezas"],
+  "letra": "kit/letra/oswald.woff2",
+  "color": "#fff6e4",
+  "portada": "a miniature low-poly diorama of matte faceted paper (flat-shaded triangles), soft warm daylight and a peach haze"
+}

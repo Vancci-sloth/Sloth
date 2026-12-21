@@ -1,0 +1,17 @@
+{
+  "nombre": "Motion Graphics",
+  "alias": ["motion", "motion-graphics", "tipografia"],
+  "sirve": "lo que se dice con letras, cifras y figuras: titulares enormes, una cifra, una lista en un panel, la marca; cortes secos en el compás",
+  "momento": "`plano` (de su tabla) y sus textos (`texto`, `pie`, `titulo`, `filas`, `figuras`…); ver «momentos.json» en su SKILL.md",
+  "fps": 30,
+  "formatos": ["vertical", "horizontal"],
+  "entra": "barrido",
+  "bpm": 128,
+  "render": 1.6,
+  "gasta": "no gasta créditos, salvo los planos `imagen` y `clip` (su línea dice cuánto)",
+  "pasa": ["--imagenes", "--clips", "--resolucion", "--tope"],
+  "por_defecto": { "marca": "{titulo}" },
+  "letra": "kit/letra/Inter-900.woff2",
+  "color": "#F0EDE6",
+  "portada": "flat vector motion graphics: huge condensed sans-serif type on flat colour fields and a thin technical HUD frame"
+}
