@@ -43,7 +43,7 @@ copia en todas las escenas.
   las rutas): quién es cada referencia, con su `como`, y que salgan iguales. El modelo no sabe quién es «Lola»:
   nómbralos por cómo se ven y dónde está cada uno.
 - **Clip**: lo fiable es **partir de un cuadro**: arma la imagen de la escena como arriba (gratis) y anímala con
-  `primerCuadro`. El prompt del clip vuelve a decir quién es quién y que no cambien (`pie` con `primer_cuadro`). Sin
+  `primerCuadro`. El prompt del clip vuelve a decir quién es quién y que no cambien (`pie … --clip`). Sin
   cuadro, `referencias` con las hojas (Veo, 3; Omni 1.2 Flash, 10; Google Vids, 3, que en el prompt son «Imagen 1»…);
   Meta Muse solo parte de `primerCuadro`.
 - **El clip que sigue al anterior** parte de su último cuadro: los personajes ya vienen en él.

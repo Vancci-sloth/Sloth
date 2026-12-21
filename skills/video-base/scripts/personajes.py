@@ -5,7 +5,7 @@ iguales. Lo usan los `hacer.py` y `material.py` de los estilos, y el agente desd
 
     python -B -X utf8 personajes.py hojas <elenco> --con <chatgpt|modelo de Flow> [--estilo "…"]
     python -B -X utf8 personajes.py revisa <elenco> [<id>…]
-    python -B -X utf8 personajes.py pie <elenco> <id>…
+    python -B -X utf8 personajes.py pie <elenco> <id>… [--clip]
 
 `<elenco>` es una carpeta `personajes/` (la del video, o una compartida entre videos: los capítulos de una serie, la
 mascota del canal) con su `elenco.json`:
@@ -25,7 +25,7 @@ mascota del canal) con su `elenco.json`:
 `hojas.json`), y sale con 1 si alguna no salió, diciendo por qué. Las imágenes no gastan créditos de Flow; con ChatGPT,
 una imagen de la cuota del plan por hoja. `revisa` dice todos los ✗ del elenco de una vez (y si existe cada `<id>`
 pedido), sin generar nada. `pie` escribe lo que va al final del prompt de una escena con esos personajes y las rutas de
-sus hojas, para pasarlas en `referencias`.
+sus hojas, para pasarlas en `referencias`; con `--clip`, el de un clip que parte de un primer cuadro (sin referencias).
 """
 import hashlib
 import json
@@ -220,6 +220,9 @@ def main() -> None:
     args = sys.argv[1:]
     con = portada_ia.opcion(args, "--con")
     estilo = portada_ia.opcion(args, "--estilo")
+    clip = "--clip" in args
+    if clip:
+        args.remove("--clip")
     if len(args) < 2 or args[0] not in ("hojas", "revisa", "pie"):
         sys.exit(__doc__)
     orden, elenco, ids = args[0], Path(args[1]).resolve(), args[2:]
@@ -230,8 +233,8 @@ def main() -> None:
     if orden == "revisa":
         print(f"✓ elenco: {len(por_id(elenco))} personaje(s)")
     elif orden == "pie":
-        print(pie(elenco, ids))
-        for r in referencias(elenco, ids):
+        print(pie(elenco, ids, primer_cuadro=clip))
+        for r in ([] if clip else referencias(elenco, ids)):
             print(f"referencia: {r}")
         faltan = [c for c in ids if not referencias(elenco, [c])]
         if faltan:

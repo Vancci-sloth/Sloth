@@ -45,6 +45,9 @@ Sloth la enseña en el inicio en cuanto ese archivo cambia, y enlaza la skill do
    **La voz, como elija el usuario:** si el estilo lleva voz narrada, el mensaje puede traer la línea `Voz:` (mandarla
    él o generarla tú en AI Studio). `SKILL.md` dice en qué paso está el guion y remite a
    [VOZ.md](../video-base/VOZ.md) para lo demás.
+   **Los mismos personajes:** si un personaje generado (en Flow, ChatGPT o Meta Muse) sale en más de una imagen o clip,
+   el estilo usa el elenco y las hojas de [PERSONAJES.md](../video-base/PERSONAJES.md) y `SKILL.md` remite ahí, sin
+   copiar sus reglas: cada escena lleva las hojas de quienes salen, y cada clip parte de un cuadro armado con ellas.
 4. **La card.** Va en `<skills>/../data/tus-cards.json` (un arreglo; créalo si no está y no toques las demás; si ya
    hay una con su `id`, cámbiala). La escribiste en el paso 2; ahora déjala como quedó el estilo: sus `etapas`, su
    `description` y lo demás. Nunca en `<skills>/../cards.json`: es de Sloth y cada versión lo reemplaza.
