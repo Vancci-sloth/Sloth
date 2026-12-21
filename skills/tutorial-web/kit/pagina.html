@@ -1,0 +1,56 @@
+<!doctype html>
+<!--
+  La página que dibuja el tutorial. La abre scripts/render.mjs en Chrome sin ventana con ?plan=/p/revision/plan.json
+  y llama a seek(t) por cada cuadro. Expone window.DURATION, window.listo, window.fallo y window.seek(t): el contrato de
+  render-kit.mjs de video-base.
+-->
+<meta charset="utf-8">
+<title>Tutorial de una página web</title>
+<style>
+  html, body { margin: 0; background: #0f0e0c; overflow: hidden; }
+  canvas { display: block; }
+</style>
+<canvas id="lienzo"></canvas>
+<script type="module">
+  import { montar } from './tutorial.js'
+
+  const q = new URLSearchParams(location.search)
+  const lienzo = document.getElementById('lienzo')
+  try {
+    const letra = new FontFace('Titular', 'url(./letra/Inter-900.woff2)', { weight: '900' })
+    document.fonts.add(await letra.load())
+    await document.fonts.ready
+
+    const plan = await (await fetch(q.get('plan') || '/p/revision/plan.json')).json()
+    const medidas = await (await fetch('./medidas.json')).json()
+    const M = medidas[plan.formato]
+    lienzo.width = M.ancho
+    lienzo.height = M.alto
+    // Las capturas se cargan a medida que se dibujan; se guardan seis (cada una pesa megas ya decodificada).
+    const guardadas = new Map()
+    const material = {
+      listo: (ruta) => guardadas.get(ruta) || null,
+      async pedir(rutas) {
+        for (const ruta of rutas) {
+          if (guardadas.has(ruta)) continue
+          const img = new Image()
+          img.src = '/p/' + ruta
+          try {
+            await img.decode()
+            guardadas.set(ruta, img)
+          } catch {
+            guardadas.set(ruta, null)
+          }
+          if (guardadas.size > 6) guardadas.delete(guardadas.keys().next().value)
+        }
+      },
+    }
+    const pelicula = montar(plan, medidas, lienzo.getContext('2d', { alpha: false }), material)
+    window.DURATION = pelicula.duracion
+    window.seek = (t) => pelicula.dibujar(t)
+    await window.seek(0)
+    window.listo = true
+  } catch (e) {
+    window.fallo = (e && e.stack) || String(e)
+  }
+</script>

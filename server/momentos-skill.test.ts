@@ -201,3 +201,44 @@ test('el --revisa de Low-Poly dice todo lo que falla de una vez, y ✓ cuando es
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('el --revisa del tutorial de una página dice todo lo que falla de una vez, sin datos de nadie, y ✓ cuando está bien', { skip: !python }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sloth-tutorial-'))
+  try {
+    writeFileSync(join(dir, 'guion.md'), '# Crea tu cuenta\n\nEntra a la página. Da clic en Registrarse. Escribe tu correo y tu teléfono. Y listo.\n')
+    const hacer = (m: unknown) => {
+      writeFileSync(join(dir, 'momentos.json'), JSON.stringify(m))
+      return spawnSync(python!, ['-I', '-B', '-X', 'utf8', join(REPO, 'skills', 'tutorial-web', 'scripts', 'hacer.py'), '--revisa'], { cwd: dir, encoding: 'utf8' })
+    }
+    const mal = hacer({
+      formato: 'horizontal',
+      vista: 'celular',
+      url: 'ejemplo',
+      momentos: [
+        { palabra: 'Registrarse', accion: 'clic', rotulo: 'Un rótulo demasiado largo para leerse de un vistazo' },
+        { palabra: 'tu correo', accion: 'escribir', en: 'Correo', texto: 'ana.perez@gmail.com' },
+        { palabra: 'tu teléfono', accion: 'escribir', en: 'Teléfono', texto: '55 3187 4420' },
+        { palabra: 'listo', accion: 'volar' },
+      ],
+    })
+    assert.equal(mal.status, 1)
+    for (const esperado of [/en horizontal la página se ve como en la computadora/, /`url`: la dirección/, /su palabra va al principio/, /el primer paso es `"accion": "abrir"`/,
+      /rótulo .* es largo/, /el correo «ana\.perez@gmail\.com» no es de ejemplo/, /lleva un número largo/, /`accion` es una de/])
+      assert.match(mal.stderr, esperado)
+    const bien = hacer({
+      formato: 'vertical',
+      url: 'https://ejemplo.com',
+      momentos: [
+        { palabra: 'Entra a', accion: 'abrir', rotulo: 'Entra a la página' },
+        { palabra: 'Registrarse', accion: 'clic', en: 'Registrarse', rotulo: 'Da clic en Registrarse' },
+        { palabra: 'tu correo', accion: 'escribir', en: 'Correo', texto: 'ana@ejemplo.com' },
+        { palabra: 'tu teléfono', accion: 'escribir', en: 'Teléfono', texto: '55 0000 0000' },
+        { palabra: 'listo', accion: 'mirar', en: 'Cuenta', marca: 'subrayado' },
+      ],
+    })
+    assert.equal(bien.status, 0, bien.stderr)
+    assert.match(bien.stdout, /^✓ momentos\.json bien: 5 pasos \(abrir → clic → escribir → escribir → mirar\)/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

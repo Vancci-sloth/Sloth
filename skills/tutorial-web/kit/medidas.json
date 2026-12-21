@@ -1,0 +1,20 @@
+{
+ "_": "Dónde va cada cosa en el cuadro, en píxeles del video. Lo leen scripts/captura.mjs (el tamaño de la página que se abre) y kit/tutorial.js (dónde se dibuja). `ventana` es el navegador dibujado, con su `barra` de la dirección arriba; la página va debajo de la barra. `seguro` es donde queda lo que se toca al acercarse (fuera de lo que tapa la interfaz de TikTok y Shorts) y `foco` el punto adonde va su centro.",
+ "vertical": {
+  "ancho": 1080, "alto": 1920,
+  "ventana": { "x": 40, "y": 470, "w": 1000, "h": 1400 }, "barra": 70,
+  "rotulo": { "x": 80, "y": 236, "w": 920, "h": 210, "letra": 64, "paso": 40 },
+  "seguro": { "x0": 90, "y0": 570, "x1": 910, "y1": 1420 },
+  "foco": { "x": 500, "y": 960 },
+  "vistas": { "celular": 400, "computadora": 800 }
+ },
+ "horizontal": {
+  "ancho": 1920, "alto": 1080,
+  "ventana": { "x": 96, "y": 54, "w": 1728, "h": 972 }, "barra": 56,
+  "rotulo": { "x": 140, "y": 846, "w": 1100, "h": 150, "letra": 54, "paso": 34, "arriba": 128 },
+  "seguro": { "x0": 150, "y0": 130, "x1": 1770, "y1": 820 },
+  "foco": { "x": 960, "y": 450 },
+  "vistas": { "computadora": 1152 }
+ },
+ "nitidez": 2
+}

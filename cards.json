@@ -692,6 +692,29 @@
     }
   },
   {
+    "id": "tutorial-web",
+    "title": "Tutorial de una página web",
+    "description": "Le das una dirección web y qué enseñar, y Sloth abre la página, hace los pasos y los graba: la cámara se acerca suave adonde se da clic, con el cursor a la vista, un recuadro o subrayado en lo importante, un rótulo corto por paso y la voz que lo explica.",
+    "skill": "tutorial-web",
+    "version": "1.0",
+    "icon": "seleccionar",
+    "guia": {
+      "das": "La dirección de la página y, si quieres, qué enseñar en ella («cómo registrarse», «cómo crear un proyecto»). Nunca tus contraseñas: los campos se llenan con datos de ejemplo.",
+      "entrega": "Un tutorial de 20 a 60 segundos, vertical u horizontal, con la voz, los clics, su portada y su hoja de cuadros.",
+      "ejemplo": "Hazme un tutorial de https://www.wikipedia.org: cómo buscar un artículo y abrirlo.",
+      "herramientas": ["codigo", "internet", "voz-ia", "tu-voz"],
+      "agentes": ["claude"]
+    },
+    "etapas": [
+      { "nombre": "Guion", "listo": "guion.md", "copiar": true, "fase": "guion" },
+      { "nombre": "Tu voz", "listo": "fuentes/voz/original.wav", "espera": "Graba el guion (con el celular basta) y súbelo aquí o mándalo por el chat.", "fase": "sonido" },
+      { "nombre": "Capturas", "listo": "capturas/pasos.json", "fase": "video" },
+      { "nombre": "Revisión", "listo": "revision/hoja.png", "fase": "video" },
+      { "nombre": "Video", "listo": "out/!(render*|borrador*|_*).mp4", "fase": "video" },
+      { "nombre": "Portada", "listo": "portada.png", "fase": "entrega" }
+    ]
+  },
+  {
     "id": "nuevo-estilo",
     "title": "Nuevo estilo",
     "description": "Cuéntale el video que quieres hacer, o pásale ejemplos, y Sloth arma tu propio estilo con su card, listo para usarlo como los demás.",

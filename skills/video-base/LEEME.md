@@ -8,7 +8,9 @@ Lo que comparten los estilos de vídeo: el lote, los errores ya vistos y los scr
   (`FLOW.md`, `sloth.py`, la hoja, masterizar, comprobar y la portada), los estilos que hace
   cada quien con `crear-estilo` y los procesos de Python de Sloth (`sloth.py`). **`motion-graphics`** usa el motor
   ([`MOTOR.md`](MOTOR.md), `momentos.py`), `chrome.mjs` y `ffmpeg.mjs` para dibujar, `voz.py`, y `musica.py` (con su
-  `--bpm`), `masterizar.mjs`, `portada.mjs`, `comprobar.mjs` y la hoja; su kit y su director son suyos.
+  `--bpm`), `masterizar.mjs`, `portada.mjs`, `comprobar.mjs` y la hoja; su kit y su director son suyos. **`tutorial-web`**,
+  igual: el motor, `chrome.mjs` (también para abrir la página que enseña), `render-kit.mjs`, `voz.py`, `masterizar.mjs`, la
+  portada, `comprobar.mjs` y la hoja.
 - **`video-el-diff`** se hace con el motor común ([`MOTOR.md`](MOTOR.md), `scripts/momentos.py`), pero su plantilla y
   su director son suyos: el usuario los afina a mano, y desde aquí no se les mueve nada. Además toma prestados
   `chrome.mjs`, `recorte.py`, la portada (`PORTADA.md`, `portada_sin_ia.mjs`) y `sloth.py` (con su `ffmpeg_h264`), así
