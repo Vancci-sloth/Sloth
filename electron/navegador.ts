@@ -14,7 +14,8 @@
  * curso, y unos segundos después (`actividad-navegador.ts`). Las de las redes y la voz nunca: trabajan escondidas. Una que
  * nadie ve ni usa en `OCIOSA` se cierra; al volver a verla, o si vuelve el agente, se abre en su última dirección. Todas comparten un perfil aparte del de la interfaz (`persist:navegador`): lo que inicies en una lo
  * tiene el agente en todas. La de las redes (`NAVEGADOR_REDES`), donde Sloth publica en TikTok, va con el suyo
- * (`persist:redes`): la sesión con la que publicas no la tiene ningún agente. La de la voz (`NAVEGADOR_VOZ`), donde Sloth
+ * (`persist:redes`): la sesión con la que publicas no la tiene ningún agente. Cada cuenta más de TikTok tiene su página
+ * (`redes-<id>`, `paginaRedes`) con su propio perfil (`persist:redes-<id>`): las sesiones de dos cuentas no se mezclan. La de la voz (`NAVEGADOR_VOZ`), donde Sloth
  * genera las voces en AI Studio con tu cuenta de Google (`server/voz/`), también (`persist:voz`).
  *
  * A los sitios se presentan como el Chrome que llevan dentro (`identidad-navegador.ts`). Lo que baja el agente va a la
@@ -55,8 +56,11 @@ const PERFILES = new Map<string, string>([
   [NAVEGADOR_REDES, PARTICION_REDES],
   [NAVEGADOR_VOZ, PARTICION_VOZ]
 ])
+/** El perfil propio de una página, si lo tiene: también el de cada cuenta más de las redes (`redes-<id>`). */
+const perfilPropio = (hilo: string) => PERFILES.get(hilo) ?? (/^redes-[a-z0-9]{1,24}$/.test(hilo) ? `persist:${hilo}` : undefined)
+const conPerfil = (hilo: string) => !!perfilPropio(hilo)
 /** Si Chromium puede frenar una página cuando no se ve y nadie la usa. */
-const frenable = (hilo: string) => !PERFILES.has(hilo)
+const frenable = (hilo: string) => !conPerfil(hilo)
 /** Lo que espera una página que nadie ve ni usa antes de cerrarse. */
 const OCIOSA = 20 * 60_000
 /** --bg de web/src/styles.css: lo que se ve mientras la página pinta. */
@@ -269,7 +273,7 @@ export function ventanaDelNavegador(v: BrowserWindow) {
 
 /** Una página nueva para un hilo, en blanco y escondida. */
 function abrir(hilo: string): Hoja {
-  const partition = PERFILES.get(hilo) ?? PARTICION
+  const partition = perfilPropio(hilo) ?? PARTICION
   const v = new WebContentsView({ webPreferences: { partition, sandbox: true, backgroundThrottling: frenable(hilo) } })
   v.setBackgroundColor(FONDO)
   v.setVisible(false)
@@ -282,9 +286,9 @@ function abrir(hilo: string): Hoja {
   })
   // Solo suena la página que se ve: una escondida (otro hilo, el panel cerrado, Sloth minimizada) se calla y, al volver,
   // respeta el silencio que le pusiste. La de las redes publica escondida y la de la voz genera: esas nunca suenan.
-  const audio = audioNavegador((si) => { if (!wc.isDestroyed()) wc.setAudioMuted(si) }, PERFILES.has(hilo))
+  const audio = audioNavegador((si) => { if (!wc.isDestroyed()) wc.setAudioMuted(si) }, conPerfil(hilo))
   // Google no deja entrar dentro de la app: se entra en Edge (`google.ts`). Las redes y la voz lo hacen a su manera.
-  if (!PERFILES.has(hilo)) {
+  if (!conPerfil(hilo)) {
     vigilarGoogle(wc.session, carpeta, wc, enGoogle)
     wc.on('did-create-window', (w) => {
       ventanasDeGoogle.set(w.webContents, w)
@@ -304,7 +308,7 @@ function abrir(hilo: string): Hoja {
     if (!/^https?:\/\//i.test(url)) return { action: 'deny' }
     // Lo que usan las redes, la voz y el agente es una sola página: lo que abriría otra se abre en ella, o el agente lo
     // perdería, y una pestaña ya no tendría el perfil de esa página.
-    if (!PERFILES.has(hilo) && !h.conexiones.size) {
+    if (!conPerfil(hilo) && !h.conexiones.size) {
       // Los inicios de sesión con ventana (OAuth) necesitan que esta siga viva y conectada a la suya.
       if (disposition === 'new-window')
         return { action: 'allow', overrideBrowserWindowOptions: { parent: ventana, width: 520, height: 680, autoHideMenuBar: true, backgroundColor: FONDO } }

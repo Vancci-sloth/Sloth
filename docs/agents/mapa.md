@@ -165,7 +165,7 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   TikTok va por su página (ADR 0002), en la página `redes` del navegador integrado, con su propio perfil (sin la ventana
   de Sloth, en un Edge con `data/redes/perfil`);
   Instagram, por la nube (`nube/`, un Worker de Cloudflare con R2 y un cron, ADR 0003), que publica con la computadora
-  apagada. La nube se despliega con `npm run nube -- deploy`, no con «Reiniciar backend». Cuando todo un video quedó
+  apagada. TikTok e Instagram dejan varias cuentas, cada una con su sesión y su calendario (`server/redes/cuentas.ts`). La nube se despliega con `npm run nube -- deploy`, no con «Reiniciar backend». Cuando todo un video quedó
   programado, se borra lo regenerable de su carpeta (`out/partes`, `_bundle_rev`). Para mirar o mover la cola:
   `docs/agents/redes.md`.
 - YouTube, los largos (`server/youtube.ts`, `web/src/Youtube*.tsx`, ADR 0033): aparte de los verticales, con su ritmo

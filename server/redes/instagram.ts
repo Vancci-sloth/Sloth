@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 import { fechaRitmo } from '../../shared/ritmo.ts'
 import { huella } from '../disco.ts'
 import { leer } from '../opciones.ts'
+import { PRINCIPAL } from '../../shared/types.ts'
 import type { ModuloRed } from './index.ts'
 
 /**
@@ -13,6 +14,9 @@ import type { ModuloRed } from './index.ts'
  * y de ahí sale como Reel aunque esta computadora esté apagada. La API de Instagram no programa ni acepta el archivo, así
  * que el Worker se lo sirve y lo publica a su hora (ver `docs/adr/0003-instagram-por-su-api.md`). El token de Instagram
  * también vive en el Worker, que lo renueva solo.
+ *
+ * Varias cuentas: cada una tiene su token en la misma nube (`?cuenta=<id>`; la principal, el de siempre), y cada video
+ * lleva la suya. Una nube de antes no las distingue: Sloth no deja conectar otra cuenta hasta que se ponga al día.
  */
 
 /**
@@ -42,20 +46,32 @@ export function captionInstagram(texto: string, tags: string[]) {
   return caption
 }
 const enFecha = (s: string) => new Date(s.replace(' ', 'T')).getTime()
+/** La cuenta en el cuerpo de una publicación; la principal no la lleva. */
+const conCuenta = (cuenta = PRINCIPAL) => (cuenta === PRINCIPAL ? {} : { cuenta })
+
+/** `?cuenta=<id>` para una cuenta que no es la principal; la principal va sin nada, como con una nube de antes. */
+const deCuenta = (cuenta = PRINCIPAL) => (cuenta === PRINCIPAL ? '' : `?cuenta=${encodeURIComponent(cuenta)}`)
 
 export const instagram: ModuloRed = {
   id: 'instagram',
   nombre: 'Instagram',
   enLaNube: true,
   mueve: true,
+  varias: true,
 
-  // `caduca` y `renovacion` llegan solo desde la versión de la nube que los da (ver nube/src/index.ts).
-  async cuenta() {
-    return await nube<{ cuenta: string | null; caduca?: number; renovacion?: string }>('/cuenta')
+  // `caduca` y `renovacion` llegan solo desde la versión de la nube que los da (ver nube/src/index.ts). Una nube de antes
+  // no sabe de cuentas (no dice `varias`): todas serían la principal.
+  async cuenta(_nav, cuenta = PRINCIPAL) {
+    const r = await nube<{ cuenta: string | null; caduca?: number; renovacion?: string; varias?: boolean }>(`/cuenta${deCuenta(cuenta)}`)
+    return cuenta === PRINCIPAL || r.varias ? r : { cuenta: null }
   },
 
-  async token(nuevo) {
-    const r = nuevo ? await nube<{ cuenta: string }>('/token', { method: 'PUT', body: JSON.stringify({ token: nuevo }) }) : await nube<{ cuenta: null }>('/token', { method: 'DELETE' })
+  async token(nuevo, cuenta = PRINCIPAL) {
+    if (cuenta !== PRINCIPAL && !(await nube<{ varias?: boolean }>('/cuenta')).varias)
+      throw new Error('Tu nube es de una versión anterior y solo guarda una cuenta. Se pone al día sola al abrir Sloth: prueba en unos minutos.')
+    const r = nuevo
+      ? await nube<{ cuenta: string }>(`/token${deCuenta(cuenta)}`, { method: 'PUT', body: JSON.stringify({ token: nuevo }) })
+      : await nube<{ cuenta: null }>(`/token${deCuenta(cuenta)}`, { method: 'DELETE' })
     return r.cuenta
   },
 
@@ -73,7 +89,7 @@ export const instagram: ModuloRed = {
         const cuando = enFecha(p.cuando)
         if (ya.cuando === cuando) return
         if (ya.media || ya.estado === 'publicado' || ya.cuando - Date.now() < 5 * 60000) return { cuando: fechaRitmo(new Date(ya.cuando)) }
-        await nube(`/publicaciones/${p.ref}`, { method: 'PUT', body: JSON.stringify({ caption, cuando }) })
+        await nube(`/publicaciones/${p.ref}`, { method: 'PUT', body: JSON.stringify({ caption, cuando, ...conCuenta(p.cuenta) }) })
         return
       }
     }
@@ -82,7 +98,7 @@ export const instagram: ModuloRed = {
     const arriba = p.reintento && (await nube(`/videos/${p.ref}`, { method: 'HEAD' }).then(() => true, () => false))
     if (!arriba && huella(p.ruta) !== p.huella) throw new Error('La nube no tiene el video, y en el disco ya no está (o cambió): no se puede reintentar.')
     if (!arriba) await subir(p.ref, p.ruta)
-    await nube(`/publicaciones/${p.ref}`, { method: 'PUT', body: JSON.stringify({ caption, cuando: enFecha(p.cuando) }) })
+    await nube(`/publicaciones/${p.ref}`, { method: 'PUT', body: JSON.stringify({ caption, cuando: enFecha(p.cuando), ...conCuenta(p.cuenta) }) })
   },
 
   // Se borra de la nube con su video: si aún no salió, ya no sale.

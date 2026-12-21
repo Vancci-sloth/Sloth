@@ -107,3 +107,16 @@
 /* Los pasos para conectar una red con tus propias credenciales. */
 .redes-guia { margin: 6px 0 8px; padding-left: 20px; }
 .redes-guia li + li { margin-top: 5px; }
+
+/* Varias cuentas de una red (CuentasDeRed en Redes.tsx), como las cuentas del agente en Opciones. */
+.cuentas-red { padding-top: 8px; border-top: 1px solid var(--line); }
+.cuentas-red > .fila { padding: 0; }
+.cuentas-red-lista { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.cuentas-red-lista li { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 2px 0; font-size: 13px; }
+.cuentas-red-lista li > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cuentas-red-nombre { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cuentas-red-nombre input { flex: 1; min-width: 0; padding: 4px 8px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); outline: none; font: inherit; color: var(--text); }
+.calendarios-red { display: flex; flex-direction: column; gap: 8px; }
+/* Al programar: en qué cuenta va, en cada red que tiene varias. */
+.programar-cuentas { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 10px; font-size: 13px; }
+.programar-cuentas label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }

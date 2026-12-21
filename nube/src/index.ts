@@ -6,6 +6,9 @@
  * En el bucket: `videos/<ref>.mp4` (hasta que sale), `cola/<ref>.json` (lo que falta, con `cuando` y `estado` en sus
  * metadatos para no abrirlo en cada minuto; también lo que ya salió y aún tiene su video), `hechas/<ref>.json` (lo que
  * ya salió) y `privado/token.json`.
+ *
+ * Varias cuentas de Instagram: la principal usa `privado/token.json`, como siempre; cada otra, `privado/token-<id>.json`
+ * (`?cuenta=<id>` en `/cuenta` y `/token`). Cada publicación lleva su `cuenta` (sin ella, la principal) y sale con su token.
  */
 
 interface Env {
@@ -29,6 +32,8 @@ interface Item {
   error?: string
   /** Fallos pasajeros seguidos (la red, un 500): con `INTENTOS` pasa a `error`. */
   intentos?: number
+  /** La cuenta de Instagram con que sale (`?cuenta=` de su token). Sin ella, la principal. */
+  cuenta?: string
 }
 
 /**
@@ -49,6 +54,10 @@ const RETENCION_HECHAS = 60 * DIA
 const ESPERA_API = 15_000
 const INTENTOS = 5
 const REF = /^[0-9a-f-]{36}$/
+/** El id de una cuenta que no es la principal (`server/redes/cuentas.ts`). */
+const CUENTA = /^[a-z0-9]{1,24}$/
+/** Dónde vive el token de una cuenta: la principal (o ninguna), en el de siempre. */
+const llaveToken = (cuenta?: string) => (cuenta && cuenta !== 'principal' && CUENTA.test(cuenta) ? `privado/token-${cuenta}.json` : 'privado/token.json')
 
 class Pasajero extends Error {}
 class SinPagina extends Error {}
@@ -64,28 +73,31 @@ export default {
     if (!(await esSloth(req, env))) return json({ error: 'No' }, 401)
 
     try {
+      const cuenta = url.searchParams.get('cuenta') ?? undefined
+      if (cuenta !== undefined && !CUENTA.test(cuenta)) return json({ error: 'Esa cuenta no vale.' }, 400)
       // Con cuándo caduca el token (si Instagram lo dijo al renovarlo) y por qué falló la última renovación: Sloth avisa.
+      // `varias`: esta nube guarda un token por cuenta (una de antes, no).
       if (que === 'cuenta' && req.method === 'GET') {
-        const t = await vigente(env)
-        return json({ cuenta: t ? `@${(await yo(t.token)).username}` : null, caduca: t?.caduca, renovacion: t?.error })
+        const t = await vigente(env, cuenta)
+        return json({ cuenta: t ? `@${(await yo(t.token)).username}` : null, caduca: t?.caduca, renovacion: t?.error, varias: true })
       }
       if (que === 'token' && req.method === 'PUT') {
         const { token } = await req.json<{ token: string }>()
-        const cuenta = await yo(token).catch((e) => {
+        const yoMismo = await yo(token).catch((e) => {
           throw e instanceof SinPagina ? e : new Error(`Instagram no aceptó ese token (${mensaje(e)}). Cópialo entero, sin espacios.`)
         })
         // Pedir el límite de publicaciones necesita el mismo permiso que publicar: así se sabe antes de la primera.
-        await ig(`/${cuenta.user_id}/content_publishing_limit`, token).catch(() => {
+        await ig(`/${yoMismo.user_id}/content_publishing_limit`, token).catch(() => {
           throw new Error(`Ese token no tiene permiso para publicar. Genéralo con ${esFacebook(token) ? 'instagram_content_publish' : 'instagram_business_content_publish'} marcado.`)
         })
         const caduca = esFacebook(token) ? await caducaFacebook(token) : undefined
         if (caduca && caduca - Date.now() < DIA)
           throw new Error('Ese token dura solo unas horas (es el del explorador de la API). Genera el de la configuración de la API de tu app, que dura meses.')
-        await env.VIDEOS.put('privado/token.json', JSON.stringify({ token, renovado: Date.now(), ...(caduca ? { caduca } : {}) } satisfies Token))
-        return json({ cuenta: `@${cuenta.username}` })
+        await env.VIDEOS.put(llaveToken(cuenta), JSON.stringify({ token, renovado: Date.now(), ...(caduca ? { caduca } : {}) } satisfies Token))
+        return json({ cuenta: `@${yoMismo.username}` })
       }
       if (que === 'token' && req.method === 'DELETE') {
-        await env.VIDEOS.delete('privado/token.json')
+        await env.VIDEOS.delete(llaveToken(cuenta))
         return json({ cuenta: null })
       }
 
@@ -109,11 +121,11 @@ export default {
       // Dejar (o volver a dejar, si falló) un video con su texto y su hora. Lo que ya salió no se toca: vuelto a `espera`,
       // sin su `media`, el cron lo publicaría otra vez.
       if (que === 'publicaciones' && REF.test(ref) && req.method === 'PUT') {
-        const { caption, cuando } = await req.json<{ caption: string; cuando: number }>()
+        const { caption, cuando, cuenta: deQuien } = await req.json<{ caption: string; cuando: number; cuenta?: string }>()
         const previo = await (await env.VIDEOS.get(`cola/${ref}.json`))?.json<Item>()
         if (previo?.media || previo?.estado === 'publicado' || (await env.VIDEOS.head(`hechas/${ref}.json`))) return json({ publicado: true })
         if (!(await env.VIDEOS.head(`videos/${ref}.mp4`))) return json({ error: 'Ese video no está en la nube.' }, 409)
-        await guardar(env, { ref, caption, cuando, estado: 'espera' })
+        await guardar(env, { ref, caption, cuando, estado: 'espera', ...(deQuien && CUENTA.test(deQuien) && deQuien !== 'principal' ? { cuenta: deQuien } : {}) })
         return json({ ok: true })
       }
       // Quitar uno que aún no sale: su video se borra con él.
@@ -137,7 +149,13 @@ export default {
   },
 
   async scheduled(_evento, env): Promise<void> {
-    const t = (await vigente(env))?.token
+    // El token de cada cuenta, una vez por minuto: se lee (y renueva) solo el de las cuentas que tienen algo que avanzar.
+    const tokens = new Map<string, Promise<string | undefined>>()
+    const tokenDe = (cuenta?: string) => {
+      const k = llaveToken(cuenta)
+      if (!tokens.has(k)) tokens.set(k, vigente(env, cuenta).then((x) => x?.token))
+      return tokens.get(k)!
+    }
     const ahora = Date.now()
     for (const o of await listarTodo(env, { prefix: 'cola/', include: ['customMetadata'] })) {
       const m = o.customMetadata ?? {}
@@ -150,7 +168,8 @@ export default {
         // Lo `publicado` que sigue en la cola ya salió y falta borrar su video: eso lo hace `guardar`, sin tocar Instagram.
         if (item.estado !== 'publicado')
           try {
-            if (!t) throw new Error('Falta el token de Instagram: pégalo en Sloth, en ⚙ Opciones → Redes.')
+            const t = await tokenDe(item.cuenta)
+            if (!t) throw new Error('Falta el token de esta cuenta de Instagram: pégalo en Sloth, en Opciones → Redes.')
             await avanzar(env, t, item)
             delete item.intentos
           } catch (e) {
@@ -268,8 +287,9 @@ interface Token {
  * vuelve a intentar en 5 minutos, luego 10, 20… hasta cada 6 horas: ni un día perdido ni una llamada cada minuto. El
  * `EAA` no se renueva sin el secreto de la app: dura lo que Meta dijo al guardarlo (`caduca`), o no caduca.
  */
-async function vigente(env: Env): Promise<Token | null> {
-  const guardado = await (await env.VIDEOS.get('privado/token.json'))?.json<Token>()
+async function vigente(env: Env, cuenta?: string): Promise<Token | null> {
+  const llave = llaveToken(cuenta)
+  const guardado = await (await env.VIDEOS.get(llave))?.json<Token>()
   const ahora = Date.now()
   if (!guardado || esFacebook(guardado.token) || ahora - guardado.renovado < DIA || (guardado.reintento ?? 0) > ahora) return guardado ?? null
   type Respuesta = { access_token?: string; expires_in?: number; error?: { message?: string } }
@@ -285,7 +305,7 @@ async function vigente(env: Env): Promise<Token | null> {
     const espera = Math.min(6 * 3600000, 5 * 60000 * 2 ** (fallos - 1))
     nuevo = { ...guardado, fallos, error: `Instagram no renovó el token: ${r.error?.message ?? 'respondió sin token'}`, reintento: ahora + espera }
   }
-  await env.VIDEOS.put('privado/token.json', JSON.stringify(nuevo))
+  await env.VIDEOS.put(llave, JSON.stringify(nuevo))
   return nuevo
 }
 
