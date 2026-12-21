@@ -506,7 +506,7 @@ def robot_bbmodel(con_textura: bool = True) -> dict:
         "animations": [{"name": "saludar", "loop": "loop", "length": 1, "animators": {
             "g-brazo": {"name": "brazo", "type": "bone", "keyframes": [
                 {"channel": "rotation", "time": 0, "interpolation": "catmullrom", "data_points": [{"x": 0, "y": 0, "z": 0}]},
-                {"channel": "rotation", "time": 0.5, "interpolation": "catmullrom", "data_points": [{"x": "0", "y": "0", "z": "-150"}]},
+                {"channel": "rotation", "time": 0.5, "interpolation": "catmullrom", "data_points": [{"x": "0", "y": "0", "z": "150"}]},
                 {"channel": "rotation", "time": 1, "interpolation": "catmullrom", "data_points": [{"x": 0, "y": 0, "z": 0}]}]},
             "g-cuerpo": {"name": "cuerpo", "type": "bone", "keyframes": [
                 {"channel": "position", "time": 0, "data_points": [{"x": 0, "y": "math.sin(query.anim_time * 360)", "z": 0}]}]},

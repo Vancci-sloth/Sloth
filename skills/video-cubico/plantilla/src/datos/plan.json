@@ -1,0 +1,17 @@
+{
+ "formato": "vertical",
+ "fps": 30,
+ "duracion": 150,
+ "titulo": "Plantilla",
+ "semilla": 7,
+ "paleta": {"cielo": "#8fd0f5", "bruma": "#cfe9f7", "pasto": "#6cc04a", "tierra": "#9a6b45", "piedra": "#8e939c", "arena": "#ead79a", "nieve": "#f4f7fb", "agua": "#3f9fe0", "madera": "#8a5a34", "hojas": "#3f9a3a", "tablas": "#c48a52", "teja": "#c8553d", "acento": "#ffd23f", "texto": "#ffffff"},
+ "personajes": [{"id": "lu", "nombre": "Lu", "piel": "#f2c29b", "ropa": "#e8553e", "pelo": "#3b2416", "pantalon": "#3a4a7a"}],
+ "momentos": [
+  {"desde": 0, "en": "pueblo", "quien": "lu", "hace": "saluda"},
+  {"desde": 40, "en": "pueblo", "construye": "casa"},
+  {"desde": 100, "en": "todo"}
+ ],
+ "palabras": [],
+ "ritmo": {"construye": 36, "camina": 45, "aparece": 11, "vuelo": 30, "accion": 54},
+ "audio": null
+}

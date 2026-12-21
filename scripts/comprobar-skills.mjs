@@ -62,7 +62,11 @@ console.log(`· ${cards.length} estilos de video, con los dos formatos`)
  * (`<estilo>/modulos/*` de El Diff y `sloth-modulos/<estilo>-*` de los demás, ver espacio.py de video-base). De cada
  * grupo, el más nuevo.
  */
+// Los estilos que no tienen node_modules propios: usan los de otro (el mismo package.json y su lock).
+const COMPARTE = { 'video-cubico': 'video-explicativo' }
+
 function modulosDe(skill) {
+  if (COMPARTE[skill]) return modulosDe(COMPARTE[skill])
   const casa = process.env.LOCALAPPDATA ?? join(process.env.HOME ?? '', '.cache')
   const buscar = (...globs) =>
     globs
