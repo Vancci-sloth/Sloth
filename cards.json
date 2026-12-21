@@ -692,6 +692,36 @@
     }
   },
   {
+    "id": "video-anime",
+    "title": "Anime",
+    "description": "Una historia corta contada como un episodio de anime 2D original: los mismos personajes en cada escena, fondos pintados, cámara, líneas de acción y subtítulos, con tu voz o una de AI Studio. Las imágenes salen de Google Flow con tus cuentas.",
+    "skill": "video-anime",
+    "version": "1.0",
+    "icon": "lapiz",
+    "clips": true,
+    "musica": true,
+    "guia": {
+      "das": "La idea de la historia y, si quieres, fotos para volver a alguien personaje de anime. La voz la genera AI Studio o la grabas tú cuando te da el guion.",
+      "entrega": "Un episodio de 30 a 75 segundos, vertical u horizontal, con subtítulos y su portada.",
+      "ejemplo": "Hazme un anime de una chica que pierde el último tren y recibe un mensaje de ella misma con fecha de mañana.",
+      "necesita": "Una cuenta de Google conectada a Flow: las imágenes no gastan créditos; los clips animados, si los pides, sí.",
+      "herramientas": ["flow-imagenes", "flow-clips", "voz-ia", "tu-voz"]
+    },
+    "etapas": [
+      { "nombre": "Guion", "listo": "guion.md", "copiar": true, "fase": "guion" },
+      {
+        "nombre": "Voz",
+        "listo": "fuentes/voz/original.wav",
+        "espera": "Graba el guion (con el celular basta) y súbelo aquí o mándalo por el chat.",
+        "fase": "sonido"
+      },
+      { "nombre": "Cuadros", "listo": "cuadros/*.jpg", "fase": "video" },
+      { "nombre": "Revisión", "listo": "revision/hoja.png", "fase": "video" },
+      { "nombre": "Video", "listo": "out/!(render*|borrador*|_*).mp4", "fase": "video" },
+      { "nombre": "Portada", "listo": "portada.png", "fase": "entrega" }
+    ]
+  },
+  {
     "id": "nuevo-estilo",
     "title": "Nuevo estilo",
     "description": "Cuéntale el video que quieres hacer, o pásale ejemplos, y Sloth arma tu propio estilo con su card, listo para usarlo como los demás.",
