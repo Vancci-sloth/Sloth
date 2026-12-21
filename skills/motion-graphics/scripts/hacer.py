@@ -7,6 +7,11 @@ out/motion-graphics.mp4 con su portada y su hoja de cuadros. Sigue el motor com�
     python -B -X utf8 <skill>/scripts/hacer.py --fotos             un cuadro por plano, sin render: para mirar
     --pista <audio>   la música del usuario en vez de la sintetizada (se repite si es corta)
     --imagenes <con>  la portada con IA: `chatgpt` o el modelo de Flow de la línea `Imágenes:`
+    --reloj <d>:<t>:<n> en una escena de una mezcla, dónde empieza (<d> s), cuánto dura el video (<t> s) y cuántos
+                      momentos van antes (<n>): el HUD y los capítulos cuentan el video entero
+    --tramo <s>       solo una escena de una mezcla (estilo-libre; «Un tramo de una mezcla» en video-base/MOTOR.md): dura
+                      <s> segundos, con la voz que ya dejó la mezcla, de 1 a 16 planos sin pedir «cierre», y para tras el
+                      render (revision/_imagen.mp4), sin música ni portada
 
 Desde la raíz del proyecto. En orden, y para en el primer ✗ diciendo qué arreglar:
 1. Comprueba momentos.json y escribe revision/plan.json: cada plano en su compás, su color y su capítulo. Es lo que
@@ -19,6 +24,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import time
@@ -82,13 +88,16 @@ def texto_de(valor) -> str:
 
 
 def plan_de(datos: dict, guion: str = "", voz_en: tuple[list[float], float] | None = None,
-             raiz: Path | None = None) -> tuple[dict, list[str]]:
+             raiz: Path | None = None, tramo: float | None = None) -> tuple[dict, list[str]]:
     """
     Comprueba momentos.json y, si está bien, devuelve el plan que dibuja el director. Dice todos los ✗ de una vez.
 
     Sin voz, cada plano dura sus `compases` y los cortes caen en la rejilla. Con `"voz": true`, cada plano entra
     cuando la voz dice su `palabra` (`voz_en`: el segundo de cada una y el final de la grabación), **pegado a la
     corchea más cercana**: lo manda la voz, pero el corte sigue cayendo en el ritmo.
+
+    `tramo`: los segundos de la escena si es una de una mezcla (estilo-libre). Ni empieza ni acaba el video: de 1 a 16
+    planos, sin «cierre» obligatorio, y dura lo que manda la mezcla.
     """
     e = []
     formato = datos.get("formato", "vertical")
@@ -107,8 +116,8 @@ def plan_de(datos: dict, guion: str = "", voz_en: tuple[list[float], float] | No
     if not 1 <= len(marca) <= 18:
         e.append("marca: el nombre que lleva el HUD y el cierre, de 1 a 18 letras")
     momentos = datos.get("momentos")
-    if not isinstance(momentos, list) or not 4 <= len(momentos) <= 16:
-        return {}, e + ["momentos: de 4 a 16 planos, en orden"]
+    if not isinstance(momentos, list) or not (1 if tramo else 4) <= len(momentos) <= 16:
+        return {}, e + [f"momentos: de {1 if tramo else 4} a 16 planos, en orden"]
 
     pulso = 60 / bpm
     compas = 4 * pulso
@@ -133,6 +142,8 @@ def plan_de(datos: dict, guion: str = "", voz_en: tuple[list[float], float] | No
         final = round(math.ceil((fin_voz + pulso) / compas) * compas, 4)
         if final <= inicios[-1]:
             final = round(inicios[-1] + compas, 4)
+        if tramo:
+            final = round(tramo, 4)
     escenas, t = [], 0.0
     anterior = None
     nombrados = []
@@ -241,9 +252,9 @@ def plan_de(datos: dict, guion: str = "", voz_en: tuple[list[float], float] | No
     if nombrados and raiz:
         # El elenco, antes de gastar: que esté cada personaje nombrado y que su descripción alcance para su hoja.
         e.extend(personajes.revisar(raiz / "personajes", list(dict.fromkeys(nombrados))))
-    if momentos and momentos[-1].get("plano") != "cierre":
+    if momentos and momentos[-1].get("plano") != "cierre" and not tramo:
         e.append("el último momento debe ser el plano «cierre»: la marca con la que termina el video")
-    if not 6 <= t <= 45:
+    if not tramo and not 6 <= t <= 45:
         e.append(f"el video dura {t:.1f} s: suma entre 6 y 45 s de compases")
 
     ancho, alto = TAMANO[formato]
@@ -257,6 +268,16 @@ def plan_de(datos: dict, guion: str = "", voz_en: tuple[list[float], float] | No
             "sello": texto_de(datos.get("sello")) or "MOTION GRAPHICS",
             "portada": {"texto": portada, "pie": marca, "base": "acento"}, "escenas": escenas}
     return plan, e
+
+
+def en_mezcla(plan: dict, reloj: list[float]) -> None:
+    """En una escena de una mezcla (`--reloj`): el HUD cuenta el video entero y los capítulos siguen su número."""
+    desde, total, antes = (reloj + [0, 0, 0])[:3]
+    if not total:
+        return
+    plan["reloj"] = {"desde": round(desde, 4), "total": round(total, 4)}
+    for i, escena in enumerate(plan["escenas"]):
+        escena["capitulo"] = re.sub(r"^\d+", f"{i + 1 + int(antes):02d}", escena["capitulo"])
 
 
 def pegar_material(raiz: Path, plan: dict) -> None:
@@ -330,6 +351,8 @@ def main() -> None:
     clips = opcion(args, "--clips") or "Veo 3.1 - Lite"
     resolucion = opcion(args, "--resolucion") or ""
     tope = opcion(args, "--tope") or ""
+    tramo = float(opcion(args, "--tramo") or 0) or None
+    reloj_mezcla = [float(x) for x in (opcion(args, "--reloj") or "0:0:0").split(":")]
     revisa = "--revisa" in args
     fotos = "--fotos" in args
     raiz = Path.cwd().resolve()
@@ -344,8 +367,9 @@ def main() -> None:
     guion_md = raiz / "guion.md"
     guion = guion_md.read_text(encoding="utf-8") if guion_md.is_file() else ""
     con_voz = bool(datos.get("voz"))
-    plan, errores = plan_de(datos, guion, raiz=raiz)
+    plan, errores = plan_de(datos, guion, raiz=raiz, tramo=tramo)
     parar(errores)
+    en_mezcla(plan, reloj_mezcla)
     pegar_material(raiz, plan)
     guardar(raiz / "revision" / "plan.json", plan)
     if revisa:
@@ -369,13 +393,14 @@ def main() -> None:
         dichos = palabras_de_la_voz(raiz, reloj)
         indices, fallos = anclar(datos["momentos"], [normal(p["w"]) for p in dichos], "la voz")
         parar(fallos)
-        plan, errores = plan_de(datos, guion, ([dichos[k]["s"] for k in indices], dichos[-1]["e"]), raiz)
+        plan, errores = plan_de(datos, guion, ([dichos[k]["s"] for k in indices], dichos[-1]["e"]), raiz, tramo)
         parar(errores)
+        en_mezcla(plan, reloj_mezcla)
         pegar_material(raiz, plan)
         guardar(raiz / "revision" / "plan.json", plan)
     con = con_imagenes(raiz, imagenes)
     vertical = plan["alto"] > plan["ancho"]
-    proceso = pedir_portada(
+    proceso = None if tramo else pedir_portada(
         raiz, con, plan["portada"]["texto"],
         "flat vector motion graphics, huge condensed sans-serif type, one flat colour field, a thin technical HUD frame, "
         f"palette {', '.join(plan['paleta'][k] for k in ('oscuro', 'acento', 'claro'))}, no photos, no gradients",
@@ -427,7 +452,7 @@ def main() -> None:
     seña = {"dur": plan["duracion"], "bpm": plan["bpm"], "pista": str(pista or ""), "voz": con_voz}
     apunte = raiz / "fuentes" / "audio" / "mezcla.json"
     hecha = json.loads(apunte.read_text(encoding="utf-8")) if apunte.is_file() else None
-    if not mezcla.is_file() or hecha != seña:
+    if not tramo and (not mezcla.is_file() or hecha != seña):
         reloj.paso(f"música a {plan['bpm']} BPM")
         crudo = raiz / "fuentes" / "audio" / "crudo.wav"
         crudo.parent.mkdir(parents=True, exist_ok=True)
@@ -482,6 +507,10 @@ def main() -> None:
         guardar(marca_render, {"huella": actual})
     else:
         reloj.paso("los cuadros de antes sirven: ni el plan ni el kit cambiaron")
+    if tramo:
+        # Una escena de una mezcla: la voz, la música, la portada y el master los pone la mezcla (estilo-libre).
+        reloj.listo(imagen, [])
+        return
 
     reloj.paso("imagen y sonido")
     salida = raiz / "out" / "motion-graphics.mp4"

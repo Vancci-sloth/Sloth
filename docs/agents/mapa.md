@@ -148,7 +148,9 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   cuentas del usuario), hace cada paso (clic, escribir con datos de ejemplo, bajar, señalar) y guarda las capturas con la
   caja de lo que se toca; no manda un formulario con datos de cuenta ni escribe en uno de pago. Su director
   (`kit/tutorial.js`, canvas 2D) dibuja la ventana, la cámara que se acerca, el cursor, el recuadro o el subrayado y los
-  rótulos.
+  rótulos. El estilo libre (`skills/estilo-libre`) mezcla escenas de varios estilos en un video: cada momento dice su
+  `estilo`, y cada estilo con `tramo.json` dibuja la suya con su `hacer.py --tramo` (MOTOR.md, «Un tramo de una
+  mezcla»); la mezcla pone una voz, una música, las transiciones y la portada.
 - Clips de un video largo (`skills/clips-video-largo`): sin Remotion. `nuevo.py` baja o toma el video y lo transcribe
   palabra por palabra una sola vez; el agente elige los momentos en `momentos.json`, y `clips.py` corta cada uno con
   FFmpeg, encuadra el vertical en la cara más grande (OpenCV), graba los subtítulos (`.ass`, como los de la Entrega) y

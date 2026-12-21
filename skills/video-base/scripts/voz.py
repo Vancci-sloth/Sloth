@@ -1,10 +1,11 @@
 """
 La voz de un video, para los estilos del motor ([MOTOR.md](../MOTOR.md)): conseguirla y saber en qué segundo dice cada
-palabra. Lo usan Low-Poly, Motion Graphics y Anime; antes estaba solo en el `hacer.py` de Low-Poly.
+palabra. Lo usan Low-Poly, Motion Graphics, Anime y el estilo libre; antes estaba solo en el `hacer.py` de Low-Poly.
 
     from voz import conseguir, palabras
     conseguir(raiz, args, guion_txt, reloj)   # deja fuentes/voz/original.wav (48 kHz, sin silencio en las puntas)
     ps = palabras(raiz, reloj)                # [{"w": …, "s": 1.23, "e": 1.48}, …], de WhisperX
+    recortar(raiz, escena, desde, hasta, ps)  # el trozo de una escena del estilo libre, con sus palabras
 
 `args` trae `--studio <Voz>` (la genera AI Studio por la API de Sloth, la línea `Voz:` del mensaje; ver
 [VOZ.md](../VOZ.md)) o `--audio <archivo>` (la que grabó el usuario). Sin ninguna de las dos, se queda con la que ya
@@ -114,3 +115,22 @@ def palabras(raiz: Path, reloj) -> list[dict]:
         sys.exit("✗ La voz no trae palabras: ¿se oye?")
     guardar(archivo, {"clave": clave, "palabras": ps})
     return ps
+
+
+def recortar(origen: Path, destino: Path, desde: float, hasta: float, ps: list[dict]) -> list[dict]:
+    """
+    La voz de una escena de una mezcla (el estilo libre, «Un tramo de una mezcla» en MOTOR.md): de `desde` a `hasta`
+    segundos de la voz de `origen`, en `fuentes/voz/` de `destino`, con sus palabras (`ps`, las de `palabras()` de
+    `origen`) ya movidas a su cero. Así el `hacer.py` del estilo la toma como suya: ni la pide ni la transcribe otra vez.
+    Devuelve las palabras de la escena.
+    """
+    carpeta = destino / "fuentes" / "voz"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    wav = carpeta / "original.wav"
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(origen / "fuentes" / "voz" / "original.wav"),
+                    "-af", f"atrim={desde:.3f}:{hasta:.3f},asetpts=N/SR/TB,apad", "-t", f"{hasta - desde:.3f}", "-ac", "2",
+                    "-c:a", "pcm_s16le", "-ar", "48000", "-fflags", "+bitexact", "-flags:a", "+bitexact", str(wav)], check=True)
+    suyas = [{"w": p["w"], "s": round(max(0.0, p["s"] - desde), 3), "e": round(min(hasta, p["e"]) - desde, 3)}
+             for p in ps if desde <= p["s"] < hasta]
+    guardar(carpeta / "palabras.json", {"clave": huella(wav.read_bytes()), "palabras": suyas})
+    return suyas

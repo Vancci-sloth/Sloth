@@ -4,7 +4,7 @@ se ve en cada palabra y el `hacer.py` de su estilo hace todo lo demás de fondo.
 comparten; el contrato entero, en MOTOR.md de video-base.
 
     import sys; sys.path.insert(0, "<base>/scripts")
-    from momentos import Reloj, anclar, busca, hoja, leer, normal, palabras_de, parar, tiras, pares
+    from momentos import Reloj, a_la_voz, anclar, busca, hoja, leer, normal, palabras_de, parar, tiras, pares
 
 La portada con IA también es de todos (`con_imagenes`, `pedir_portada`, `esperar_portada`; PORTADA.md).
 
@@ -12,6 +12,7 @@ Solo la biblioteca estándar y FFmpeg: corre con el `python` del sistema y con e
 """
 
 import atexit
+import difflib
 import json
 import os
 import re
@@ -72,6 +73,15 @@ def anclar(momentos: list[dict], dichas: list[str], donde: str) -> tuple[list[in
         antes = max(antes, i)
         indices.append(i)
     return indices, errores
+
+
+def a_la_voz(guion: list[str], dichas: list[str]) -> dict[int, int]:
+    """De cada palabra del guion a la que dijo la voz en ese sitio: el transcriptor escribe a su modo lo que no conoce."""
+    m: dict[int, int] = {}
+    for op, a0, a1, b0, b1 in difflib.SequenceMatcher(None, guion, dichas, autojunk=False).get_opcodes():
+        for k in range(a1 - a0):
+            m[a0 + k] = b0 + min(k, max(0, b1 - b0 - 1))
+    return m
 
 
 def leer(raiz: Path, nombre: str = "momentos.json") -> dict:
