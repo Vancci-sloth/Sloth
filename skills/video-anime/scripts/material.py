@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -219,9 +220,13 @@ def main() -> None:
     carpeta = raiz / "material"
     carpeta.mkdir(exist_ok=True)
     estado = {"hecho": False, "con": con, "piezas": {}}
+    candado = threading.Lock()  # las piezas acaban a la vez, y el estado se escribe de una en una
 
-    def apuntar():
-        guardar(carpeta / "estado.json", estado)
+    def apuntar(clave: str = "", pieza: dict | None = None):
+        with candado:
+            if clave:
+                estado["piezas"][clave] = pieza
+            guardar(carpeta / "estado.json", estado)
 
     def hacer(p: dict) -> None:
         pieza = {"archivo": str(p["salida"].relative_to(raiz)).replace("\\", "/")}
@@ -240,8 +245,7 @@ def main() -> None:
                 pieza |= {"estado": "lista", "gasto": gasto, "segundos": round(time.time() - desde)}
             except Exception as err:  # lo que falla se dice; hacer.py decide si el video sale igual
                 pieza |= {"estado": "fallo", "por": str(err)}
-        estado["piezas"][p["clave"]] = pieza
-        apuntar()
+        apuntar(p["clave"], pieza)
 
     # Hasta cuatro a la vez: Sloth los pone en fila y los reparte entre las cuentas con calma.
     with ThreadPoolExecutor(4) as pool:

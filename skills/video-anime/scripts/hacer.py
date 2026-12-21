@@ -295,7 +295,7 @@ def subtitulos(texto: str, dichos: list[dict], hasta: float, mostrar: bool = Tru
     for k, ficha in enumerate(fichas):
         actual.append({"w": ficha, "s": tiempos[k][0], "e": tiempos[k][1]})
         largo = sum(len(x["w"]) + 1 for x in actual)
-        if re.search(r"[.,;:!?…]$", ficha) or len(actual) >= 6 or largo >= 30:
+        if re.search(r"[.,;:!?…][»”\"')\]]*$", ficha) or len(actual) >= 6 or largo >= 30:
             trozos.append(actual)
             actual = []
     if actual:
