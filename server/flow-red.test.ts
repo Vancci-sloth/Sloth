@@ -74,7 +74,7 @@ async function filaDeLaVoz(t: TestContext, generar: (p: Pedido) => Promise<void>
     return JSON.parse(Buffer.concat(partes).toString())
   }
   const pedir = async (prompt: string): Promise<string> => (await api('/api/flow/generar', { tipo: 'imagen', prompt, salida: join(app, `${prompt}.jpg`) })).id
-  const trabajo = (id: string): Promise<TrabajoFlow> => api(`/api/flow/trabajos/${id}`)
+  const trabajo = (id: string): Promise<TrabajoFlow & { cargo?: string }> => api(`/api/flow/trabajos/${id}`)
   return { app, servicio, api, pedir, trabajo }
 }
 
@@ -193,7 +193,7 @@ test('un video que Flow rechazó sin cobrar se pide solo una vez más; si lo rec
   assert.equal(e.aviso, undefined)
 })
 
-test('«actividad inusual» no cobra: aunque no se lea el saldo, el video pasa a otra cuenta, y la calma dura 20 minutos', async (t) => {
+test('«actividad inusual» sin saldo confirmado conserva el cargo incierto y no reenvía el video', async (t) => {
   const cuentas: string[] = []
   const { api, trabajo, app } = await filaDeLaVoz(t, async ({ cuenta }) => {
     cuentas.push(cuenta)
@@ -201,10 +201,11 @@ test('«actividad inusual» no cobra: aunque no se lea el saldo, el video pasa a
   }, ['otra@gmail.com'])
   const { id } = await api('/api/flow/generar', { tipo: 'video', prompt: 'clip', salida: join(app, 'clip.mp4') })
   await avanzar(t, 180_000)
-  assert.deepEqual(cuentas, ['voz@gmail.com', 'otra@gmail.com'])
+  assert.deepEqual(cuentas, ['voz@gmail.com'])
   const e = await trabajo(id)
-  assert.equal(e.estado, 'lista')
-  assert.equal(e.cuenta, 'otra@gmail.com')
+  assert.equal(e.estado, 'error')
+  assert.equal(e.cargo, 'incierto')
+  assert.equal(e.cuenta, 'voz@gmail.com')
   // La que Google vio rara descansa como frenada; las demás van con calma 20 minutos, no una hora.
   const estado = await api('/api/flow')
   assert.equal(estado.cuentas[0].descansa.motivo, 'frenada')

@@ -1,3 +1,5 @@
+import type { ActividadMedio } from '../../shared/actividad-medios.ts'
+import { observar } from '../actividad-medios.ts'
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -48,7 +50,7 @@ import { correoEnMeta, generarEnMuse, leerUso, paginaMuse, SinArchivoMeta, SinSe
  * Agregar una que ya estaba es volver a conectarla: se queda el perfil nuevo.
  */
 
-type Trabajo = TrabajoMeta & { prompt: string; formato: string; imagenes: string[]; primerCuadro: boolean; salida: string; huella: string; probadas: string[]; ultimo?: string }
+type Trabajo = TrabajoMeta & { hilo?: string; cambio: number; prompt: string; formato: string; imagenes: string[]; primerCuadro: boolean; salida: string; huella: string; probadas: string[]; ultimo?: string }
 /** Lo que se guarda de cada cuenta en `cuentas.json`. */
 type Guardada = { id: string; correo: string; uso?: UsoMeta; descansa?: { hasta: number; motivo: MotivoMeta } }
 
@@ -126,6 +128,7 @@ export function meta(app: string) {
     try {
       await edge(c.id).enEdge(async (b) => {
         const page = await paginaMuse(b)
+        const soltar = observar(t.id, 'Meta', page)
         try {
           const como = t.tipo === 'imagen' ? COMO_IMAGEN[extname(t.salida).toLowerCase()] : undefined
           const hecho = await generarEnMuse(page, { tipo: t.tipo, prompt: t.prompt, formato: t.formato, primerCuadro: t.primerCuadro }, t.imagenes, como)
@@ -143,6 +146,7 @@ export function meta(app: string) {
           await page.screenshot({ path: join(carpeta, 'error.png') }).catch(() => {})
           throw e
         } finally {
+          soltar()
           await page.close().catch(() => {})
         }
       })
@@ -311,14 +315,14 @@ export function meta(app: string) {
     await borrarPerfil(c.id)
   }
 
-  function pedir(d: Pick<Trabajo, 'tipo' | 'prompt' | 'formato' | 'imagenes' | 'primerCuadro' | 'salida'>): Trabajo {
+  function pedir(d: Pick<Trabajo, 'tipo' | 'prompt' | 'formato' | 'imagenes' | 'primerCuadro' | 'salida' | 'hilo'>): Trabajo {
     const suma = createHash('sha1').update(`meta\n${d.tipo}\n${d.formato}\n${d.primerCuadro ? 'cuadro\n' : ''}${d.prompt}`)
     // Lo que importa de una imagen es lo que tiene, no dónde está.
     for (const r of d.imagenes) suma.update(readFileSync(r))
     const huella = suma.digest('hex')
     const igual = [...trabajos.values()].find((o) => o.salida === d.salida && o.huella === huella && (o.estado === 'en-fila' || o.estado === 'generando'))
     if (igual) return igual
-    const t: Trabajo = { ...d, id: randomBytes(6).toString('hex'), estado: 'en-fila', huella, probadas: [] }
+    const t: Trabajo = { ...d, cambio: Date.now(), id: randomBytes(6).toString('hex'), estado: 'en-fila', huella, probadas: [] }
     trabajos.set(t.id, t)
     podarTrabajos(trabajos)
     if (existsSync(d.salida) && existsSync(`${d.salida}.huella`) && readFileSync(`${d.salida}.huella`, 'utf8') === huella) return Object.assign(t, { estado: 'lista' as const, archivo: d.salida, gasto: 0 })
@@ -327,7 +331,7 @@ export function meta(app: string) {
     return t
   }
 
-  const publico = ({ prompt: _p, formato: _f, imagenes: _i, primerCuadro: _c, salida: _s, huella: _h, probadas: _pr, ultimo: _u, ...t }: Trabajo): TrabajoMeta => t
+  const publico = ({ hilo: _hilo, cambio: _cambio, prompt: _p, formato: _f, imagenes: _i, primerCuadro: _c, salida: _s, huella: _h, probadas: _pr, ultimo: _u, ...t }: Trabajo): TrabajoMeta => t
   const estado = (): EstadoMeta => {
     const ahora = Date.now()
     const cuentas: CuentaMeta[] = lista.map((c) => ({
@@ -377,7 +381,7 @@ export function meta(app: string) {
       return json(res, 200, { ...estado(), leyendo: lista.some(libre) })
     }
     if (path === '/api/meta/generar' && metodo === 'POST') {
-      const d = await cuerpo<{ tipo?: string; prompt?: string; formato?: string; salida?: string; referencias?: string[]; primerCuadro?: string }>(req)
+      const d = await cuerpo<{ hilo?: string; tipo?: string; prompt?: string; formato?: string; salida?: string; referencias?: string[]; primerCuadro?: string }>(req)
       if (d.tipo !== 'imagen' && d.tipo !== 'video') return json(res, 400, { error: 'El tipo es imagen o video.' })
       const video = d.tipo === 'video'
       const formato = d.formato?.trim() || '9:16'
@@ -390,7 +394,7 @@ export function meta(app: string) {
       if (imagenes.length > MAX_IMAGENES_META) return json(res, 400, { error: `Muse acepta hasta ${MAX_IMAGENES_META} imágenes por pedido.` })
       const mala = imagenes.find((r) => !isAbsolute(r) || !IMAGEN.test(r) || !existsSync(r))
       if (mala) return json(res, 400, { error: `No encuentro la imagen ${mala}: pasa la ruta absoluta de un .png, .jpg o .webp.` })
-      return json(res, 200, publico(pedir({ tipo: d.tipo, prompt: d.prompt.trim(), formato, imagenes, primerCuadro: !!d.primerCuadro, salida: resolve(d.salida) })))
+      return json(res, 200, publico(pedir({ hilo: typeof d.hilo === 'string' ? d.hilo : undefined, tipo: d.tipo, prompt: d.prompt.trim(), formato, imagenes, primerCuadro: !!d.primerCuadro, salida: resolve(d.salida) })))
     }
     const t = /^\/api\/meta\/trabajos\/(\w+)$/.exec(path)
     if (t && metodo === 'GET') {
@@ -405,6 +409,19 @@ export function meta(app: string) {
 
   return {
     api,
+    actividad: (): ActividadMedio[] => [...trabajos.values()].map((t) => ({
+      id: t.id, hilo: t.hilo, cambio: t.cambio, estado: t.estado, archivo: t.archivo, aviso: t.error,
+      nombre: t.tipo === 'imagen' ? 'Imagen · Meta Muse' : 'Video · Meta Muse', cancelar: fila.includes(t)
+    })),
+    cancelar(id: string) {
+      const i = fila.findIndex((t) => t.id === id)
+      if (i < 0) return false
+      const [t] = fila.splice(i, 1)
+      t.estado = 'error'
+      t.error = 'Cancelado en la fila.'
+      t.cambio = Date.now()
+      return true
+    },
     /** Por qué no se puede reiniciar el servidor: cortaría un pedido a medias o una ventana donde entras a muse.ai. */
     ocupado: () =>
       ocupadas.size || fila.length ? 'Sloth está generando en Meta Muse. Espera a que termine.' : agregando || abiertas.size ? 'Hay una ventana de muse.ai abierta: termina o ciérrala.' : null
@@ -426,9 +443,9 @@ export function podarTrabajos(trabajos: Map<string, Pick<TrabajoMeta, 'estado'>>
 }
 
 /** El MCP `meta` para los agentes. Compilada, el servidor va en un solo archivo (server/index.mjs) y el MCP en `meta/`. */
-export function mcpMeta(): Record<string, McpStdioServerConfig> {
+export function mcpMeta(hilo?: string): Record<string, McpStdioServerConfig> {
   const aqui = dirname(fileURLToPath(import.meta.url))
   const script = VENTA ? join(aqui, 'meta', 'mcp.mjs') : join(aqui, 'mcp.mjs')
   if (!existsSync(script) || !process.env.SLOTH_URL) return {}
-  return { meta: { type: 'stdio', command: process.execPath, args: [script], env: { SLOTH_URL: process.env.SLOTH_URL } } }
+  return { meta: { type: 'stdio', command: process.execPath, args: [script], env: { SLOTH_URL: process.env.SLOTH_URL, SLOTH_HILO: hilo ?? '' } } }
 }

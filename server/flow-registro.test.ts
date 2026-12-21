@@ -73,7 +73,7 @@ async function servicio(t: TestContext, app: string, guion: (cuenta: string) => 
   }
   const video = async (extra: object = {}) => (await api('/api/flow/generar', { tipo: 'video', prompt: 'un perezoso baila', salida: join(app, 'clip.mp4'), ...extra })).datos
   const trabajo = async (id: string) => (await api(`/api/flow/trabajos/${id}`)).datos
-  return { api, video, trabajo, hechos }
+  return { api, video, trabajo, hechos, autorizar: s.autorizar, actividad: s.actividad }
 }
 
 async function carpeta(t: TestContext) {
@@ -208,4 +208,40 @@ test('con cuenta fija, el pedido va solo a esa cuenta y, si no lo empieza, no pa
   assert.equal(e.estado, 'error')
   assert.equal(e.cuentaFija, 'otra@gmail.com')
   assert.match(e.error ?? '', /Se pidió solo con otra@gmail\.com: no pasa a otra cuenta\. No se gastó nada\./)
+})
+
+test('el hilo autoriza una sola repetición, aunque el agente pida repetir y cambie la ruta', async (t) => {
+  const app = await carpeta(t)
+  const f = await servicio(t, app, () => ({ falla: 'enviado' }))
+  const hilo = 'uno'
+  const { id } = await f.video({ hilo })
+  await avanzar(t, 60_000)
+  const cambio = { hilo, salida: join(app, 'otro.mp4'), repetir: true }
+  assert.equal((await f.video(cambio)).id, id)
+  assert.equal(f.hechos.length, 1)
+  assert.throws(() => f.autorizar('otro', id))
+  f.autorizar(hilo, id)
+  const enviado = await f.video(cambio)
+  assert.notEqual(enviado.id, id)
+  await avanzar(t, 60_000)
+  assert.equal((await f.video(cambio)).id, enviado.id)
+  assert.equal(f.hechos.length, 2)
+})
+
+test('un pedido aún sin enviar se retoma al abrir Sloth y su archivo se reutiliza en Medios', async (t) => {
+  const app = await carpeta(t)
+  const f = await servicio(t, app, () => ({ colgar: true }))
+  await f.video({ hilo: 'h' })
+  await vaciar()
+  const diferente = { hilo: 'h', prompt: 'un jardín', salida: join(app, 'dos.mp4') }
+  const segundo = await f.video(diferente)
+  assert.equal(segundo.estado, 'en-fila')
+  const g = await servicio(t, app, () => ({}))
+  await avanzar(t, 60_000)
+  assert.equal(g.hechos.length, 1)
+  assert.equal((await g.trabajo(segundo.id)).estado, 'lista')
+  const cache = await g.video(diferente)
+  assert.equal(cache.creditos, 0)
+  assert.equal(g.actividad().find((p) => p.id === cache.id)?.archivo, diferente.salida)
+  assert.equal(g.hechos.length, 1)
 })

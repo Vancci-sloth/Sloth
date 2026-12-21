@@ -1,3 +1,4 @@
+import { BotonMedios } from './Medios'
 import { memo, type ReactNode, useCallback, useMemo, useState } from 'react'
 import { rutaEditorImagen } from '../../shared/estilos-imagen'
 import { CANAL_CARD, IDEAS_CARD } from '../../shared/ideas'
@@ -78,6 +79,7 @@ export const SessionView = memo(function SessionView({ id, session, card, models
       <button className="pedir-mejora solo" title={`Pedir una mejora: ¿algo no salió como esperabas? ${NOMBRE_AGENTE[proveedorDe(session.model)]} te ayuda a decirlo`} aria-label="Pedir una mejora" onClick={() => pedirMejora({ hilo: session.id })}>
         <MarcaAgente de={proveedorDe(session.model)} />
       </button>
+      <BotonMedios hilo={id} agente={deImagen ? undefined : models.find((m) => m.id === session.model)?.label ?? session.model} />
       {extra}
       {session.modelo3d && <a className="boton small" href={rutaEditor3D(session.modelo3d.editando ?? session.modelo3d.resultado)}>Editor 3D</a>}
       {!deImagen && !session.modelo3d && card?.id !== MODELO3D_CARD.id && <BotonNavegador hilo={session.id} trabajando={trabaja} />}

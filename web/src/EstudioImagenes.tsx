@@ -1,3 +1,4 @@
+import { BotonMedios } from './Medios'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { usePegarImagenes } from './pegar'
 import { ESTILOS_IMAGEN, MODELO_RECORTE, MODELO_SUBIDA, PASOS_IMAGEN, type AjusteEdicionImagen, type EstiloImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen } from '../../shared/estilos-imagen'
@@ -203,7 +204,7 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
     setError('')
     setEnviando(true)
     try {
-      const nuevo = await api<Pedido>(RUTA, { prompt, estilo, modelo, formato, orquestador: modeloPrompt?.id })
+      const nuevo = await api<Pedido>(RUTA, { esperarPausa: true, prompt, estilo, modelo, formato, orquestador: modeloPrompt?.id })
       setEstado((anterior) => anterior && { ...anterior, pedidos: [...anterior.pedidos.filter((p) => p.id !== nuevo.id), nuevo] })
       setPrompt((actual) => actual === prompt ? '' : actual)
       setActualizar((n) => n + 1)
@@ -212,7 +213,7 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
   }
   const url = (imagen: ImagenEstudio) => `${RUTA}/${imagen.id}`
   const editar = async (origen: ImagenEstudio, prompt: string, modelo: string, marcas: MarcaImagen[], orquestador?: string, ajustesEdicion?: AjusteEdicionImagen[], escala?: number) => {
-    const nuevo = await api<Pedido>(RUTA, { prompt, modelo, marcas, orquestador, ajustesEdicion, escala, origen: origen.id, formato: origen.formato, estilo: origen.estilo })
+    const nuevo = await api<Pedido>(RUTA, { esperarPausa: true, prompt, modelo, marcas, orquestador, ajustesEdicion, escala, origen: origen.id, formato: origen.formato, estilo: origen.estilo })
     setEstado((anterior) => anterior && { ...anterior, pedidos: [...anterior.pedidos.filter((p) => p.id !== nuevo.id), nuevo] })
     setActualizar((n) => n + 1)
   }
@@ -357,6 +358,7 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
       </form>
     </div>
     <section aria-label="Galería de imágenes">
+      <BotonMedios />
       <h2>Mis imágenes recientes</h2>
       {estado && !estado.imagenes.length && !estado.pedidos.length && <div className="imagen-galeria-vacia"><Icono de="imagen" /><p>Tus imágenes generadas aparecerán aquí.</p></div>}
       <div className="imagen-galeria" ref={carga.contenedor}>

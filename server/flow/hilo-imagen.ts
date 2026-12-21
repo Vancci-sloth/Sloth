@@ -17,6 +17,7 @@ export function registroDeImagen(sessions: Pick<Sessions, 'list' | 'create' | 'r
     let uso: UsoPrompt | undefined
     sessions.registrarImagen(id, { t: 'user', text: pedido.prompt, at }, { t: 'turn_start', at })
     return {
+      hilo: id,
       promptListo(preparado: PromptPreparado) {
         uso = preparado.uso
         const literal = preparado.texto.split(/\r?\n/).map((linea) => `    ${linea}`).join('\n')

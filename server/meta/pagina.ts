@@ -1,3 +1,4 @@
+import { pasoDePagina } from '../actividad-medios.ts'
 import type { Browser, Page } from 'playwright-core'
 import { paginaNueva } from '../chromium.ts'
 import { mensajeMeta, type PedidoMeta, URL_MUSE, usoDe, type UsoMeta } from '../../shared/meta.ts'
@@ -88,6 +89,7 @@ async function esperar(page: Page, tipo: 'imagen' | 'video') {
   const inicio = Date.now()
   let ocupada = Date.now()
   while (Date.now() - inicio < TERMINA) {
+    await pasoDePagina(page, 'Esperando a Meta')
     await page.waitForTimeout(2000)
     const e = await page.evaluate(
       ({ respuesta, presentacion }) => {
@@ -208,6 +210,7 @@ export async function generarEnMuse(
   const compositor = page.locator(COMPOSITOR).first()
   await compositor.click({ timeout: 10_000 })
   await compositor.fill(mensajeMeta({ ...p, imagenes: imagenes.length }))
+  await pasoDePagina(page, 'Preparando el envío')
   await page.keyboard.press('Enter')
   await esperar(page, p.tipo).catch(async (e: unknown) => {
     // Sin archivo: el uso de después dice si Muse gastó algo de la semana.

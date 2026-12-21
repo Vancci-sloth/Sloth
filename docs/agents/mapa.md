@@ -179,6 +179,9 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   apagado por defecto y encendido solo tras aceptar que gasta y publica solo (`acepto`), pide cada 10 minutos los del
   día, hasta su tope y en las horas que quedan del ritmo de redes, y al terminar los mete a la cola
   (`programarVideo`, el siguiente hueco). Encendido, la barra lateral lo dice (`AvisoPiloto`).
+- [Medios en cualquier hilo](../automatizacion-google.md) (`web/src/Medios.tsx`, `server/medios.ts`): escenas por texto,
+  diálogos, presupuesto y recuperación. `server/herramientas-hilo.ts` registra las herramientas por agente y
+  `server/actividad-medios.ts` entrega al usuario el control limitado de la página activa de Flow, AI Studio, Vids o Meta.
 - `server/voz/` y `web/src/Voz.tsx`: la voz de los videos con Google AI Studio (Gemini 3.8 Flash TTS), en la cuenta de
   Google de cada quien (Opciones → Voz). La genera el servidor en la página `voz` del navegador integrado, con su propio
   perfil; los agentes la piden con el MCP `voz` (`mcp.mjs`), y el menú «Voz» del compositor manda la línea `Voz:` que
@@ -207,7 +210,7 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   Google Flow. El menú «Imágenes» del compositor manda la línea `Imágenes:` (ChatGPT o un modelo de Flow). ADR 0014, 0015 y 0016.
   Google Vids es un modelo más de video (`vids.ts`, «Google Vids · Omni»): misma fila y cuentas, su propio cupo y descanso
   (`descansosVids`). ADR 0027. Cada pedido queda con su fase y su cargo en `data/flow/trabajos.json` (`registro.ts`): lo
-  que pudo cobrarse sin MP4 (`incierto`) no se pide otra vez sin `repetir`; `/api/flow/diagnostico` revisa las cuentas
+  que pudo cobrarse sin MP4 (`incierto`) requiere autorización en Medios si viene de un hilo. `/api/flow/diagnostico` revisa las cuentas
   sin generar. ADR 0035. Si ninguna cuenta puede porque Google las pausó («actividad inusual», motivo `frenada`), el
   error lleva la hora en `TrabajoFlow.vuelve`: Modelos UGC la espera y lo manda solo (ADR 0036).
 - La vigía de Google (`server/vigia.ts`, `shared/vigia.ts`, ADR 0037): lo que falla en Flow o AI Studio porque Google
@@ -398,7 +401,7 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   tras entrar de nuevo. La pausa por actividad inusual conserva su hora. La pantalla: una portada de tres tarjetas con video (testimonio grande, mascota
   y flow), una barra de cristal negro con el texto, los botones de subir que admite el proveedor, el dictado
   (`Dictado.tsx`) y las píldoras, y el detalle de
-  cada trabajo. Cada uno puede abrir su hilo (solo con Claude o Codex) con la card `MODELOUGC_CARD` y la skill
+  cada trabajo. Cada uno puede abrir su hilo (con el agente elegido) con la card `MODELOUGC_CARD` y la skill
   `modelos-ugc`: trabaja en la carpeta del trabajo, y su script `skills/modelos-ugc/ugc.mjs` (ver, guion, ajustes,
   estimar, generar, esperar, cancelar, quitar, voz) habla con la API local; su ruta va en el primer mensaje.
   El `Timeline` solo recibe los eventos del hilo abierto, así que la página le dice a `App` cuál mirar (`onHilo`), como

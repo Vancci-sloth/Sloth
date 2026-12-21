@@ -1,3 +1,4 @@
+import { BotonMedios } from './Medios'
 import { useEffect, useRef, useState } from 'react'
 import type { Card, EstadoVoz, ProveedorVoz, VozApi } from '../../shared/types'
 import { lineaVoz, MOTORES, motorDe } from '../../shared/voz'
@@ -263,6 +264,7 @@ export function VozOpciones({ voz, vista }: { voz: UsoVoz; vista: 'google' | 'sl
                 : 'Gemini 3.8 Flash TTS · Elige sus voces en el menú Voz de un video.'}
             </span>
           </div>
+          <BotonMedios />
           {e?.conectando ? (
             <span className="estado moviendo">Entra con Google en la ventana de {e.navegador}…</span>
           ) : e?.cuenta ? (

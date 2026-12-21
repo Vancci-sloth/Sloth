@@ -1,0 +1,39 @@
+.medios-velo {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--negro) 70%, transparent);
+  padding: 3vh 3vw;
+}
+.medios-panel {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line-hover);
+  border-radius: var(--radio-tarjeta);
+  width: min(810px, 94vw);
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+}
+.medios-panel > header { padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.medios-panel h2 { font-size: 19px; margin: 0 10px 0 0; }
+.medios-linea { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.medios-contenido { overflow: auto; padding: 18px 20px; overflow-wrap: anywhere; }
+.medios-contenido > * + * { margin-top: 12px; }
+.medios-contenido article { padding: 14px; background: var(--bg); border-radius: 10px; border: 1px solid var(--line); }
+.medios-contenido small { display: block; margin-top: 6px; }
+.medios-contenido p { line-height: 1.5; white-space: pre-line; }
+.medios-contenido textarea { width: 100%; padding: 10px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; resize: vertical; font: inherit; }
+.medios-contenido article textarea { margin-top: 12px; }
+.medios-contenido input[type=number] { width: 92px; padding: 6px; }
+.medios-contenido [role=alert], .medios-contenido [data-estado=error] { color: var(--bad); }
+.medios-contenido [role=status], .medios-contenido [data-estado=generando] { color: var(--amber); }
+.medios-contenido [data-estado=lista] { color: var(--ok); }
+.medios-pagina img { display: block; max-height: 62vh; max-width: 100%; margin: auto; border-radius: 8px; }
+
+.medios-contenido article > :is(img, video, audio) { display: block; max-width: 100%; max-height: 35vh; margin: 10px auto 0; border-radius: 8px; }
+.medios-marco { position: relative; width: fit-content; max-width: 100%; margin: auto; }
+.medios-marco i { position: absolute; outline: 2px solid var(--ok); border-radius: 4px; pointer-events: none; }

@@ -48,7 +48,7 @@ const HERRAMIENTAS = [
         salida: { type: 'string', description: 'La ruta absoluta del .mp4 que deja' },
         tope: { type: 'number', description: 'Lo más que puede costar, en créditos; sin él, 24. Súbelo solo si el usuario lo pidió.' },
         cuenta: { type: 'string', description: 'El correo de la única cuenta de Google con que se hace, si el usuario la eligió; sin ella, la que toque. Con ella no pasa a otra' },
-        repetir: { type: 'boolean', description: 'Solo si el usuario aprobó pedir otra vez un video que quedó con CARGO INCIERTO o cobrado sin MP4: sin esto, Sloth no lo repite' }
+        repetir: { type: 'boolean', description: 'Si pudo cobrarse, pide al usuario autorizar otro envío en Medios antes de repetir el pedido.' }
       },
       required: ['prompt', 'salida']
     }
@@ -56,8 +56,8 @@ const HERRAMIENTAS = [
   {
     name: 'estado_flow',
     description:
-      'Con `id`, espera hasta 40 s a lo que pediste con generar_imagen o generar_video y dice si ya está (y dónde) o por qué falló. Sin `id`, dice cuántos créditos le quedan a cada cuenta de Google del usuario y cuántos videos van hoy: úsalo antes de pedir varios clips, para saber si alcanzan.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'El id que dio la herramienta; sin él, los créditos de las cuentas' } } }
+      'Si el archivo no bajó, usa el mismo id y recuperar: true para buscar el resultado en el proyecto sin volver a generar. Con `id`, espera hasta 40 s a lo que pediste con generar_imagen o generar_video y dice si ya está (y dónde) o por qué falló. Sin `id`, dice cuántos créditos le quedan a cada cuenta de Google del usuario y cuántos videos van hoy: úsalo antes de pedir varios clips, para saber si alcanzan.',
+    inputSchema: { type: 'object', properties: { recuperar: { type: 'boolean', description: 'Solo busca y descarga el archivo ya generado de este hilo' }, id: { type: 'string', description: 'El id que dio la herramienta; sin él, los créditos de las cuentas' } } }
   }
 ]
 
@@ -99,14 +99,18 @@ function saldos(e) {
 }
 
 async function generar(tipo, datos) {
-  const t = await pedir('/api/flow/generar', { ...datos, tipo })
+  const t = await pedir('/api/flow/generar', { ...datos, tipo, hilo: process.env.SLOTH_HILO })
   return contar(t.estado === 'lista' || t.estado === 'error' ? t : await pedir(`/api/flow/trabajos/${t.id}?esperar=${ESPERA}`))
 }
 
 const LLAMADAS = {
   generar_imagen: (datos) => generar('imagen', datos),
   generar_video: (datos) => generar('video', datos),
-  async estado_flow({ id }) {
+  async estado_flow({ id, recuperar }) {
+    if (recuperar && id) {
+      const r = await pedir('/api/flow/recuperar', { id, hilo: process.env.SLOTH_HILO, desdeAgente: true })
+      if (r.opciones) return 'Hay varias creaciones posibles. Pide al usuario que elija la suya en Medios → Recuperar archivo. No vuelvas a generar.'
+    }
     if (!id) return saldos(await pedir('/api/flow'))
     return contar(await pedir(`/api/flow/trabajos/${encodeURIComponent(id)}?esperar=${ESPERA}`))
   }

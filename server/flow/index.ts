@@ -1,3 +1,8 @@
+import { esEditor, observar, ocultarCuenta } from '../actividad-medios.ts'
+import { activo, cuentaBreve, type ActividadMedio } from '../../shared/actividad-medios.ts'
+import { buscarResultado, firma, revisarVideo } from './recuperar.ts'
+import { presupuestos } from './presupuesto.ts'
+import type { RegistroFlow } from '../../shared/flow.ts'
 import { createHash, randomBytes } from 'node:crypto'
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { open, readFile, readdir, rm } from 'node:fs/promises'
@@ -18,7 +23,7 @@ import { guardar } from '../disco.ts'
 import { cuerpo, json } from '../http.ts'
 import { type CuentaFlow, cuentasFlow, nombreNavegador } from './cuentas.ts'
 import { registroFlow } from './registro.ts'
-import { Atascado, diagnosticarEnFlow, generarEnFlow, leerSaldo, paginaFlow, type PasoDiagnostico, ponerAportar, Rechazado, saldoEnFlow, SinConexion, SinEmpezar, SinModelo, URL_FLOW } from './pagina.ts'
+import { Atascado, bajar, diagnosticarEnFlow, generarEnFlow, leerSaldo, paginaFlow, type PasoDiagnostico, ponerAportar, Rechazado, saldoEnFlow, SinConexion, SinEmpezar, SinModelo, URL_FLOW } from './pagina.ts'
 import { arbolDe } from '../curar.ts'
 import { avisarVigia } from '../vigia.ts'
 import { esDeLaPagina } from '../../shared/vigia.ts'
@@ -36,9 +41,8 @@ import { generarEnVids, paginaVids } from './vids.ts'
  * vuelven. La sesión de Google no la tiene ningún agente. Lo generado queda en un proyecto de Flow para Sloth
  * (`proyectos`, uno por cuenta), y lo que dura cada pedido está en `pagina.ts`.
  *
- * Si Flow lo empieza y lo rechaza en su tarjeta por «actividad inusual», la cuenta descansa igual. Es la comprobación
- * (reCAPTCHA) que Google no le aceptó antes de generar, y nunca cobra: el pedido pasa a otra cuenta, salvo que el saldo
- * leído diga que sí bajó. Otro rechazo (`Rechazado`) falla diciendo si gastó; un video que Flow rechazó sin cobrar se
+ * Si Flow muestra «actividad inusual», la cuenta descansa. Solo se retoma el pedido si se sabe que no gastó.
+ * Cuando el saldo es incierto se conserva la reserva. Un video que Flow rechazó sin cobrar se
  * pide solo una vez más, porque el sonido se genera de nuevo y suele pasar (cerca de 1 de cada 5 de Veo 3.1 - Lite cae
  * en el filtro de audio, según useapi.net). Si la cuenta no tiene el modelo (`SinModelo`), pasa a otra sin descansarla.
  * Los pedidos van con ritmo (`espacioEntrePedidos`, `PAUSA_CUENTA`), y tras una frenada, de uno en uno durante `CALMA`
@@ -83,6 +87,12 @@ import { generarEnVids, paginaVids } from './vids.ts'
  */
 
 type Trabajo = TrabajoFlow & {
+  hilo?: string
+  proyecto?: string
+  tarjeta?: string
+  anteriores?: string[]
+  reservado?: number
+  pausas?: number
   estudio?: EncargoImagen
   prompt: string
   salida: string
@@ -289,7 +299,13 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   const fila: Trabajo[] = []
   /** Los pedidos en disco: lo que iba en camino si Sloth se apagó, y lo que pudo pagarse sin dejar su archivo. */
   const registro = registroFlow(carpeta)
-  const anotar = (t: Trabajo) => registro.apuntar({ ...publico(t), fase: t.fase, salida: t.salida, huella: t.huella, creado: t.creado, cambio: Date.now() })
+  const presupuesto = presupuestos(carpeta)
+  const anotar = (t: Trabajo) => {
+    const pendiente = !t.estudio && t.hilo && !t.hilo.startsWith('ugc-') && t.estado === 'en-fila' && t.fase === 'turno'
+      ? { prompt: t.prompt, formato: t.formato, tope: t.tope, referencias: t.referencias, cuadros: t.cuadros, desde: t.desde, pausas: t.pausas, cuentas: cuentas().map((c) => c.correo) }
+      : undefined
+    registro.apuntar({ ...publico(t), hilo: t.hilo, proyecto: t.proyecto, tarjeta: t.tarjeta, anteriores: t.anteriores, reservado: t.reservado, pendiente, indicacion: firma(t.prompt), formato: t.formato, fase: t.fase, salida: t.salida, huella: t.huella, creado: t.creado, cambio: Date.now() })
+  }
   /** Las cuentas que están generando, cuándo empezó cada una su último pedido y cuándo acabó. */
   const ocupadas = new Set<string>()
   const usada = new Map<string, number>()
@@ -394,22 +410,28 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     t.cuenta = c.correo
     t.fase = 'configurar'
     t.cargo = undefined
-    anotar(t)
+    t.aviso = undefined
+    t.vuelve = undefined
     const bajada = join(descargas, t.id)
     const vids = esVids(t.modelo)
     try {
+      anotar(t)
       await c.enEdge(async (b) => {
         const page = await (vids ? paginaVids(b) : paginaFlow(b))
+        const soltar = observar(t.id, vids ? 'Vids' : 'Flow', page)
         try {
           if ((t.referencias.length || t.cuadros.length) && !ajustes.derechos) throw new Error(SIN_DERECHOS)
           if (vids) {
-            const pedido = { prompt: t.prompt, formato: t.formato, segundos: t.segundos ?? SEGUNDOS_VIDS.porDefecto, referencias: t.referencias }
+            const pedido = { prompt: t.prompt, formato: t.formato, segundos: t.segundos ?? SEGUNDOS_VIDS.porDefecto, referencias: t.referencias,
+              avanzar(fase: 'enviando' | 'descargar') { t.fase = fase; anotar(t) }
+            }
             const hecho = await generarEnVids(page, ajustes.proyectosVids?.[c.correo], pedido, bajada, (archivo) => {
               if (ajustes.proyectosVids?.[c.correo] === archivo) return
               ajustes.proyectosVids = { ...ajustes.proyectosVids, [c.correo]: archivo }
               guardarAjustes()
             })
             mkdirSync(dirname(t.salida), { recursive: true })
+            if (t.fase === 'descargar') t.aviso = await revisarVideo(hecho.archivo, t.formato, pedido.segundos)
             copyFileSync(hecho.archivo, t.salida)
             guardar(`${t.salida}.huella`, t.huella)
             t.creditos = 0
@@ -423,8 +445,19 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
             await ponerAportar(page, aportar)
             aplicado.set(c.correo, aportar)
           }
-          const pedido = { tipo: t.tipo, prompt: t.prompt, formato: t.formato, modelo: t.modelo, resolucion: t.resolucion, segundos: t.segundos, tope: t.tope, referencias: t.referencias, cuadros: t.cuadros }
+          const pedido = {
+            tipo: t.tipo, prompt: t.prompt, formato: t.formato, modelo: t.modelo, resolucion: t.resolucion, segundos: t.segundos, tope: t.tope, referencias: t.referencias, cuadros: t.cuadros,
+            reservar(creditos: number, anteriores: string[]) {
+              if (t.hilo && creditos) presupuesto.reservar(t.hilo, t.id, creditos)
+              t.reservado = creditos
+              t.anteriores = anteriores
+              t.fase = 'enviando'
+              anotar(t)
+            },
+            identificar(clave: string) { t.tarjeta = clave }
+          }
           const hecho = await generarEnFlow(b, page, ajustes.proyectos?.[c.correo], pedido, bajada, (proyecto) => {
+            t.proyecto = proyecto
             if (ajustes.proyectos?.[c.correo] === proyecto) return
             ajustes.proyectos = { ...ajustes.proyectos, [c.correo]: proyecto }
             guardarAjustes()
@@ -435,9 +468,11 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
             anotar(t)
           })
           if (t.estudio) t.estudio.paso = 'guardar'
-          if (tipoDeArchivo(readFileSync(hecho.archivo)) !== t.tipo) throw new Error('Lo que bajó de Flow no es lo pedido (¿se fue la sesión?).')
+          const datos = readFileSync(hecho.archivo)
+          if (tipoDeArchivo(datos) !== t.tipo) throw new Error('Lo que bajó de Flow no es lo pedido (¿se fue la sesión?).')
           mkdirSync(dirname(t.salida), { recursive: true })
-          copyFileSync(hecho.archivo, t.salida)
+          if (t.tipo === 'video' && t.proyecto) t.aviso = await revisarVideo(hecho.archivo, t.formato, t.segundos ?? 8, t.resolucion ?? '720p')
+          guardar(t.salida, datos)
           guardar(`${t.salida}.huella`, t.huella)
           t.creditos = hecho.creditos
           if (t.tipo === 'video') {
@@ -447,13 +482,13 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
             t.quedan = quedan(Date.now())
           }
           t.archivo = t.salida
-          t.aviso = undefined
           t.estado = 'lista'
           fallosDeRed = 0
         } catch (e) {
-          await apuntarFallo(t, page, e)
+          await apuntarFallo(t, page, e).catch(() => {})
           throw e
         } finally {
+          soltar()
           await page.close().catch(() => {})
         }
       })
@@ -464,9 +499,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       // `as`: la fase la cambia `alAvanzar` desde la página, y TypeScript la cree aún en `configurar`.
       const fase = t.fase as FaseFlow
       const frenada = e instanceof Rechazado && AVISO_FRENADA.test(e.aviso)
-      // «Actividad inusual» es la comprobación que Google no aceptó, antes de generar: no cobra, aunque no se lea el saldo.
       const inusual = (e instanceof Rechazado || e instanceof SinEmpezar) && AVISO_INUSUAL.test(e.aviso)
-      const gasto = e instanceof Rechazado ? (inusual && e.gasto === null ? 0 : e.gasto) : undefined
+      const gasto = e instanceof Rechazado ? e.gasto : undefined
       const cargo = e instanceof SinEmpezar || e instanceof SinModelo ? 'ninguno' : cargoDeFallo(t.tipo, e instanceof Rechazado && fase !== 'descargar' ? 'enviado' : fase, gasto)
       const motivo = e instanceof SinEmpezar ? e.sesion ? 'sesion' : motivoDeAviso(e.aviso, t.tipo) : undefined
       try {
@@ -487,10 +521,14 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
         t.cuenta = undefined
         fila.unshift(t)
       }
-      if (t.estudio && (frenada || motivo === 'frenada')) {
+      if ((frenada || motivo === 'frenada') && cargo === 'ninguno') {
+        const hasta = ajustes.descansos?.[c.correo]?.hasta ?? Date.now() + CALMA
+        t.cuentaFija = c.correo
+        if (esperarPausa(t, hasta)) return
         t.estado = 'error'
-        t.error = `Google Flow limitó temporalmente la generación. Vuelve a probar después de las ${hora(ajustes.descansos?.[c.correo]?.hasta ?? Date.now() + CALMA)} o elige ChatGPT.`
-      } else if (e instanceof SinEmpezar || e instanceof SinModelo || (frenada && gasto === 0)) {
+        t.vuelve = hasta
+        t.error = 'Flow pausó la cuenta. Vuelve a probar después de las ' + hora(hasta) + '.'
+      } else if (e instanceof SinEmpezar || e instanceof SinModelo) {
         // No gastó: el pedido vuelve al frente de la fila, para otra cuenta.
         t.probadas.push(c.correo)
         t.ultimo = `${c.correo}: ${mensaje(e)}`
@@ -512,11 +550,12 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       acabo.set(c.correo, Date.now())
       rmSync(bajada, { recursive: true, force: true })
       anotar(t)
+      if (t.hilo && t.cargo !== 'incierto') presupuesto.cerrar(t.hilo, t.id, !!t.archivo || t.cargo === 'cobrado')
     }
   }
 
   /** Cómo se llama cada fase para la vigía. */
-  const PASO_DE_FASE: Record<FaseFlow, string> = { turno: 'abrir Flow', configurar: 'preparar el pedido', enviado: 'esperar lo generado', descargar: 'descargar' }
+  const PASO_DE_FASE: Record<FaseFlow, string> = { turno: 'abrir Flow', configurar: 'preparar el pedido', enviando: 'enviar el pedido', enviado: 'esperar lo generado', descargar: 'descargar' }
 
   /**
    * Dónde falló `t`: la fase, lo que no se pudo pulsar, la página y su captura, con la cuenta tapada (su botón lleva el
@@ -524,9 +563,10 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
    */
   async function apuntarFallo(t: Trabajo, page: Page, e: unknown) {
     const texto = String(e instanceof Error ? e.message : e)
-    const url = (() => { try { return page.url() } catch { return undefined } })()
+    const url = (() => { try { return page.url().split(/[?#]/)[0] } catch { return undefined } })()
     const captura = registro.captura(t.id)
-    const hecha = await (async () => page.screenshot({ path: captura, mask: [page.locator('.header-user-button')] }))().then(() => existsSync(captura), () => false)
+    const hecha = url && esEditor(esVids(t.modelo) ? 'Vids' : 'Flow', url) &&
+      await page.screenshot({ path: captura, mask: [page.locator(ocultarCuenta)] }).then(() => existsSync(captura), () => false)
     t.fallo = { fase: t.fase, mensaje: texto.split('\n')[0], etiqueta: etiquetaDeFallo(texto), ...(url ? { url } : {}), ...(hecha ? { captura } : {}), cuando: Date.now() }
     // Si la página de Flow cambió (no la red, la sesión, la cuota o un rechazo de Google), la vigía abre el hilo que lo
     // arregla. Google Vids no es de Flow.
@@ -581,6 +621,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       return
     }
     t.estado = 'error'
+    if (!(e instanceof Rechazado) && (t.fase === 'enviando' || t.fase === 'descargar')) t.cargo = 'incierto'
     // Vids no descuenta de su cupo un pedido que rechaza (useapi.net, 8 de diciembre de 2026): no queda como incierto.
     t.error = e instanceof Rechazado ? `${mensaje(e)} Google Vids no descuenta de su cupo lo que rechaza: se puede pedir otra vez cambiando lo que no aceptó.` : mensaje(e)
   }
@@ -659,6 +700,21 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
    * Reparte lo que hay en fila entre las cuentas libres, en orden y de uno en uno, con su espacio entre pedidos. Lo que
    * ninguna puede hacer, falla.
    */
+  function esperarPausa(t: Trabajo, hasta: number) {
+    // UGC conserva su propio reloj, incluso entre reinicios.
+    if ((!t.hilo && !t.estudio) || t.hilo?.startsWith('ugc-') || hasta - Date.now() > 2 * 3600_000 || (t.pausas ?? 0) >= 3) return false
+    t.pausas = (t.pausas ?? 0) + 1
+    t.estado = 'en-fila'
+    t.fase = 'turno'
+    t.error = undefined
+    t.aviso = 'Flow pausó la cuenta. Continuará a las ' + hora(hasta) + '.'
+    t.desde = hasta + 20_000
+    t.probadas = []
+    if (t.estudio) t.estudio.paso = 'turno'
+    fila.push(t)
+    return true
+  }
+
   function repartir() {
     const ahora = Date.now()
     if (ahora < siguiente) return repartirEn(siguiente - ahora)
@@ -675,15 +731,21 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
         t.error = porQueNinguna(t)
         // Si lo único que lo impide es una pausa de Google, se dice hasta cuándo: quien lo pidió puede esperar y
         // pedirlo otra vez él solo, en vez de darle el fallo al usuario (no se gastó nada).
-        const pausadas = usos(ahora, esVids(t.modelo)).filter((c) => !puede(c, t.tipo, ahora) && c.descansa)
+        const pausadas = usosDe(t, ahora).filter((c) => !puede(c, t.tipo, ahora) && c.descansa)
         if (pausadas.length && pausadas.every((c) => c.descansa!.motivo === 'frenada')) t.vuelve = Math.min(...pausadas.map((c) => c.descansa!.hasta))
+        if (t.vuelve) esperarPausa(t, t.vuelve)
+        anotar(t)
         continue
       }
       const c = cuentas().find((x) => x.correo === elegida)!
       ocupadas.add(c.correo)
       usada.set(c.correo, ahora)
       siguiente = ahora + espacioEntrePedidos(calma, Math.random())
-      void generar(t, c).finally(() => {
+      void generar(t, c).catch((e) => {
+        t.estado = 'error'
+        t.error = mensaje(e)
+        t.cargo = cargoDeFallo(t.tipo, t.fase)
+      }).finally(() => {
         ocupadas.delete(c.correo)
         repartir()
       })
@@ -694,38 +756,73 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   }
 
   /** `repetir`: el usuario aprobó pedir otra vez un video que pudo pagarse sin dejar su MP4 (`registro.pagado`). */
-  function pedir(d: Pick<Trabajo, 'tipo' | 'prompt' | 'formato' | 'modelo' | 'resolucion' | 'segundos' | 'salida' | 'tope' | 'referencias' | 'cuadros' | 'estudio' | 'cuentaFija'>, repetir = false): Trabajo {
+  function huellaDe(d: Pick<Trabajo, 'tipo' | 'prompt' | 'formato' | 'modelo' | 'resolucion' | 'segundos' | 'referencias' | 'cuadros'>) {
     // Sin resolución (Veo) ni segundos (Flow), la huella de siempre: lo ya hecho no se repite.
     const suma = createHash('sha1').update(`${d.tipo}\n${d.modelo}${d.resolucion ? ` ${d.resolucion}` : ''}${d.segundos ? ` ${d.segundos} s` : ''}\n${d.formato}\n${d.prompt}`)
     // Lo que importa de una imagen es lo que tiene, no dónde está. Los fotogramas, aparte: no son referencias.
     for (const r of d.referencias) suma.update(readFileSync(r))
     if (d.cuadros.length) suma.update('\nfotogramas\n')
     for (const r of d.cuadros) suma.update(readFileSync(r))
-    const huella = suma.digest('hex')
-    const igual = [...trabajos.values()].find((o) => o.salida === d.salida && o.huella === huella && (o.estado === 'en-fila' || o.estado === 'generando'))
-    if (igual) return igual
+    return suma.digest('hex')
+  }
+
+  const autorizados = new Map<string, number>()
+  function pedir(d: Pick<Trabajo, 'tipo' | 'prompt' | 'formato' | 'modelo' | 'resolucion' | 'segundos' | 'salida' | 'tope' | 'referencias' | 'cuadros' | 'estudio' | 'cuentaFija' | 'hilo'>, repetir = false): Trabajo {
+    if (registro.error) throw new Error(registro.error)
+    const huella = huellaDe(d)
+    const igual = [...trabajos.values()].find((o) => o.salida === d.salida && activo(o))
+    if ([...recuperando].some((id) => registro.buscar(id)?.salida === d.salida)) throw new Error('Se está recuperando esa salida.')
+    if (igual) {
+      if (igual.huella !== huella) throw new Error('Ya hay otro pedido escribiendo ese archivo.')
+      return igual
+    }
+    if (d.hilo && d.tipo === 'video' && [...trabajos.values()].some((o) => o.hilo === d.hilo && o.huella === huella && activo(o))) {
+      throw new Error('Ese video ya está en curso en el hilo. Espera su archivo antes de enviar otra copia.')
+    }
     const t: Trabajo = { ...d, id: randomBytes(6).toString('hex'), estado: 'en-fila', huella, probadas: [], fase: 'turno', creado: Date.now() }
     trabajos.set(t.id, t)
     // Los de hace rato ya los recogió su agente. Uno que sigue en fila o generando no se olvida: preguntar por él daría
     // «Sloth se reinició», y pedirlo otra vez lo pagaría dos veces.
     for (const id of [...trabajos.keys()].slice(0, -100)) if (!['en-fila', 'generando'].includes(trabajos.get(id)!.estado)) trabajos.delete(id)
-    if (existsSync(d.salida) && existsSync(`${d.salida}.huella`) && readFileSync(`${d.salida}.huella`, 'utf8') === huella) return Object.assign(t, { estado: 'lista', archivo: d.salida, creditos: 0 })
+    if (existsSync(d.salida) && existsSync(`${d.salida}.huella`) && readFileSync(`${d.salida}.huella`, 'utf8') === huella) {
+      t.estado = 'lista'
+      t.archivo = d.salida
+      t.creditos = 0
+      anotar(t)
+      return t
+    }
     // El mismo video ya se pidió, pudo pagarse y no bajó (un tiempo vencido, un reinicio): pedirlo solo lo pagaría dos veces.
-    const previo = repetir ? undefined : registro.pagado(d.salida, huella)
-    if (previo) {
+    const previo = registro.pagado(d.salida, huella, d.hilo)
+    const permiso = previo && (previo.hilo || d.hilo
+      ? previo.hilo === d.hilo && (autorizados.get(previo.id) ?? 0) > Date.now()
+      : repetir)
+    if (previo && permiso) autorizados.delete(previo.id)
+    if (previo && !permiso) {
+      if (previo.hilo || d.hilo) {
+        trabajos.delete(t.id)
+        return { ...t, id: previo.id, estado: 'error', cargo: previo.cargo,
+          error: 'Este video ya se pidió y puede haberse cobrado. Revisa el pedido ' + previo.id + ' en Medios. Para repetirlo autoriza otro envío allí.' }
+      }
       const cobro = previo.cargo === 'cobrado' ? 'ya se cobró' : 'pudo cobrarse'
       return Object.assign(t, {
         estado: 'error', cargo: previo.cargo, cuenta: previo.cuenta,
         error: `Este mismo pedido ya se hizo (pedido ${previo.id}${previo.cuenta ? `, con ${previo.cuenta}` : ''}), ${cobro} y no dejó el archivo. Está en el proyecto de Flow de Sloth: el usuario lo baja en Opciones → Google Flow → Abrir Flow. Para pedirlo otra vez, pregúntale al usuario y, si acepta, pide con repetir: true.`
       })
     }
+    if (t.estudio && calmaHasta > Date.now()) {
+      t.desde = calmaHasta
+      t.aviso = 'Flow está en pausa hasta las ' + hora(calmaHasta) + '.'
+    }
+    try { anotar(t) } catch (e) { trabajos.delete(t.id); throw e }
     fila.push(t)
-    anotar(t)
     repartir()
     return t
   }
 
-  const publico = ({ prompt: _p, salida: _s, huella: _h, tope: _t, formato: _f, referencias: _r, cuadros: _c, probadas: _pr, ultimo: _u, estudio: _e, fallosDeRed: _fr, desde: _d, creado: _cr, ...t }: Trabajo): TrabajoFlowPublico => t
+  function publico(t: TrabajoFlowPublico): TrabajoFlowPublico {
+    const { id, estado, tipo, modelo, resolucion, segundos, cuenta, archivo, creditos, quedan, error, vuelve, aviso, fase, cargo, fallo, cuentaFija } = t
+    return { id, estado, tipo, modelo, resolucion, segundos, cuenta, archivo, creditos, quedan, error, vuelve, aviso, fase, cargo, fallo, cuentaFija }
+  }
   const estado = (): EstadoFlow => {
     const ahora = Date.now()
     const hoy = dia(ahora)
@@ -761,10 +858,6 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
   /** Una imagen que manda el agente: ruta absoluta de un .png, .jpg o .webp que existe. */
   const imagenMala = (rutas: string[]) => rutas.find((r) => !isAbsolute(r) || !IMAGEN.test(r) || !existsSync(r))
 
-  function pausaEstudio() {
-    if (!calmaHasta || calmaHasta <= Date.now()) return undefined
-    return `Google Flow limitó temporalmente la generación. Prueba después de las ${hora(calmaHasta)} o elige ChatGPT.`
-  }
 
   function archivosDelHilo(raiz: string) {
     const ids = new Set([raiz])
@@ -835,8 +928,6 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
             guardarMetadatos(actual)
           }
           registro = motores?.registrar?.(base, actual)
-          const pausa = deFlow && pausaEstudio()
-          if (pausa) throw new Error(pausa)
           if (deFlow && !cuentas().length) throw new Error(sinCuenta())
           const salida = join(estudio, `${id}.jpg`)
           if (recorte) {
@@ -906,10 +997,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
             guardar(salida, bytes)
             guardar(`${salida}.huella`, modelo)
           } else {
-            const pausa = pausaEstudio()
-            if (pausa) throw new Error(pausa)
             actual.paso = 'turno'
-            const trabajo = pedir({ tipo: 'imagen', prompt: texto, modelo, formato, salida, tope: 0, referencias: referencia ? [referencia] : [], cuadros: [], estudio: actual })
+            const trabajo = pedir({ tipo: 'imagen', prompt: texto, modelo, formato, salida, tope: 0, referencias: referencia ? [referencia] : [], cuadros: [], estudio: actual, hilo: registro?.hilo })
             while (trabajo.estado === 'en-fila' || trabajo.estado === 'generando') {
               await new Promise((r) => setTimeout(r, 600))
             }
@@ -938,6 +1027,64 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     } finally { procesandoEstudio[carril] = false }
   }
 
+  const recuperando = new Set<string>()
+  const recuperable = (r: RegistroFlow) => r.estado === 'error' && !!r.proyecto && !!r.cuenta && ['enviando', 'enviado', 'descargar'].includes(r.fase) && !esVids(r.modelo)
+  const actividad = (): ActividadMedio[] => registro.todos().map((r) => ({
+    id: r.id, hilo: r.hilo, nombre: (esVids(r.modelo) ? 'Vids' : r.tipo === 'imagen' ? 'Imagen' : 'Video') + ' · ' + r.modelo,
+    estado: r.estado, cambio: r.cambio, creado: r.creado, recuperado: r.recuperado, cuenta: cuentaBreve(r.cuenta), archivo: r.archivo, creditos: r.creditos ?? r.reservado,
+    paso: recuperando.has(r.id) ? 'Recuperando' : r.fase, aviso: r.error || r.aviso,
+    repetible: !!r.hilo && r.estado === 'error' && (r.cargo === 'cobrado' || r.cargo === 'incierto') && !recuperando.has(r.id),
+    recuperable: recuperable(r) && !recuperando.has(r.id), cancelar: fila.some((t) => t.id === r.id)
+  }))
+
+  /** Este recorrido solo visita la galería guardada y descarga. No tiene ninguna operación de envío. */
+  async function recuperar(id: string, elegir?: string, automatica = false) {
+    const r = registro.buscar(id)
+    if (r?.estado === 'lista' && r.archivo && existsSync(r.archivo)) return { archivo: r.archivo }
+    if (!r || !recuperable(r)) throw new Error('El pedido no tiene una descarga pendiente.')
+    const c = cuentas().find((x) => x.correo === r.cuenta)
+    if (!c) throw new Error('Reconecta la cuenta original del pedido.')
+    if (ocupadas.has(c.correo) || frenada(c.correo)) throw new Error('Espera a que la cuenta quede libre.')
+    const disponible = () => ![...trabajos.values()].some((t) => activo(t) && t.salida === r.salida) &&
+      !registro.todos().some((otro) => otro.salida === r.salida && otro.id !== id && otro.creado > r.creado && otro.estado === 'lista')
+    if (!disponible()) throw new Error('La salida ya tiene una versión más reciente o en curso.')
+    const bajada = join(descargas, id)
+    ocupadas.add(c.correo)
+    recuperando.add(id)
+    try {
+      return await c.enEdge(async (b) => {
+        const page = await paginaFlow(b)
+        const soltar = observar(id, 'Flow', page)
+        try {
+          const resultado = await buscarResultado(page, r, elegir, automatica)
+          if (!resultado.tarjeta) return { opciones: resultado.opciones }
+          const ruta = await bajar(page, resultado.tarjeta, bajada)
+          const bytes = readFileSync(ruta)
+          if (tipoDeArchivo(bytes) !== r.tipo) throw new Error('La descarga no es del tipo esperado.')
+          const aviso = r.tipo === 'video' ? await revisarVideo(ruta, r.formato ?? '9:16', r.segundos ?? 8, r.resolucion ?? '720p') : undefined
+          if (!disponible()) throw new Error('Cambió la salida durante la descarga.')
+          mkdirSync(dirname(r.salida), { recursive: true })
+          guardar(r.salida, bytes)
+          guardar(r.salida + '.huella', r.huella)
+          const lista: RegistroFlow = { ...r, estado: 'lista', tarjeta: resultado.clave, recuperado: true, archivo: r.salida,
+            fase: 'descargar', cambio: Date.now(), creditos: r.reservado, aviso, cargo: undefined, error: undefined, fallo: undefined }
+          registro.apuntar(lista)
+          trabajos.delete(id)
+          if (r.hilo) presupuesto.cerrar(r.hilo, id, true)
+          return { archivo: r.salida, aviso }
+        } finally {
+          soltar()
+          await page.close().catch(() => {})
+        }
+      })
+    } finally {
+      recuperando.delete(id)
+      ocupadas.delete(c.correo)
+      rmSync(bajada, { recursive: true, force: true })
+      repartir()
+    }
+  }
+
   async function api(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
     if (!path.startsWith('/api/flow')) return false
     const metodo = req.method ?? 'GET'
@@ -960,7 +1107,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
         ...(imagenId === null ? {} : { imagen: await seleccionada }) })
     }
     if (path === '/api/flow/estudio' && metodo === 'POST') {
-      const d = await cuerpo<Partial<ImagenEstudio> | null>(req) ?? {}
+      const d = await cuerpo<(Partial<ImagenEstudio> & { esperarPausa?: boolean }) | null>(req) ?? {}
       const { estilo, formato, orquestador, origen, marcas, ajustesEdicion } = d
       const modelo = typeof d.modelo === 'string' ? modeloDeImagen(d.modelo) : d.modelo
       const chatgpt = modelo === 'chatgpt'
@@ -997,8 +1144,8 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       if ((mystic || mejora) && !motores?.magnific?.conectada()) return json(res, 409, { error: 'Conecta tu llave de Magnific en Opciones → Voz e imágenes → Magnific.' })
       if (origen && deFlow && !ajustes.derechos) return json(res, 409, { error: SIN_DERECHOS })
       if (deFlow && !cuentas().length) return json(res, 409, { error: sinCuenta() })
-      const pausa = deFlow && pausaEstudio()
-      if (pausa) return json(res, 429, { error: pausa })
+      if (deFlow && calmaHasta > Date.now() && !d.esperarPausa)
+        return json(res, 429, { error: 'Google Flow limitó temporalmente la generación. Prueba después de las ' + hora(calmaHasta) + '.' })
       if ([...encargos.values()].filter((p) => p.estado !== 'error').length >= LIMITE_ESTUDIO)
         return json(res, 409, { error: 'La cola está llena. Espera a que termine alguna imagen.' })
       const creada = Date.now()
@@ -1074,6 +1221,15 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       } finally { await archivo.close() }
       return true
     }
+    if (path === '/api/flow/recuperar' && metodo === 'POST') {
+      const { id, clave, hilo, desdeAgente } = await cuerpo<{ id: string; clave?: string; hilo?: string; desdeAgente?: boolean }>(req)
+      if (desdeAgente && (!hilo || registro.buscar(id)?.hilo !== hilo || clave)) return json(res, 403, { error: 'El pedido debe ser del mismo hilo.' })
+      try {
+        const resultado = await recuperar(id, clave)
+        return json(res, 200, desdeAgente && 'opciones' in resultado && resultado.opciones ? { opciones: true } : resultado)
+      }
+      catch (e) { return json(res, 409, { error: mensaje(e) }) }
+    }
     if (path === '/api/flow' && metodo === 'GET') return json(res, 200, estado())
     if (path === '/api/flow/ajustes' && metodo === 'POST') {
       const d = await cuerpo<{ aportar?: boolean; derechos?: boolean }>(req)
@@ -1108,6 +1264,10 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       const pedido = { tipo, prompt: '', modelo, formato: d.formato?.trim() || '9:16', resolucion: esOmni(modelo) ? d.resolucion?.trim() || RESOLUCIONES_OMNI[0] : undefined, cuadros: tipo === 'video' && d.fotogramas ? ['(diagnóstico)'] : [] } as const
       const informe: { correo: string; pasos: PasoDiagnostico[] }[] = []
       for (const c of elegidas) {
+        if (frenada(c.correo)) {
+          informe.push({ correo: c.correo, pasos: [{ paso: 'cuenta', ok: false, detalle: 'En pausa por actividad inusual.' }] })
+          continue
+        }
         if (ocupadas.has(c.correo)) {
           informe.push({ correo: c.correo, pasos: [{ paso: 'libre', ok: false, detalle: 'Está generando: diagnostícala cuando acabe.' }] })
           continue
@@ -1156,7 +1316,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       return json(res, 200, estado())
     }
     if (path === '/api/flow/generar' && metodo === 'POST') {
-      const d = await cuerpo<{ tipo?: string; prompt?: string; formato?: string; modelo?: string; resolucion?: string; segundos?: number; salida?: string; tope?: number; referencias?: string[]; primerCuadro?: string; ultimoCuadro?: string; cuenta?: string; repetir?: boolean }>(req)
+      const d = await cuerpo<{ hilo?: string; tipo?: string; prompt?: string; formato?: string; modelo?: string; resolucion?: string; segundos?: number; salida?: string; tope?: number; referencias?: string[]; primerCuadro?: string; ultimoCuadro?: string; cuenta?: string; repetir?: boolean }>(req)
       if (d.tipo !== 'imagen' && d.tipo !== 'video') return json(res, 400, { error: 'El tipo es imagen o video.' })
       const cuentaFija = d.cuenta?.trim() || undefined
       if (cuentaFija && !cuentas().some((c) => c.correo === cuentaFija)) return json(res, 400, { error: `No hay una cuenta ${cuentaFija} en Flow. Hay: ${cuentas().map((c) => c.correo).join(', ') || 'ninguna'}.` })
@@ -1200,7 +1360,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       const webp = vids && referencias.find((r) => /\.webp$/i.test(r))
       if (webp) return json(res, 400, { error: `Google Vids solo toma PNG y JPEG: convierte ${webp}.` })
       if ((referencias.length || cuadros.length) && !ajustes.derechos) return json(res, 409, { error: SIN_DERECHOS })
-      return json(res, 200, publico(pedir({ tipo: d.tipo, prompt: d.prompt.trim(), formato, modelo, resolucion, segundos, salida: resolve(d.salida), tope: d.tope ?? TOPE_CREDITOS, referencias, cuadros, cuentaFija }, d.repetir === true)))
+      return json(res, 200, publico(pedir({ hilo: typeof d.hilo === 'string' ? d.hilo : undefined, tipo: d.tipo, prompt: d.prompt.trim(), formato, modelo, resolucion, segundos, salida: resolve(d.salida), tope: d.tope ?? TOPE_CREDITOS, referencias, cuadros, cuentaFija }, d.repetir === true)))
     }
     const t = /^\/api\/flow\/trabajos\/(\w+)$/.exec(path)
     if (t && metodo === 'GET') {
@@ -1208,10 +1368,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       if (!trabajo) {
         // De antes de reiniciar: lo que quedó en el registro.
         const r = registro.buscar(t[1])
-        if (r) {
-          const { huella: _h, salida: _s, creado: _c, cambio: _ca, ...visto } = r
-          return json(res, 200, visto)
-        }
+        if (r) return json(res, 200, publico(r))
         return json(res, 404, { error: 'No conozco ese pedido. Vuelve a pedirlo (si ya estaba hecho, sale al momento y sin gastar).' })
       }
       const hasta = Date.now() + Math.min(ESPERA_MAXIMA, Number(new URL(req.url ?? '', 'http://x').searchParams.get('esperar') ?? 0) * 1000)
@@ -1221,8 +1378,52 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     return false
   }
 
+  // Volver a descargar nunca autoriza otro envío. Solo la fila sin enviar conserva el texto.
+  for (const r of registro.todos()) {
+    if (r.hilo && r.cargo !== 'incierto') presupuesto.cerrar(r.hilo, r.id, r.estado === 'lista' || r.cargo === 'cobrado')
+  }
+  for (const r of registro.retomar) {
+    const p = r.pendiente!
+    if (!p.cuentas.length || cuentas().some((c) => !p.cuentas.includes(c.correo))) continue
+    const { cuentas: _cuentas, ...pedido } = p
+    const { pendiente: _p, ...resto } = r
+    const t: Trabajo = { ...resto, ...pedido, estado: 'en-fila', probadas: [] }
+    try {
+      if (huellaDe(t) !== r.huella || (t.cuentaFija && !p.cuentas.includes(t.cuentaFija))) continue
+      anotar(t)
+      trabajos.set(t.id, t)
+      fila.push(t)
+    } catch { /* Un adjunto borrado no se puede volver a subir. */ }
+  }
+  if (registro.recuperar.length || fila.length) void (async () => {
+    for (const r of registro.recuperar) await recuperar(r.id, undefined, true).catch(() => {})
+    repartir()
+  })()
+
   return {
-    api, archivosDelHilo, moverImagenesDelHilo, comprobarCuentaVideo,
+    actividad, recuperar,
+    autorizar(hilo: string, id: string) {
+      const r = registro.buscar(id)
+      if (!hilo || !r || r.hilo !== hilo || registro.pagado(r.salida, r.huella, hilo)?.id !== id || recuperando.has(id)) throw new Error('El pedido ya cambió.')
+      autorizados.set(id, Date.now() + 5 * 60_000)
+    },
+    crearEscena(hilo: string, tipo: 'imagen' | 'video', prompt: string, salida: string, modelo: string, formato: string, tope: number) {
+      if (!cuentas().length) throw new Error(sinCuenta())
+      if (!(tipo === 'imagen' ? MODELOS_IMAGEN : MODELOS_VIDEO).includes(modelo) || !Object.hasOwn(FORMATOS_VIDEO, formato)) throw new Error('Elige el modelo y formato de Flow.')
+      if (!Number.isSafeInteger(tope) || tope < 0) throw new Error('Falta el presupuesto.')
+      return publico(pedir({ hilo, tipo, prompt, salida, modelo, formato, tope: tipo === 'video' ? tope : 0, resolucion: esOmni(modelo) ? '720p' : undefined, referencias: [], cuadros: [] }))
+    },
+    cancelar(id: string) {
+      const i = fila.findIndex((t) => t.id === id)
+      if (i < 0) return false
+      const t = fila.splice(i, 1)[0]
+      t.estado = 'error'
+      t.error = 'Pedido cancelado antes de enviarlo.'
+      t.aviso = undefined
+      anotar(t)
+      return true
+    },
+    api, presupuesto, archivosDelHilo, moverImagenesDelHilo, comprobarCuentaVideo,
     /** Cuántas imágenes del estudio se hacen o esperan ahora, para el aviso de carga. Lo que piden a Flow un agente o un Modelo UGC ya lo cuentan ellos. */
     cuantas: () => [...encargos.values()].filter((p) => p.estado !== 'error').length,
     /** Por qué no se puede reiniciar el servidor: cortaría un pedido ya pagado o en fila, o la ventana donde entras con Google. */
@@ -1231,12 +1432,12 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
 }
 
 /** El MCP `flow` para los agentes (`mcp.mjs`): lo corre el Node de Sloth y habla con la API de este servidor. */
-export function mcpFlow(): Record<string, McpStdioServerConfig> {
+export function mcpFlow(hilo?: string): Record<string, McpStdioServerConfig> {
   const aqui = dirname(fileURLToPath(import.meta.url))
   // Compilada (`scripts/compilar.mjs`), el servidor va en un solo archivo, server/index.mjs, y el MCP a su lado.
   const script = VENTA ? join(aqui, 'flow', 'mcp.mjs') : join(aqui, 'mcp.mjs')
   if (!existsSync(script) || !process.env.SLOTH_URL) return {}
-  return { flow: { type: 'stdio', command: process.execPath, args: [script], env: { SLOTH_URL: process.env.SLOTH_URL } } }
+  return { flow: { type: 'stdio', command: process.execPath, args: [script], env: { SLOTH_URL: process.env.SLOTH_URL, ...(hilo ? { SLOTH_HILO: hilo } : {}) } } }
 }
 
 const mensaje = (e: unknown) => String(e instanceof Error ? e.message : e).split('\n')[0]

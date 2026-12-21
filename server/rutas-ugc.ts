@@ -6,7 +6,6 @@ import { createReadStream, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { freemem } from 'node:os'
 import { pipeline } from 'node:stream'
-import { proveedorDe } from '../shared/providers.ts'
 import type { Model } from '../shared/types.ts'
 import { MODELOUGC_CARD } from '../shared/ugc-estudio.ts'
 import { conTrozos } from './estaticos.ts'
@@ -151,10 +150,9 @@ export function rutasUgc(ctx: CtxUgc) {
         if (que === 'chat') {
           send(res, 200, chatUgc(d.id, (t, cwd, mensaje) => {
             const catalogo = ctx.modelos()
-            // Solo Claude o Codex llevan la skill de modelos UGC y sus herramientas; Antigravity, Gemini o Muse Code no hacen videos UGC.
-            const modelo = catalogo.find((m) => proveedorDe(m.id) === 'claude') ?? catalogo.find((m) => proveedorDe(m.id) === 'codex')
-            // Recién abierta la app el catálogo todavía llega: no es lo mismo que no tener ninguno conectado.
-            if (!modelo) throw new Error(ctx.cargandoModelos() ? 'Los agentes todavía se están cargando: prueba en unos segundos.' : 'El chat de un modelo UGC va con Claude o con Codex: conecta uno en Opciones → Agentes de IA.')
+            const elegido = d.modelo || t.orquestador
+            const modelo = catalogo.find((m) => m.id === elegido) ?? (!d.modelo ? catalogo[0] : undefined)
+            if (!modelo) throw new Error(ctx.cargandoModelos() ? 'Los agentes todavía se están cargando: prueba en unos segundos.' : 'Elige un agente conectado en Opciones → Agentes de IA.')
             const meta = sessions.create({ cardId: MODELOUGC_CARD.id, title: `Modelo UGC: ${t.titulo}`.slice(0, 80), model: modelo.id, effort: modelo.defaultEffort, cwd })
             sessions.send(meta.id, mensaje, skillRef('modelos-ugc'))
             return meta.id
