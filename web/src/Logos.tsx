@@ -6,6 +6,7 @@
  * Code); el de FreeLLMAPI, trazado de su icono, y el de omp, del suyo (`assets/icon.svg` de oh-my-pi).
  */
 import { EXTRAS } from './extras'
+import { Icono } from './Iconos'
 
 /** El de OpenCode: un marco con su hueco más claro, en su viewBox de 32 × 40. */
 const OPENCODE = { marco: 'M24 8H8V32H24V8ZM32 40H0V0H32V40Z', hueco: 'M24 32H8V16H24V32Z' }
@@ -98,6 +99,13 @@ export function Logo({ de, nombre, chico }: { de: string; nombre?: string; chico
           <path d={OMP.pi} fill="#fafafa" />
           <path d={OMP.conector} fillRule="evenodd" fill="#f97316" />
         </svg>
+      </span>
+    )
+  // La voz en tu computadora (Chatterbox) no es una marca que se vea: va con el icono de la computadora.
+  if (de === 'local')
+    return (
+      <span className={clase} aria-hidden>
+        <Icono de="pantalla" />
       </span>
     )
   if (de === 'python-sloth' || de === 'sloth')

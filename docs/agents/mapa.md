@@ -207,6 +207,9 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   «Voz» es `web/src/ElegirVoz.tsx`: buscar en español, oír la muestra (`server/voz/muestras.ts` la guarda) o tu frase
   (`/api/voz/probar`) y clonar grabando ahí. En los estilos con `musica` en su card (el explicativo), su pie enciende la
   música de fondo: la línea `Música: de fondo` (`lineaMusica`), que pone `skills/video-base/scripts/musica.py`.
+  Tu voz clonada gratis en tu computadora (`server/voz/local.ts`, voces `local:<id>`, ADR 0038): Chatterbox, opcional,
+  se baja en Opciones → Voz e imágenes → Clonar tu voz gratis (en la fila de `requisitos.ts`, a `%APPDATA%\sloth\piezas\voz-local`)
+  y genera con `python/procesos/voz_local.py`; sin instalar o si falla, sale con su `respaldo` y el trabajo lo avisa.
 - Administrador (`web/src/Admin.tsx`, `/api/admin*`): solo en la computadora del creador, la que tiene su `admin.txt` (o `publicar.txt`).
   Saldo, usuarios, consumo y registro de Voices Cloning; dar, quitar y suspender, con deshacer. Se arma oculto con lo
   último leído (`data/voz/admin.json`, `/api/admin/voz/guardado`) y lee lo nuevo al entrar; la ficha de cada quien,

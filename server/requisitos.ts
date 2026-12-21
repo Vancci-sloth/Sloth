@@ -41,7 +41,7 @@ const PAQUETES: Record<string, { pip: string; nombre: string; uso: string; skill
   rapidocr: { pip: 'rapidocr', nombre: 'RapidOCR', uso: 'leer texto en imágenes', skills: ['video-el-diff'], fueraDeWindows: true }
 }
 
-interface Pieza {
+export interface Pieza {
   id: string
   nombre: string
   para: string
@@ -182,13 +182,13 @@ const SIN_TORCH = process.platform === 'darwin' && ARQUITECTURA === 'x64'
  */
 const PYTHON = '3.12.16'
 const PYTHON_STANDALONE = `https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-${PYTHON}%2B20261201-${SISTEMA[`${process.platform}-${ARQUITECTURA}`] ?? SISTEMA['win32-x64']}-install_only.tar.gz`
-const TORCH = ['torch==2.8.0', 'torchaudio==2.8.0', 'torchvision==0.23.0']
+export const TORCH = ['torch==2.8.0', 'torchaudio==2.8.0', 'torchvision==0.23.0']
 /**
  * torch pide `msvcp140.dll`, que python-build-standalone no trae (solo `vcruntime140.dll`) y un Windows sin el
  * Visual C++ Redistributable tampoco: `import torch` fallaba con «[WinError 126] … c10.dll». `msvc-runtime` deja esas
  * DLL junto a `python.exe`, sin pedir permisos de administrador.
  */
-const PIP_WINDOWS = WINDOWS ? ['msvc-runtime'] : []
+export const PIP_WINDOWS = WINDOWS ? ['msvc-runtime'] : []
 // `hf_xet` baja los modelos de Hugging Face más rápido; `deno` resuelve los retos de JavaScript de YouTube en yt-dlp.
 const PIP_SLOTH = ['whisperx==3.8.6', 'transformers==4.57.6', 'hf_xet', 'yt-dlp[default]', 'deno', 'scikit-learn', ...PIP_WINDOWS]
 const PARAKEET = 'onnx-asr[cpu]==0.12.0'
@@ -290,7 +290,9 @@ let ytDlp = false
  * muchos minutos y, sin decir qué, parece atascado.
  */
 let paso: string | undefined
-const verPaso = (linea: string) => void (paso = pasoDePip(linea) ?? paso)
+export const verPaso = (linea: string) => void (paso = pasoDePip(linea) ?? paso)
+/** Lo que dice la fila de la instalación en curso cuando no lo dice pip (`server/voz/local.ts`). */
+export const ponerPaso = (texto: string) => void (paso = texto)
 
 /** Lo que dice pip cuando un archivo no tiene la huella (sha256) que anuncia el índice: llegó dañado o cambiado. */
 export const descargaDanada = (salida: string) => /DO NOT MATCH THE HASHES|Expected sha256/.test(salida)
@@ -312,7 +314,7 @@ export function pasoDePip(linea: string): string | undefined {
  * Un Python de python-build-standalone en `<carpeta>/python`, si no está ya. Devuelve su ejecutable. Se descomprime
  * aparte y se mueve entero: uno a medias no se confunde con uno listo.
  */
-async function pythonStandalone(carpeta: string, app: string): Promise<string> {
+export async function pythonStandalone(carpeta: string, app: string): Promise<string> {
   const python = join(carpeta, 'python', EXE_PY)
   if (existsSync(python)) return python
   const tar = join(tmpdir(), `sloth-python-${Date.now()}.tar.gz`)
@@ -510,9 +512,9 @@ export async function ponerPrograma(de: string, a: string) {
 }
 
 /** Como `correr`, sin shell: las rutas con espacios (el nombre del usuario) van tal cual. `alLeer` recibe cada línea. */
-function ejecutar(exe: string, args: string[], cwd: string, alLeer?: (linea: string) => void): Promise<string> {
+export function ejecutar(exe: string, args: string[], cwd: string, alLeer?: (linea: string) => void, env?: NodeJS.ProcessEnv): Promise<string> {
   return new Promise((ok, falla) => {
-    const proc = spawn(exe, args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const proc = spawn(exe, args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], ...(env ? { env } : {}) })
     let salida = ''
     let resto = ''
     const leer = (d: Buffer) => {
@@ -702,6 +704,17 @@ export function instalarMejora(app: string) {
   if (instalando?.id === MEJORA.id || cola.some((c) => c.id === MEJORA.id)) return
   delete fallos[MEJORA.id]
   cola.push(MEJORA)
+  if (!instalando) void siguiente(app)
+}
+
+/**
+ * Pone en la cola una pieza que no está entre las de las skills (la voz local, `server/voz/local.ts`, que es opcional y
+ * pesa gigas): va en la misma fila que las demás, con su avance y sus fallos, y no deja reiniciar mientras se baja.
+ */
+export function encolar(app: string, pieza: Pieza) {
+  if (instalando?.id === pieza.id || cola.some((c) => c.id === pieza.id)) return
+  delete fallos[pieza.id]
+  cola.push(pieza)
   if (!instalando) void siguiente(app)
 }
 
