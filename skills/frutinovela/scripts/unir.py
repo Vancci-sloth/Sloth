@@ -53,6 +53,8 @@ COLA_REVELACION = 1.4
 CIERRE = 4.6
 # La cortinilla llega a su acorde a los 0,6 s: empieza ese tanto antes del corte.
 ACORDE_CORTINILLA = 0.6
+# Lo que tarda en apagarse el golpe de la revelación: antes, otro golpe lo ensucia.
+SEPARACION = 3.0
 
 
 def con_audio(clip: Path) -> bool:
@@ -185,7 +187,9 @@ def ass(bloques_: list[tuple[float, float, str]], ancho: int, alto: int) -> str:
 def marcas_de(clips: list[Path], escenas: dict, inicios: list[float], cortes: list[float], ultimas: list, hasta: dict) -> tuple[list[dict], float]:
     """
     Dónde suena cada efecto de telenovela, en el segundo del video, y cuánto se queda quieto el final para el cierre.
-    Una escena con revelación no lleva además cortinilla a la siguiente, ni la lleva la que abre con sorpresa.
+    Una escena con revelación no lleva además cortinilla a la siguiente, ni la lleva la que abre con sorpresa. Si la
+    sorpresa llega justo tras una revelación (la cara del que oyó el secreto), el golpe ya es su sonido: dos encimados
+    se ensucian, así que el suspenso solo va si el golpe sonó hace más de `SEPARACION` s.
     """
     marcas = []
 
@@ -197,7 +201,8 @@ def marcas_de(clips: list[Path], escenas: dict, inicios: list[float], cortes: li
     for k, c in enumerate(clips):
         momento = escenas.get(c.stem, {}).get("momento", "")
         ultima = ultimas[k] if ultimas[k] is not None else cortes[k] - COLA_REVELACION
-        if "sorpres" in momento:
+        golpe = next((m["t"] for m in reversed(marcas) if m["nombre"].startswith("revelacion")), None)
+        if "sorpres" in momento and (golpe is None or inicios[k] - golpe > SEPARACION):
             poner("suspenso", inicios[k], c.stem)
         if "revelacion" in momento and k < n - 1:
             poner("revelacion", inicios[k] + ultima + 0.08, c.stem)
@@ -272,12 +277,16 @@ def main() -> None:
 
     audio = revision / "audio.wav"
     mezcla = crudo
+    # Lo de una vuelta anterior con efectos no se queda: con `apagados` engañaría a quien revisa.
+    for viejo in ("efectos.txt", "mezcla.wav"):
+        (revision / viejo).unlink(missing_ok=True)
     if marcas:
         mezcla = revision / "mezcla.wav"
         puestos = mezclar(crudo, marcas, mezcla, efectos)
         (revision / "efectos.txt").write_text(f"Efectos {efectos}, en el segundo del video:\n" + "\n".join(puestos) + "\n", encoding="utf-8", newline="\n")
         print(f"Efectos ({efectos}): {len(puestos)}, en {revision / 'efectos.txt'}")
-    # Con efectos, −1,5 dBTP antes del AAC: sus golpes suben el true peak unas décimas al comprimir.
+    # Con efectos, −1,5 dBTP antes del AAC, y el AAC a 320k (como `musica.py`): a 192k, la orquesta subía el true peak
+    # 3 dB al comprimir (de −1,8 a +1,3 dBTP, medido en la prueba); a 320k queda en −1,7.
     pico = ["--pico", "-1.5"] if marcas else []
     subprocess.run(["node", str(BASE / "masterizar.mjs"), str(mezcla), str(audio), *pico], check=True)
     (revision / "transcripcion.json").write_text(json.dumps(segmentos, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
@@ -290,7 +299,7 @@ def main() -> None:
     ffmpeg_h264(
         lambda h264: ["-i", crudo.name, "-i", audio.name, "-map", "0:v", "-map", "1:a", *video,
                       *h264, "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-                      "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(final)],
+                      "-c:a", "aac", "-b:a", "320k" if marcas else "192k", "-movflags", "+faststart", str(final)],
         crf=18, cwd=revision,
     )
     print(f"Listo: {final}")
