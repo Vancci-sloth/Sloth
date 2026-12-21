@@ -24,6 +24,9 @@ gastan y qué hacer si fallan) antes de empezar. Lo que se midió en los ejemplo
   las manos. Es lo que Veo hace bien.
 - **Gancho y cliffhanger.** El primer segundo ya es el conflicto, sin presentación. El último clip deja la pregunta
   abierta, y el video acaba ahí, en «Parte N».
+- **Suena a telenovela.** El golpe «tan, tan, taaan» tras la revelación, el acorde de suspenso al cortar a la cara de
+  sorpresa, la cortinilla al cambiar de lugar y el tema de cierre sobre la cara del final. Los pone `unir.py` en lo que
+  marca el guion, debajo de las voces (ver «Los efectos»).
 
 ## Lo que no se negocia
 
@@ -63,8 +66,11 @@ Antes de inventar a uno, mira si ya está.
    Si es otra parte de una que ya se hizo, lee su `guion.md` y su `ELENCO.md` y sigue desde su cliffhanger. Listo cuando
    puedes contar la historia en tres frases: el conflicto, el giro y la pregunta con que acaba.
 2. **Guion.** En `guion.md` de la carpeta del proyecto: el título, la parte, el elenco de este capítulo y una tabla con
-   una fila por escena. Cada fila lleva el número, el lugar, quién sale, el plano, lo que hacen y lo que dicen, entre
-   comillas y con quién lo dice. Que sean de 8 a 14 escenas (de 64 a 112 s). En cada escena caben unas 20 palabras, de uno
+   una fila por escena. Cada fila lleva el número, el lugar, quién sale, el plano, el momento, lo que hacen y lo que
+   dicen, entre comillas y con quién lo dice. La columna «Momento» dice `revelación` en la escena donde se suelta el
+   secreto y `sorpresa` en la que corta a la cara de quien se entera; las demás, vacía. Una o dos de cada una por
+   capítulo: si todas suenan, ninguna pesa. El mismo lugar se escribe igual en todas sus escenas: donde cambia, suena
+   la cortinilla. Que sean de 8 a 14 escenas (de 64 a 112 s). En cada escena caben unas 20 palabras, de uno
    o dos personajes. Listo cuando el primer clip ya es el conflicto, cada escena empuja la historia y el último deja la
    pregunta.
 3. **Personajes.** Si el mensaje trae `Imagen adjunta:`, ábrela con Read: es el personaje o lugar pedido; pásala en `referencias` de `generar_imagen` y no la cambies por uno ya hecho (regla de `video-base/LEEME.md`). Los que falten, con `generar_imagen` en `formato` `9:16`, a `personajes/<nombre>.jpg`. Cada uno de
@@ -90,12 +96,14 @@ Antes de inventar a uno, mira si ya está.
    créditos, la herramienta ya pasó a otra. Si ninguna puede, dile al usuario cuántos faltan y cuándo vuelven sus
    cuentas, y para ahí. Con la línea `Clips:` de Meta Muse, todo esto va con `generar_video` y `estado_meta` del MCP
    `meta` ([FLOW.md](../video-base/FLOW.md)): clips de 10 s, sin modelo ni tope, del uso de la semana de sus cuentas.
-7. **Montaje.** `python <skill>/scripts/unir.py <nombre> --formato <formato>` se corre desde la carpeta del proyecto.
+7. **Montaje.** `python <skill>/scripts/unir.py <nombre> --formato <formato> [--efectos bajos|apagados]` se corre desde
+   la carpeta del proyecto (`--efectos`, si el mensaje trae la línea `Efectos:`).
    Transcribe cada clip y le corta el final muerto: Veo deja de 1 a 2 s en que nadie habla ni se mueve, y se corta a
    0,35 s de su última palabra. Luego une los clips en orden, masteriza el audio y pone los subtítulos
    (`--sin-subtitulos` si el usuario no los quiere). Si en un clip pasa algo tras la última palabra (un golpe, un grito,
    la cara del remate), ese corte se lo come: mide dónde acaba (el volumen cada medio segundo y una hoja del final del
-   clip) y pasa `--hasta <NN>=<s>`. Mira `revision/transcripcion.txt` contra el guion y una hoja del video (`node <base>/scripts/hoja.mjs
+   clip) y pasa `--hasta <NN>=<s>`. Mira `revision/efectos.txt` (qué sonido cae en qué segundo) contra la hoja: el
+   golpe, sobre la cara del que soltó el secreto; el cierre, sobre la del final. Mira `revision/transcripcion.txt` contra el guion y una hoja del video (`node <base>/scripts/hoja.mjs
    out/frutinovela-<nombre>.mp4 revision/hoja.png --cada 2`). Si un clip dice otra cosa, habla con la voz de otro, cambia a
    un personaje o trae texto, repítelo una vez con el prompt corregido. Repetirlo gasta otra vez: si sigue mal, déjalo y
    díselo al usuario. Al final, `node <base>/scripts/comprobar.mjs out/frutinovela-<nombre>.mp4 --duracion <s> --fps 30
@@ -107,6 +115,22 @@ Antes de inventar a uno, mira si ya está.
    y vuelve a correr `comprobar.mjs` sobre el video: nunca digas que algo quedó si su archivo no está. Si falta algo,
    dilo con su nombre y sigue con ello. Entrega la ruta del video, el guion, los créditos gastados y con qué cuentas,
    y lo que no revisaste: el audio no lo oyes, solo lo transcribes.
+
+## Los efectos
+
+La línea `Efectos:` del mensaje los elige ([EFECTOS.md](../video-base/EFECTOS.md)): sin ella, normales; `bajos`,
+6 dB menos; `apagados`, el video sale como sin ellos. `unir.py` los pone solo, de la tabla de `guion.md`:
+
+- **Revelación:** el golpe de `video-base/sonidos/revelacion.ogg` tras la última palabra de la escena; esa escena se
+  alarga 1,4 s para que el «taaan» caiga sobre su cara y no sobre la voz de la siguiente.
+- **Sorpresa:** el acorde de `video-base/sonidos/suspenso.ogg` al empezar la escena. Si justo antes sonó el golpe, no
+  va: encimados se ensucian.
+- **Cambio de escena:** `sonidos/cortinilla.ogg` donde cambia el «Lugar», con su acorde en el corte.
+- **Final:** `sonidos/cierre.ogg` tras la última palabra (o tras lo que pasa después, con `--hasta`), y la última cara
+  quieta hasta que acaba (4,6 s).
+
+Todos van bajo las voces y se apartan cuando hablan. El audio sale a −14 LUFS y −1 dBTP como siempre. Cómo se
+compusieron y su licencia (CC0, nuestros), en `sonidos/`.
 
 ## Las imágenes
 

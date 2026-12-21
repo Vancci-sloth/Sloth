@@ -5,7 +5,7 @@ Lo que comparten los estilos de vídeo: el lote, los errores ya vistos y los scr
 
 - **La usan:** `reel-collage` y `video-explicativo` (sus scripts, `LOTE.md` y este archivo; `video-explicativo`, también
   las huellas), `video-documental` (el motor, `sloth.py`, `chrome.mjs`, el render, masterizar y comprobar), `frutinovela`
-  (`FLOW.md`, `sloth.py`, la hoja, masterizar, comprobar y la portada), los estilos que hace
+  (`FLOW.md`, `sloth.py`, la hoja, masterizar, comprobar, la portada y los efectos), los estilos que hace
   cada quien con `crear-estilo` y los procesos de Python de Sloth (`sloth.py`). **`motion-graphics`** usa el motor
   ([`MOTOR.md`](MOTOR.md), `momentos.py`), `chrome.mjs` y `ffmpeg.mjs` para dibujar, `voz.py`, y `musica.py` (con su
   `--bpm`), `masterizar.mjs`, `portada.mjs`, `comprobar.mjs` y la hoja; su kit y su director son suyos.
@@ -21,6 +21,7 @@ Lo que comparten los estilos de vídeo: el lote, los errores ya vistos y los scr
 | [FORMATO.md](FORMATO.md) | Vertical u horizontal: todo estilo hace los dos, y qué cambia de uno a otro (`Formato:` del mensaje) |
 | [LOTE.md](LOTE.md) | Lo que cambia cuando el vídeo es uno de un lote; solo se lee si el mensaje trae `Lote:` |
 | [PORTADA.md](PORTADA.md) | La portada que todo vídeo vertical lleva de primer fotograma, en el estilo de su vídeo, y la miniatura de YouTube del horizontal |
+| [EFECTOS.md](EFECTOS.md) | Los efectos de sonido bajo la voz (línea `Efectos:`): los sonidos comunes de `sonidos/`, cómo se componen y cómo se mezclan con ducking |
 | [VOZ.md](VOZ.md) | La voz que el usuario elige al pedir el vídeo (`Voz:` del mensaje): mandarla él o generarla tú en AI Studio con el MCP `voz` |
 | [FLOW.md](FLOW.md) | La línea `Imágenes:` (con ChatGPT o con Google Flow), los clips de Flow y Meta Muse, con lo que gastan |
 | [SERIES.md](SERIES.md) | Las series (`series/`), formatos fijos del canal para todo estilo: Sloth las ofrece al crear un vídeo; solo se lee si el mensaje trae `Serie:` |
@@ -114,6 +115,8 @@ Todos dicen cómo se usan si los corres sin argumentos. Node sin dependencias y 
 | `masterizar.mjs crudo.wav audio.wav` | −14 LUFS y true peak ≤ −1 dBTP, 48 kHz 24 bits; falla si no lo clava. Usa soxr si FFmpeg lo trae, o su remuestreador de serie si no |
 | `voz.py` (librería) | La voz de los estilos del motor (Low-Poly, Motion Graphics): `conseguir` la genera en AI Studio (`--studio`) o toma la grabación (`--audio`), y `palabras` dice en qué segundo va cada palabra (WhisperX). Ninguna de las dos se repite mientras no cambie el guion o la voz |
 | `musica.py --poner video.mp4 [--pista a.mp3]` | La línea `Música: de fondo`: música sintetizada (libre de derechos) o la `--pista` del usuario bajo la voz del video terminado, que baja sola al hablar; masterizada y sin tocar la imagen. Una segunda vez no hace nada |
+| `efectos.py voz marcas.json salida.wav [--nivel bajos]` | La línea `Efectos:`: cada efecto en su segundo bajo la voz, que lo aparta al hablar; sin masterizar. Solo FFmpeg ([EFECTOS.md](EFECTOS.md)) |
+| `sintesis.py` (librería) | Instrumentos sintetizados (timbal, metales, cuerdas, arpa, platillo, sala) para componer efectos propios, CC0. Necesita numpy; solo al componer, no al hacer un video |
 | `comprobar.mjs video.mp4 --duracion 10 --fps 30 --tamano 1080x1920` | Códec, tamaño, fps, fotogramas, audio, sonoridad, pico, faststart, negros, arranque vacío |
 | `hoja.mjs video.mp4 hoja.png [--n 16 \| --cada 0.25 \| --t …] [--zonas] [--recomprimir 3M]` | Hoja de contacto con tiempos; zonas seguras; prueba de recompresión |
 | `hoja.mjs carpeta hoja.png` | Hoja de una carpeta de imágenes |

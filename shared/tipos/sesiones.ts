@@ -42,6 +42,12 @@ export interface Card {
    */
   musica?: true
   /**
+   * Pone efectos de sonido bajo la voz en los momentos de su guion (`video-base/scripts/efectos.py`, `EFECTOS.md`): el
+   * compositor deja dejarlos normales, bajarlos o apagarlos, y manda la línea `Efectos:` (`lineaEfectos`). La card
+   * recuerda la última elección.
+   */
+  efectos?: true
+  /**
    * El estilo de Sloth del que partió uno tuyo (lo copió «Nuevo estilo»): pide los paquetes de Python de ese
    * (`server/requisitos.ts`) y es con el que se compara al compartirlo (`server/estilos.ts`).
    */

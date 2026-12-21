@@ -98,7 +98,8 @@ Sloth la enseña en el inicio en cuanto ese archivo cambia, y enlaza la skill do
      y si el estilo hace la suya (edge-tts), `"voz": { "propia": "Voz de edge-tts" }`. Si hace sus clips con
      `generar_video` (Google Flow), `"clips": true`: el compositor deja elegir el modelo (`video-base/FLOW.md`). Si su
      final corre `musica.py --poner` de video-base con la línea `Música: de fondo`, `"musica": true`: el menú de la voz
-     deja encenderla.
+     deja encenderla. Si pone efectos de sonido con `efectos.py` de video-base y la línea `Efectos:`
+     (`video-base/EFECTOS.md`), `"efectos": true`: el compositor deja bajarlos o apagarlos.
 
    Listo cuando el archivo es JSON válido, la card sale en el inicio de Sloth, sus `etapas` son las del estilo nuevo
    y su `guia` dice lo que el estilo pide y entrega.

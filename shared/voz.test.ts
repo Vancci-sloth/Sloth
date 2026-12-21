@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { comoSuena, encaja, grupoEnEspanol, juntarVoces, lineaMusica, lineaVoz, motivoDeStudio, motorDe, muestraDeStudio, pcmDeWav, repetirStudio, segundosWav, textoParaVoz, trozosParaVoz, vocesDeLista, vocesDelPanel, vozNegada, wavDePcm } from './voz.ts'
+import { comoSuena, encaja, grupoEnEspanol, juntarVoces, lineaEfectos, lineaMusica, lineaVoz, motivoDeStudio, motorDe, muestraDeStudio, pcmDeWav, repetirStudio, segundosWav, textoParaVoz, trozosParaVoz, vocesDeLista, vocesDelPanel, vozNegada, wavDePcm } from './voz.ts'
 
 // El principio del panel de voces de AI Studio, como lo dio su `innerText` el 29 de octubre de 2026.
 const PANEL = `Speaker settings
@@ -60,6 +60,10 @@ test('la línea Música: solo encendida y en un estilo que la sabe poner', () =>
   assert.match(lineaMusica({ musica: true }, true), /^Música: de fondo/)
   assert.equal(lineaMusica({ musica: true }, false), '')
   assert.equal(lineaMusica({}, true), '')
+  assert.equal(lineaEfectos({ efectos: true }, 'normales'), '')
+  assert.match(lineaEfectos({ efectos: true }, 'bajos'), /^Efectos: bajos/)
+  assert.match(lineaEfectos({ efectos: true }, 'apagados'), /^Efectos: apagados/)
+  assert.equal(lineaEfectos({}, 'apagados'), '')
 })
 
 /**
