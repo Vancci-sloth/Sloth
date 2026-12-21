@@ -32,9 +32,11 @@ sistema, con OpenCV, que Sloth instala con la card) y se corren en la carpeta de
 ## Pasos
 
 1. **El video y lo que dice.** `python -I -B -X utf8 <skill>/scripts/nuevo.py <enlace o archivo>`, **en segundo
-   plano** (`run_in_background`) si dura más de 10 minutos: transcribir una hora tarda de 2 a 15 minutos según el
-   equipo, y el script dice cuánto falta. Deja `fuentes/video/` con el video y `transcripcion.txt` (una frase por línea,
-   con su `[m:ss.s]`). Si avisa que el video quedó en 360p, vuelve a correrlo antes del paso 3: con 360p los clips se
+   plano** (`run_in_background`) si dura más de 10 minutos: transcribir una hora tarda varios minutos según el equipo,
+   y el script dice cuánto falta. Transcribe una sola vez, palabra por palabra: de ahí salen las frases para elegir y los
+   subtítulos de todos los clips. Si el video no es en español (lo dice su título o el usuario), añade `--idioma otro`:
+   sin eso lo transcribe como español. Deja `fuentes/video/` con el video y `transcripcion.txt` (una frase por línea,
+   con su `[m:ss.s]`). Si avisa que el video quedó en 360p, haz lo que dice antes del paso 3: con 360p los clips se
    ven mal. Listo cuando dice `✓` con la duración y el idioma.
 2. **Elegir los momentos.** Lee `transcripcion.txt` entero, una vez, y escribe `momentos.json` (su forma, en la
    cabecera de `<skill>/scripts/clips.py`). Cada clip:
@@ -51,10 +53,10 @@ sistema, con OpenCV, que Sloth instala con la card) y se corren en la carpeta de
    Luego `python -I -B -X utf8 <skill>/scripts/clips.py --revisa`: dice todos los ✗ juntos (un clip que dura de más,
    dos que se pisan). Listo cuando no dice ninguno.
 3. **Los clips.** `python -I -B -X utf8 <skill>/scripts/clips.py` (con `--horizontal` si llegó `Formato: horizontal`),
-   en segundo plano si son más de 3 clips. Por cada clip saca las palabras con su tiempo (en español, con el alineador
-   de Sloth; en otro idioma, repartidas por frase), lo corta, lo encuadra, le graba los subtítulos con la palabra que se
-   dice en ámbar, masteriza el sonido a −14 LUFS, lo comprueba con `comprobar.mjs` y le pone su portada. Si un paso
-   falla, se detiene y dice cuál. Listo cuando termina con `✓ listo`.
+   en segundo plano si son más de 3 clips (cada uno tarda de 20 a 40 s). Por cada clip ajusta el inicio y el fin al
+   borde de su frase (nunca a media palabra), lo corta, lo encuadra, le graba los subtítulos con la palabra que se dice
+   en ámbar, masteriza el sonido a −14 LUFS, lo comprueba con `comprobar.mjs` y le pone su portada. Si un paso falla, se
+   detiene y dice cuál. Listo cuando termina con `✓ listo`.
 4. **Mirarlos.** Abre cada hoja de `revision/` (una por clip, con las zonas que tapa TikTok). Que la cara esté dentro
    del cuadro y no cortada, y que los subtítulos se lean. Si un encuadre falla (siguió a quien no hablaba, cortó a dos
    personas), cambia el `encuadre` de ese clip en `momentos.json`: un número de 0 a 1 (dónde va el centro: 0,3 a la

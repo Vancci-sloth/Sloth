@@ -605,7 +605,7 @@
         "fase": "video"
       },
       {
-        "nombre": "Clips",
+        "nombre": "Video",
         "listo": "clips/esc-*.mp4",
         "fase": "video"
       },
@@ -719,7 +719,7 @@
         "fase": "guion"
       },
       {
-        "nombre": "Clips",
+        "nombre": "Video",
         "listo": "out/!(render*|borrador*|_*).mp4",
         "fase": "video"
       },

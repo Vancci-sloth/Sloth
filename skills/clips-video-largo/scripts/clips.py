@@ -41,7 +41,7 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parents[2] / "video-base" / "scripts"
 sys.path.insert(0, str(BASE))
 
-from sloth import MODELOS, ffmpeg, ffmpeg_h264, proceso  # noqa: E402
+from sloth import ffmpeg, ffmpeg_h264  # noqa: E402
 
 FUENTE = Path("fuentes") / "video"
 FPS = 30
@@ -76,12 +76,16 @@ def reloj(s: float) -> str:
     return f"{h}:{m:02d}:{s % 60:04.1f}" if h else f"{m}:{s % 60:04.1f}"
 
 
-def ajustar(t: float, bordes: list[float]) -> float:
-    cerca = min(bordes, key=lambda b: abs(b - t), default=t)
-    return cerca if abs(cerca - t) <= AJUSTE else t
+def ajustar(t: float, frases: list[float], palabras: list[float]) -> float:
+    """Al borde de la frase más cercana (hasta 2 s); si no hay, al de la palabra más cercana: nunca a media palabra."""
+    for bordes, hasta in ((frases, AJUSTE), (palabras, 1.0)):
+        cerca = min(bordes, key=lambda b: abs(b - t), default=t)
+        if abs(cerca - t) <= hasta:
+            return cerca
+    return t
 
 
-def leer_momentos(segmentos: list[dict], duracion: float) -> tuple[list[dict], list[str]]:
+def leer_momentos(segmentos: list[dict], palabras: list[dict], duracion: float) -> tuple[list[dict], list[str]]:
     """Los clips de momentos.json, ya ajustados a las frases, y todos los ✗ juntos."""
     try:
         m = json.loads(Path("momentos.json").read_text(encoding="utf-8"))
@@ -91,8 +95,8 @@ def leer_momentos(segmentos: list[dict], duracion: float) -> tuple[list[dict], l
         sys.exit(f"✗ momentos.json no es JSON válido: {e}")
     largo = m.get("largo") or [20, 60]
     minimo, maximo = float(largo[0]), float(largo[1])
-    inicios = [s["start"] for s in segmentos]
-    finales = [s["end"] for s in segmentos]
+    inicios, finales = [s["start"] for s in segmentos], [s["end"] for s in segmentos]
+    p_inicios, p_finales = [p["start"] for p in palabras], [p["end"] for p in palabras]
     clips, errores = [], []
     for i, c in enumerate(m.get("clips") or [], 1):
         falta = [k for k in ("inicio", "fin", "titulo", "portada", "razon") if not str(c.get(k, "")).strip()]
@@ -100,12 +104,19 @@ def leer_momentos(segmentos: list[dict], duracion: float) -> tuple[list[dict], l
             errores.append(f"✗ clip {i}: le falta {', '.join(falta)}.")
             continue
         try:
-            a, b = ajustar(segundos(c["inicio"]), inicios), ajustar(segundos(c["fin"]), finales)
+            a = ajustar(segundos(c["inicio"]), inicios, p_inicios)
+            anterior = max((e for e in p_finales if e <= a), default=max(0.0, a - 0.15))
+            a = max(0.0, a - min(0.15, max(0.0, a - anterior - 0.05)))
+            # Un respiro tras la última palabra (sin pisar la siguiente): cortar en seco se oye.
+            b = ajustar(segundos(c["fin"]), finales, p_finales)
+            siguiente = min((s for s in p_inicios if s > b), default=b + 0.3)
+            b += min(0.3, max(0.0, siguiente - b - 0.05))
         except ValueError:
             errores.append(f"✗ clip {i}: no entiendo su inicio o su fin ({c['inicio']} – {c['fin']}).")
             continue
         b = min(b, duracion)
         # Un número exacto de fotogramas: así comprobar.mjs los cuenta justos.
+        a = round(a * FPS) / FPS
         dur = round((b - a) * FPS) / FPS
         if a < 0 or a >= duracion:
             errores.append(f"✗ clip {i}: empieza en {reloj(a)}, fuera del video (dura {reloj(duracion)}).")
@@ -127,51 +138,10 @@ def leer_momentos(segmentos: list[dict], duracion: float) -> tuple[list[dict], l
     return clips, errores
 
 
-# ——— Las palabras ———
-
-def palabras_de_frases(segmentos: list[dict], a: float, dur: float) -> list[dict]:
-    """Sin alineador (un video que no es en español): cada frase reparte su tiempo entre sus palabras, según su largo."""
-    salida = []
-    for s in segmentos:
-        if s["end"] <= a or s["start"] >= a + dur:
-            continue
-        ws = s["text"].split()
-        total = sum(len(w) + 1 for w in ws) or 1
-        t = s["start"]
-        for w in ws:
-            paso = (s["end"] - s["start"]) * (len(w) + 1) / total
-            if a <= t < a + dur:
-                salida.append({"text": w, "start": round(t - a, 3), "end": round(min(t + paso, a + dur) - a, 3)})
-            t += paso
-    return salida
-
-
-def palabras(clips: list[dict], video: Path, segmentos: list[dict], idioma: str) -> None:
-    """`piezas/<clip>/palabras.json` de cada clip que no la tenga ya, del mismo tramo. En español, con el transcriptor y
-    el alineador de Sloth (las de todos los clips de una vez: los modelos cargan una sola vez)."""
-    faltan = []
-    for c in clips:
-        d = Path("piezas") / c["nombre"]
-        hecho = d / "palabras.json"
-        clave = {"a": c["a"], "dur": c["dur"]}
-        if hecho.exists() and json.loads(hecho.read_text(encoding="utf-8")).get("tramo") == clave:
-            continue
-        if idioma != "es":
-            hecho.write_text(json.dumps({"tramo": clave, "palabras": palabras_de_frases(segmentos, c["a"], c["dur"])},
-                                        ensure_ascii=False), encoding="utf-8")
-            continue
-        voz = d / "voz.16k.wav"
-        ffmpeg("-ss", f"{c['a']:.3f}", "-t", f"{c['dur']:.3f}", "-i", str(video), "-vn", "-ac", "1", "-ar", "16000",
-               "-c:a", "pcm_s16le", str(voz))
-        faltan.append((c, voz, clave, hecho))
-    if not faltan:
-        return
-    print(f"Las palabras de {len(faltan)} clip(s), con su tiempo…", flush=True)
-    r = proceso("transcribir.py", [str(v) for _, v, _, _ in faltan], {"modelos": str(MODELOS), "alineador": "xlsr-53-es"})
-    trozos = r.get("trozos") or [r["words"]]
-    for (c, voz, clave, hecho), ws in zip(faltan, trozos):
-        hecho.write_text(json.dumps({"tramo": clave, "palabras": ws}, ensure_ascii=False), encoding="utf-8")
-        voz.unlink(missing_ok=True)
+def del_clip(palabras: list[dict], a: float, dur: float) -> list[dict]:
+    """Las palabras que caen en el clip, con su tiempo desde el principio del clip."""
+    return [{"text": p["text"], "start": round(max(0.0, p["start"] - a), 3), "end": round(min(dur, p["end"] - a), 3)}
+            for p in palabras if p["start"] >= a - 0.05 and p["start"] < a + dur]
 
 
 # ——— Los subtítulos: palabra resaltada, como los de la Entrega de Sloth ———
@@ -369,7 +339,7 @@ def correr_node(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["node", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
-def hacer(clip: dict, video: Path, ancho: int, alto: int, vertical: bool) -> dict:
+def hacer(clip: dict, video: Path, palabras: list[dict], ancho: int, alto: int, vertical: bool) -> dict:
     d = Path("piezas") / clip["nombre"]
     out = Path("out") / f"{clip['nombre']}.mp4"
     portada = Path("portada") / f"{clip['nombre']}.png"
@@ -380,8 +350,7 @@ def hacer(clip: dict, video: Path, ancho: int, alto: int, vertical: bool) -> dic
     comp, encuadre, mejor = filtro(clip, ancho, alto, vertical, muestras)
     sw, sh = (1080, 1920) if vertical else (1920, 1080)
 
-    ws = json.loads((d / "palabras.json").read_text(encoding="utf-8"))["palabras"]
-    (d / "subtitulos.ass").write_text(ass(ws, sw, sh, dur), encoding="utf-8", newline="\n")
+    (d / "subtitulos.ass").write_text(ass(del_clip(palabras, a, dur), sw, sh, dur), encoding="utf-8", newline="\n")
     letras(d / "fuentes")
 
     ffmpeg("-ss", f"{a:.3f}", "-t", f"{dur:.3f}", "-i", str(video.resolve()), "-vn", "-ac", "2", "-ar", "48000",
@@ -394,11 +363,11 @@ def hacer(clip: dict, video: Path, ancho: int, alto: int, vertical: bool) -> dic
     temporal = Path("out") / f"_{clip['nombre']}.mp4"
     # Rutas relativas a la carpeta del clip: el filtro `ass` no se lleva bien con «C:\» ni con espacios.
     cod = ffmpeg_h264(lambda aj: [
-        "-ss", f"{a:.3f}", "-t", f"{dur:.3f}", "-i", str(video.resolve()), "-i", "audio.wav",
-        "-filter_complex", f"[0:v]{comp},fps={FPS},ass=subtitulos.ass:fontsdir=fuentes[v]",
+        "-ss", f"{a:.3f}", "-t", f"{dur + 1:.3f}", "-i", str(video.resolve()), "-i", "audio.wav",
+        "-filter_complex", f"[0:v]setpts=PTS-STARTPTS,{comp},fps={FPS},ass=subtitulos.ass:fontsdir=fuentes[v]",
         "-map", "[v]", "-map", "1:a", *aj, "-pix_fmt", "yuv420p", "-frames:v", str(cuadros),
         "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
-        "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest", "-movflags", "+faststart",
+        "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-t", f"{cuadros / FPS:.4f}", "-movflags", "+faststart",
         str(temporal.resolve()),
     ], crf=18, cwd=d)
     temporal.replace(out)
@@ -411,7 +380,7 @@ def hacer(clip: dict, video: Path, ancho: int, alto: int, vertical: bool) -> dic
     # La portada: un cuadro del clip sin subtítulos (el de la cara a la vista) y su título encima.
     cuadro = d / "cuadro.png"
     # El salto se busca en la salida: el encuadre cambia con el segundo del clip (`t`), que así empieza en 0.
-    ffmpeg("-ss", f"{a:.3f}", "-i", str(video.resolve()), "-filter_complex", f"[0:v]{comp}", "-ss", f"{mejor:.3f}",
+    ffmpeg("-ss", f"{a:.3f}", "-i", str(video.resolve()), "-filter_complex", f"[0:v]setpts=PTS-STARTPTS,{comp}", "-ss", f"{mejor:.3f}",
            "-frames:v", "1", str(cuadro))
     portada.parent.mkdir(exist_ok=True)
     extra = [] if vertical else ["--horizontal"]
@@ -458,7 +427,8 @@ def main() -> None:
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)],
                        capture_output=True, text=True, check=True)
     duracion = float(r.stdout.strip())
-    clips, errores = leer_momentos(t["segmentos"], duracion)
+    palabras = json.loads((FUENTE / "palabras.json").read_text(encoding="utf-8"))
+    clips, errores = leer_momentos(t["segmentos"], palabras, duracion)
     if errores:
         sys.exit("\n".join(errores) + "\n\nArregla momentos.json y vuelve a correrlo.")
     if "--revisa" in args:
@@ -471,9 +441,8 @@ def main() -> None:
     for c in hacer_ya:
         (Path("piezas") / c["nombre"]).mkdir(parents=True, exist_ok=True)
     Path("out").mkdir(exist_ok=True)
-    palabras(hacer_ya, video, t["segmentos"], t.get("idioma") or "es")
     ancho, alto = medidas(video)
-    hechos = {c["n"]: hacer(c, video, ancho, alto, vertical) for c in hacer_ya}
+    hechos = {c["n"]: hacer(c, video, palabras, ancho, alto, vertical) for c in hacer_ya}
     # clips.md, con todos los que ya existen (los de antes, si solo se rehízo uno).
     todos = []
     for c in clips:
