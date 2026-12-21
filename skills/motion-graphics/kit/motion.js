@@ -163,6 +163,9 @@ export function montar(plan, ctx, material) {
   const corchea = pulso / 2
   const vertical = H > W
   const duracion = plan.duracion
+  // En una escena de una mezcla (estilo-libre), el HUD cuenta el video entero, no la escena: `plan.reloj`.
+  const desdeHud = plan.reloj?.desde || 0
+  const totalHud = plan.reloj?.total || duracion
 
   // La caja donde va el contenido. En vertical respeta lo que la red tapa (PORTADA.md: 300..1350 de 1920).
   const caja = vertical
@@ -691,7 +694,8 @@ export function montar(plan, ctx, material) {
   }
 
   // ── El HUD: el marco técnico que lleva todo el video ───────────────────────────────────────────────────────────
-  function hud(e, t, global) {
+  function hud(e, t, enEscena) {
+    const global = enEscena + desdeHud
     const tinta = encima(fondoDe(e))
     ctx.save()
     ctx.fillStyle = tinta
@@ -738,10 +742,10 @@ export function montar(plan, ctx, material) {
     ctx.lineWidth = 2
     ctx.beginPath()
     ctx.moveTo(HUD, yBot + 8)
-    ctx.lineTo(HUD + (W * 0.3) * (global / duracion), yBot + 8)
+    ctx.lineTo(HUD + (W * 0.3) * Math.min(1, global / totalHud), yBot + 8)
     ctx.stroke()
     const compasN = Math.floor(global / compas) + 1
-    const total = Math.round(duracion / compas)
+    const total = Math.round(totalHud / compas)
     let xd = W - HUD - 38
     xd -= linea(`COMPÁS ${compasN}/${total}`, xd, yBot - 26, { align: 'right' }) + SEPARA
     const pulsoN = Math.floor((global % compas) / pulso)

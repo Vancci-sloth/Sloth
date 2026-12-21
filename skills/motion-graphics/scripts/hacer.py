@@ -7,6 +7,8 @@ out/motion-graphics.mp4 con su portada y su hoja de cuadros. Sigue el motor com�
     python -B -X utf8 <skill>/scripts/hacer.py --fotos             un cuadro por plano, sin render: para mirar
     --pista <audio>   la música del usuario en vez de la sintetizada (se repite si es corta)
     --imagenes <con>  la portada con IA: `chatgpt` o el modelo de Flow de la línea `Imágenes:`
+    --reloj <d>:<t>:<n> en una escena de una mezcla, dónde empieza (<d> s), cuánto dura el video (<t> s) y cuántos
+                      momentos van antes (<n>): el HUD y los capítulos cuentan el video entero
     --tramo <s>       solo una escena de una mezcla (estilo-libre; «Un tramo de una mezcla» en video-base/MOTOR.md): dura
                       <s> segundos, con la voz que ya dejó la mezcla, de 1 a 16 planos sin pedir «cierre», y para tras el
                       render (revision/_imagen.mp4), sin música ni portada
@@ -22,6 +24,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import time
@@ -252,6 +255,16 @@ def plan_de(datos: dict, guion: str = "", voz_en: tuple[list[float], float] | No
     return plan, e
 
 
+def en_mezcla(plan: dict, reloj: list[float]) -> None:
+    """En una escena de una mezcla (`--reloj`): el HUD cuenta el video entero y los capítulos siguen su número."""
+    desde, total, antes = (reloj + [0, 0, 0])[:3]
+    if not total:
+        return
+    plan["reloj"] = {"desde": round(desde, 4), "total": round(total, 4)}
+    for i, escena in enumerate(plan["escenas"]):
+        escena["capitulo"] = re.sub(r"^\d+", f"{i + 1 + int(antes):02d}", escena["capitulo"])
+
+
 def pegar_material(raiz: Path, plan: dict) -> None:
     """
     Vuelve a enganchar el plan con el material que ya está en `material/`. El plan se rehace desde momentos.json en
@@ -324,6 +337,7 @@ def main() -> None:
     resolucion = opcion(args, "--resolucion") or ""
     tope = opcion(args, "--tope") or ""
     tramo = float(opcion(args, "--tramo") or 0) or None
+    reloj_mezcla = [float(x) for x in (opcion(args, "--reloj") or "0:0:0").split(":")]
     revisa = "--revisa" in args
     fotos = "--fotos" in args
     raiz = Path.cwd().resolve()
@@ -340,6 +354,7 @@ def main() -> None:
     con_voz = bool(datos.get("voz"))
     plan, errores = plan_de(datos, guion, raiz=raiz, tramo=tramo)
     parar(errores)
+    en_mezcla(plan, reloj_mezcla)
     pegar_material(raiz, plan)
     guardar(raiz / "revision" / "plan.json", plan)
     if revisa:
@@ -365,6 +380,7 @@ def main() -> None:
         parar(fallos)
         plan, errores = plan_de(datos, guion, ([dichos[k]["s"] for k in indices], dichos[-1]["e"]), raiz, tramo)
         parar(errores)
+        en_mezcla(plan, reloj_mezcla)
         pegar_material(raiz, plan)
         guardar(raiz / "revision" / "plan.json", plan)
     con = con_imagenes(raiz, imagenes)

@@ -692,6 +692,29 @@
     }
   },
   {
+    "id": "estilo-libre",
+    "title": "Estilo libre",
+    "description": "Mezcla en un solo video escenas de varios estilos: el mundo de papel de Low-Poly con los titulares de Motion Graphics, por ejemplo. Una sola voz y una música para todo, la portada y transiciones entre escena y escena. Tú eliges el estilo de cada parte, o lo elige Sloth.",
+    "skill": "estilo-libre",
+    "version": "1.0",
+    "icon": "partes",
+    "guia": {
+      "das": "Qué video quieres y, si quieres, qué estilo va en cada parte; si no, los elige Sloth. La voz la grabas tú o la genera AI Studio.",
+      "entrega": "Un video vertical u horizontal, del largo de la voz, con sus escenas de distintos estilos, música, portada y su hoja de cuadros.",
+      "ejemplo": "Hazme un video de 20 segundos del ciclo del agua: abre y cierra con titulares de Motion Graphics y cuenta el ciclo en el mundo de papel de Low-Poly.",
+      "herramientas": ["codigo", "voz-ia", "tu-voz"],
+      "agentes": ["claude"]
+    },
+    "etapas": [
+      { "nombre": "Guion", "listo": "guion.md", "copiar": true, "fase": "guion" },
+      { "nombre": "Montaje", "listo": "momentos.json", "fase": "guion" },
+      { "nombre": "Tu voz", "listo": "fuentes/voz/original.wav", "espera": "Graba el guion (con el celular basta) y súbelo aquí o mándalo por el chat.", "fase": "sonido" },
+      { "nombre": "Revisión", "listo": "revision/hoja.png", "fase": "video" },
+      { "nombre": "Video", "listo": "out/!(render*|borrador*|_*).mp4", "fase": "video" },
+      { "nombre": "Portada", "listo": "portada.png", "fase": "entrega" }
+    ]
+  },
+  {
     "id": "nuevo-estilo",
     "title": "Nuevo estilo",
     "description": "Cuéntale el video que quieres hacer, o pásale ejemplos, y Sloth arma tu propio estilo con su card, listo para usarlo como los demás.",

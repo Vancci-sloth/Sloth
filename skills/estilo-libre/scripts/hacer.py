@@ -122,7 +122,7 @@ def escenas_de(m: dict, estilos: dict[str, dict], guion: list[str]) -> tuple[lis
         nombre = mo.get("estilo")
         skill = cual(nombre, estilos) if nombre is not None else None
         if nombre is not None and not skill:
-            existe = (SKILLS / str(nombre)).is_dir() or any(normal(str(nombre)) == normal(d.name) for d in SKILLS.iterdir())
+            existe = any(normal(str(nombre)) in normal(d.name) for d in SKILLS.iterdir() if (d / "SKILL.md").is_file())
             errores.append(f"momento {k + 1}: «{nombre}» " + ("aún no se puede mezclar (le falta su tramo.json y el modo "
                            "--tramo de su hacer.py; video-base/MOTOR.md)" if existe else "no es un estilo")
                            + f"; se pueden mezclar: {', '.join(d['nombre'] for d in estilos.values())}")
@@ -217,8 +217,8 @@ def renumerar(texto: str, desde: int) -> str:
     return re.sub(r"momento (\d+)", lambda x: f"momento {int(x.group(1)) + desde}", texto)
 
 
-def revisar(m: dict, escenas: list[dict], estilos: dict[str, dict], pasa: dict[str, str]) -> list[str]:
-    """Cada estilo revisa su escena con su `--revisa --tramo`; devuelve lo que va a gastar cada una."""
+def revisar(m: dict, escenas: list[dict], estilos: dict[str, dict], pasa: dict[str, str]) -> tuple[list[str], list[str]]:
+    """Cada estilo revisa su escena con su `--revisa --tramo`: lo que va a gastar cada una y lo que falla."""
     errores, gastos = [], []
     for n, e in enumerate(escenas):
         d = estilos[e["skill"]]
@@ -236,8 +236,7 @@ def revisar(m: dict, escenas: list[dict], estilos: dict[str, dict], pasa: dict[s
         aparte = [l.strip() for l in salida.splitlines()[1:] if l.strip()]
         e["dura_estimada"] = dura
         gastos.append(f"{n + 1}. {d['nombre']}, ~{dura:.0f} s: " + ("; ".join(aparte) if aparte else d.get("gasta", "")))
-    parar(errores)
-    return gastos
+    return gastos, errores
 
 
 def cortes(escenas: list[dict], indices: list[int], guion: list[str], ps: list[dict], bpm: float) -> list[float]:
@@ -304,6 +303,20 @@ def juntar(escenas: list[dict], estilos: dict[str, dict], ts: list[float], image
     return total
 
 
+def mas_nitido(video: Path, desde: float, hasta: float, n: int = 8) -> float:
+    """El segundo más nítido entre `desde` y `hasta` (de su segunda mitad, ya armada): el que tiene más bordes."""
+    mejor, nitidez = hasta - 0.5, -1.0
+    for k in range(n):
+        t = desde + (hasta - desde) * (0.45 + 0.5 * k / max(1, n - 1))
+        r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{t:.3f}", "-i", str(video), "-frames:v", "1", "-vf",
+                            "scale=360:-2,edgedetect=low=0.08:high=0.25,signalstats,metadata=print:key=lavfi.signalstats.YAVG",
+                            "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        valor = re.search(r"YAVG=([\d.]+)", r.stdout + r.stderr)
+        if valor and float(valor.group(1)) > nitidez:
+            mejor, nitidez = t, float(valor.group(1))
+    return mejor
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     args = sys.argv[1:]
@@ -324,9 +337,13 @@ def main() -> None:
     guion_txt = texto_del_guion()
     guion = palabras_de(guion_txt)
     escenas, indices, errores = escenas_de(m, estilos, guion)
+    gastos = []
+    if escenas and all(i >= 0 for i in indices) and len(indices) == len(m["momentos"]):
+        # Lo de cada estilo también, en la misma vuelta: todo lo que falla de una vez.
+        preparar(m, escenas, indices, guion_txt, estilos)
+        gastos, de_estilos = revisar(m, escenas, estilos, pasa)
+        errores += de_estilos
     parar(errores)
-    preparar(m, escenas, indices, guion_txt, estilos)
-    gastos = revisar(m, escenas, estilos, pasa)
     bpm = next((estilos[e["skill"]]["bpm"] for e in escenas if estilos[e["skill"]].get("bpm")), 128)
     render = sum(e["dura_estimada"] * estilos[e["skill"]].get("render", 3) for e in escenas)
     if "--revisa" in args:
@@ -363,7 +380,8 @@ def main() -> None:
         carpeta = carpeta_de(n, e)
         recortar(RAIZ, carpeta, ts[n], ts[n] + dura, ps)
         reloj.paso(f"escena {n + 1} de {len(escenas)}: {d['nombre']}, {ts[n]:.1f}–{ts[n + 1]:.1f} s…")
-        r = correr_estilo(carpeta, e["skill"], ["--tramo", f"{dura:.4f}", *opciones_para(d, pasa)])
+        reloj_hud = ["--reloj", f"{ts[n]:.4f}:{ts[-1]:.4f}:{e['desde_momento']}"] if d.get("reloj") else []
+        r = correr_estilo(carpeta, e["skill"], ["--tramo", f"{dura:.4f}", *reloj_hud, *opciones_para(d, pasa)])
         for l in r.stdout.splitlines():
             if l.lstrip().startswith(("⚠", "✗")) or "plano" in l:
                 print("  " + l.strip(), flush=True)
@@ -372,6 +390,7 @@ def main() -> None:
 
     reloj.paso("juntar las escenas con sus transiciones…")
     revision = RAIZ / "revision"
+    revision.mkdir(exist_ok=True)
     imagen, efectos = revision / "_imagen.mp4", revision / "_efectos.wav"
     cuadros = juntar(escenas, estilos, ts, imagen, efectos)
     reloj.paso("voz, efectos y master…")
@@ -389,10 +408,10 @@ def main() -> None:
 
     reloj.paso("portada…")
     portada = RAIZ / "portada.png"
-    # De respaldo, un cuadro de la escena más larga, ya armada (al 85 %), con la letra de su estilo.
+    # De respaldo, el cuadro más nítido de la escena más larga (no uno con la cámara de paso), con la letra de su estilo.
     larga = max(range(len(escenas)), key=lambda n: ts[n + 1] - ts[n])
     d = estilos[escenas[larga]["skill"]]
-    cuadro = ts[larga] + (ts[larga + 1] - ts[larga]) * 0.85
+    cuadro = mas_nitido(imagen, ts[larga], ts[larga + 1])
     if hecha := esperar_portada(RAIZ, con_ia, reloj.inicio, "un cuadro del video con su título"):
         shutil.copy(hecha, portada)
     else:

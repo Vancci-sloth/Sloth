@@ -1,6 +1,6 @@
 # El motor: un video desde `momentos.json`
 
-Los estilos que lo siguen (el explicativo, el documental, El Diff, Low-Poly y Motion Graphics) se hacen igual: el agente escribe **qué se ve en cada
+Los estilos que lo siguen (el explicativo, el documental, El Diff, Low-Poly y Motion Graphics, y el estilo libre que los mezcla) se hacen igual: el agente escribe **qué se ve en cada
 palabra** y un comando hace todo lo demás de fondo. Así un video tarda minutos y no se programa: el del explicativo
 pasó de 16 min y $2,70 a 3,7 min y $0,49 (`docs/plan-videos-rapidos.md`). Un estilo nuevo, o uno que se rehace, nace con
 este contrato; lo que cambia de un estilo a otro es su director y su material, no cómo se pide.
@@ -31,7 +31,7 @@ este contrato; lo que cambia de un estilo a otro es su director y su material, n
 
 ## Lo común: `scripts/momentos.py`
 
-`normal`, `palabras_de` y `busca` (comparar palabras sin acentos ni signos), `anclar` (cada momento en su palabra, con
+`normal`, `palabras_de` y `busca` (comparar palabras sin acentos ni signos), `a_la_voz` (cada palabra del guion en la que dijo la voz), `anclar` (cada momento en su palabra, con
 sus errores), `leer`, `parar` (todos los ✗ juntos), `guardar`, `Reloj` (los pasos, `✓ listo` y `tiempos.json`), y lo
 que mira quien cambia un director: `hoja`, `tiras` (dos cuadros por segundo: con uno cada 1,5 s no se ve el
 movimiento) y `pares` (el antes y el después lado a lado).
@@ -44,3 +44,29 @@ movimiento) y `pares` (el antes y el después lado a lado).
 | Qué pone un momento | `cosa` 3D, `tarjeta`, `pose`, `camara` | `ve` (material real), `forma`, `entra`, `grande` | `fuente` y `cita`, `clip`, `meme`, `diagrama`, `titular`; encima, `rotulo`, `logo`, `sello`, `ovalo` | `en` (un lugar del mapa), `bandera`, `entra` (cosas facetadas) | `plano` (de nueve) y sus textos; `compases`, lo que dura |
 | De dónde sale lo que se ve | la biblioteca de modelos 3D y fotos | internet: `buscar.py` y las URL, que baja `material.py` | la página de cada cita (`capturar.mjs`), logos, memes y recortes, que baja `hacer.py` | nada de fuera: el mundo y sus cosas se arman en código | nada de fuera: tipografía, figuras y tramas dibujadas en canvas |
 | Su director | `plantilla/src/director` (React) | `components/director.py` (los dispositivos medidos) | `scripts/director.py`, que escribe `guion.json` para la plantilla | `kit/low-poly.js` (three.js con su kit de render por acumulación), desde `revision/plan.json` | `kit/motion.js` (canvas 2D sobre una rejilla de compases), desde `revision/plan.json` |
+
+## Un tramo de una mezcla
+
+El estilo libre (`skills/estilo-libre`) junta en un video escenas de varios estilos: cada momento de su
+`momentos.json` dice su `estilo`, y cada escena la dibuja el `hacer.py` de ese estilo, sin copiar su código. Un estilo
+entra en la mezcla cuando cumple esto:
+
+1. **`<skill>/tramo.json`**: su `nombre`, `alias`, para qué `sirve` y qué lleva su `momento` (lo que enseña
+   `hacer.py --estilos` de la mezcla), sus `fps` y `formatos` (si chocan con la mezcla, se dice antes de gastar), con
+   qué transición `entra`, su WAV de `efectos` si hace sonido propio, cuántos segundos de máquina por segundo de video
+   tarda su `render`, qué `gasta`, qué opciones de la mezcla le `pasa` (`--imagenes`, `--muestras`…), qué carpetas del
+   proyecto `comparte` (las `piezas/` de Low-Poly), lo de `por_defecto` (`{titulo}` es el del video), su `letra` y su
+   `color` para la portada de respaldo y cómo se ve en una frase en inglés para la de IA (`portada`). Con `"reloj":
+   true` recibe `--reloj <desde>:<total>:<momentos antes>` para que lo que cuenta el tiempo (el HUD de Motion Graphics)
+   siga el del video entero.
+2. **`hacer.py --tramo <s>`**: la mezcla le deja en su carpeta (`escenas/NN-<skill>/`) su `momentos.json` con
+   `"voz": true` y el `formato` del video, su parte del guion en `guion.md` y su trozo de voz con sus palabras ya
+   transcritas (`recortar` de `voz.py`): `conseguir` y `palabras` la toman como suya sin pedirla ni transcribirla.
+   Dibuja exactamente `<s>` segundos (lo suyo más lo que se encima con la escena que sigue), no pide lo que solo tiene
+   sentido en un video entero (el cierre, un mínimo de planos) y **para tras el render**: deja `revision/_imagen.mp4` y
+   sus `efectos`, sin portada, sin música y sin master, que pone la mezcla una sola vez. `--revisa --tramo <s>` revisa
+   su parte y, en una línea aparte, dice lo que va a gastar.
+
+La mezcla corta la voz en la corchea de la música (los cortes de Motion Graphics siguen en el ritmo), junta las escenas
+con `xfade` y un soplo en cada transición, pone la voz sobre los efectos de cada estilo, una música, la portada y
+comprueba el resultado. Hoy cumplen el contrato Low-Poly y Motion Graphics.

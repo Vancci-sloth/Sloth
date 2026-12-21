@@ -7,6 +7,7 @@
   "formatos": ["vertical", "horizontal"],
   "entra": "barrido",
   "bpm": 128,
+  "reloj": true,
   "render": 1.6,
   "gasta": "no gasta créditos, salvo los planos `imagen` y `clip` (su línea dice cuánto)",
   "pasa": ["--imagenes", "--clips", "--resolucion", "--tope"],

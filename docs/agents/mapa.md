@@ -141,7 +141,9 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   con los dispositivos medidos, `scripts/material.py` baja y trata lo que pide cada momento y `buscar.py` lo busca. Low-Poly
   (`skills/video-low-poly`) también: su director (`kit/low-poly.js`) arma un mundo de three.js desde `revision/plan.json`
   con los kits de render y de sonido de su referencia (`kit/stage.js`, `kit/sound.js`, sin tocar), y `scripts/render.mjs` lo
-  dibuja cuadro por cuadro en Chrome con la tarjeta.
+  dibuja cuadro por cuadro en Chrome con la tarjeta. El estilo libre (`skills/estilo-libre`) mezcla escenas de varios
+  estilos en un video: cada momento dice su `estilo`, y cada estilo con `tramo.json` dibuja la suya con su `hacer.py
+  --tramo` (MOTOR.md, «Un tramo de una mezcla»); la mezcla pone una voz, una música, las transiciones y la portada.
 - La carpeta del video: un hilo de video nace con su carpeta nombrada por Sloth, y el mensaje lleva la línea
   `Carpeta: <nombre>`, que leen las skills. Con `lote`, varios enlaces pueden ser un video cada uno
   (`lote-MMDD-HHMM-NN`, ver `skills/video-base/LOTE.md`). Cambiar la carpeta desde el estudio usa una que ya existe.

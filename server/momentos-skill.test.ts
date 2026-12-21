@@ -201,3 +201,50 @@ test('el --revisa de Low-Poly dice todo lo que falla de una vez, y ✓ cuando es
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+/**
+ * El estilo libre (`skills/estilo-libre`): cada momento dice su `estilo`, la mezcla lo parte en escenas y cada estilo
+ * revisa la suya con su `hacer.py --revisa --tramo`. Antes de gastar dice todo lo que falla de una vez, también lo que
+ * choca, y lo que va a gastar cada escena.
+ */
+test('el estilo libre parte en escenas por estilo y revisa cada una antes de gastar', { skip: !python }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sloth-libre-'))
+  const hacer = (momentos: object) => {
+    writeFileSync(join(dir, 'momentos.json'), JSON.stringify(momentos))
+    return spawnSync(python!, ['-I', '-B', '-X', 'utf8', join(REPO, 'skills', 'estilo-libre', 'scripts', 'hacer.py'), '--revisa'], { cwd: dir, encoding: 'utf8' })
+  }
+  try {
+    writeFileSync(join(dir, 'guion.md'), '# El viaje del agua\n\nEl agua nunca se acaba. Solo viaja. El sol calienta el mar y el vapor sube. Arriba se junta en nubes. Cada gota hace este viaje miles de veces. Y vuelve a empezar.\n')
+    const momentos = [
+      { estilo: 'motion', palabra: 'El agua', plano: 'titular', texto: 'El agua no se acaba' },
+      { palabra: 'Solo viaja', plano: 'titular', texto: 'Solo viaja' },
+      { estilo: 'low-poly', palabra: 'El sol', en: 'mar', bandera: 'Evaporación', entra: ['vapor'] },
+      { palabra: 'se junta', en: 'cielo', entra: ['nube'] },
+      { estilo: 'Motion Graphics', palabra: 'Cada gota', transicion: 'blanco', plano: 'cifra', texto: 'Miles' },
+      { palabra: 'vuelve a empezar', plano: 'cierre', pie: 'el ciclo del agua' },
+    ]
+    const bien = hacer({ formato: 'vertical', momentos })
+    assert.equal(bien.status, 0, bien.stderr)
+    assert.match(bien.stdout, /✓ momentos\.json bien: 3 escenas/)
+    assert.match(bien.stdout, /2\. Low-Poly, ~\d+ s: no gasta créditos/)
+    // La escena de Low-Poly tiene su parte del guion y sus momentos, con la voz y el formato de la mezcla.
+    const escena = JSON.parse(readFileSync(join(dir, 'escenas', '02-video-low-poly', 'momentos.json'), 'utf8'))
+    assert.equal(escena.voz, true)
+    assert.equal(escena.momentos.length, 2)
+    assert.equal(escena.momentos[0].estilo, undefined)
+    assert.match(readFileSync(join(dir, 'escenas', '02-video-low-poly', 'guion.md'), 'utf8'), /\n\nEl sol calienta .* en nubes\.\n$/)
+    // Lo que choca y lo de cada estilo, de una vez, con los momentos contados desde el principio del archivo.
+    const mal = hacer({
+      formato: 'vertical',
+      estilos: { motion: { formato: 'horizontal' } },
+      momentos: [momentos[0], momentos[1], { ...momentos[2], en: 'playa' }, momentos[3], { ...momentos[4], transicion: 'remolino' }, momentos[5]],
+    })
+    assert.equal(mal.status, 1)
+    assert.match(mal.stderr, /momento 5: no hay transición «remolino»/)
+    assert.match(mal.stderr, /dice formato «horizontal» y el video es vertical/)
+    assert.match(mal.stderr, /escena 2 \(Low-Poly, desde el momento 3\):\r?\n\s+momento 3 .*no hay lugar «playa»/)
+    assert.match(hacer({ momentos: [{ estilo: 'explicativo', palabra: 'El agua' }] }).stderr, /«explicativo» aún no se puede mezclar/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -1,10 +1,11 @@
 """
 La voz de un video, para los estilos del motor ([MOTOR.md](../MOTOR.md)): conseguirla y saber en qué segundo dice cada
-palabra. Lo usan Low-Poly y Motion Graphics; antes estaba solo en el `hacer.py` de Low-Poly.
+palabra. Lo usan Low-Poly, Motion Graphics y el estilo libre; antes estaba solo en el `hacer.py` de Low-Poly.
 
     from voz import conseguir, palabras
     conseguir(raiz, args, guion_txt, reloj)   # deja fuentes/voz/original.wav (48 kHz, sin silencio en las puntas)
     ps = palabras(raiz, reloj)                # [{"w": …, "s": 1.23, "e": 1.48}, …], de WhisperX
+    recortar(raiz, escena, desde, hasta, ps)  # el trozo de una escena del estilo libre, con sus palabras
 
 `args` trae `--studio <Voz>` (la genera AI Studio por la API de Sloth, la línea `Voz:` del mensaje; ver
 [VOZ.md](../VOZ.md)) o `--audio <archivo>` (la que grabó el usuario). Sin ninguna de las dos, se queda con la que ya
