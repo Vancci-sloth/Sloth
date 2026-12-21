@@ -111,6 +111,55 @@ export function lineaClips(opcion: string): string {
   return `Clips: genéralos en Google Flow con ${o.modelo}${res}, ${o.creditos} créditos cada uno (en generar_video, ${params}; video-base/FLOW.md).`
 }
 
+/**
+ * Con qué calidad se bajan los clips de Flow (Opciones → Google Flow; no Vids ni las imágenes). Flow genera en 720p y,
+ * al bajarlo, ofrece subirlo a 1080p: tarda cerca de un minuto más, pide un plan de pago de Google (AI Pro o Ultra) y no
+ * gasta créditos en clips de hasta 10 s; cada segundo de más, 1 crédito (ayuda de Flow, «Manage your Google Flow
+ * credits», diciembre de 2026). Si la cuenta no la tiene, se baja la de 720p y se dice (`bajarClip` de `pagina.ts`).
+ */
+export const CALIDADES_CLIP = ['720p', '1080p'] as const
+export type CalidadClip = (typeof CALIDADES_CLIP)[number]
+export const esCalidadClip = (v: unknown): v is CalidadClip => CALIDADES_CLIP.includes(v as CalidadClip)
+/** Lo que cobra Flow por subir a 1080p un clip de `segundos`: nada hasta los 10 s, 1 crédito cada uno de más. */
+export const creditosDe1080 = (segundos = 8) => Math.max(0, Math.ceil(segundos) - 10)
+
+/** Lo que no se pide nunca al bajar: 4K y 2K gastan créditos (solo en Ultra), y el GIF no es el clip. */
+const OTRA_CALIDAD = /\b(?:4|2)\s*k\b|2160|1440|\bgif\b/i
+/**
+ * Cuál de las opciones del menú de descarga de Flow es la `calidad` pedida (su índice, o -1). Los textos cambian con el
+ * idioma de la cuenta («Tamaño original (720p)» u «Original size (720p)», «Mejorado (1080p)» o «Upscaled (1080p)»), así
+ * que manda la cifra; sin ella, las palabras en español o inglés.
+ */
+export function opcionDeCalidad(textos: string[], calidad: CalidadClip): number {
+  const limpio = textos.map((t) => t.replace(/\s+/g, ' ').trim())
+  const busca = (re: RegExp, no: RegExp) => limpio.findIndex((t) => re.test(t) && !no.test(t) && !OTRA_CALIDAD.test(t))
+  if (calidad === '1080p') {
+    const cifra = busca(/1080\s*p?/i, /^$/)
+    return cifra >= 0 ? cifra : busca(/full\s*hd|upscal|mejorad|ampliad|aumentar(?: la)? resoluci|(?:mayor|m[aá]s|alta) resoluci/i, /720|480|360|270/)
+  }
+  const cifra = busca(/720\s*p?/i, /upscal|mejorad|ampliad|aumentar/i)
+  return cifra >= 0 ? cifra : busca(/tama[ñn]o original|original size|^original/i, /1080/)
+}
+
+/**
+ * El lado corto, en píxeles, del video de un MP4 (720 en un 720p, vertical u horizontal), de su caja `tkhd`; `null` si no
+ * se halla. Así se sabe con qué calidad bajó de verdad, diga lo que diga el menú.
+ */
+export function ladoCortoDeMp4(b: Uint8Array): number | null {
+  const vista = new DataView(b.buffer, b.byteOffset, b.byteLength)
+  for (let i = 4; i + 88 <= b.length; i++) {
+    // 't' 'k' 'h' 'd'
+    if (b[i] !== 0x74 || b[i + 1] !== 0x6b || b[i + 2] !== 0x68 || b[i + 3] !== 0x64) continue
+    const ancho = b[i + 4] === 1 ? i + 92 : i + 80
+    if (ancho + 8 > b.length) continue
+    const w = vista.getUint32(ancho) / 65536
+    const h = vista.getUint32(ancho + 4) / 65536
+    // La pista de audio también trae `tkhd`, con 0 × 0.
+    if (w > 0 && h > 0) return Math.round(Math.min(w, h))
+  }
+  return null
+}
+
 /** Lo más que gasta un pedido si no se dice otro tope: alcanza para un clip de Lite (10) y de Omni 1.2 en 720p (24). */
 export const TOPE_CREDITOS = 24
 

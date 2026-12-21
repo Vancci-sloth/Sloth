@@ -293,6 +293,8 @@ export interface EstadoFlow {
   enFila: number
   aportar: boolean
   derechos: boolean
+  /** Con qué calidad se bajan los clips (`CALIDADES_CLIP` de `shared/flow.ts`). */
+  calidad: '720p' | '1080p'
   error?: string
 }
 
@@ -341,6 +343,10 @@ export interface TrabajoFlow {
   modelo: string
   /** La de Omni; Veo, siempre 720p. */
   resolucion?: string
+  /** En un video de Flow ya bajado: su calidad de verdad (el lado corto del MP4, «1080p» o «720p»). */
+  calidad?: string
+  /** En uno ya hecho: algo que no salió como se pidió sin romperlo (se pidió 1080p y Flow dio 720p). */
+  nota?: string
   /** Lo que dura un video de Google Vids (de 3 a 15 s); los de Flow duran 8. */
   segundos?: number
   /** La cuenta de Google con que se genera o se generó. */

@@ -42,6 +42,7 @@
 .opciones-apartados-principal .estado.falta { white-space: normal; }
 .flow-preferencia + .flow-preferencia { border-top: 1px solid var(--line); }
 .flow-preferencia .interruptor { margin-left: auto; }
+.flow-calidad { border-top: 1px solid var(--line); }
 .panel.opciones-proveedores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; border: 0; background: none; align-items: stretch; }
 .panel.opciones-proveedores > .item > .fila-extra { padding-inline: 16px; overflow-wrap: anywhere; }
 .opciones-proveedores .opcion-fila { flex-wrap: wrap; }

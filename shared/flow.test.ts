@@ -10,6 +10,10 @@ import {
   CLIPS_META,
   clipsPosible,
   creditosDe,
+  creditosDe1080,
+  esCalidadClip,
+  ladoCortoDeMp4,
+  opcionDeCalidad,
   DESCANSO,
   descansoNuevo,
   descansoVids,
@@ -303,4 +307,60 @@ test('Omni toma hasta 10 referencias y Veo 3, y «actividad inusual» se reconoc
   assert.ok(AVISO_INUSUAL.test('Notamos actividad inusual. Inténtalo más tarde.'))
   assert.ok(AVISO_INUSUAL.test('We noticed some unusual activity'))
   assert.ok(!AVISO_INUSUAL.test('Demasiadas solicitudes. Inténtalo más tarde.'))
+})
+
+test('opcionDeCalidad: halla 1080p y 720p en el menú de descarga, en español o inglés, y nunca el 4K ni el GIF', () => {
+  const es = ['GIF animado (270p)', 'Tamaño original (720p)', 'Mejorado (1080p)', 'Mejorado (4K)']
+  assert.equal(opcionDeCalidad(es, '1080p'), 2)
+  assert.equal(opcionDeCalidad(es, '720p'), 1)
+  const en = ['Animated GIF (270p)', 'Original size (720p)', 'Upscaled (1080p)', 'Upscaled (4K)']
+  assert.equal(opcionDeCalidad(en, '1080p'), 2)
+  assert.equal(opcionDeCalidad(en, '720p'), 1)
+  // Sin la cifra, por las palabras; el 4K (gasta créditos) no cuenta aunque diga «mejorado».
+  assert.equal(opcionDeCalidad(['Descargar', 'Mejorado (4K)', 'Aumentar resolución'], '1080p'), 2)
+  assert.equal(opcionDeCalidad(['Download', 'Upscaled (4K)', 'Original size'], '720p'), 2)
+  // Una cuenta sin 1080p: no se confunde con la de 720p ni con el 360p subido de Omni.
+  assert.equal(opcionDeCalidad(['Animated GIF (270p)', 'Original size (720p)'], '1080p'), -1)
+  assert.equal(opcionDeCalidad(['Tamaño original (360p)', 'Mejorado (720p)'], '1080p'), -1)
+  assert.equal(opcionDeCalidad(['Descargar', 'Compartir'], '720p'), -1)
+})
+
+/** Un MP4 mínimo con la caja `tkhd` de una pista de audio (0 × 0) y la del video, en la versión dada. */
+function mp4(ancho: number, alto: number, version: 0 | 1) {
+  const caja = (w: number, h: number) => {
+    const largo = version === 1 ? 104 : 92
+    const b = new Uint8Array(largo)
+    const v = new DataView(b.buffer)
+    v.setUint32(0, largo)
+    b.set([0x74, 0x6b, 0x68, 0x64], 4)
+    b[8] = version
+    const donde = version === 1 ? 96 : 84
+    v.setUint32(donde, w * 65536)
+    v.setUint32(donde + 4, h * 65536)
+    return b
+  }
+  const ftyp = new Uint8Array([0, 0, 0, 16, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0])
+  const partes = [ftyp, caja(0, 0), caja(ancho, alto)]
+  const todo = new Uint8Array(partes.reduce((n, p) => n + p.length, 0))
+  let o = 0
+  for (const p of partes) {
+    todo.set(p, o)
+    o += p.length
+  }
+  return todo
+}
+
+test('ladoCortoDeMp4: dice 1080 en un 1080p vertical u horizontal, 720 en un 720p, y null si no es un MP4', () => {
+  assert.equal(ladoCortoDeMp4(mp4(1080, 1920, 0)), 1080)
+  assert.equal(ladoCortoDeMp4(mp4(1920, 1080, 1)), 1080)
+  assert.equal(ladoCortoDeMp4(mp4(720, 1280, 0)), 720)
+  assert.equal(ladoCortoDeMp4(new TextEncoder().encode('<html>sesión vencida</html>')), null)
+})
+
+test('subir a 1080p no cobra hasta 10 s; cada segundo de más, 1 crédito', () => {
+  assert.equal(creditosDe1080(), 0)
+  assert.equal(creditosDe1080(10), 0)
+  assert.equal(creditosDe1080(15), 5)
+  assert.equal(esCalidadClip('1080p'), true)
+  assert.equal(esCalidadClip('4K'), false)
 })

@@ -1,6 +1,6 @@
 import { BotonMedios } from './Medios'
 import { useEffect, useState } from 'react'
-import { CLIPS_META, esVids, IMAGEN_CHATGPT, MODELOS_IMAGEN, OPCIONES_CLIPS } from '../../shared/flow'
+import { CALIDADES_CLIP, CLIPS_META, esVids, IMAGEN_CHATGPT, MODELOS_IMAGEN, OPCIONES_CLIPS } from '../../shared/flow'
 import type { CuentaClaude, CuentaEnFlow, EstadoFlow, GastoFlow } from '../../shared/types'
 import { api, leerCuenta } from './api'
 import { Picker } from './Composer'
@@ -18,6 +18,9 @@ import type { UsoVoz } from './Voz'
  */
 
 const POLITICA = 'https://policies.google.com/terms/generative-ai/use-policy'
+
+/** Lo que cuesta bajar en 1080p (`CALIDADES_CLIP`), dicho corto. */
+const EN_1080 = 'Flow sube cada clip a 1080p al bajarlo: tarda cerca de un minuto más y pide un plan de pago de Google (AI Pro o Ultra). Hasta 10 s no gasta créditos; cada segundo de más, 1. Si una cuenta no la tiene, baja en 720p.'
 
 /** Lo que el usuario confirma, en sus palabras: es lo mismo que Flow pide aceptar al subir una imagen. */
 function AvisoDerechos({ onHecho, onCerrar }: { onHecho(e: EstadoFlow): void; onCerrar(): void }) {
@@ -164,7 +167,8 @@ export function SelectorClips({ valor, meta, onCambio }: { valor: string; meta: 
 
 /**
  * Opciones → Google Flow: las cuentas de Google con que genera (la de la voz y las que agregues, para tener más créditos),
- * cada una con cómo está, lo que le queda y su menú; lo gastado en videos hoy y este mes, y los dos ajustes. Al abrirse
+ * cada una con cómo está, lo que le queda y su menú; lo gastado en videos hoy y este mes, la calidad con que se bajan los
+ * clips (720p o 1080p, que respetan todos los estilos) y, en Privacidad, los dos ajustes. Al abrirse
  * lee lo que les queda a las que nunca se leyeron; a todas, con «Actualizar créditos» (abre su Flow sin ventana).
  */
 export function FlowOpciones({ voz, privacidad }: { voz: UsoVoz; privacidad: boolean }) {
@@ -269,6 +273,22 @@ export function FlowOpciones({ voz, privacidad }: { voz: UsoVoz; privacidad: boo
             )
           })}
           {revisando && <p className="muted small" role="status">Revisa la sesión de {revisando} en {e.navegador}. Cuando veas tu cuenta en Flow, cierra esa ventana y vuelve a Sloth.</p>}
+        </div>
+      )}
+      {e && (
+        <div className="fila flow-calidad">
+          <div className="fila-nombre">
+            <strong>Calidad de los clips</strong>
+            <span>{e.calidad === '1080p' ? EN_1080 : 'Como los da Flow. En 1080p cada clip tarda cerca de un minuto más.'}</span>
+          </div>
+          <Picker
+            className="acciones"
+            label={e.calidad}
+            nombre="Calidad de los clips"
+            value={e.calidad}
+            groups={[{ label: 'Al bajar cada clip de Veo u Omni', options: CALIDADES_CLIP.map((c) => ({ value: c, label: c, detalle: c === '1080p' ? 'tarda más' : 'como sale' })) }]}
+            onChange={(calidad) => void recibir(api('/api/flow/ajustes', { calidad }))}
+          />
         </div>
       )}
       </>}

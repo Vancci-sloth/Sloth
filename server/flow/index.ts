@@ -13,7 +13,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { McpStdioServerConfig } from '@anthropic-ai/claude-agent-sdk'
 import type { Browser, Page } from 'playwright-core'
-import { A_LA_VEZ, AVISO_FRENADA, AVISO_INUSUAL, CALMA, CALMA_INUSUAL, type CargoFlow, cargoDeFallo, type Descanso, descansoNuevo, descansoVids, elegirCuenta, espacioEntrePedidos, esVids, etiquetaDeFallo, type FalloFlow, type FaseFlow, FORMATOS_IMAGEN, FORMATOS_VIDEO, INGREDIENTES_VIDS, type Motivo, MODELOS_IMAGEN, MODELOS_VIDEO, modeloDeImagen, motivoDeAviso, motivoDeVids, esOmni, PAUSA_CUENTA, puede, referenciasDeVideo, RESOLUCIONES_OMNI, type Saldo, SEGUNDOS_OMNI, SEGUNDOS_VIDS, tipoDeArchivo, TOPE_CREDITOS, type TrabajoFlowPublico, VIDEO_MAS_BARATO } from '../../shared/flow.ts'
+import { A_LA_VEZ, AVISO_FRENADA, AVISO_INUSUAL, CALIDADES_CLIP, type CalidadClip, CALMA, CALMA_INUSUAL, type CargoFlow, cargoDeFallo, type Descanso, descansoNuevo, descansoVids, elegirCuenta, espacioEntrePedidos, esCalidadClip, esVids, etiquetaDeFallo, type FalloFlow, type FaseFlow, FORMATOS_IMAGEN, FORMATOS_VIDEO, INGREDIENTES_VIDS, ladoCortoDeMp4, type Motivo, MODELOS_IMAGEN, MODELOS_VIDEO, modeloDeImagen, motivoDeAviso, motivoDeVids, esOmni, PAUSA_CUENTA, puede, referenciasDeVideo, RESOLUCIONES_OMNI, type Saldo, SEGUNDOS_OMNI, SEGUNDOS_VIDS, tipoDeArchivo, TOPE_CREDITOS, type TrabajoFlowPublico, VIDEO_MAS_BARATO } from '../../shared/flow.ts'
 import type { EstadoFlow, GastoFlow, SaldoFlow, TrabajoFlow } from '../../shared/types.ts'
 import { VENTA } from '../../shared/venta.ts'
 import type { ImagenDelPlan } from '../extras.ts'
@@ -123,6 +123,8 @@ interface Ajustes {
   calmaHasta?: number
   aportar?: boolean
   derechos?: string
+  /** Con qué calidad se bajan los clips (`CALIDADES_CLIP`); sin ella, 720p. */
+  calidad?: CalidadClip
   proyectos?: Record<string, string>
   descansos?: Record<string, Descanso>
   /** Los de Google Vids, que tiene su propio cupo, y su archivo para Sloth en cada cuenta. */
@@ -446,7 +448,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
             aplicado.set(c.correo, aportar)
           }
           const pedido = {
-            tipo: t.tipo, prompt: t.prompt, formato: t.formato, modelo: t.modelo, resolucion: t.resolucion, segundos: t.segundos, tope: t.tope, referencias: t.referencias, cuadros: t.cuadros,
+            tipo: t.tipo, prompt: t.prompt, formato: t.formato, modelo: t.modelo, resolucion: t.resolucion, segundos: t.segundos, tope: t.tope, referencias: t.referencias, cuadros: t.cuadros, calidad: ajustes.calidad,
             reservar(creditos: number, anteriores: string[]) {
               if (t.hilo && creditos) presupuesto.reservar(t.hilo, t.id, creditos)
               t.reservado = creditos
@@ -470,6 +472,15 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
           if (t.estudio) t.estudio.paso = 'guardar'
           const datos = readFileSync(hecho.archivo)
           if (tipoDeArchivo(datos) !== t.tipo) throw new Error('Lo que bajó de Flow no es lo pedido (¿se fue la sesión?).')
+          if (t.tipo === 'video') {
+            // La calidad, la del archivo: el menú de Flow puede decir una cosa y dar otra.
+            const lado = ladoCortoDeMp4(datos)
+            t.calidad = lado ? `${lado}p` : undefined
+            const pedida = ajustes.calidad === '1080p'
+            const sinElla = pedida && lado !== null && lado < 1000
+            t.nota = pedida && (hecho.nota || sinElla) ? `Se pidió en 1080p y bajó en ${t.calidad ?? '720p'}${hecho.nota ? `: ${hecho.nota.replace(/\.$/, '')}` : ''}. El video sigue bien.` : undefined
+            if (t.nota) console.warn(`Flow, pedido ${t.id} (${c.correo}): ${t.nota}`)
+          }
           mkdirSync(dirname(t.salida), { recursive: true })
           if (t.tipo === 'video' && t.proyecto) t.aviso = await revisarVideo(hecho.archivo, t.formato, t.segundos ?? 8, t.resolucion ?? '720p')
           guardar(t.salida, datos)
@@ -851,6 +862,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
       enFila: fila.length + ocupadas.size,
       aportar: ajustes.aportar === true,
       derechos: !!ajustes.derechos,
+      calidad: ajustes.calidad ?? '720p',
       error: otras.error()
     }
   }
@@ -1232,7 +1244,9 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio, deFu
     }
     if (path === '/api/flow' && metodo === 'GET') return json(res, 200, estado())
     if (path === '/api/flow/ajustes' && metodo === 'POST') {
-      const d = await cuerpo<{ aportar?: boolean; derechos?: boolean }>(req)
+      const d = await cuerpo<{ aportar?: boolean; derechos?: boolean; calidad?: string }>(req)
+      if (d.calidad !== undefined && !esCalidadClip(d.calidad)) return json(res, 400, { error: `La calidad es ${CALIDADES_CLIP.join(' o ')}.` })
+      if (d.calidad !== undefined) ajustes.calidad = d.calidad === '1080p' ? '1080p' : undefined
       if (d.aportar !== undefined) ajustes.aportar = d.aportar
       if (d.derechos !== undefined) ajustes.derechos = d.derechos ? new Date().toISOString() : undefined
       guardarAjustes()
