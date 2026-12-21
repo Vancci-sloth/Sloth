@@ -1,6 +1,6 @@
 # El motor: un video desde `momentos.json`
 
-Los estilos que lo siguen (el explicativo, el documental, El Diff, Low-Poly, Motion Graphics y Anime) se hacen igual: el agente escribe **qué se ve en cada
+Los estilos que lo siguen (el explicativo, el documental, El Diff, Low-Poly, Motion Graphics, Anime y el tutorial de una página web) se hacen igual: el agente escribe **qué se ve en cada
 palabra** y un comando hace todo lo demás de fondo. Así un video tarda minutos y no se programa: el del explicativo
 pasó de 16 min y $2,70 a 3,7 min y $0,49 (`docs/plan-videos-rapidos.md`). Un estilo nuevo, o uno que se rehace, nace con
 este contrato; lo que cambia de un estilo a otro es su director y su material, no cómo se pide.

@@ -143,7 +143,12 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   con los kits de render y de sonido de su referencia (`kit/stage.js`, `kit/sound.js`, sin tocar), y `scripts/render.mjs` lo
   dibuja cuadro por cuadro en Chrome con la tarjeta. Anime (`skills/video-anime`) también: `scripts/material.py` genera en
   Flow (o con ChatGPT) la hoja de cada personaje, los fondos y un cuadro por momento con ellos de referencia, y su
-  director (`kit/anime.js`, canvas 2D) les pone cámara, efectos y subtítulos.
+  director (`kit/anime.js`, canvas 2D) les pone cámara, efectos y subtítulos. El tutorial de una página web
+  (`skills/tutorial-web`) también: `scripts/captura.mjs` abre la dirección en un Chrome limpio (`chrome.mjs`, sin las
+  cuentas del usuario), hace cada paso (clic, escribir con datos de ejemplo, bajar, señalar) y guarda las capturas con la
+  caja de lo que se toca; no manda un formulario con datos de cuenta ni escribe en uno de pago. Su director
+  (`kit/tutorial.js`, canvas 2D) dibuja la ventana, la cámara que se acerca, el cursor, el recuadro o el subrayado y los
+  rótulos.
 - Clips de un video largo (`skills/clips-video-largo`): sin Remotion. `nuevo.py` baja o toma el video y lo transcribe
   palabra por palabra una sola vez; el agente elige los momentos en `momentos.json`, y `clips.py` corta cada uno con
   FFmpeg, encuadra el vertical en la cara más grande (OpenCV), graba los subtítulos (`.ass`, como los de la Entrega) y
