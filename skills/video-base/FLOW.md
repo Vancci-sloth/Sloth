@@ -22,6 +22,7 @@ En los estilos que hacen clips, la línea `Clips: genéralos en Google Flow con 
 - El pedido es el mismo `.txt`, en inglés, sin lo que habla de `image_gen`, de copiar el PNG o de responder con el nombre
   del archivo: pásalo en `prompt`. `DESCRIBE AQUÍ` se rellena igual.
 - Lo que tu skill pasa con `-i` va en `referencias`, en rutas absolutas (probado con tres). Sale el mismo personaje.
+  Si un personaje sale en varias imágenes o clips, cada uno lleva su hoja ([PERSONAJES.md](PERSONAJES.md)).
 - `formato`: `1:1` para poses, bocas y texturas; `9:16` para la portada.
 - Deja un JPEG, de 1024×1024 en `1:1` y 768×1376 en `9:16`, en `<nombre>.jpg`. Tu paso sigue con el PNG:
   `ffmpeg -nostdin -v error -y -i <nombre>.jpg <nombre>.png`.
@@ -43,7 +44,8 @@ Los clips, cuando el usuario los pida o tu skill lo diga.
   - **Solo texto.**
   - **`primerCuadro`** (y, si quieres, `ultimoCuadro`): el video empieza en esa imagen. Es lo más fiable para que los
     personajes y el lugar salgan iguales de un clip a otro: arma el cuadro con `generar_imagen` y las hojas de los
-    personajes en `referencias` (gratis) y anímalo. El cuadro va en el mismo `formato` que el video.
+    personajes en `referencias` (gratis) y anímalo. El cuadro va en el mismo `formato` que el video. Las hojas, el
+    elenco y lo que se pega a cada prompt están en [PERSONAJES.md](PERSONAJES.md): todo estilo con personajes lo sigue.
   - **`referencias`** (hasta 3; con Omni 1.2 Flash, hasta 10): sigue a esos personajes sin partir de una imagen. No va
     con `primerCuadro`.
 

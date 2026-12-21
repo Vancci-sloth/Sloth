@@ -5,10 +5,11 @@ Lo que comparten los estilos de vídeo: el lote, los errores ya vistos y los scr
 
 - **La usan:** `reel-collage` y `video-explicativo` (sus scripts, `LOTE.md` y este archivo; `video-explicativo`, también
   las huellas), `video-documental` (el motor, `sloth.py`, `chrome.mjs`, el render, masterizar y comprobar), `frutinovela`
-  (`FLOW.md`, `sloth.py`, la hoja, masterizar, comprobar y la portada), los estilos que hace
+  (`FLOW.md`, `PERSONAJES.md` y `personajes.py`, `sloth.py`, la hoja, masterizar, comprobar y la portada), los estilos que hace
   cada quien con `crear-estilo` y los procesos de Python de Sloth (`sloth.py`). **`motion-graphics`** usa el motor
   ([`MOTOR.md`](MOTOR.md), `momentos.py`), `chrome.mjs` y `ffmpeg.mjs` para dibujar, `voz.py`, y `musica.py` (con su
-  `--bpm`), `masterizar.mjs`, `portada.mjs`, `comprobar.mjs` y la hoja; su kit y su director son suyos.
+  `--bpm`), `masterizar.mjs`, `portada.mjs`, `comprobar.mjs`, la hoja y `personajes.py` (los planos generados con
+  personajes); su kit y su director son suyos.
 - **`video-el-diff`** se hace con el motor común ([`MOTOR.md`](MOTOR.md), `scripts/momentos.py`), pero su plantilla y
   su director son suyos: el usuario los afina a mano, y desde aquí no se les mueve nada. Además toma prestados
   `chrome.mjs`, `recorte.py`, la portada (`PORTADA.md`, `portada_sin_ia.mjs`) y `sloth.py` (con su `ffmpeg_h264`), así
@@ -23,6 +24,7 @@ Lo que comparten los estilos de vídeo: el lote, los errores ya vistos y los scr
 | [PORTADA.md](PORTADA.md) | La portada que todo vídeo vertical lleva de primer fotograma, en el estilo de su vídeo, y la miniatura de YouTube del horizontal |
 | [VOZ.md](VOZ.md) | La voz que el usuario elige al pedir el vídeo (`Voz:` del mensaje): mandarla él o generarla tú en AI Studio con el MCP `voz` |
 | [FLOW.md](FLOW.md) | La línea `Imágenes:` (con ChatGPT o con Google Flow), los clips de Flow y Meta Muse, con lo que gastan |
+| [PERSONAJES.md](PERSONAJES.md) | Los mismos personajes en todas las escenas generadas: el elenco, la hoja de cada uno (hecha una vez) y cómo va de referencia en cada imagen y clip |
 | [SERIES.md](SERIES.md) | Las series (`series/`), formatos fijos del canal para todo estilo: Sloth las ofrece al crear un vídeo; solo se lee si el mensaje trae `Serie:` |
 | `scripts/` | Las herramientas (abajo) |
 
@@ -131,6 +133,7 @@ Todos dicen cómo se usan si los corres sin argumentos. Node sin dependencias y 
 | `remotion.cjs` (librería) | `empaquetar(raiz)`: el `bundle()` de Remotion en una carpeta de %TEMP% que se borra al terminar (la de Remotion se quedaba, con una copia de `public/`). Todo script que empaquete usa este |
 | `recorte.py foto.jpg salida.png [--borde]` | Quita el fondo con rembg (o respeta el alfa que traiga) y corta al contenido; con `--borde`, un borde blanco de tijera. También una carpeta entera |
 | `magnific.py imagen\|mystic\|video …` | Magnific con la llave del usuario, por Sloth: sube la resolución de una imagen (`--escala 2\|4`) o de un video (`--resolucion 1k\|2k\|4k`), o crea una imagen con Mystic. Gasta sus créditos: solo si lo pide ([FLOW.md](FLOW.md), «Magnific») |
+| `personajes.py hojas\|revisa\|pie <elenco> …` | El elenco de un video ([PERSONAJES.md](PERSONAJES.md)): hace la hoja de cada personaje una sola vez (vuelve a hacerla si cambia su descripción), revisa `elenco.json` y escribe lo que va al final del prompt de cada escena con las hojas que van en `referencias`. También como librería (`hacer_hojas`, `referencias`, `pie`) |
 | `fundir.py original editada salida --plan='{…}'` | Funde una imagen editada por IA sobre su original: solo lo de dentro de las zonas del plan viene de la editada, y lo demás son los píxeles del original (iguala antes el color). Lo usa el editor de Imágenes; sale con 3 si cambió la proporción |
 
 ## Cambiar la base

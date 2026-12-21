@@ -106,6 +106,43 @@ with tempfile.TemporaryDirectory() as tmp:
     if any("biblioteca 3D" in x for x in errores9):
         fallos.append("con sus cuadros ya sacados debería seguir valiendo")
 
+# ── Los personajes: el plano los nombra, el elenco los tiene, y cada pedido lleva sus hojas (video-base/PERSONAJES.md).
+import json  # noqa: E402
+
+CON_PERSONAJES = {**BASE, "momentos": [BASE["momentos"][0],
+                                       {"plano": "imagen", "pide": "Lola waves at the camera", "personajes": ["lola"]},
+                                       {"plano": "clip", "pide": "Lola dances", "personajes": ["lola"], "compases": 2},
+                                       BASE["momentos"][-1]]}
+with tempfile.TemporaryDirectory() as tmp:
+    raiz = Path(tmp)
+    _, errores10 = plan_de(CON_PERSONAJES, raiz=raiz)
+    if not any("lola" in x and "elenco" in x for x in errores10):
+        fallos.append("un personaje que no está en el elenco debería fallar antes de gastar")
+    (raiz / "personajes").mkdir()
+    (raiz / "personajes" / "elenco.json").write_text(json.dumps({"personajes": [
+        {"id": "lola", "nombre": "Lola", "como": "a strawberry with a human body, wearing a red dress"}]}), encoding="utf-8")
+    plan4, errores11 = plan_de(CON_PERSONAJES, raiz=raiz)
+    sin_errores("con elenco", errores11)
+    sin_hoja = material.pedidos_de(plan4, "Nano Banana 2.1", "Veo 3.1 - Lite", "", raiz)
+    (raiz / "personajes" / "lola.jpg").write_bytes(b"hoja")
+    con_hoja = material.pedidos_de(plan4, "Nano Banana 2.1", "Veo 3.1 - Lite", "", raiz)
+    imagen, clip = con_hoja
+    igual("la imagen lleva la hoja", [r.name for r in imagen["referencias"]], ["lola.jpg"])
+    if "Reference image 1 is Lola" not in imagen["prompt"]:
+        fallos.append(f"el prompt de la imagen debería nombrar su referencia: {imagen['prompt']}")
+    igual("el clip parte de un cuadro con la hoja", [r.name for r in clip["cuadro"]["referencias"]], ["lola.jpg"])
+    if "Lola" not in clip["prompt"]:
+        fallos.append("el prompt del clip debería describir a sus personajes")
+    if sin_hoja[0]["id"] == imagen["id"] or sin_hoja[1]["id"] == clip["id"]:
+        fallos.append("con la hoja hecha, el pedido es otro (la huella de la hoja entra en el id)")
+    (raiz / "personajes" / "lola.jpg").write_bytes(b"otra hoja")
+    if material.pedidos_de(plan4, "Nano Banana 2.1", "Veo 3.1 - Lite", "", raiz)[0]["id"] == imagen["id"]:
+        fallos.append("si cambia la hoja, sus planos se piden otra vez")
+_, errores12 = plan_de({**BASE, "momentos": [BASE["momentos"][0], {"plano": "titular", "texto": "Hola", "personajes": ["lola"]},
+                                             *BASE["momentos"][2:]]})
+if not any("imagen y clip" in x for x in errores12):
+    fallos.append("«personajes» en un plano sin material debería avisar")
+
 # ── El último plano es el cierre.
 _, errores5 = plan_de({**BASE, "momentos": BASE["momentos"][:-1] + [{"plano": "titular", "texto": "Fin"}]})
 if not any("cierre" in x for x in errores5):
@@ -113,4 +150,4 @@ if not any("cierre" in x for x in errores5):
 
 if fallos:
     sys.exit("✗ " + "\n✗ ".join(fallos))
-print("✓ el plan: rejilla, fondos alternados, voz pegada a la corchea y los avisos")
+print("✓ el plan: rejilla, fondos alternados, voz pegada a la corchea, personajes y los avisos")
