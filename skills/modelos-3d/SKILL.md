@@ -154,8 +154,12 @@ antes de modelar) y se abre un hilo en una carpeta propia, vacía. Ahí:
 5. `guardar` (5) con su ficha y solo las acciones implementadas. Dile al usuario que ya está en «Modelos 3D» y qué
    puede hacer.
 
-`importar` es de Sloth («Importar .glb», sin agente): mete un `.glb` hecho fuera con un componente que lo carga, lo centra
-y lo escala, y abre los comprimidos con Draco o Meshopt.
+`importar` es de Sloth («Importar modelo», sin agente): mete un `.glb` hecho fuera con un componente que lo carga, lo centra
+y lo escala, y abre los comprimidos con Draco o Meshopt. También uno de Blockbench (el `.bbmodel`, o el `.gltf` o `.glb`
+que exporta): `scripts/blockbench.py` lo pasa a `.glb` con sus cubos y mallas, sus texturas en píxeles nítidos, sus grupos
+con su pivote y sus animaciones de hueso, y dice qué dejó fuera (localizadores, fórmulas de Molang). Si un importado trae
+animaciones, su componente las toca con `accion` (cuál), `desde` (el cuadro en que empieza; sin él, quieto) o `actua` > 0
+(todo el video, en bucle), y su ficha las lista en «hace» («anima «caminar»»).
 
 ## 7. Operaciones del editor
 

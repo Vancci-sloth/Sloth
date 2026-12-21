@@ -71,7 +71,10 @@ async function montar() {
       corridas.push({ args, cwd, glb: readFileSync(glb, 'latin1') })
       // Como modelos.py: arma el proyecto de prueba dentro de la carpeta temporal.
       mkdirSync(join(args[args.indexOf('--proyecto') + 1], 'public'), { recursive: true })
-      return args.includes('falla') ? { codigo: 1, salida: 'uno\nEl .glb pide KHR_x' } : { codigo: 0, salida: `vista\nimportado: ${idDe(args[args.indexOf('--nombre') + 1])}\n` }
+      if (args.includes('falla')) return { codigo: 1, salida: 'uno\nEl .glb pide KHR_x' }
+      // Uno de Blockbench que trae algo que no se lee: modelos.py lo importa y lo dice en líneas «aviso:».
+      const aviso = args.includes('Robot Blockbench') ? 'aviso: se dejó fuera 1 localizador de Blockbench (no se ve en el video)\n' : ''
+      return { codigo: 0, salida: `${aviso}vista\nimportado: ${idDe(args[args.indexOf('--nombre') + 1])}\n` }
     }
   })
   const server: Server = createServer(async (req, res) => {
@@ -126,6 +129,9 @@ test('POST /importar pasa el .glb a modelos.py y no deja nada temporal, salga bi
     const { args, glb: recibido } = m.corridas[0]
     assert.equal(recibido, glb.toString('latin1'))
     assert.ok(args.includes('Robot Rojo') && args.includes('CC0') && args.includes('--proyecto'))
+    // Lo que se dejó fuera sin romper el modelo vuelve en `avisos`, para que la interfaz lo diga.
+    const bb = await fetch(`${m.base}/api/modelos3d/importar?nombre=${encodeURIComponent('Robot Blockbench')}`, { method: 'POST', body: Buffer.from('{"meta":{},"elements":[]}') })
+    assert.deepEqual(await bb.json(), { id: 'robot-blockbench', avisos: ['se dejó fuera 1 localizador de Blockbench (no se ve en el video)'] })
 
     const mal = await fetch(`${m.base}/api/modelos3d/importar?nombre=falla`, { method: 'POST', body: glb })
     assert.equal(mal.status, 500)
@@ -135,7 +141,7 @@ test('POST /importar pasa el .glb a modelos.py y no deja nada temporal, salga bi
 
     assert.equal((await fetch(`${m.base}/api/modelos3d/importar`, { method: 'POST', body: glb })).status, 400)
     assert.equal((await fetch(`${m.base}/api/modelos3d/importar?nombre=Moneda`, { method: 'POST', body: glb })).status, 409)
-    assert.equal(m.corridas.length, 2)
+    assert.equal(m.corridas.length, 3)
   } finally {
     await m.cerrar()
   }

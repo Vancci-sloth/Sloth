@@ -35,7 +35,7 @@ import './EstudioCreacion.css'
  * cartel se copia su nombre, que es lo que se le pide al agente. Al abrirlo, su ficha: se gira arrastrando, y dice qué
  * es, qué hace, sus etiquetas (buscan al tocarlas), qué da en el código, qué otros modelos necesita y de qué video salió;
  * con ← y → se pasa al de al lado. Con el teclado: / lleva al buscador, Enter abre el primero, ↓ baja a la rejilla y las
- * flechas se mueven por ella. Arriba, «Importar .glb» y «Nuevo modelo» (`Modelos3DAcciones.tsx`).
+ * flechas se mueven por ella. Arriba, «Importar modelo» y «Nuevo modelo» (`Modelos3DAcciones.tsx`).
  *
  * Para que el scroll vaya fluido: mientras se desplaza, la rejilla no responde al ratón (los carteles que pasan bajo el
  * cursor no se levantan ni cargan su giro, que era casi todo el trabajo de cada cuadro), cada giro existe solo mientras
@@ -58,7 +58,7 @@ const fecha = (iso?: string) => (iso ? new Date(`${iso}T12:00`).toLocaleDateStri
 const PROCEDENCIA = { video: 'De video', creado: 'Creado por ti', importado: 'Importado', comunidad: 'De la comunidad' } as const
 const etiquetaProcedencia = (m: Modelo3D) => `${PROCEDENCIA[m.procedencia ?? 'video']}${m.editado ? ' · editado' : ''}`
 const porNombre = (a: Modelo3D, b: Modelo3D) => a.nombre.localeCompare(b.nombre, 'es')
-/** ¿Hay una ventana a la vista (la ficha, «Nuevo modelo», «Importar .glb» o un aviso de la app)? Menos `salvo`. */
+/** ¿Hay una ventana a la vista (la ficha, «Nuevo modelo», «Importar modelo» o un aviso de la app)? Menos `salvo`. */
 const hayVentana = (salvo?: Element | null) =>
   [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].some((d) => d !== salvo && !salvo?.contains(d) && d.getClientRects().length > 0)
 const escribiendo = (e: Event) => e.target instanceof HTMLElement && !!e.target.closest('input, textarea, select, [contenteditable="true"]')
@@ -339,7 +339,7 @@ export const Modelos3D = memo(function Modelos3D({ modelosIA, modeloId, chats }:
   const ficha = modelos.find((m) => m.id === abierto)
 
   // «/» lleva al buscador; 1 son todos y 2, 3… cada tipo, en el orden de la barra. No escribiendo ni con una ventana
-  // abierta (la ficha, «Nuevo modelo», «Importar .glb» o un aviso de la app).
+  // abierta (la ficha, «Nuevo modelo», «Importar modelo» o un aviso de la app).
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (modeloId || abierto || escribiendo(e) || e.ctrlKey || e.metaKey || e.altKey || hayVentana()) return
