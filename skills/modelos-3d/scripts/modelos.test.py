@@ -466,5 +466,161 @@ class ModelosCLI(unittest.TestCase):
         self.assertFalse(comparar.creible(Image.new("L", (400, 300), 255)))
 
 
+def png(ancho: int, alto: int, pixel) -> bytes:
+    """Un PNG RGBA sin dependencias: pixel(x, y) → (r, g, b, a)."""
+    import struct
+    import zlib
+
+    filas = b"".join(b"\x00" + bytes(c for x in range(ancho) for c in pixel(x, y)) for y in range(alto))
+
+    def trozo(tipo, datos):
+        return struct.pack(">I", len(datos)) + tipo + datos + struct.pack(">I", zlib.crc32(tipo + datos) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + trozo(b"IHDR", struct.pack(">IIBBBBB", ancho, alto, 8, 6, 0, 0, 0))
+            + trozo(b"IDAT", zlib.compress(filas)) + trozo(b"IEND", b""))
+
+
+def robot_bbmodel(con_textura: bool = True) -> dict:
+    """Un .bbmodel de ejemplo hecho aquí: un robot cúbico con cabeza, cuerpo y un brazo que saluda, su textura de 32 px,
+    un localizador (que no se importa) y una animación con un paso en Molang (que tampoco se lee)."""
+    colores = [(64, 120, 200, 255), (240, 200, 80, 255), (30, 30, 40, 255), (0, 0, 0, 0)]
+    fuente = "data:image/png;base64," + base64.b64encode(png(32, 32, lambda x, y: colores[3] if (x, y) == (31, 31) else colores[2] if 4 <= x <= 5 and 3 <= y <= 4 else colores[(x // 8 + y // 8) % 2])).decode()
+    caras = lambda u: {c: {"uv": [u, 0, u + 8, 8], "texture": 0} for c in ("north", "south", "east", "west", "up", "down")}  # noqa: E731
+    return {
+        "meta": {"format_version": "4.10", "model_format": "free", "box_uv": False},
+        "name": "robot", "resolution": {"width": 32, "height": 32},
+        "elements": [
+            {"name": "cuerpo", "type": "cube", "from": [-4, 0, -2], "to": [4, 10, 3], "origin": [0, 0, 0], "faces": caras(0), "uuid": "e-cuerpo"},
+            {"name": "cabeza", "type": "cube", "from": [-4, 10, -4], "to": [4, 18, 4], "origin": [0, 10, 0], "faces": caras(8), "uuid": "e-cabeza"},
+            {"name": "brazo", "type": "cube", "from": [4, 4, -1], "to": [6, 10, 1], "origin": [5, 9, 0], "rotation": [0, 0, 10], "box_uv": True, "uv_offset": [16, 8],
+             "faces": {c: {"texture": 0} for c in ("north", "south", "east", "west", "up", "down")}, "uuid": "e-brazo"},
+            {"name": "mano", "type": "locator", "position": [5, 4, 0], "uuid": "e-mano"},
+        ],
+        "outliner": [
+            {"name": "cuerpo", "origin": [0, 0, 0], "rotation": [0, 0, 0], "uuid": "g-cuerpo", "children": [
+                "e-cuerpo",
+                {"name": "cabeza", "origin": [0, 10, 0], "uuid": "g-cabeza", "children": ["e-cabeza"]},
+                {"name": "brazo", "origin": [5, 9, 0], "uuid": "g-brazo", "children": ["e-brazo", "e-mano"]},
+            ]},
+        ],
+        "textures": [{"name": "robot.png", "id": "0", "uuid": "t-0", **({"source": fuente} if con_textura else {"path": "Z:/no/existe/robot.png"})}],
+        "animations": [{"name": "saludar", "loop": "loop", "length": 1, "animators": {
+            "g-brazo": {"name": "brazo", "type": "bone", "keyframes": [
+                {"channel": "rotation", "time": 0, "interpolation": "catmullrom", "data_points": [{"x": 0, "y": 0, "z": 0}]},
+                {"channel": "rotation", "time": 0.5, "interpolation": "catmullrom", "data_points": [{"x": "0", "y": "0", "z": "150"}]},
+                {"channel": "rotation", "time": 1, "interpolation": "catmullrom", "data_points": [{"x": 0, "y": 0, "z": 0}]}]},
+            "g-cuerpo": {"name": "cuerpo", "type": "bone", "keyframes": [
+                {"channel": "position", "time": 0, "data_points": [{"x": 0, "y": "math.sin(query.anim_time * 360)", "z": 0}]}]},
+        }}],
+    }
+
+
+class Blockbench(unittest.TestCase):
+    """«Importar» con un modelo de Blockbench: el .bbmodel (y el .gltf que exporta) entra a la biblioteca como un .glb, con
+    su textura en píxeles nítidos, sus grupos y su animación, y lo que no se lee se dice claro."""
+
+    def setUp(self):
+        temporal = tempfile.TemporaryDirectory()
+        self.addCleanup(temporal.cleanup)
+        self.raiz = Path(temporal.name)
+        self.biblioteca = self.raiz / "skills" / "modelos-3d"
+        scripts = self.biblioteca / "scripts"
+        scripts.mkdir(parents=True)
+        for f in ("modelos.py", "blockbench.py", "comparar.py"):
+            (scripts / f).write_bytes(SCRIPT.with_name(f).read_bytes())
+        self.script = scripts / "modelos.py"
+        (self.biblioteca / "categorias.json").write_text('[{"nombre":"Objetos"},{"nombre":"Protagonistas"}]', encoding="utf-8")
+        (self.biblioteca / "comun.tsx").write_text("// común de prueba\n", encoding="utf-8")
+        (self.biblioteca / "formas.ts").write_text("// formas de prueba\n", encoding="utf-8")
+        plantilla = self.raiz / "skills" / "video-explicativo" / "plantilla"
+        plantilla.mkdir(parents=True)
+        for f in ("package.json", "package-lock.json", "tsconfig.json", "remotion.config.ts"):
+            (plantilla / f).write_text("{}", encoding="utf-8")
+
+    def importar(self, archivo: Path, nombre: str):
+        return subprocess.run(
+            [sys.executable, "-B", "-X", "utf8", str(self.script), "importar", str(archivo), "--nombre", nombre,
+             "--categoria", "Protagonistas", "--proyecto", str(self.raiz / "prueba"), "--sin-modulos"],
+            cwd=self.raiz, capture_output=True, text=True, encoding="utf-8")
+
+    def glb(self, id_: str) -> dict:
+        datos = (self.biblioteca / "modelos" / id_ / "archivos" / "modelo.glb").read_bytes()
+        self.assertEqual(datos[:4], b"glTF")
+        largo = int.from_bytes(datos[12:16], "little")
+        return json.loads(datos[20:20 + largo])
+
+    def test_un_bbmodel_entra_con_su_textura_sus_grupos_y_su_animacion(self):
+        archivo = self.raiz / "robot.bbmodel"
+        archivo.write_text(json.dumps(robot_bbmodel()), encoding="utf-8")
+        r = self.importar(archivo, "Robot cúbico")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("importado: robot-cubico", r.stdout)
+        # Lo que se dejó fuera se dice: el localizador y el paso en Molang.
+        self.assertIn("aviso: se dejó fuera 1 localizador", r.stdout)
+        self.assertIn("aviso: la animación «saludar» usa fórmulas de Molang en cuerpo", r.stdout)
+        self.assertTrue(archivo.exists(), "el .bbmodel del usuario no se toca")
+        ficha = json.loads((self.biblioteca / "modelos" / "robot-cubico" / "modelo.json").read_text(encoding="utf-8"))
+        self.assertEqual(ficha["origen"], "importado")
+        self.assertEqual(ficha["actua"], "actua")
+        self.assertIn("anima «saludar»", ficha["hace"])
+        self.assertIn("blockbench", ficha["etiquetas"])
+        g = self.glb("robot-cubico")
+        # Píxeles nítidos y la textura dentro; el pixel transparente hace que el material recorte.
+        self.assertEqual(g["samplers"][0]["magFilter"], 9728)
+        self.assertEqual(len(g["images"]), 1)
+        self.assertEqual(g["materials"][0].get("alphaMode"), "MASK")
+        nombres = [n["name"] for n in g["nodes"]]
+        for n in ("cuerpo", "cabeza", "brazo"):
+            self.assertIn(n, nombres)
+        self.assertNotIn("mano", nombres)
+        # Seis caras de dos triángulos por cubo, cada una con su UV dentro de la textura.
+        acc = g["accessors"][g["meshes"][0]["primitives"][0]["indices"]]
+        self.assertEqual(acc["count"], 36)
+        # El cuerpo mide 8 × 10 × 5 píxeles: 0,5 × 0,625 × 0,3125 m.
+        pos = g["accessors"][g["meshes"][0]["primitives"][0]["attributes"]["POSITION"]]
+        self.assertEqual([round(b - a, 4) for a, b in zip(pos["min"], pos["max"])], [0.5, 0.625, 0.3125])
+        anim = g["animations"][0]
+        self.assertEqual(anim["name"], "saludar")
+        self.assertEqual({c["target"]["path"] for c in anim["channels"]}, {"rotation", "translation"})
+        self.assertEqual(g["accessors"][anim["samplers"][0]["input"]]["max"], [1.0])
+        # El componente sabe animarse desde un cuadro, o todo el video con `actua`, y su muestra se mueve.
+        tsx = (self.biblioteca / "modelos" / "robot-cubico" / "robot-cubico.tsx").read_text(encoding="utf-8")
+        self.assertIn("importado de Blockbench", tsx)
+        self.assertIn('accion = "saludar", desde, actua = 0', tsx)
+        self.assertIn('{"saludar": {"dura": 1.0, "bucle": true}}', tsx)
+        self.assertIn("<RobotCubico actua={1} />", tsx)
+
+    def test_un_gltf_de_blockbench_se_empaca_en_un_glb(self):
+        textura = base64.b64encode(png(2, 2, lambda x, y: (255, 0, 0, 255))).decode()
+        pos = base64.b64encode(bytes(4 * 9)).decode()
+        gltf = {"asset": {"version": "2.0", "generator": "Blockbench 4.10 glTF exporter"}, "scene": 0, "scenes": [{"nodes": [0]}],
+                "nodes": [{"mesh": 0}], "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "material": 0}]}],
+                "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}], "textures": [{"source": 0}],
+                "images": [{"uri": f"data:image/png;base64,{textura}"}],
+                "buffers": [{"byteLength": 36, "uri": f"data:application/octet-stream;base64,{pos}"}],
+                "bufferViews": [{"buffer": 0, "byteLength": 36}],
+                "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [0, 0, 0]}]}
+        archivo = self.raiz / "plano.gltf"
+        archivo.write_text(json.dumps(gltf), encoding="utf-8")
+        r = self.importar(archivo, "Plano")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        g = self.glb("plano")
+        self.assertNotIn("uri", g["buffers"][0])
+        self.assertEqual(g["images"][0]["mimeType"], "image/png")
+        self.assertIn("blockbench", json.loads((self.biblioteca / "modelos" / "plano" / "modelo.json").read_text(encoding="utf-8"))["etiquetas"])
+
+    def test_lo_que_no_se_lee_se_dice_claro_y_no_entra(self):
+        sin = self.raiz / "sin-textura.bbmodel"
+        sin.write_text(json.dumps(robot_bbmodel(con_textura=False)), encoding="utf-8")
+        r = self.importar(sin, "Sin textura")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("La textura «robot.png» no viene dentro del archivo", r.stderr)
+        otro = self.raiz / "otro.bbmodel"
+        otro.write_text('{"hola": 1}', encoding="utf-8")
+        r = self.importar(otro, "Otro")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no es un .bbmodel de Blockbench", r.stderr)
+        self.assertFalse((self.biblioteca / "modelos").exists() and any((self.biblioteca / "modelos").iterdir()))
+
+
 if __name__ == "__main__":
     unittest.main()

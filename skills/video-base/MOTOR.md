@@ -1,6 +1,6 @@
 # El motor: un video desde `momentos.json`
 
-Los estilos que lo siguen (el explicativo, el documental, El Diff, Low-Poly, Motion Graphics, Anime y el tutorial de una página web, y el estilo libre que los mezcla) se hacen igual: el agente escribe **qué se ve en cada
+Los estilos que lo siguen (el explicativo, el documental, El Diff, Low-Poly, Motion Graphics, Anime, Cúbico y el tutorial de una página web, y el estilo libre que los mezcla) se hacen igual: el agente escribe **qué se ve en cada
 palabra** y un comando hace todo lo demás de fondo. Así un video tarda minutos y no se programa: el del explicativo
 pasó de 16 min y $2,70 a 3,7 min y $0,49 (`docs/plan-videos-rapidos.md`). Un estilo nuevo, o uno que se rehace, nace con
 este contrato; lo que cambia de un estilo a otro es su director y su material, no cómo se pide.
@@ -57,12 +57,12 @@ quiera llama a `para_momento` donde trae su material y valida con `stock.errores
 
 ## Lo de cada estilo
 
-| | Explicativo | Documental | El Diff | Low-Poly | Motion Graphics | Anime |
-|---|---|---|---|---|---|---|
-| De qué parte | un tema: escribe `guion.md` | tu grabación: `nuevo.py` la transcribe | un tema o un video: escribe `guion.md` y los datos con su cita | un proceso que pasa en un lugar: escribe `guion.md` | una marca y un mensaje: no hay guion, el montaje es `momentos.json` | una historia: escribe `guion.md`, sus personajes y sus lugares |
-| Qué pone un momento | `cosa` 3D, `tarjeta`, `pose`, `camara` | `ve` (material real), `forma`, `entra`, `grande` | `fuente` y `cita`, `clip`, `meme`, `diagrama`, `titular`; encima, `rotulo`, `logo`, `sello`, `ovalo` | `en` (un lugar del mapa), `bandera`, `entra` (cosas facetadas) | `plano` (de nueve) y sus textos; `compases`, lo que dura | `pide` (la escena, en inglés), `salen`, `en`, `plano`, `efecto`, `anima` |
-| De dónde sale lo que se ve | la biblioteca de modelos 3D y fotos (también de stock) | internet: `buscar.py` y las URL, que baja `material.py`, y el stock | la página de cada cita (`capturar.mjs`), logos, memes y recortes, que baja `hacer.py` | nada de fuera: el mundo y sus cosas se arman en código | nada de fuera: tipografía, figuras y tramas dibujadas en canvas | Flow o ChatGPT: las hojas de los personajes, los fondos y un cuadro por momento con ellos de referencia (`material.py`) |
-| Su director | `plantilla/src/director` (React) | `components/director.py` (los dispositivos medidos) | `scripts/director.py`, que escribe `guion.json` para la plantilla | `kit/low-poly.js` (three.js con su kit de render por acumulación), desde `revision/plan.json` | `kit/motion.js` (canvas 2D sobre una rejilla de compases), desde `revision/plan.json` | `kit/anime.js` (canvas 2D: cámara sobre el cuadro, efectos a 12 dibujos por segundo, subtítulos), desde `revision/plan.json` |
+| | Explicativo | Documental | El Diff | Low-Poly | Motion Graphics | Anime | Cúbico |
+|---|---|---|---|---|---|---|---|
+| De qué parte | un tema: escribe `guion.md` | tu grabación: `nuevo.py` la transcribe | un tema o un video: escribe `guion.md` y los datos con su cita | un proceso que pasa en un lugar: escribe `guion.md` | una marca y un mensaje: no hay guion, el montaje es `momentos.json` | una historia: escribe `guion.md`, sus personajes y sus lugares | un tema contado en un mundo de bloques: escribe `guion.md` |
+| Qué pone un momento | `cosa` 3D, `tarjeta`, `pose`, `camara` | `ve` (material real), `forma`, `entra`, `grande` | `fuente` y `cita`, `clip`, `meme`, `diagrama`, `titular`; encima, `rotulo`, `logo`, `sello`, `ovalo` | `en` (un lugar del mapa), `bandera`, `entra` (cosas facetadas) | `plano` (de nueve) y sus textos; `compases`, lo que dura | `pide` (la escena, en inglés), `salen`, `en`, `plano`, `efecto`, `anima` | `en` (un lugar de la isla), `quien` y `hace`, `construye`, `modelo` con su `anima`, `texto` |
+| De dónde sale lo que se ve | la biblioteca de modelos 3D y fotos (también de stock) | internet: `buscar.py` y las URL, que baja `material.py`, y el stock | la página de cada cita (`capturar.mjs`), logos, memes y recortes, que baja `hacer.py` | nada de fuera: el mundo y sus cosas se arman en código | nada de fuera: tipografía, figuras y tramas dibujadas en canvas | Flow o ChatGPT: las hojas de los personajes, los fondos y un cuadro por momento con ellos de referencia (`material.py`) | la biblioteca de modelos 3D (también los importados de Blockbench); el mundo, los personajes y las obras se arman en código |
+| Su director | `plantilla/src/director` (React) | `components/director.py` (los dispositivos medidos) | `scripts/director.py`, que escribe `guion.json` para la plantilla | `kit/low-poly.js` (three.js con su kit de render por acumulación), desde `revision/plan.json` | `kit/motion.js` (canvas 2D sobre una rejilla de compases), desde `revision/plan.json` | `kit/anime.js` (canvas 2D: cámara sobre el cuadro, efectos a 12 dibujos por segundo, subtítulos), desde `revision/plan.json` | `plantilla/src/mundo/escena.ts` (three.js en Remotion), desde `src/datos/plan.json` |
 
 ## Un tramo de una mezcla
 

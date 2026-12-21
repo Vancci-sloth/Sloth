@@ -20,8 +20,9 @@ La biblioteca de modelos 3D: buscar uno antes de hacerlo, traerlo al proyecto y 
     python -B -X utf8 modelos.py nuevo <id> [--nombre "…"] [--descripcion "…"] [--organico]
                                           un modelo sin video: arma aquí un proyecto de prueba y el andamio
                                           (un cubo; con --organico, una piel continua hecha con ./formas)
-    python -B -X utf8 modelos.py importar <archivo.glb> --nombre "…" --proyecto <carpeta nueva> [--categoria "…"]
-                                          [--licencia "…"]   mete un .glb hecho fuera (lo usa Sloth, sin agente)
+    python -B -X utf8 modelos.py importar <archivo> --nombre "…" --proyecto <carpeta nueva> [--categoria "…"]
+                                          [--licencia "…"]   mete un .glb hecho fuera, o uno de Blockbench (.bbmodel o
+                                          .gltf, que blockbench.py pasa a .glb), con sus animaciones (lo usa Sloth, sin agente)
 
 Todo menos `buscar` e `importar` se corre en la carpeta del proyecto (la que tiene package.json). Un modelo vive en el proyecto en
 src/modelos/<id>.tsx (con src/modelos/comun.tsx y formas.ts) y sus archivos en public/modelos/<id>/; en la biblioteca, en
@@ -418,16 +419,16 @@ def leer_glb(ruta: Path) -> dict:
     return datos
 
 
-IMPORTADO = """// {nombre}: modelo 3D importado de un archivo .glb. Se centra en el origen, apoyado en el piso, y se escala
-// para que lo más alto mida `alto` (1.5 por omisión). Quieto, salvo que se le pase `giro` (grados por segundo).{licencia}
+IMPORTADO = """// {nombre}: modelo 3D importado de {de}. Se centra en el origen, apoyado en el piso, y se escala
+// para que lo más alto mida `alto` (1.5 por omisión). Quieto, salvo que se le pase `giro` (grados por segundo).{anima_doc}{licencia}
 import {{ useLoader }} from "@react-three/fiber";
 import React, {{ useMemo }} from "react";
 import {{ staticFile, useCurrentFrame, useVideoConfig }} from "remotion";
 import * as THREE from "three";
 import {{ GLTFLoader }} from "three/examples/jsm/loaders/GLTFLoader.js";
 import {{ clone }} from "three/examples/jsm/utils/SkeletonUtils.js";{importa}
-
-export const {componente}: React.FC<{{ alto?: number; giro?: number; pos?: [number, number, number] }}> = ({{ alto = 1.5, giro = 0, pos = [0, 0, 0] }}) => {{
+{constantes}
+export const {componente}: React.FC<{{ alto?: number; giro?: number; pos?: [number, number, number]{props_tipo} }}> = ({{ alto = 1.5, giro = 0, pos = [0, 0, 0]{props_def} }}) => {{
   const gltf = useLoader(GLTFLoader, staticFile("modelos/{id}/modelo.glb"){extension});
   const frame = useCurrentFrame();
   const {{ fps }} = useVideoConfig();
@@ -443,7 +444,7 @@ export const {componente}: React.FC<{{ alto?: number; giro?: number; pos?: [numb
     const tam = caja.getSize(new THREE.Vector3());
     const centro = caja.getCenter(new THREE.Vector3());
     return {{ objeto, escala: alto / Math.max(tam.y, 1e-6), base: new THREE.Vector3(-centro.x, -caja.min.y, -centro.z) }};
-  }}, [gltf, alto]);
+  }}, [gltf, alto]);{cuerpo_anima}
   return (
     <group position={{pos}} rotation={{[0, THREE.MathUtils.degToRad((giro * frame) / fps), 0]}}>
       <group scale={{escala}}>
@@ -453,22 +454,80 @@ export const {componente}: React.FC<{{ alto?: number; giro?: number; pos?: [numb
   );
 }};
 
-export const Muestra: React.FC = () => <{componente} />;
+export const Muestra: React.FC = () => <{componente}{muestra} />;
 """
+# Lo que el componente de un importado lleva si el archivo trae animaciones (las de Blockbench, o las de cualquier .glb).
+ANIMA_DOC = """
+// Trae sus animaciones ({lista}): `accion` elige una (sin ella, «{primera}»), `desde` es el cuadro en que empieza (sin
+// él, quieto en su pose de reposo) y `actua` > 0 la repite todo el video desde el cuadro 0, a esa velocidad."""
+ANIMA_CONSTANTES = """
+/** Sus animaciones: cuánto dura cada una (s) y si se repite al acabar (si no, se queda en su última pose). */
+const ANIMACIONES: Record<string, {{ dura: number; bucle: boolean }}> = {tabla};
+"""
+ANIMA_CUERPO = """
+  // La pose de cada cuadro sale del cuadro: primero la de reposo y, si toca, la animación en su segundo. Nada corre solo.
+  const reposo = useMemo(() => {{
+    const r: [THREE.Object3D, THREE.Vector3, THREE.Quaternion, THREE.Vector3][] = [];
+    objeto.traverse((o) => r.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]));
+    return r;
+  }}, [objeto]);
+  const mezclador = useMemo(() => new THREE.AnimationMixer(objeto), [objeto]);
+  const clip = gltf.animations.find((a) => a.name === accion) ?? gltf.animations[0];
+  const t = actua > 0 ? (frame / fps) * actua : desde !== undefined && frame >= desde ? (frame - desde) / fps : null;
+  for (const [o, p, q, s] of reposo) {{
+    o.position.copy(p);
+    o.quaternion.copy(q);
+    o.scale.copy(s);
+  }}
+  if (clip && t !== null) {{
+    const bucle = ANIMACIONES[clip.name]?.bucle ?? true;
+    mezclador.stopAllAction();
+    const a = mezclador.clipAction(clip);
+    a.setLoop(bucle ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+    a.clampWhenFinished = true;
+    a.play();
+    mezclador.setTime(bucle ? t : Math.min(t, Math.max(clip.duration - 1e-4, 0)));
+  }}"""
 # Draco: el decodificador va con el modelo (public/modelos/<id>/draco/, ~250 KB), servido en local; así `usar` lo lleva a cada video.
 DRACO = ("draco_wasm_wrapper.js", "draco_decoder.wasm")
 
 
 def importar(ruta: str, nombre: str, categoria: str, licencia: str | None, proyecto_: str, sin_modulos: bool = False, sin_vista: bool = False) -> None:
     """
-    Un .glb hecho fuera (Sketchfab, Blender…) a la biblioteca, con su vista. Se mueve (no se copia) a un proyecto de
-    prueba nuevo en `proyecto_`, de ahí `guardar` lo lleva a la biblioteca, y al final ese proyecto se borra: queda una sola
-    copia, la de la biblioteca.
+    Un modelo hecho fuera a la biblioteca, con su vista: un .glb (Sketchfab, Blender…) o uno de Blockbench (.bbmodel, o
+    el .gltf o .glb que exporta), con sus texturas y sus animaciones. Lo de Blockbench se pasa antes a .glb
+    (`blockbench.py`). Un .glb se mueve (no se copia) a un proyecto de prueba nuevo en `proyecto_`, de ahí `guardar` lo
+    lleva a la biblioteca, y al final ese proyecto se borra: queda una sola copia, la de la biblioteca. Qué es el archivo
+    se mira por dentro, no por su extensión (Sloth lo recibe siempre como modelo.glb).
     """
+    from blockbench import NoSeLee, a_glb, que_es  # noqa: PLC0415
+
     origen = Path(ruta).resolve()
     if not origen.is_file():
         sys.exit(f"No encuentro {ruta}.")
-    datos = leer_glb(origen)
+    avisos: list[str] = []
+    animaciones: dict = {}
+    convertido = None
+    try:
+        with origen.open("rb") as f:
+            cabeza = f.read(4)
+        tipo = "glb" if cabeza == b"glTF" else que_es(origen.read_bytes())
+        if tipo != "glb":
+            glb, avisos, animaciones = a_glb(origen)
+            convertido = Path(tempfile.mkdtemp(prefix="sloth-blockbench-")) / "modelo.glb"
+            convertido.write_bytes(glb)
+    except NoSeLee as e:
+        sys.exit(str(e))
+    except (ValueError, KeyError, TypeError, IndexError) as e:
+        sys.exit(f"El archivo de {'Blockbench' if origen.suffix.lower() == '.bbmodel' else 'modelo'} está dañado o es de un formato que Sloth no lee ({e}).")
+    glb_ = convertido or origen
+    datos = leer_glb(glb_)
+    blockbench = tipo == "bbmodel" or "blockbench" in str((datos.get("asset") or {}).get("generator", "")).lower()
+    if not animaciones:
+        animaciones = {a.get("name") or f"animacion-{i + 1}": {"dura": 0, "bucle": (a.get("extras") or {}).get("bucle", True)}
+                       for i, a in enumerate(datos.get("animations", []))}
+    for aviso in avisos:
+        print(f"aviso: {aviso}", flush=True)
     if categoria not in CATEGORIAS:
         sys.exit(f"«{categoria}» no es un tipo: {', '.join(CATEGORIAS)}.")
     id_ = slug(nombre)
@@ -483,7 +542,9 @@ def importar(ruta: str, nombre: str, categoria: str, licencia: str | None, proye
         proyecto_prueba(raiz_, sin_modulos)
         archivos = raiz_ / "public" / "modelos" / id_
         archivos.mkdir(parents=True)
-        shutil.move(origen, archivos / "modelo.glb")
+        shutil.move(glb_, archivos / "modelo.glb")
+        if convertido:
+            shutil.rmtree(convertido.parent, ignore_errors=True)
         if draco:
             libs = raiz_ / "node_modules" / "three" / "examples" / "jsm" / "libs" / "draco" / "gltf"
             (archivos / "draco").mkdir()
@@ -500,9 +561,21 @@ def importar(ruta: str, nombre: str, categoria: str, licencia: str | None, proye
             importa += '\nimport { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";'
             partes.append("    loader.setMeshoptDecoder(MeshoptDecoder);")
         extension = ", (loader) => {\n" + "\n".join(partes) + "\n  }" if partes else ""
+        nombres = list(animaciones)
+        anima = {"anima_doc": "", "constantes": "", "props_tipo": "", "props_def": "", "cuerpo_anima": "", "muestra": ""}
+        if nombres:
+            anima = {
+                "anima_doc": ANIMA_DOC.format(lista=", ".join(f"«{n}»" for n in nombres), primera=nombres[0]),
+                "constantes": ANIMA_CONSTANTES.format(tabla=json.dumps({n: {"dura": a.get("dura", 0), "bucle": bool(a.get("bucle", True))} for n, a in animaciones.items()}, ensure_ascii=False)),
+                "props_tipo": "; accion?: string; desde?: number; actua?: number",
+                "props_def": f", accion = {json.dumps(nombres[0], ensure_ascii=False)}, desde, actua = 0",
+                "cuerpo_anima": ANIMA_CUERPO.format(),
+                "muestra": " actua={1}",
+            }
+        de = "Blockbench" if blockbench else "un archivo .glb"
         (raiz_ / "src" / "modelos" / f"{id_}.tsx").write_text(
-            IMPORTADO.format(nombre=nombre, id=id_, componente=pascal(id_), importa=importa, extension=extension,
-                             licencia=f"\n// Licencia: {licencia}" if licencia else ""),
+            IMPORTADO.format(nombre=nombre, id=id_, componente=pascal(id_), importa=importa, extension=extension, de=de,
+                             licencia=f"\n// Licencia: {licencia}" if licencia else "", **anima),
             "utf-8",
             newline="\n",
         )
@@ -514,12 +587,16 @@ def importar(ruta: str, nombre: str, categoria: str, licencia: str | None, proye
                 "nombre": nombre,
                 "resumen": nombre[:45],
                 "categoria": categoria,
-                "descripcion": f"{nombre}, un modelo 3D importado de un archivo .glb.{f' Licencia: {licencia}.' if licencia else ''}",
-                "hace": "se escala a la altura que le pidas; gira sobre sí mismo",
-                "etiquetas": ", ".join(dict.fromkeys([*palabras, plano(nombre), "importado"])),
+                "descripcion": f"{nombre}, un modelo 3D importado de {de}"
+                               + (f", con {len(nombres)} animaci{'ones' if len(nombres) > 1 else 'ón'}" if nombres else "")
+                               + f".{f' Licencia: {licencia}.' if licencia else ''}",
+                "hace": "; ".join(["se escala a la altura que le pidas", "gira sobre sí mismo", *(f"anima «{n}»" for n in nombres)]),
+                "etiquetas": ", ".join(dict.fromkeys([*palabras, plano(nombre), "importado",
+                                                      *(["blockbench", "cubico", "voxel", "pixeles"] if blockbench else [])])),
             },
             None,
             sin_vista,
+            actua="actua" if nombres else None,
         )
         m = MODELOS / id_ / "modelo.json"
         ficha_ = json.loads(m.read_text("utf-8"))

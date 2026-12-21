@@ -13,9 +13,10 @@ import { chatsPorModelo3D, tipoMarca3D, type PuntoModelo3D } from '../shared/mod
 
 /**
  * Lo que se hace desde «Modelos 3D» además de mirar (`web/src/Modelos3DAcciones.tsx`):
- *  - `POST /api/modelos3d/importar?nombre=…&categoria=…&licencia=…`, con el .glb de cuerpo: `modelos.py importar` lo mete
- *    en la biblioteca y le saca la vista, sin agente. Llega a una carpeta temporal que se borra al terminar: queda una sola
- *    copia, la de la biblioteca. Uno a la vez.
+ *  - `POST /api/modelos3d/importar?nombre=…&categoria=…&licencia=…`, con el archivo de cuerpo (un .glb, o de Blockbench un
+ *    .bbmodel o un .gltf: `modelos.py` mira por dentro qué es): `modelos.py importar` lo mete en la biblioteca y le saca la
+ *    vista, sin agente. Llega a una carpeta temporal que se borra al terminar: queda una sola copia, la de la biblioteca.
+ *    Uno a la vez. Lo que se dejó fuera sin romper el modelo vuelve en `avisos`.
  *  - `POST /api/modelos3d/nuevo`: abre un hilo con un id de salida reservado. Las referencias ya subidas con
  *    `/api/upload` van en su mensaje. Con un modelo de origen, el resultado es una variante.
  *  - `POST /api/modelos3d/borrar`: quita un modelo guardado de `modelos/` después de la confirmación de la interfaz.
@@ -176,7 +177,9 @@ export function modelos3dAcciones(d: Dependencias) {
       const r = await run(d.python(), args, tmp, { SLOTH_SKILLS: dirname(d.biblioteca) }, LIMITE_IMPORTAR)
       const id = /^importado: (\S+)$/m.exec(r.salida)?.[1]
       if (r.codigo !== 0 || !id) return json(res, 500, { error: cola(r.salida) || 'No se pudo importar el modelo.' })
-      return json(res, 200, { id })
+      // Lo que se dejó fuera sin romper el modelo (un localizador de Blockbench, una fórmula de Molang): se le dice al usuario.
+      const avisos = [...r.salida.matchAll(/^aviso: (.+)$/gm)].map((m) => m[1].trim())
+      return json(res, 200, avisos.length ? { id, avisos } : { id })
     } catch (error) {
       return json(res, 500, { error: error instanceof Error ? error.message : String(error) })
     } finally {

@@ -152,7 +152,9 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   (`kit/tutorial.js`, canvas 2D) dibuja la ventana, la cámara que se acerca, el cursor, el recuadro o el subrayado y los
   rótulos. El estilo libre (`skills/estilo-libre`) mezcla escenas de varios estilos en un video: cada momento dice su
   `estilo`, y cada estilo con `tramo.json` dibuja la suya con su `hacer.py --tramo` (MOTOR.md, «Un tramo de una
-  mezcla»); la mezcla pone una voz, una música, las transiciones y la portada.
+  mezcla»); la mezcla pone una voz, una música, las transiciones y la portada. Cúbico (`skills/video-cubico`) también:
+  un mundo de bloques en three.js dentro de Remotion (`plantilla/src/mundo`), con los `node_modules` del explicativo, y
+  trae de la biblioteca los modelos que pide cada momento, también los de Blockbench con sus animaciones.
 - Clips de un video largo (`skills/clips-video-largo`): sin Remotion. `nuevo.py` baja o toma el video y lo transcribe
   palabra por palabra una sola vez; el agente elige los momentos en `momentos.json`, y `clips.py` corta cada uno con
   FFmpeg, encuadra el vertical en la cara más grande (OpenCV), graba los subtítulos (`.ass`, como los de la Entrega) y
@@ -334,8 +336,9 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
 - `server/modelos3d.ts` y `web/src/Modelos3D.tsx`: «Modelos 3D» enseña la biblioteca `skills/modelos-3d` que usan los
   agentes (la de `SKILLS`), que llenan los videos. Empieza vacía; la moneda de la plantilla
   va en `modelos-3d/plantilla`, sin enseñarse. Sus botones (`server/modelos3d-acciones.ts`, `web/src/Modelos3DAcciones.tsx`):
-  «Importar .glb» corre `modelos.py importar` sin agente, en una carpeta temporal que se borra (Draco y Meshopt se
-  abren; el decodificador de Draco va con el modelo); «Nuevo modelo» abre un hilo de `MODELO3D_CARD` (`shared/modelos3d.ts`,
+  «Importar modelo» corre `modelos.py importar` sin agente, en una carpeta temporal que se borra (Draco y Meshopt se
+  abren; el decodificador de Draco va con el modelo; lo de Blockbench, `.bbmodel` o `.gltf`, lo pasa a `.glb`
+  `scripts/blockbench.py`, con texturas y animaciones, y lo que deja fuera vuelve en `avisos`); «Nuevo modelo» abre un hilo de `MODELO3D_CARD` (`shared/modelos3d.ts`,
   no sale en el inicio) en su propia carpeta, `<trabajo>/modelos-3d/<nombre>` (skill `modelos-3d`, §6; el nombre sale de `baseDe`, sin las
   palabras de pedir). Con imagen el agente sigue `IMAGEN.md` de la skill: lo orgánico se hace con `formas.ts` (piel
   continua; ejemplo en `plantilla/cuadrupedo`) y `modelos.py revisar --referencia` mide el parecido con la foto
