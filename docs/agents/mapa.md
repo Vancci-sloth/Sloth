@@ -141,7 +141,9 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   con los dispositivos medidos, `scripts/material.py` baja y trata lo que pide cada momento y `buscar.py` lo busca. Low-Poly
   (`skills/video-low-poly`) también: su director (`kit/low-poly.js`) arma un mundo de three.js desde `revision/plan.json`
   con los kits de render y de sonido de su referencia (`kit/stage.js`, `kit/sound.js`, sin tocar), y `scripts/render.mjs` lo
-  dibuja cuadro por cuadro en Chrome con la tarjeta.
+  dibuja cuadro por cuadro en Chrome con la tarjeta. Anime (`skills/video-anime`) también: `scripts/material.py` genera en
+  Flow (o con ChatGPT) la hoja de cada personaje, los fondos y un cuadro por momento con ellos de referencia, y su
+  director (`kit/anime.js`, canvas 2D) les pone cámara, efectos y subtítulos.
 - La carpeta del video: un hilo de video nace con su carpeta nombrada por Sloth, y el mensaje lleva la línea
   `Carpeta: <nombre>`, que leen las skills. Con `lote`, varios enlaces pueden ser un video cada uno
   (`lote-MMDD-HHMM-NN`, ver `skills/video-base/LOTE.md`). Cambiar la carpeta desde el estudio usa una que ya existe.

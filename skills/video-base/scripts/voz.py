@@ -1,6 +1,6 @@
 """
 La voz de un video, para los estilos del motor ([MOTOR.md](../MOTOR.md)): conseguirla y saber en qué segundo dice cada
-palabra. Lo usan Low-Poly y Motion Graphics; antes estaba solo en el `hacer.py` de Low-Poly.
+palabra. Lo usan Low-Poly, Motion Graphics y Anime; antes estaba solo en el `hacer.py` de Low-Poly.
 
     from voz import conseguir, palabras
     conseguir(raiz, args, guion_txt, reloj)   # deja fuentes/voz/original.wav (48 kHz, sin silencio en las puntas)

@@ -1,5 +1,5 @@
 // Dibuja un kit HTML (`kit/pagina.html` con `seek(t)` y `window.DURATION`) en Chrome sin ventana y lo pasa a FFmpeg.
-// Lo comparten `motion-graphics` y `video-low-poly` (ver sus `scripts/render.mjs`).
+// Lo comparten `motion-graphics`, `video-low-poly` y `video-anime` (ver sus `scripts/render.mjs`).
 import { createServer } from 'node:http'
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join, resolve, sep } from 'node:path'

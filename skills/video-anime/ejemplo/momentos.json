@@ -1,0 +1,23 @@
+{
+  "formato": "vertical",
+  "final": "Continuará…",
+  "personajes": [
+    { "nombre": "Nao", "es": "a 16-year-old girl, short messy black hair with one teal streak, big amber eyes, oversized yellow raincoat over a navy school uniform, red sneakers, a small bandage on her left cheek" },
+    { "nombre": "Ren", "es": "a tall 17-year-old boy, silver hair tied in a low ponytail, calm grey eyes, black hoodie with a white crescent on the chest, headphones around his neck" }
+  ],
+  "lugares": [
+    { "nombre": "andén", "es": "an empty rural train platform at dusk, a wooden bench, a glowing vending machine, power lines against a purple and orange sky" },
+    { "nombre": "vías", "es": "railway tracks stretching into the night countryside, red signal lights, rice fields and distant mountains" }
+  ],
+  "momentos": [
+    { "palabra": "Nao perdió", "en": "andén", "salen": ["Nao"], "plano": "general", "pide": "Nao runs along the platform as the last train pulls away, reaching out with one hand", "efecto": "lineas" },
+    { "palabra": "las puertas", "plano": "detalle", "pide": "the train doors slide shut in front of a girl's reaching hand, yellow raincoat sleeve" },
+    { "palabra": "Entonces escuchó", "salen": ["Nao"], "plano": "cerca", "pide": "Nao freezes, eyes wide, hearing her phone ring somewhere behind her" },
+    { "palabra": "Detrás de", "salen": ["Nao", "Ren"], "plano": "medio", "pide": "Ren stands behind Nao on the platform holding her phone, calm, while she turns" },
+    { "palabra": "Se te", "salen": ["Ren"], "plano": "cerca", "pide": "Ren smiles gently and holds out the phone, warm dusk light on his face", "efecto": "brillo" },
+    { "palabra": "Nao miró", "salen": ["Nao"], "plano": "detalle", "pide": "Nao's hands hold the phone, the screen glowing with a new message notification, no readable text" },
+    { "palabra": "No subas", "salen": ["Nao"], "plano": "cerca", "pide": "Nao's face goes pale, shocked, her pupils shaking", "efecto": "impacto", "anima": true },
+    { "palabra": "Ella levantó", "salen": ["Nao"], "plano": "general", "pide": "Nao looks up at the empty bench where Ren was, dry leaves blowing across the platform", "corte": "negro" },
+    { "palabra": "Y a", "en": "vías", "plano": "general", "pide": "far away down the tracks the train stops abruptly in the dark, sparks flying under its wheels", "efecto": "lineas", "corte": "blanco" }
+  ]
+}
