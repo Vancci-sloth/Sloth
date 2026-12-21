@@ -6,7 +6,7 @@
 // estilo no hay node_modules y la plantilla se salta (lo dice). Sale con 1 si algo falla.
 //   npm run comprobar-skills [-- <skill>...]
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, globSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync } from 'node:fs'
+import { cpSync, existsSync, globSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -81,6 +81,8 @@ function modulosDe(skill) {
 
 // Las plantillas.
 const tsc = join(REPO, 'node_modules', 'typescript', 'bin', 'tsc')
+/** Por estilo, lo que su script de crear un video escribe en el proyecto y la plantilla no trae: ruta y su versión vacía. */
+const CREA_CADA_VIDEO = { 'video-explicativo': { 'src/datos/personaje.json': '{"poses": {}, "anclas": {}}\n' } }
 for (const s of skills) {
   const plantilla = join(SKILLS, s, 'plantilla')
   if (!existsSync(join(plantilla, 'tsconfig.json'))) continue
@@ -110,7 +112,10 @@ for (const s of skills) {
     // Lo que el script de crear un video le pone después (la moneda…) se toma del proyecto de esos node_modules: solo lo
     // que falta, y hasta que no falte nada que ese proyecto tenga. Si los node_modules son los compartidos
     // (%LOCALAPPDATA%\sloth-modulos), al lado no hay proyecto y no se puede traer nada: por eso lo que la plantilla
-    // necesita para compilar va de muestra en su `src/datos/`, como `personaje.json` del explicativo.
+    // necesita para compilar va de muestra en su `src/datos/`. Lo que cada video crea al nacer y la plantilla no trae
+    // (`personaje.json` del explicativo, que pone `marca.py`) se escribe aquí vacío, como lo deja `marca.py` sin narrador.
+    for (const [archivo, muestra] of Object.entries(CREA_CADA_VIDEO[s] ?? {}))
+      if (!existsSync(join(tmp, archivo))) writeFileSync(join(tmp, archivo), muestra)
     for (let vuelta = 0; vuelta < 6; vuelta++) {
       r = spawnSync(process.execPath, [tsc, '--noEmit', '--pretty', 'false', '-p', 'tsconfig.json'], { cwd: tmp, encoding: 'utf8' })
       const proyecto = dirname(nm)
