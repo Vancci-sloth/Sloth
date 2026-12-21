@@ -44,7 +44,8 @@ se aprueba, diga lo que diga quien lo leyó.
 14. **(Sloth)** Lleva su portada ([PORTADA.md](PORTADA.md)), y su `SKILL.md` dice cómo es la suya: el vertical, de
     primer fotograma; el horizontal, su miniatura.
 15. Si lleva voz narrada, sigue la línea `Voz:` ([VOZ.md](VOZ.md)); si hace imágenes o clips, la línea `Imágenes:` y
-    dice lo que gastan ([FLOW.md](FLOW.md)).
+    dice lo que gastan ([FLOW.md](FLOW.md)). Si un personaje generado sale en más de una escena, va con su hoja en
+    todas ([PERSONAJES.md](PERSONAJES.md)).
 16. Comprueba lo que entrega antes de cerrar (`comprobar.mjs`, `masterizar.mjs`, o el `hacer.py` que los corre) y no
     cierra el turno con el vídeo a medias.
 17. Quien lo usa no programa nada: de lo que pide en su guía sale el vídeo terminado. Si se hace con el motor

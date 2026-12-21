@@ -30,6 +30,7 @@ BASE = SKILLS / "video-base" / "scripts"
 sys.path.insert(0, str(BASE))
 from momentos import Reloj, anclar, con_imagenes, esperar_portada, guardar, hoja, normal, opcion, palabras_de, parar, pedir_portada  # noqa: E402
 from voz import conseguir as conseguir_voz, palabras as palabras_de_la_voz  # noqa: E402
+import personajes  # noqa: E402  (el elenco de los planos generados: video-base/PERSONAJES.md)
 
 # ── El estilo: la rejilla y los colores (ESTILO.md) ──────────────────────────────────────────────────────────────
 BPM = 128
@@ -134,6 +135,7 @@ def plan_de(datos: dict, guion: str = "", voz_en: tuple[list[float], float] | No
             final = round(inicios[-1] + compas, 4)
     escenas, t = [], 0.0
     anterior = None
+    nombrados = []
     for i, m in enumerate(momentos):
         donde = f"momento {i + 1}"
         if not isinstance(m, dict):
@@ -190,6 +192,16 @@ def plan_de(datos: dict, guion: str = "", voz_en: tuple[list[float], float] | No
                 e.append(f"{donde} (tarjetas): cada título, 28 letras como mucho")
         if plano in ("imagen", "clip") and m.get("trato") and m["trato"] not in TRATOS:
             e.append(f"{donde} ({plano}): trato debe ser uno de {', '.join(TRATOS)}")
+        if "personajes" in m:
+            quienes = m["personajes"]
+            if plano not in ("imagen", "clip"):
+                e.append(f"{donde} ({plano}): «personajes» es de los planos imagen y clip")
+            elif (not isinstance(quienes, list) or not 1 <= len(quienes) <= personajes.TOPE_IMAGEN
+                  or not all(isinstance(c, str) for c in quienes)):
+                e.append(f"{donde} ({plano}): «personajes», de 1 a {personajes.TOPE_IMAGEN} ids del elenco "
+                         "(personajes/elenco.json)")
+            else:
+                nombrados += quienes
         if plano == "clip":
             if "desde" in m:
                 e.append(f'{donde} (clip): «desde» ya no existe (chocaba con el segundo del plano): usa "sigue": true')
@@ -226,6 +238,9 @@ def plan_de(datos: dict, guion: str = "", voz_en: tuple[list[float], float] | No
         escenas.append(escena)
         t += dura
 
+    if nombrados and raiz:
+        # El elenco, antes de gastar: que esté cada personaje nombrado y que su descripción alcance para su hoja.
+        e.extend(personajes.revisar(raiz / "personajes", list(dict.fromkeys(nombrados))))
     if momentos and momentos[-1].get("plano") != "cierre":
         e.append("el último momento debe ser el plano «cierre»: la marca con la que termina el video")
     if not 6 <= t <= 45:
@@ -435,9 +450,13 @@ def main() -> None:
         reloj.paso("esperando el material generado")
         hilo.wait()
         try:
-            piezas = json.loads((raiz / "material" / "estado.json").read_text(encoding="utf-8")).get("piezas", {})
+            hecho_material = json.loads((raiz / "material" / "estado.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            piezas = {}
+            hecho_material = {}
+        piezas = hecho_material.get("piezas", {})
+        for cual, como_fue in (hecho_material.get("personajes") or {}).items():
+            if como_fue not in ("lista", "ya estaba"):
+                print(f"  ✗ hoja de {cual}: {como_fue}; sus planos salen sin ella y puede cambiar de cara", flush=True)
         for clave, pieza in piezas.items():
             escena = plan["escenas"][int(clave)]
             if pieza.get("estado") == "lista":

@@ -71,8 +71,8 @@ la suma, entre 6 y 45 s. **El último plano es siempre `cierre`.**
 | `tarjetas` | un racimo de paneles oscuros que entran en perspectiva | **`tarjetas`** (de 2 a 6 títulos de 28 letras), `texto` (30, encima) |
 | `cifra` | el número que sube en un pulso y su pie | **`texto`** (12 letras, con su unidad), `pie` (24) |
 | `cierre` | asterisco, marca y su pie, con el anillo que se abre | `pie` (34 letras) |
-| `imagen` | una imagen generada, metida en la paleta del plano | **`pide`** (en inglés, una frase), `trato`, `texto` (30, encima) |
-| `clip` | una animación generada, cortada al compás | **`pide`** (en inglés), `sigue`, `trato`, `texto` |
+| `imagen` | una imagen generada, metida en la paleta del plano | **`pide`** (en inglés, una frase), `personajes`, `trato`, `texto` (30, encima) |
+| `clip` | una animación generada, cortada al compás | **`pide`** (en inglés), `personajes`, `sigue`, `trato`, `texto` |
 | `modelo` | un objeto de la biblioteca 3D girando en su panel | **`modelo3d`** (el id), `texto` (debajo) |
 
 Un video que se lee bien alterna: abre con `destello` o `titular`, mete una demostración (`panel`, `formas`,
@@ -88,6 +88,12 @@ Un video que se lee bien alterna: abre con `destello` o `titular`, mete una demo
   anterior: la pieza no salta al entrar al material.
 - **`modelo`**: sale de `skills/modelos-3d` y no gasta nada. Búscalo antes con
   `python -B -X utf8 <skills>/modelos-3d/scripts/modelos.py buscar <palabras>`; si no está, el plano no es `modelo`.
+- **`personajes`**: si una persona, mascota o personaje sale en más de un plano, escribe `personajes/elenco.json` en la
+  carpeta del video y nombra en cada plano a quienes salen (`"personajes": ["lola"]`, hasta 4), como dice
+  [PERSONAJES.md](../video-base/PERSONAJES.md). `material.py` hace la hoja de cada uno una vez (gratis, con lo de
+  `Imágenes:` o, sin la línea, con Flow), se la pasa de referencia a cada imagen, y cada clip parte de un cuadro armado
+  con ellas: salen con la misma cara y la misma ropa. En `pide` nómbralos por cómo se ven, no solo por su nombre. Mira
+  las hojas (`personajes/*.jpg`) en cuanto estén: una mala se copia en todos sus planos.
 - **`pide`** va **en inglés**, una frase con el sujeto y el encuadre. No escribas cómo se ve (luz, fondo, «no text»):
   eso lo pega el estilo solo. `trato`: `duotono` (el de serie: la imagen entra en la paleta), `completo` (a color) o
   `tarjeta` (dentro de un panel).

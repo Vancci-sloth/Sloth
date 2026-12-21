@@ -7,7 +7,8 @@ description: Hace una frutinovela, vertical (TikTok, Reels, Shorts) u horizontal
 
 `<skill>` es esta carpeta y `<base>` es `video-base`, junto a ella. Lee su [`LEEME.md`](../video-base/LEEME.md) (los
 errores ya vistos) y su [`FLOW.md`](../video-base/FLOW.md) (las herramientas `generar_imagen` y `generar_video`, lo que
-gastan y qué hacer si fallan) antes de empezar. Lo que se midió en los ejemplos está en
+gastan y qué hacer si fallan) antes de empezar, y su [`PERSONAJES.md`](../video-base/PERSONAJES.md) (las hojas
+de los personajes y cómo van en cada cuadro y clip). Lo que se midió en los ejemplos está en
 [`ejemplos/referencia.md`](ejemplos/referencia.md).
 
 ## La esencia
@@ -52,31 +53,35 @@ Todo cuadro va en el formato del video: un cuadro vertical animado en horizontal
 
 ## El elenco
 
-Los personajes viven en `personajes/`, en la carpeta donde arrancas (la de todas las frutinovelas). Así se usan otra vez
-en la parte 2 sin rehacerlos. Cada uno lleva su hoja `personajes/<nombre>.jpg` y su renglón en
-`personajes/ELENCO.md`: nombre, fruta, cómo se ve y qué ropa lleva, su voz (edad, tono, acento) y en qué capítulos sale.
-Antes de inventar a uno, mira si ya está.
+Es el elenco de [`PERSONAJES.md`](../video-base/PERSONAJES.md), compartido: vive en `personajes/`, en la carpeta
+donde arrancas (la de todas las frutinovelas), para usarlo otra vez en la parte 2 sin rehacerlo. `personajes/elenco.json`
+lleva `"estilo": "3D animated character, Pixar style"` y, por personaje, su `id`, su `nombre`, su `como` (`a <fruit>
+with a human body, <rasgos>, wearing <ropa>`), su `voz` (edad, tono, acento) y `capitulos` (en cuáles sale); su hoja es
+`personajes/<id>.jpg`. Antes de inventar a uno, mira si ya está. Si solo hay un `personajes/ELENCO.md` (de las
+primeras frutinovelas), pásalo a `elenco.json` con sus hojas en `hoja`, para no rehacerlas.
 
 ## Pasos
 
 1. **Historia.** Un tema del usuario, una idea suya o, si no dio nada, una de las tramas de arriba con un giro propio.
-   Si es otra parte de una que ya se hizo, lee su `guion.md` y su `ELENCO.md` y sigue desde su cliffhanger. Listo cuando
+   Si es otra parte de una que ya se hizo, lee su `guion.md` y el elenco y sigue desde su cliffhanger. Listo cuando
    puedes contar la historia en tres frases: el conflicto, el giro y la pregunta con que acaba.
 2. **Guion.** En `guion.md` de la carpeta del proyecto: el título, la parte, el elenco de este capítulo y una tabla con
    una fila por escena. Cada fila lleva el número, el lugar, quién sale, el plano, lo que hacen y lo que dicen, entre
    comillas y con quién lo dice. Que sean de 8 a 14 escenas (de 64 a 112 s). En cada escena caben unas 20 palabras, de uno
    o dos personajes. Listo cuando el primer clip ya es el conflicto, cada escena empuja la historia y el último deja la
    pregunta.
-3. **Personajes.** Si el mensaje trae `Imagen adjunta:`, ábrela con Read: es el personaje o lugar pedido; pásala en `referencias` de `generar_imagen` y no la cambies por uno ya hecho (regla de `video-base/LEEME.md`). Los que falten, con `generar_imagen` en `formato` `9:16`, a `personajes/<nombre>.jpg`. Cada uno de
-   cuerpo entero, de frente, de pie, con su ropa, sobre un fondo liso claro y sin texto. El pedido, en inglés: `3D
-   animated character, Pixar style, a <fruit> with a human body, <rasgos>, wearing <ropa>, full body, front view,
-   standing, neutral expression, plain light background, no text`. Míralos. Si uno no salió como dice `ELENCO.md`, pídelo
-   otra vez diciendo qué corregir. Listo cuando cada personaje del capítulo tiene su hoja y su renglón en `ELENCO.md`.
+3. **Personajes.** Si el mensaje trae `Imagen adjunta:`, ábrela con Read: es el personaje o lugar pedido. Un personaje va en
+   `foto` de su renglón; un lugar, en `referencias` de su imagen del paso 4. No la cambies por uno ya hecho (regla de `video-base/LEEME.md`). Suma a `elenco.json` los que
+   falten y haz sus hojas: `python -B -X utf8 <base>/scripts/personajes.py hojas personajes --con "<modelo>"`, con el
+   modelo de Flow de la línea `Imágenes:` (o Nano Banana 2.1). Míralas (`node <base>/scripts/hoja.mjs personajes
+   revision/personajes.png`). Si una no se parece a su `como`, corrige el `como` y córrelo otra vez. Listo cuando cada
+   personaje del capítulo tiene su hoja y su renglón en `elenco.json`.
 4. **Lugares.** Cada lugar del guion, vacío, con `generar_imagen` en el formato del video, a `lugares/<lugar>.jpg` del
    proyecto: el mismo 3D tipo Pixar, con luz cálida y sin personas ni texto. Listo cuando cada lugar tiene su imagen.
 5. **Cuadros.** El primer cuadro de cada escena, con `generar_imagen` en el formato del video y en `referencias` las
    hojas de quienes salen más la del lugar (cuatro como mucho), a `cuadros/esc-<NN>.jpg`. El pedido dice dónde está cada
-   uno, hacia dónde mira, su gesto al empezar la escena, el plano, y que todo sea igual a las referencias y sin texto.
+   uno, hacia dónde mira, su gesto al empezar la escena, el plano y sin texto, y termina con el `pie` de quienes salen
+   (`personajes.py pie personajes <id>…`): quién es cada referencia y que salgan iguales.
    Mira todos en una hoja (`node <base>/scripts/hoja.mjs cuadros revision/cuadros.png`). Si uno cambió de cara o de ropa
    o salió con texto, pídelo otra vez: no gasta. Listo cuando los personajes se ven iguales en todos.
 6. **Clips.** Mira con `estado_flow` sin `id` cuánto les queda a sus cuentas. Dile al usuario cuántos clips son, cuánto
@@ -84,8 +89,9 @@ Antes de inventar a uno, mira si ya está.
    sin esperar uno para pedir el siguiente. Sloth los reparte entre sus cuentas con calma, dos a la vez. Usa `generar_video` con
    `primerCuadro` `cuadros/esc-<NN>.jpg`, el formato del video, el modelo, la resolución y el tope de la línea `Clips:` (sin ella,
    Veo 3.1 - Lite, salvo que el usuario pida otro) y
-   `salida` `clips/esc-<NN>.mp4`. El prompt, en inglés, describe la acción. El diálogo va en español, entre comillas y
-   con quién lo dice y cómo suena su voz (la de `ELENCO.md`). Al final, `static camera, no music, no subtitles, no text
+   `salida` `clips/esc-<NN>.mp4`. El prompt, en inglés, describe la acción y sigue con `personajes.py pie personajes
+   <id>… --clip` (quién sale, cómo se ve y que no cambia en todo el clip). El diálogo va en español, entre comillas y con quién lo dice y cómo suena su voz (la del
+   elenco). Al final, `static camera, no music, no subtitles, no text
    on screen`. Espera los pendientes con `estado_flow`. Listo cuando están todos los clips. Si una cuenta se quedó sin
    créditos, la herramienta ya pasó a otra. Si ninguna puede, dile al usuario cuántos faltan y cuándo vuelven sus
    cuentas, y para ahí. Con la línea `Clips:` de Meta Muse, todo esto va con `generar_video` y `estado_meta` del MCP
