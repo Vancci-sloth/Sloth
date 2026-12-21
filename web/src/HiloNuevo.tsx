@@ -3,7 +3,7 @@ import { NUEVO_ESTILO } from '../../shared/crear-estilo'
 import { clipsPosible, imagenPosible, lineaClips, lineaImagenes } from '../../shared/flow'
 import type { Afinado, Card, Marcas, Model, Previa, Serie, SessionMeta, VideoHecho } from '../../shared/types'
 import { VENTA } from '../../shared/venta'
-import { lineaMusica, lineaVoz } from '../../shared/voz'
+import { lineaEfectos, lineaMusica, lineaVoz, type NivelEfectos } from '../../shared/voz'
 import { api } from './api'
 import { AyudaCrearVideo } from './AyudaVideo'
 import { CampoAscii } from './CampoAscii'
@@ -140,6 +140,8 @@ export function NewSession(props: {
   const vozElegida = vozPosible(voz.estado, voces[card.id] ?? '') ? voces[card.id] : ''
   const [musicas, setMusicas] = useStored<Record<string, boolean>>('musica', {})
   const musica = !!card.musica && !!musicas[card.id]
+  const [efectosPor, setEfectosPor] = useStored<Record<string, NivelEfectos>>('efectos', {})
+  const efectos = efectosPor[card.id] ?? 'normales'
   const hayChatGPT = useChatGPT()
   const [imagenes, setImagenes] = useStored<string>('imagenes', '')
   const flow = useFlow()
@@ -234,6 +236,25 @@ export function NewSession(props: {
               onCambio={(v) => setVoces({ ...voces, [card.id]: v })}
             />
           )}
+          {conFormato && card.efectos && (
+            <Picker
+              label={`Efectos: ${efectos}`}
+              nombre="Efectos de sonido"
+              titulo="Los sonidos del estilo bajo las voces (en la frutinovela, los de telenovela): bajan solos cuando hablan"
+              value={efectos}
+              groups={[
+                {
+                  label: 'Efectos de sonido',
+                  options: [
+                    { value: 'normales', label: 'Normales' },
+                    { value: 'bajos', label: 'Más bajos' },
+                    { value: 'apagados', label: 'Apagados' }
+                  ]
+                }
+              ]}
+              onChange={(v) => setEfectosPor({ ...efectosPor, [card.id]: v as NivelEfectos })}
+            />
+          )}
           {conFormato && <SelectorImagenes valor={imagenElegida} hayChatGPT={hayChatGPT} voz={voz} flow={flow} onCambio={setImagenes} />}
           {conFormato && card.clips && <SelectorClips valor={clipsElegidos} meta={hayMeta} onCambio={setClips} />}
           {card.lote && enlaces.length > 1 && (
@@ -265,6 +286,7 @@ export function NewSession(props: {
           conFormato && !formatoEscrito && `Formato: ${formato}`,
           conFormato && lineaVoz(card, vozElegida, nombreDeVoz(voz.estado, vozElegida)),
           conFormato && lineaMusica(card, musica),
+          conFormato && lineaEfectos(card, efectos),
           conFormato && lineaImagenes(imagenElegida),
           conFormato && card.clips && lineaClips(clipsElegidos),
           lineaSubagentes(tareas)

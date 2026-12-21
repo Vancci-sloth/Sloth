@@ -43,6 +43,18 @@ export function lineaMusica(card: Pick<Card, 'musica'>, encendida: boolean): str
   return card.musica && encendida ? 'Música: de fondo, sintetizada y libre de derechos, bajo la voz.' : ''
 }
 
+/** Cómo suenan los efectos de un estilo que los pone (`Card.efectos`): lo elige el usuario en el compositor. */
+export type NivelEfectos = 'normales' | 'bajos' | 'apagados'
+
+/**
+ * La línea de los efectos de sonido (`video-base/EFECTOS.md`), solo en las cards cuyo estilo los pone (`efectos`).
+ * Normales no lleva línea: es lo que hace el estilo sin ella.
+ */
+export function lineaEfectos(card: Pick<Card, 'efectos'>, nivel: NivelEfectos): string {
+  if (!card.efectos || nivel === 'normales') return ''
+  return nivel === 'bajos' ? 'Efectos: bajos, 6 dB por debajo de lo normal.' : 'Efectos: apagados, el video sale sin efectos de sonido.'
+}
+
 /**
  * Parte lo que se narra en trozos de hasta `max` letras, por párrafos (y, si uno no cabe, por frases), para las API
  * que no aceptan un guion entero en un pedido.
