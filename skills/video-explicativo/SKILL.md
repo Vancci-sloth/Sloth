@@ -143,7 +143,10 @@ después del gancho, como prueba (quién lo dice, la cosa real): sin ellas, todo
     el producto, el anuncio, la página, la persona, el lugar. De dos a tres por video, de las páginas que ya
     leíste (la de una noticia o una tienda trae su foto):
     `python -B -X utf8 <skill>/scripts/imagenes.py <nombre>=<url de la página o de la imagen>…` (todas en una
-    llamada, ~3 s) las deja en `public/img/<nombre>.jpg`. Si una no sale, va un ícono: no se inventan. La foto enseña la cosa (el estómago, el pájaro, el habanero), nunca el logo de quien lo dice: eso va en `fuente`; el logo de Scientific American en «nada apaga el eco» no enseñó nada. **La foto
+    llamada, ~3 s) las deja en `public/img/<nombre>.jpg`. Para un lugar, un objeto o gente genérica sin página que
+    leer, `"stock": "<lo que se ve>"` en el momento pone en su tarjeta una foto de Pexels o Pixabay (con la llave del
+    usuario; sin ella lo dice y no pone nada: `<base>/scripts/stock.py estado`), con sus créditos en `CREDITOS.md`.
+    Si una no sale, va un ícono: no se inventan. La foto enseña la cosa (el estómago, el pájaro, el habanero), nunca el logo de quien lo dice: eso va en `fuente`; el logo de Scientific American en «nada apaga el eco» no enseñó nada. **La foto
     entra cuando el protagonista ya se vio**: nunca en los dos primeros momentos ni antes de unos 5 s (15 palabras), y
     se queda 2 s o más (6 palabras); mientras se ve, el director para y quita lo de detrás. En el del corazón entró a
     los 3 s y «al modelo 3D ya no se le permitió ver nada».

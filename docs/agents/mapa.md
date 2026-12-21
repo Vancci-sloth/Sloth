@@ -137,7 +137,9 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   los que trabajan, sus vigilantes. Las ondas de audio se calculan de una en una y se guardan en bytes, 32 archivos como máximo.
 - El motor de los estilos (`skills/video-base/MOTOR.md`): el agente escribe `momentos.json` (qué se ve en cada
   palabra) y el `hacer.py` del estilo hace lo demás; lo que comparten está en `video-base/scripts/momentos.py` y
-  `render.cjs`. El Documental (`skills/video-documental`) lo sigue desde la 2.0: `components/director.py` arma la edición
+  `render.cjs`. Un momento con `stock` trae una foto o un clip de Pexels o Pixabay (`video-base/scripts/stock.py`, con
+  las llaves gratis de Opciones → Voz e imágenes → Fotos y videos de stock, `guardarPexels` y `guardarPixabay` en
+  `server/opciones.ts`); sin llave, el estilo sigue igual. El Documental (`skills/video-documental`) lo sigue desde la 2.0: `components/director.py` arma la edición
   con los dispositivos medidos, `scripts/material.py` baja y trata lo que pide cada momento y `buscar.py` lo busca. Low-Poly
   (`skills/video-low-poly`) también: su director (`kit/low-poly.js`) arma un mundo de three.js desde `revision/plan.json`
   con los kits de render y de sonido de su referencia (`kit/stage.js`, `kit/sound.js`, sin tocar), y `scripts/render.mjs` lo

@@ -10,7 +10,7 @@ import { cancelarOpenCode, conectarOpenCode, cuentaOpenCode, limitesOpenCode, qu
 import { conectarClaude, cuentaClaude, limitesClaude, quitarPerfilClaude, salirClaude, usarPerfilClaude } from './cuenta.ts'
 import { cuerpo as body, json as send } from './http.ts'
 import { limitesMuse } from './muse.ts'
-import { guardarMeta, guardarYoutube, opciones } from './opciones.ts'
+import { guardarMeta, guardarPexels, guardarPixabay, guardarYoutube, opciones } from './opciones.ts'
 import { ORIGINAL, perfilesAgente } from './perfiles-agentes.ts'
 import { OTROS, sinLimites } from './proveedores.ts'
 import { instalar, requisitos } from './requisitos.ts'
@@ -123,11 +123,12 @@ export function rutasAgentes(ctx: CtxAgentes) {
     }
 
     // `meta` es un token, no una llave, pero llega igual: `{ llave }`.
-    const op = /^\/api\/opciones\/(youtube|meta)$/.exec(path)
+    const op = /^\/api\/opciones\/(youtube|meta|pexels|pixabay)$/.exec(path)
     if (op && method === 'POST') {
       const { llave } = await body<{ llave: string | null }>(req)
       try {
-        send(res, 200, await { youtube: guardarYoutube, meta: guardarMeta }[op[1] as 'youtube' | 'meta'](llave?.trim() || null))
+        const guardarLlave = { youtube: guardarYoutube, meta: guardarMeta, pexels: guardarPexels, pixabay: guardarPixabay }[op[1] as 'youtube' | 'meta' | 'pexels' | 'pixabay']
+        send(res, 200, await guardarLlave(llave?.trim() || null))
       } catch (error) {
         send(res, 400, { error: error instanceof Error ? error.message : String(error) })
       }

@@ -13,7 +13,8 @@ rehízo con otra voz y otro render (~2 min).
 
 Desde la raíz del proyecto. En orden, y para en el primer ✗ diciendo qué arreglar:
 1. Comprueba momentos.json contra guion.md (cada palabra en el guion, cada pose, modelo, ícono y logo) en un segundo,
-   antes de pagar la voz.
+   antes de pagar la voz. Un momento con `stock` lleva en su tarjeta `imagen` una foto real de Pexels o Pixabay, que se
+   baja aquí la primera vez (video-base/scripts/stock.py); sin llave lo dice una vez y el momento sigue con lo suyo.
 2. Trae los modelos de la biblioteca y los íconos, y escribe lo que el director importa (src/director/modelos.ts).
 3. Los subtítulos (subtitulos.py, con las palabras de cada momento en negrita) y la voz (voz.py), solo si el guion
    cambió desde la última: arreglar un momento no paga otra voz.
@@ -234,6 +235,42 @@ def esperar_proyecto() -> None:
             return
         time.sleep(1)
     sys.exit("✗ El proyecto no está listo: ¿corrió nuevo.py?")
+
+
+def poner_stock(m: dict) -> list[str]:
+    """
+    `"stock": "tráiler de café en la calle"` en un momento: la foto de su tarjeta `imagen`, de Pexels o Pixabay, en
+    public/img/stock/ (la caché de todos los videos la baja una vez; los créditos, en CREDITOS.md). Sin llave, lo dice
+    una vez y el momento sigue con su tarjeta, si trae. Devuelve lo que falla.
+    """
+    con = [(k, mo) for k, mo in enumerate(m.get("momentos") or []) if mo.get("stock")]
+    if not con:
+        return []
+    sys.path.insert(0, str(BASE))
+    import stock
+    hay = bool(stock.fuentes())
+    if not hay:
+        stock.avisar_sin_clave()
+    errores = []
+    for k, mo in con:
+        que = f"momento {k + 1} («{mo.get('palabra', '')}»)"
+        t = mo.get("tarjeta")
+        errs = stock.errores_del_pedido(mo["stock"])
+        if t and t.get("tipo") != "imagen":
+            errs.append(f"`stock` es la foto de una tarjeta `imagen`, y este momento lleva una `{t.get('tipo')}`")
+        if errs or not hay:
+            errores += [f"{que}: {e}" for e in errs]
+            continue
+        p = stock.entender(mo["stock"], "foto", "horizontal")
+        # Aquí solo fotos: la tarjeta es una foto quieta, más ancha que alta.
+        pedido = {"buscar": p["texto"], "tipo": "foto", "orientacion": p["orientacion"], "fuente": p["fuente"]}
+        try:
+            r = stock.para_momento(RAIZ, pedido, 0, ANCHO_IMAGEN, ALTO_IMAGEN, carpeta=RAIZ / "public" / "img" / "stock", tipo="foto")
+        except stock.Falla as e:
+            errores.append(f"{que}: {e}")
+            continue
+        mo["tarjeta"] = {**(t or {}), "tipo": "imagen", "src": f"img/stock/{r['archivo'].name}"}
+    return errores
 
 
 def comprobar(m: dict, dichas: list[str], donde: str) -> list[str]:
@@ -632,7 +669,7 @@ def main() -> None:
         m = json.loads((RAIZ / "momentos.json").read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         sys.exit(f"✗ momentos.json no es JSON: {e}")
-    if errores := comprobar(m, palabras_de(texto_del_guion()), "el guion") + sin_titular(m):
+    if errores := poner_stock(m) + comprobar(m, palabras_de(texto_del_guion()), "el guion") + sin_titular(m):
         sys.exit("✗ momentos.json:\n  " + "\n  ".join(errores))
     # El titular sale del guion, no de dónde haga la pausa la voz (sin_titular).
     m["titular"] = (m.get("titular") or "").strip() or gancho()

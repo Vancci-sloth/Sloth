@@ -38,7 +38,7 @@ export function Fallo({ error, className = '' }: { error?: string; className?: s
 }
 
 /** Las llaves de API que usa Sloth: para qué es cada una y dónde se saca. `logo`, si no es el de su id. */
-const LLAVES: Record<'youtube' | 'meta', { nombre: string; para: string; url: string; logo?: string; ayuda: ReactNode }> = {
+const LLAVES: Record<'youtube' | 'meta' | 'pexels' | 'pixabay', { nombre: string; para: string; url: string; logo?: string; ayuda: ReactNode }> = {
   youtube: {
     nombre: 'YouTube',
     para: 'Opcional. En Ideas, la fecha y los comentarios de todos los outliers, en segundos',
@@ -51,6 +51,35 @@ const LLAVES: Record<'youtube' | 'meta', { nombre: string; para: string; url: st
         </a>{' '}
         activa «YouTube Data API v3» y crea una llave en Credenciales. Sin ella, Ideas saca las fechas solo de los 30 mejores outliers, uno por uno.
         Para subir videos, conecta tu canal en Redes → YouTube; esta llave solo consulta.
+      </>
+    )
+  },
+  // Las dos de stock (`video-base/scripts/stock.py`): gratis, y sin ellas los estilos siguen con IA o lo de siempre.
+  pexels: {
+    nombre: 'Pexels',
+    para: 'Opcional y gratis. Fotos y clips reales de lugares, objetos y gente en tus videos, sin gastar créditos de IA',
+    url: 'https://www.pexels.com/api/',
+    ayuda: (
+      <>
+        Es gratis: entra o crea tu cuenta en Pexels, abre{' '}
+        <a href="https://www.pexels.com/api/" target="_blank" rel="noreferrer">
+          su página de la API
+        </a>
+        , pide tu llave y pégala aquí. Deja 200 búsquedas por hora; Sloth guarda lo que baja y anota en cada video quién hizo cada foto o clip.
+      </>
+    )
+  },
+  pixabay: {
+    nombre: 'Pixabay',
+    para: 'Opcional y gratis. Más fotos y clips de stock, cuando en Pexels no está lo que pide el video',
+    url: 'https://pixabay.com/api/docs/',
+    ayuda: (
+      <>
+        Es gratis: entra o crea tu cuenta en Pixabay y copia tu llave de{' '}
+        <a href="https://pixabay.com/api/docs/" target="_blank" rel="noreferrer">
+          su página de la API
+        </a>{' '}
+        (sale en «Parameters», junto a «key»). Deja 100 búsquedas por minuto.
       </>
     )
   },

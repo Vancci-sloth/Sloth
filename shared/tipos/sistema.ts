@@ -27,6 +27,9 @@ export interface Celular {
 export interface Opciones {
   /** La de la API de YouTube (Data API v3), opcional: la sección Ideas saca con ella fechas y comentarios. */
   youtube: { final: string } | null
+  /** Las de Pexels y Pixabay, gratis y opcionales: fotos y clips de stock en los videos (`video-base/scripts/stock.py`). */
+  pexels: { final: string } | null
+  pixabay: { final: string } | null
   /**
    * Un token de Meta (inicio de sesión con Facebook), opcional: Ideas lee con él los Reels de otras cuentas y los tuyos
    * (`server/ideas/instagram.ts`). `caduca`, si Meta lo dice. No es el token de la nube, que publica.
