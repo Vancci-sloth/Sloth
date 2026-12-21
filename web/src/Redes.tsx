@@ -1,9 +1,10 @@
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react'
-import { type AvisoRedes as Aviso, type Borrador, type CalendarioRed as CalendarioRedTipo, type Card, type MarcasDeRedes, NAVEGADOR_REDES, type Publicacion, type Red, type RedesDelEstilo, type RedesEstilo, type RedId, type TandaRedes, type VideoHecho } from '../../shared/types'
+import { type FormEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type AvisoRedes as Aviso, type Borrador, type CalendarioRed as CalendarioRedTipo, type Card, type CuentaRed, type MarcasDeRedes, NAVEGADOR_REDES, PRINCIPAL, type Publicacion, type Red, type RedesDelEstilo, type RedesEstilo, type RedId, type TandaRedes, type VideoHecho } from '../../shared/types'
 import { horasDelRitmo, resumenRitmo } from '../../shared/ritmo'
 import { api } from './api'
 import { encendido, notificar, sonar } from './avisos'
 import { Picker } from './Composer'
+import { Icono } from './Iconos'
 import { Logo } from './Logos'
 import { abrirNavegador, PanelNavegador, useNavegadorAbierto } from './Navegador'
 import './Redes.css'
@@ -32,14 +33,32 @@ const salio = (red: RedId, p: Pick<Publicacion, 'estado' | 'cuando'>, ahora = Da
  * videos, lo que sube Sloth; en Opciones, donde inicias sesión.
  */
 export function ConNavegadorRedes({ puede = true, children }: { puede?: boolean; children: ReactNode }) {
-  const abierto = useNavegadorAbierto(NAVEGADOR_REDES)
+  const pagina = usePaginaRedes()
+  const abierto = useNavegadorAbierto(pagina)
   return (
     <div className="session-cuerpo">
       {children}
-      {puede && abierto && <PanelNavegador hilo={NAVEGADOR_REDES} trabajando={false} />}
+      {puede && abierto && <PanelNavegador hilo={pagina} trabajando={false} />}
     </div>
   )
 }
+
+/**
+ * Qué página de las redes se enseña a la derecha: cada cuenta de TikTok tiene la suya (`paginaRedes`). La elige quien la
+ * abre: Opciones, la de la cuenta que conectas; Mis videos, la de la que sube.
+ */
+let paginaActiva = NAVEGADOR_REDES
+const oyentesPagina = new Set<() => void>()
+export function mostrarPaginaRedes(pagina: string) {
+  if (pagina === paginaActiva) return
+  paginaActiva = pagina
+  for (const oir of oyentesPagina) oir()
+}
+export const usePaginaRedes = () =>
+  useSyncExternalStore(
+    (oir) => (oyentesPagina.add(oir), () => void oyentesPagina.delete(oir)),
+    () => paginaActiva
+  )
 
 /**
  * Opciones → Redes: con qué cuenta publica cada red, a qué ritmo, y lo que tiene programado. `onIniciando`: si inicias
@@ -49,7 +68,8 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean): void
   const [redes, setRedes] = useState<Red[] | null>(null)
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [calendario, setCalendario] = useState<CalendarioRedTipo[]>([])
-  const [conectando, setConectando] = useState<RedId | null>(null)
+  // La cuenta que estás conectando, de qué red.
+  const [conectando, setConectando] = useState<{ red: RedId; cuenta: string; pagina: string } | null>(null)
   // Dónde se inicia sesión: en el navegador de la app (se abre a la derecha, y el globo de arriba lo esconde) o en una
   // ventana de Edge.
   const [donde, setDonde] = useState<'app' | 'edge' | null>(null)
@@ -61,9 +81,8 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean): void
   // Lo programado va después de las redes, que dicen cuáles están conectadas; luego, cada minuto (con la hora): lo que
   // sale o se programa en otro sitio se ve aquí.
   const leerCalendario = () => api<CalendarioRedTipo[]>('/api/redes/calendario').then(setCalendario, () => {})
-  useEffect(() => {
-    api<Red[]>('/api/redes').then((r) => (setRedes(r), leerCalendario()), (e) => setError(e.message))
-  }, [])
+  const leerRedes = () => api<Red[]>('/api/redes').then((r) => (setRedes(r), leerCalendario()), (e) => setError(e.message))
+  useEffect(() => void leerRedes(), [])
   useEffect(() => {
     if (redes) leerCalendario()
   }, [ahora])
@@ -83,8 +102,8 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean): void
       () =>
         api<Red[]>('/api/redes').then((r) => {
           setRedes(r)
-          const red = r.find((x) => x.id === conectando)
-          if (red?.cuenta && !red.sinSesion && (donde !== 'app' || red.cuenta !== antes.current)) terminar()
+          const c = r.find((x) => x.id === conectando.red)?.cuentas.find((x) => x.id === conectando.cuenta)
+          if (c?.cuenta && !c.sinSesion && (donde !== 'app' || c.cuenta !== antes.current)) terminar()
         }, () => {}),
       3000
     )
@@ -94,25 +113,35 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean): void
   const enLaApp = !!conectando && donde === 'app'
   useEffect(() => onIniciando?.(enLaApp), [enLaApp])
 
-  const cambiar = (id: RedId, c: Partial<Red>) => setRedes((rs) => rs?.map((x) => (x.id === id ? { ...x, ...c } : x)) ?? null)
+  /** Cambia una cuenta de una red sin volver a preguntar al servidor (lo que dijo al guardar un token). */
+  const cambiar = (id: RedId, cuenta: string, c: Partial<CuentaRed>) =>
+    setRedes((rs) => rs?.map((x) => (x.id !== id ? x : { ...x, cuentas: x.cuentas.map((y) => (y.id === cuenta ? { ...y, ...c } : y)), ...(cuenta === x.defecto && 'cuenta' in c ? { cuenta: c.cuenta ?? null } : {}) })) ?? null)
 
-  function conectar(id: RedId) {
-    const red = redes?.find((x) => x.id === id)
-    antes.current = (!red?.sinSesion && red?.cuenta) || null
+  function conectar(id: RedId, cuenta: string) {
+    const c = redes?.find((x) => x.id === id)?.cuentas.find((x) => x.id === cuenta)
+    antes.current = (!c?.sinSesion && c?.cuenta) || null
     setError('')
-    setConectando(id)
+    setConectando({ red: id, cuenta, pagina: NAVEGADOR_REDES })
     setDonde(null)
-    api<{ enLaApp: boolean }>(`/api/redes/${id}/conectar`, {}).then(
-      (r) => (setDonde(r.enLaApp ? 'app' : 'edge'), r.enLaApp && abrirNavegador(NAVEGADOR_REDES, true)),
+    api<{ enLaApp: boolean; pagina?: string }>(`/api/redes/${id}/conectar`, { cuenta }).then(
+      (r) => {
+        const pagina = r.pagina ?? NAVEGADOR_REDES
+        setConectando({ red: id, cuenta, pagina })
+        setDonde(r.enLaApp ? 'app' : 'edge')
+        if (r.enLaApp) {
+          mostrarPaginaRedes(pagina)
+          abrirNavegador(pagina, true)
+        }
+      },
       (e) => (setError(e.message), setConectando(null))
     )
   }
 
-  /** Ya entraste: el panel se cierra y la página de la red queda en blanco, sin gastar nada mientras no publica. */
+  /** Ya entraste: el panel se cierra y la página de la cuenta queda en blanco, sin gastar nada mientras no publica. */
   function terminar() {
-    if (conectando && donde === 'app') api(`/api/redes/${conectando}/soltar`, {}).catch(() => {})
+    if (conectando) api(`/api/redes/${conectando.red}/soltar`, { cuenta: conectando.cuenta }).catch(() => {})
+    if (conectando && donde === 'app') abrirNavegador(conectando.pagina, false)
     setConectando(null)
-    abrirNavegador(NAVEGADOR_REDES, false)
   }
 
   if (!redes) return <div className="item fila muted small">{error || 'Mirando…'}</div>
@@ -122,13 +151,15 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean): void
         <RedFila
           key={r.id}
           red={r}
-          conectando={conectando === r.id ? (donde ?? 'abriendo') : null}
-          onConectar={() => conectar(r.id)}
-          onCuenta={(cuenta) => cambiar(r.id, { cuenta })}
-          onNube={() => cambiar(r.id, { sinNube: undefined })}
+          conectando={conectando?.red === r.id ? { cuenta: conectando.cuenta, donde: donde ?? 'abriendo' } : null}
+          onConectar={(cuenta) => conectar(r.id, cuenta)}
+          onCancelar={terminar}
+          onCuenta={(cuenta, valor) => cambiar(r.id, cuenta, { cuenta: valor, sinSesion: undefined })}
+          onNube={() => setRedes((rs) => rs?.map((x) => (x.id === r.id ? { ...x, sinNube: undefined } : x)) ?? null)}
+          onRecargar={() => void leerRedes()}
           sinVideo={(aviso?.sinVideo ?? []).filter((p) => p.red === r.id)}
           onCambio={leerAviso}
-          calendario={calendario.find((c) => c.red === r.id)}
+          calendarios={calendario.filter((c) => c.red === r.id)}
           ahora={ahora}
         />
       ))}
@@ -136,6 +167,9 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean): void
     </>
   )
 }
+
+/** El nombre de una cuenta: el que le pusiste; si no, con quién está la sesión; si no, «Cuenta N». */
+const nombreCuenta = (red: Red, c: CuentaRed) => c.nombre.trim() || c.cuenta || `Cuenta ${red.cuentas.indexOf(c) + 1}`
 
 /** El perfil público de cada red, para «Ver perfil». */
 const PERFIL: Record<RedId, (usuario: string) => string> = {
@@ -151,31 +185,51 @@ const PERFIL: Record<RedId, (usuario: string) => string> = {
  * Sloth prueba antes de guardarlo y renueva solo. Como las llaves, vive en las variables de tu usuario de Windows. Debajo,
  * lo que falló en ella y ya no está en el disco (`sinVideo`): sigue en la nube, y se reintenta o se quita desde aquí.
  */
-function RedFila(props: { red: Red; conectando: 'abriendo' | 'app' | 'edge' | null; onConectar(): void; onCuenta(cuenta: string | null): void; onNube(): void; sinVideo: Publicacion[]; onCambio(): void; calendario?: CalendarioRedTipo; ahora: number }) {
+function RedFila(props: {
+  red: Red
+  conectando: { cuenta: string; donde: 'abriendo' | 'app' | 'edge' } | null
+  onConectar(cuenta: string): void
+  onCancelar(): void
+  onCuenta(cuenta: string, valor: string | null): void
+  onNube(): void
+  onRecargar(): void
+  sinVideo: Publicacion[]
+  onCambio(): void
+  calendarios: CalendarioRedTipo[]
+  ahora: number
+}) {
   const { red } = props
-  const [pegando, setPegando] = useState(false)
+  const principal = red.cuentas[0]
+  // La cuenta en que se pega un token (Instagram).
+  const [pegando, setPegando] = useState<string | null>(null)
   const [token, setToken] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
+  const conectandoAqui = props.conectando?.cuenta === principal.id ? props.conectando.donde : null
 
-  function guardar(valor: string | null) {
+  function guardar(valor: string | null, cuenta = principal.id) {
     setOcupado(true)
     setError('')
-    api<{ cuenta: string | null }>(`/api/redes/${red.id}/token`, { token: valor })
-      .then((r) => (props.onCuenta(r.cuenta), setToken(''), setPegando(false)))
+    api<{ cuenta: string | null }>(`/api/redes/${red.id}/token`, { token: valor, cuenta })
+      .then((r) => (props.onCuenta(cuenta, r.cuenta), setToken(''), setPegando(null)))
       .catch((e) => setError(e.message))
       .finally(() => setOcupado(false))
   }
 
-  const conectar = () => (red.interruptor ? guardar('si') : red.token ? setPegando(true) : props.onConectar())
+  const conectar = (cuenta = principal.id) => (red.interruptor ? guardar('si', cuenta) : red.token ? setPegando(cuenta) : props.onConectar(cuenta))
   // Un token que caduca: se avisa una semana antes, o si no se sabe cuándo y la renovación está fallando.
-  const caduca = red.caduca && new Date(red.caduca).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })
-  const vence =
-    red.caduca && red.caduca - Date.now() < 7 * DIA
-      ? `El token caduca el ${caduca}${red.renovacion ? ` (${red.renovacion})` : ''}. Genera otro y pégalo con «Cambiar de cuenta».`
-      : !red.caduca && red.renovacion
-        ? `${red.renovacion}. Se vuelve a intentar sola; si sigue fallando, genera otro token y pégalo con «Cambiar de cuenta».`
-        : ''
+  const vencen = red.cuentas
+    .filter((c) => c.cuenta)
+    .map((c) => {
+      const cual = red.cuentas.length > 1 ? `${nombreCuenta(red, c)}: ` : ''
+      const caduca = c.caduca && new Date(c.caduca).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })
+      return c.caduca && c.caduca - Date.now() < 7 * DIA
+        ? `${cual}El token caduca el ${caduca}${c.renovacion ? ` (${c.renovacion})` : ''}. Genera otro y pégalo con «Cambiar de cuenta».`
+        : !c.caduca && c.renovacion
+          ? `${cual}${c.renovacion}. Se vuelve a intentar sola; si sigue fallando, genera otro token y pégalo con «Cambiar de cuenta».`
+          : ''
+    })
+    .filter(Boolean)
   const opciones = [
     { value: 'perfil', label: 'Ver perfil ↗' },
     // YouTube cambia de canal en su fila, la de los largos.
@@ -183,10 +237,12 @@ function RedFila(props: { red: Red; conectando: 'abriendo' | 'app' | 'edge' | nu
     ...(red.interruptor ? [{ value: 'quitar', label: 'Dejar de publicar aquí' }] : red.token ? [{ value: 'quitar', label: 'Quitar' }] : []),
   ]
   function elegir(que: string) {
-    if (que === 'perfil' && red.cuenta) window.open(PERFIL[red.id](red.cuenta.replace(/^@/, '')), '_blank', 'noreferrer')
+    if (que === 'perfil' && principal.cuenta) window.open(PERFIL[red.id](principal.cuenta.replace(/^@/, '')), '_blank', 'noreferrer')
     if (que === 'cambiar') conectar()
     if (que === 'quitar') guardar(null)
   }
+  const deQuien = pegando && red.cuentas.length > 1 ? red.cuentas.find((c) => c.id === pegando) : undefined
+  const sinSesion = red.cuentas.filter((c) => c.sinSesion && props.conectando?.cuenta !== c.id)
 
   return (
     <div className="item red" data-red={red.id}>
@@ -196,37 +252,46 @@ function RedFila(props: { red: Red; conectando: 'abriendo' | 'app' | 'edge' | nu
           <strong>{red.nombre}</strong>
           <span title={`Salen a las ${horasDelRitmo(red.ritmo).join(', ')}. Se cambia en «Mis videos» → Ritmo de publicación.`}>{resumenRitmo(red.ritmo)}</span>
         </div>
-        {props.conectando ? (
-          <span className="estado moviendo">{red.enEdge ? 'Entra con Google en la ventana de Edge…' : props.conectando === 'app' ? 'Inicia sesión en el navegador…' : props.conectando === 'edge' ? 'Inicia sesión en la ventana de Edge…' : 'Abriendo…'}</span>
-        ) : red.cuenta && !red.sinSesion ? (
-          <Picker className="acciones" label={<span className="estado">{red.cuenta}</span>} value="" disabled={ocupado} groups={[{ label: 'Cuenta', options: opciones }]} onChange={elegir} />
+        {conectandoAqui ? (
+          <span className="estado moviendo">{red.enEdge ? 'Entra con Google en la ventana de Edge…' : conectandoAqui === 'app' ? 'Inicia sesión en el navegador…' : conectandoAqui === 'edge' ? 'Inicia sesión en la ventana de Edge…' : 'Abriendo…'}</span>
+        ) : principal.cuenta && !principal.sinSesion ? (
+          <Picker className="acciones" label={<span className="estado">{principal.cuenta}</span>} value="" disabled={ocupado} groups={[{ label: 'Cuenta', options: opciones }]} onChange={elegir} />
         ) : (
-          !pegando && (
-            <button className="primary" disabled={ocupado} onClick={conectar}>
+          pegando !== principal.id && (
+            <button className="primary" disabled={ocupado} onClick={() => conectar()}>
               {red.interruptor ? 'Activar' : 'Conectar'}
             </button>
           )
         )}
       </div>
       {/* Google no deja entrar dentro de la app: si vas a Google, Sloth abre Edge para ese paso (`server/redes/navegador.ts`). */}
-      {props.conectando === 'app' && (
+      {props.conectando?.donde === 'app' && (
         <p className="muted small fila-extra">
           {red.enEdge
             ? 'Google no deja entrar desde una app. Al terminar en Edge, la ventana se cierra y la sesión pasa sola a Sloth.'
             : `Lo más rápido: «Usar código QR» con la app de ${red.nombre} en tu teléfono. Si entras con Google, se abre Edge para ese paso.`}
         </p>
       )}
-      {props.calendario && red.cuenta && !red.sinSesion && (
-        <div className="fila-extra">
-          <CalendarioRed c={props.calendario} ahora={props.ahora} />
+      {props.calendarios.length > 0 && (
+        <div className="fila-extra calendarios-red">
+          {props.calendarios.map((c) => (
+            <CalendarioRed key={c.cuenta} c={c} ahora={props.ahora} cuenta={props.calendarios.length > 1 ? c.nombre : undefined} />
+          ))}
         </div>
       )}
-      {red.sinSesion && !props.conectando && (
-        <p className="bad small fila-extra">
-          Se cerró la sesión{red.cuenta ? ` de ${red.cuenta}` : ''}: conéctala otra vez. Lo que espera en su cola sigue solo.
+      {sinSesion.map((c) => (
+        <p className="bad small fila-extra" key={c.id}>
+          Se cerró la sesión de {red.cuentas.length > 1 ? nombreCuenta(red, c) : (c.cuenta ?? red.nombre)}: conéctala otra vez. Lo que espera en su cola sigue solo.
         </p>
+      ))}
+      {vencen.map((v) => (
+        <p className="bad small fila-extra" key={v}>
+          {v}
+        </p>
+      ))}
+      {red.varias && principal.cuenta && (
+        <CuentasDeRed red={red} ocupado={ocupado || !!props.conectando} conectando={props.conectando?.cuenta} onConectar={conectar} onCancelar={props.onCancelar} onCambio={props.onRecargar} />
       )}
-      {vence && <p className="bad small fila-extra">{vence}</p>}
       {props.sinVideo.length > 0 && (
         <div className="fila-extra">
           <p className="muted small">Su archivo ya no está en el disco, pero el video sigue en la nube: se reintenta o se quita desde aquí.</p>
@@ -238,12 +303,15 @@ function RedFila(props: { red: Red; conectando: 'abriendo' | 'app' | 'edge' | nu
           ))}
         </div>
       )}
-      {pegando && red.sinNube && <MontarNube onLista={props.onNube} onCancelar={() => setPegando(false)} />}
+      {pegando && red.sinNube && <MontarNube onLista={props.onNube} onCancelar={() => setPegando(null)} />}
       {pegando && !red.sinNube && (
-        <form className="fila-extra" onSubmit={(e) => (e.preventDefault(), token.trim() && guardar(token))}>
+        <form className="fila-extra" onSubmit={(e) => (e.preventDefault(), token.trim() && guardar(token, pegando))}>
           <p className="small">
-            <strong>{red.cuenta ? 'Otra cuenta' : 'Paso 2 de 2'} · Tu app de Instagram.</strong> Publicas con tu propia app de Meta: sin revisión de Meta y en
-            público, porque es tuya.
+            <strong>
+              {deQuien ? `${nombreCuenta(red, deQuien)} · ` : ''}
+              {red.cuentas.find((c) => c.id === pegando)?.cuenta ? 'Otra cuenta' : 'Paso 2 de 2'} · Tu app de Instagram.
+            </strong>{' '}
+            Publicas con tu propia app de Meta: sin revisión de Meta y en público, porque es tuya.
           </p>
           <ol className="redes-guia small">
             <li>
@@ -274,13 +342,101 @@ function RedFila(props: { red: Red; conectando: 'abriendo' | 'app' | 'edge' | nu
             <button className="primary" disabled={ocupado || !token.trim()}>
               {ocupado ? 'Probando…' : 'Guardar'}
             </button>
-            <button type="button" className="ghost" onClick={() => (setPegando(false), setToken(''))}>
+            <button type="button" className="ghost" onClick={() => (setPegando(null), setToken(''))}>
               Cancelar
             </button>
           </div>
         </form>
       )}
       {error && <p className="bad small fila-extra">{error}</p>}
+    </div>
+  )
+}
+
+/**
+ * Las cuentas de una red que deja varias (TikTok, Instagram), como las cuentas del agente: agregar otra (se conecta al
+ * momento, con su propia sesión), ponerle nombre, elegir la de por defecto (donde va lo que programas si no eliges otra)
+ * y quitarla. La lista sale cuando hay más de una.
+ */
+function CuentasDeRed(props: { red: Red; ocupado: boolean; conectando?: string; onConectar(cuenta: string): void; onCancelar(): void; onCambio(): void }) {
+  const { red } = props
+  const [nombrando, setNombrando] = useState<{ id: string; nombre: string } | null>(null)
+  const [error, setError] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  const cambiar = (cuerpo: Record<string, unknown>) => {
+    setGuardando(true)
+    return api<{ id?: string }>(`/api/redes/${red.id}/cuentas`, cuerpo)
+      .then((r) => (setError(''), props.onCambio(), r), (e) => (setError(e.message), undefined))
+      .finally(() => setGuardando(false))
+  }
+  const bloqueado = props.ocupado || guardando
+  async function agregar() {
+    const r = await cambiar({ agregar: '' })
+    if (r?.id) props.onConectar(r.id)
+  }
+  function renombrar(e: FormEvent) {
+    e.preventDefault()
+    if (nombrando) void cambiar({ nombre: nombrando }).then(() => setNombrando(null))
+  }
+  return (
+    <div className="fila-extra cuentas-red">
+      <div className="fila">
+        <div className="fila-nombre">
+          <strong>Varias cuentas de {red.nombre}</strong>
+          <span>Cada una con su sesión y su calendario. Al programar eliges en cuál va cada video; si no, va a la de por defecto.</span>
+        </div>
+        <button className="boton" disabled={bloqueado} onClick={() => void agregar()}>
+          <Icono de="mas" /> Agregar otra cuenta
+        </button>
+      </div>
+      {red.cuentas.length > 1 && (
+        <ul className="cuentas-red-lista">
+          {red.cuentas.map((c) => {
+            const nombre = nombreCuenta(red, c)
+            const lista = !!c.cuenta && !c.sinSesion
+            return (
+              <li key={c.id}>
+                {nombrando?.id === c.id ? (
+                  <form className="cuentas-red-nombre" onSubmit={renombrar}>
+                    <input autoFocus maxLength={40} placeholder={c.cuenta ?? 'Nombre de la cuenta'} value={nombrando.nombre} onChange={(e) => setNombrando({ id: c.id, nombre: e.target.value })} onKeyDown={(e) => e.key === 'Escape' && setNombrando(null)} />
+                    <button className="ghost small" disabled={guardando}>Guardar</button>
+                    <button type="button" className="ghost small" onClick={() => setNombrando(null)}>Cancelar</button>
+                  </form>
+                ) : (
+                  <span title={c.cuenta ?? 'Sin conectar'}>
+                    {nombre}
+                    {c.nombre.trim() && c.cuenta ? <span className="muted"> · {c.cuenta}</span> : null}
+                    {!c.cuenta && <span className="muted"> · sin conectar</span>}
+                  </span>
+                )}
+                {props.conectando === c.id ? (
+                  <>
+                    <span className="estado moviendo">Iniciando sesión…</span>
+                    <button className="ghost small" onClick={props.onCancelar}>Listo</button>
+                  </>
+                ) : !lista ? (
+                  <button className="ghost small" disabled={bloqueado} onClick={() => props.onConectar(c.id)}>Conectar</button>
+                ) : red.defecto === c.id ? (
+                  <span className="estado">Por defecto</span>
+                ) : (
+                  <button className="ghost small" disabled={bloqueado} onClick={() => void cambiar({ defecto: c.id })}>Usar por defecto</button>
+                )}
+                {nombrando?.id !== c.id && (
+                  <button className="ghost small" disabled={bloqueado} title="Ponle un nombre para reconocerla al programar" onClick={() => setNombrando({ id: c.id, nombre: c.nombre })}>
+                    <Icono de="lapiz" /> Nombre
+                  </button>
+                )}
+                {c.id !== PRINCIPAL && (
+                  <button className="ghost small" disabled={bloqueado} title="Quita la cuenta y su sesión de esta computadora" onClick={() => confirm(`¿Quitar ${nombre} de Sloth? Su sesión se borra de esta computadora.`) && void cambiar({ quitar: c.id })}>
+                    Quitar
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {error && <p className="bad small">{error}</p>}
     </div>
   )
 }
@@ -412,7 +568,7 @@ export function usePublicar(card: Card | null, videos: VideoHecho[] | null): { b
         </>
       )}
       {revisar && (
-        <Programar videos={revisar} redes={conectadas} fijos={a?.tags ?? []} onClose={() => setRevisar(null)} onHecho={() => (setRevisar(null), leer())} />
+        <Programar videos={revisar} redes={conectadas} cuentas={estado?.cuentas} fijos={a?.tags ?? []} onClose={() => setRevisar(null)} onHecho={() => (setRevisar(null), leer())} />
       )}
     </div>
   )
@@ -445,7 +601,7 @@ export function Marcas({ marcas, ruta, onCambio, onError }: { marcas?: MarcasDeR
         </span>
       )}
       {ps.map((p) => (
-        <Insignia key={p.red} p={p} onCambio={onCambio} onError={onError} />
+        <Insignia key={p.red} p={p} cuenta={nombreEnRed(marcas, p)} onCambio={onCambio} onError={onError} />
       ))}
       {marcas.redes
         .filter((r) => !ps.some((p) => p.red === r))
@@ -456,6 +612,12 @@ export function Marcas({ marcas, ruta, onCambio, onError }: { marcas?: MarcasDeR
         ))}
     </>
   )
+}
+
+/** El nombre de la cuenta de una publicación, solo si su red tiene varias conectadas (si no, no hace falta decirlo). */
+function nombreEnRed(marcas: MarcasDeRedes, p: Publicacion) {
+  const cuentas = marcas.cuentas?.[p.red] ?? []
+  return cuentas.length > 1 ? cuentas.find((c) => c.id === (p.cuenta ?? PRINCIPAL))?.nombre : undefined
 }
 
 /**
@@ -528,7 +690,7 @@ export function ResumenRedes(props: { marcas?: MarcasDeRedes; videos: VideoHecho
           Revisar y programar ({faltan.length})
         </button>
       )}
-      {revisar && <Programar videos={revisar} redes={marcas.redes} onClose={() => setRevisar(null)} onHecho={() => (setRevisar(null), props.onCambio())} />}
+      {revisar && <Programar videos={revisar} redes={marcas.redes} cuentas={marcas.cuentas} onClose={() => setRevisar(null)} onHecho={() => (setRevisar(null), props.onCambio())} />}
     </section>
   )
 }
@@ -558,14 +720,17 @@ export function CalendarioRedes({ marcas }: { marcas?: MarcasDeRedes }) {
   return (
     <div className="calendario-redes">
       {marcas.calendario.map((c) => (
-        <CalendarioRed key={c.red} c={c} ahora={ahora} logo />
+        <CalendarioRed key={`${c.red}:${c.cuenta}`} c={c} ahora={ahora} logo cuenta={marcas.calendario.filter((x) => x.red === c.red).length > 1 ? c.nombre : undefined} />
       ))}
     </div>
   )
 }
 
-/** El calendario de una red: con `logo`, el de la red delante (en Opciones ya va en su fila). */
-function CalendarioRed({ c, ahora, logo }: { c: CalendarioRedTipo; ahora: number; logo?: boolean }) {
+/**
+ * El calendario de una cuenta de una red: con `logo`, el de la red delante (en Opciones ya va en su fila); con `cuenta`, su
+ * nombre, cuando la red tiene varias.
+ */
+function CalendarioRed({ c, ahora, logo, cuenta }: { c: CalendarioRedTipo; ahora: number; logo?: boolean; cuenta?: string }) {
   const hoy = new Date(ahora).toLocaleDateString('sv')
   const ultimo = c.dias.at(-1)?.dia
   const sinHuecos = !ultimo || c.siguiente.slice(0, 10) > ultimo
@@ -594,9 +759,9 @@ ${v.cuando.slice(11)} · ${ya[i] ? 'salió' : 'programado'}`).join('')
         </div>
       )}
       <span className="calendario-texto">
-        {logo && (
+        {(logo || cuenta) && (
           <>
-            <strong>{NOMBRE[c.red]}</strong>:{' '}
+            <strong>{[logo && NOMBRE[c.red], cuenta].filter(Boolean).join(' · ')}</strong>:{' '}
           </>
         )}
         {deHoy.length > 0 && (
@@ -650,7 +815,7 @@ export function avisarTanda({ bien, fallaron, esperan, redes }: TandaRedes) {
  * El estado de un video vertical en una red. Va dentro del botón del video: sus acciones no lo abren. Si una falla (quitar
  * de la nube, por ejemplo), el error sale en la barra de arriba (en Opciones, bajo su red).
  */
-function Insignia({ p, onCambio, onError }: { p: Publicacion; onCambio(): void; onError(error: string): void }) {
+function Insignia({ p, cuenta, onCambio, onError }: { p: Publicacion; cuenta?: string; onCambio(): void; onError(error: string): void }) {
   const accion = (que: 'reintentar' | 'quitar' | 'deshacer') => (e: MouseEvent) => {
     e.stopPropagation()
     onError('')
@@ -658,7 +823,8 @@ function Insignia({ p, onCambio, onError }: { p: Publicacion; onCambio(): void; 
   }
   // Lo que se veía en la página de la red cuando falló.
   const captura = (e: MouseEvent) => (e.stopPropagation(), window.open(`/api/redes/fallos/${p.captura}`, '_blank'))
-  const red = NOMBRE[p.red]
+  // Con varias cuentas en la red, también en cuál.
+  const red = cuenta ? `${NOMBRE[p.red]} (${cuenta})` : NOMBRE[p.red]
   // Lo que espera o falló se puede descartar: queda «Descartado», y «Programar los que faltan» no lo vuelve a proponer.
   const descartar = (
     <span role="button" title={`Descartar: no se sube a ${red}, y «Programar los que faltan» no lo vuelve a proponer`} onClick={accion('quitar')}>
@@ -792,8 +958,11 @@ type Fila = { video: VideoHecho; incluir: boolean; borrador?: Borrador; error?: 
  * ahora (los demás siguen faltando, para otra vez), se cambia el texto, se quitan o añaden hashtags, y se programa en
  * cada red conectada donde aún no está. Pueden ser de varios estilos («Mis videos»). El agente solo escribe los marcados.
  */
-function Programar({ videos, redes, fijos = [], onClose, onHecho }: { videos: VideoHecho[]; redes: RedId[]; fijos?: string[]; onClose(): void; onHecho(): void }) {
+function Programar({ videos, redes, cuentas = {}, fijos = [], onClose, onHecho }: { videos: VideoHecho[]; redes: RedId[]; cuentas?: MarcasDeRedes['cuentas']; fijos?: string[]; onClose(): void; onHecho(): void }) {
   const [filas, setFilas] = useState<Fila[]>(videos.map((video) => ({ video, incluir: true })))
+  // En qué cuenta va, en cada red con varias: de entrada, la de por defecto (la primera de su lista).
+  const conVarias = redes.filter((r) => (cuentas[r]?.length ?? 0) > 1)
+  const [elegidas, setElegidas] = useState<Partial<Record<RedId, string>>>(() => Object.fromEntries(conVarias.map((r) => [r, cuentas[r]![0].id])))
   const [escribiendo, setEscribiendo] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
@@ -838,7 +1007,7 @@ function Programar({ videos, redes, fijos = [], onClose, onHecho }: { videos: Vi
     setError('')
     const porEstilo = new Map<string, Borrador[]>()
     for (const f of elegidos) porEstilo.set(f.video.cardId, [...(porEstilo.get(f.video.cardId) ?? []), f.borrador!])
-    Promise.all([...porEstilo].map(([cardId, borradores]) => api('/api/redes/programar', { cardId, borradores }))).then(onHecho, (e) => (setError(e.message), setEnviando(false)))
+    Promise.all([...porEstilo].map(([cardId, borradores]) => api('/api/redes/programar', { cardId, borradores, cuentas: elegidas }))).then(onHecho, (e) => (setError(e.message), setEnviando(false)))
   }
 
   return (
@@ -851,6 +1020,22 @@ function Programar({ videos, redes, fijos = [], onClose, onHecho }: { videos: Vi
           «Mis videos» → Ritmo de publicación). Si un video ya va a otra red, lleva su mismo texto.
           {fijos.length > 0 && ` Los hashtags fijos del estilo ya van puestos.`}
         </p>
+        {conVarias.length > 0 && (
+          <div className="programar-cuentas">
+            {conVarias.map((r) => (
+              <label key={r}>
+                <Logo de={r} chico />
+                <span>{NOMBRE[r]}: en</span>
+                <Picker
+                  label={<span>{cuentas[r]!.find((c) => c.id === elegidas[r])?.nombre}</span>}
+                  value={elegidas[r] ?? ''}
+                  groups={[{ label: `Cuenta de ${NOMBRE[r]}`, options: cuentas[r]!.map((c, i) => ({ value: c.id, label: i === 0 ? `${c.nombre} (por defecto)` : c.nombre })) }]}
+                  onChange={(id) => setElegidas((e) => ({ ...e, [r]: id }))}
+                />
+              </label>
+            ))}
+          </div>
+        )}
         <label className="programar-todos">
           <input type="checkbox" checked={todos} onChange={(e) => setFilas((fs) => fs.map((f) => (f.error ? f : { ...f, incluir: e.target.checked })))} />
           <span>

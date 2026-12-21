@@ -133,6 +133,7 @@ export function youtubeShorts(app: string, canal: CanalYoutube): ModuloRed {
     interruptor: true,
     mueve: true,
 
+    // Una sola cuenta: el canal de Opciones → YouTube (sin `varias`).
     async cuenta() {
       return { cuenta: datos.activo ? (canal.cuenta()?.nombre ?? null) : null }
     },

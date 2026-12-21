@@ -5,6 +5,16 @@ por la nube). YouTube Shorts va por la API con el canal de Opciones → YouTube,
 (cabecera de `server/redes/youtube.ts`; sus subidas, por `ref`, en `data/redes/youtube.json`). Esto es lo que un hilo
 necesita para mirarla o moverla sin escribir scripts nuevos.
 
+## Varias cuentas por red
+
+TikTok e Instagram dejan varias cuentas (Opciones → Redes → «Agregar otra cuenta»); YouTube Shorts va con el único canal
+de Opciones → YouTube. Están en `cuentas` de `data/redes/redes.json` (la principal primero) y `defecto` dice la de por
+defecto de cada red. Cada publicación lleva su `cuenta`; sin ella es de la principal, la que ya había antes. La cola, los
+huecos del ritmo y el calendario van por cuenta (`server/redes/cuentas.ts`). Al programar, `POST /api/redes/programar`
+acepta `cuentas: { tiktok: '<id>' }`; sin eso va a la de por defecto. Cada cuenta de TikTok tiene su perfil: en la app,
+la página `redes-<id>` (`persist:redes-<id>`); en Edge, `data/redes/perfiles/<id>` (Edge abre un perfil a la vez). Cada
+cuenta de Instagram tiene su token en la nube (`privado/token-<id>.json`, `?cuenta=<id>`).
+
 ## Antes de programar
 
 - Se publica lo de **El Diff**. Los de `video-explicativo` llevan el cierre de su propio canal: pregunta antes de
@@ -42,7 +52,7 @@ están en la cabecera de `scripts/redes.ts`: `nube` (lo que espera en el Worker 
 
 ## Dónde mirar cuando algo falla
 
-- `data/redes/redes.json`: cada publicación, con su `estado` y su `error`.
+- `data/redes/redes.json`: cada publicación, con su `estado`, su `error` y su `cuenta`.
 - Instagram no acepta más de 2200 caracteres ni más de 30 hashtags: falla al programarlo (`captionInstagram`), no a su
   hora en la nube. En YouTube Shorts, el título se corta a 100 letras y la descripción a 5000 bytes, sin `<` ni `>`.
 - `data/redes/fallos/*.png`: la captura de la página de TikTok en el momento del fallo. Cuando TikTok cambia su página,

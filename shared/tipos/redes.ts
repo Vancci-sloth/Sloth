@@ -4,6 +4,33 @@
 export type RedId = 'tiktok' | 'instagram' | 'youtube'
 
 /**
+ * La primera cuenta de cada red: la que ya estaba conectada antes de que hubiera varias. Conserva su sesión de siempre
+ * (en TikTok, el perfil `persist:redes` y `data/redes/perfil`; en Instagram, el token de la nube), y lo que se programó
+ * sin `cuenta` va a ella.
+ */
+export const PRINCIPAL = 'principal'
+
+/** La página del navegador integrado donde publica una cuenta de TikTok: la principal, `redes`; las demás, `redes-<id>`. */
+export const paginaRedes = (cuenta = PRINCIPAL) => (cuenta === PRINCIPAL ? 'redes' : `redes-${cuenta}`)
+/** Es la página de una cuenta de las redes (`paginaRedes`), no la de un hilo. */
+export const esPaginaRedes = (hilo: string) => hilo === 'redes' || /^redes-[a-z0-9]{1,24}$/.test(hilo)
+
+/**
+ * Una cuenta de una red. `nombre` es el que le pones tú (para reconocerla al programar); `cuenta`, con quién está la
+ * sesión abierta (`@usuario`), o `null` si falta conectarla.
+ */
+export interface CuentaRed {
+  id: string
+  nombre: string
+  cuenta: string | null
+  /** Estaba conectada y la red cerró la sesión: lo de su cola espera a que se vuelva a conectar. */
+  sinSesion?: boolean
+  /** Cuándo caduca su token (`Date.now()`), si la red lo dijo; y por qué falló la última renovación, si falló. */
+  caduca?: number
+  renovacion?: string
+}
+
+/**
  * El ritmo de publicación: `porDia` videos cada `cadaDias` días (contados desde `inicio`, `'2026-10-27'`), el primero a
  * las `desde` (`'12:00'`) y cada uno `cadaMin` minutos después. Lo eliges en «Mis videos»; las cuentas, en `shared/ritmo.ts`.
  */
@@ -34,6 +61,12 @@ export interface EstadoRitmo {
 export interface Red {
   id: RedId
   nombre: string
+  /** Sus cuentas, la principal primero. `cuenta`, `sinSesion`, `caduca` y `renovacion` son los de la de por defecto. */
+  cuentas: CuentaRed[]
+  /** La cuenta donde va lo que programas si no eliges otra. */
+  defecto: string
+  /** Deja conectar más de una cuenta (YouTube Shorts va con el canal de Opciones → YouTube: una sola). */
+  varias: boolean
   cuenta: string | null
   ritmo: Ritmo
   token: boolean
@@ -78,6 +111,8 @@ export interface Borrador {
  */
 export interface Publicacion extends Borrador {
   red: RedId
+  /** La cuenta de la red donde va (`CuentaRed.id`). Sin ella, la principal: lo de antes de que hubiera varias. */
+  cuenta?: string
   cardId?: string
   huella: string
   cuando?: string
@@ -103,8 +138,12 @@ export interface MarcasDeRedes {
   otraVersion: string[]
   programados: string[]
   calendario: CalendarioRed[]
+  /** Las cuentas conectadas de cada red, para elegir en cuál va cada video. La primera es la de por defecto. */
+  cuentas: Partial<Record<RedId, { id: string; nombre: string }[]>>
   /** Sloth sube algo ahora por el navegador de las redes (TikTok): Mis videos lo enseña mientras tanto. */
   enNavegador?: boolean
+  /** La página del navegador integrado donde sube (`paginaRedes`), la de la cuenta que se está subiendo. */
+  paginaNavegador?: string
 }
 
 /**
@@ -114,6 +153,9 @@ export interface MarcasDeRedes {
  */
 export interface CalendarioRed {
   red: RedId
+  /** La cuenta de ese calendario: cada una tiene sus huecos. `nombre`, para distinguirlas si la red tiene varias. */
+  cuenta: string
+  nombre?: string
   porDia: number
   dias: { dia: string; videos: { cuando: string; estado: Publicacion['estado'] }[] }[]
   siguiente: string

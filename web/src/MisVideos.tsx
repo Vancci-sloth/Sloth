@@ -13,7 +13,7 @@ import { useDesplazando } from './desplazando'
 import { YoutubeBoton } from './Youtube'
 import { YoutubeLote } from './YoutubeProgramar'
 import { CalendarioYoutube } from './YoutubeCalendario'
-import { CalendarioRedes, type EstadoRedes, estadoEnRedes, Marcas, ResumenRedes } from './Redes' // redes
+import { CalendarioRedes, type EstadoRedes, estadoEnRedes, Marcas, mostrarPaginaRedes, ResumenRedes, usePaginaRedes } from './Redes' // redes
 import './MisVideos.css'
 import { abrirRuta, bajar as bajarAlDispositivo, enLaNube, enLaWeb } from './web'
 
@@ -171,16 +171,21 @@ export function MisVideos({ cards, sessions, estilo, onEstilo, refDesplazamiento
   // redes: mientras Sloth sube a TikTok, su navegador se ve a la derecha (`ConNavegadorRedes`); al acabar la cola, se
   // esconde. Entre un video y el siguiente no se cierra. Si lo escondes tú, sigue escondido.
   const enNavegador = !!todos?.redes?.enNavegador
+  // La página de la cuenta que sube (cada cuenta de TikTok tiene la suya); la de antes sigue a la vista hasta que se esconde.
+  const pagina = usePaginaRedes()
+  const subeEn = todos?.redes?.paginaNavegador ?? NAVEGADOR_REDES
   const abrio = useRef(false)
   useEffect(() => {
     if (enNavegador) {
       abrio.current = true
-      return void abrirNavegador(NAVEGADOR_REDES, true)
+      if (subeEn !== pagina) abrirNavegador(pagina, false)
+      mostrarPaginaRedes(subeEn)
+      return void abrirNavegador(subeEn, true)
     }
     if (!abrio.current) return
-    const t = setTimeout(() => ((abrio.current = false), abrirNavegador(NAVEGADOR_REDES, false)), 5000)
+    const t = setTimeout(() => ((abrio.current = false), abrirNavegador(pagina, false)), 5000)
     return () => clearTimeout(t)
-  }, [enNavegador])
+  }, [enNavegador, subeEn])
 
   // El último que se eligió o se quitó: con Mayús, se eligen todos los de entre él y el nuevo, como en el Explorador.
   const ancla = useRef<string | null>(null)
@@ -302,7 +307,7 @@ export function MisVideos({ cards, sessions, estilo, onEstilo, refDesplazamiento
               <Icono de="basura" /> Quitar del disco los ya programados ({programados.length})
             </button>
           )}
-          <BotonNavegador hilo={NAVEGADOR_REDES} trabajando={enNavegador} /> {/* redes */}
+          <BotonNavegador hilo={pagina} trabajando={enNavegador} /> {/* redes */}
         </div>
       </header>
       {(conVideos.length > 1 || (verticales > 0 && horizontales > 0)) && (

@@ -1,7 +1,7 @@
 // Mira y mueve la cola de las redes sin escribir otro script cada vez (ver docs/agents/redes.md). Lee `data/redes/redes.json` y
 // la nube de Instagram con las mismas variables que el servidor; lo que cambia algo pasa por la API de Sloth, que es la
 // que sabe quitarlo también de la red.
-//   npm run redes                                  la cola de cada red, de hoy en adelante, y lo que falló
+//   npm run redes                                  la cola de cada red, de hoy en adelante, y lo que falló (con su cuenta)
 //   npm run redes -- estado --todo                 también lo ya publicado y lo descartado
 //   npm run redes -- nube [--todo]                 lo que espera o falló en la nube de Instagram (sale con la computadora apagada)
 //   npm run redes -- quitar <red> <ref>            sacarla de la cola (y de la red, si ya llegó)
@@ -38,7 +38,7 @@ if (orden === 'estado') {
       .filter((p) => todo || p.estado === 'error' || ((p.estado === 'cola' || p.estado === 'subiendo' || p.estado === 'programado') && (p.cuando ?? '') >= hoy))
       .sort((a, b) => (a.cuando ?? '').localeCompare(b.cuando ?? ''))
     for (const p of ver)
-      console.log(`  ${(p.cuando ?? '—').padEnd(16)} ${p.estado.padEnd(10)} ${(p.cardId ?? '').padEnd(17)} ${video(p.ruta)}  ref ${p.ref ?? '—'}${p.error ? `\n      ${p.error.slice(0, 200)}` : ''}`)
+      console.log(`  ${(p.cuando ?? '—').padEnd(16)} ${p.estado.padEnd(10)} ${(p.cuenta ?? 'principal').padEnd(10)} ${(p.cardId ?? '').padEnd(17)} ${video(p.ruta)}  ref ${p.ref ?? '—'}${p.error ? `\n      ${p.error.slice(0, 200)}` : ''}`)
   }
 } else if (orden === 'nube') {
   const url = leer('SLOTH_NUBE')

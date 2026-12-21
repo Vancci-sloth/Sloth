@@ -1,6 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { NOMBRE_AGENTE, type Proveedor } from '../../shared/providers'
-import { NAVEGADOR_REDES } from '../../shared/types'
 import { VENTA } from '../../shared/venta'
 import { EXTRAS, PROVEEDORES_VISIBLES } from './extras'
 import { ActividadAgente } from './ActividadAgente'
@@ -26,7 +25,7 @@ import { Agentes, AvisoPrimerAgente, CuentaCodex, OTROS_AGENTES, useConAgente, u
 import { CuentaAgente, CuentaClaude, CuentaOpenCode } from './OpcionesOtrosAgentes'
 import { Herramientas, Notificaciones, Requisitos, useRequisitos } from './OpcionesRequisitos'
 import { RadarOpciones } from './RadarOpciones' // radar
-import { ConNavegadorRedes, RedesOpciones } from './Redes' // redes
+import { ConNavegadorRedes, RedesOpciones, usePaginaRedes } from './Redes' // redes
 import { RespaldoOpciones } from './Respaldo' // tu Sloth en otra computadora
 import { SlothWebOpciones } from './SlothWeb' // Sloth en la web
 import { SobreTi } from './SobreTi'
@@ -66,6 +65,8 @@ const SECCIONES = [
 
 function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, volverUgc, avisosEstilos, onAvisosEstilos, barra, onBarra }:PreferenciaAvisosEstilos & { onDone(): void; iniciando: boolean; onIniciando(si: boolean): void; seccion?: string; apartado?: string; volverUgc?: string }) {
   const activa = SECCIONES.some(([id]) => id === seccion) ? seccion : 'redes'
+  // La página de la cuenta que estás conectando: cada cuenta de TikTok tiene la suya.
+  const paginaRedes = usePaginaRedes()
   const [redesVisitadas, setRedesVisitadas] = useState(activa === 'redes')
   const contenido = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -89,7 +90,7 @@ function Ajustes({ onDone, iniciando, onIniciando, seccion, apartado, volverUgc,
           <button className="ghost small" onClick={abrirNovedades}>
             Ver novedades
           </button>
-          {activa === 'redes' && iniciando && <BotonNavegador hilo={NAVEGADOR_REDES} trabajando={false} />}
+          {activa === 'redes' && iniciando && <BotonNavegador hilo={paginaRedes} trabajando={false} />}
         </div>
       </header>
       {/* Desde la web, los inicios de sesión de la computadora se ven aquí (server/ventanas-remotas.ts). */}

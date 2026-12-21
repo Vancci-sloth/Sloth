@@ -1,5 +1,5 @@
 import { type CSSProperties, type FormEvent, type PointerEvent as EventoPuntero, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { type EstadoNavegador, NAVEGADOR_REDES, type PantallaNavegador } from '../../shared/types'
+import { esPaginaRedes, type EstadoNavegador, type PantallaNavegador } from '../../shared/types'
 import { Icono } from './Iconos'
 import { arrastrarBorde, colocarPantalla, type Lugar, limitar, PANTALLAS } from './navegador-medidas'
 import { PaginaRemota, puenteWeb } from './NavegadorWeb'
@@ -120,7 +120,7 @@ if (puente) {
     estados.set(e.hilo, e)
     // El agente empieza a usarlo: se abre en su hilo, para verlo trabajar. Si lo cierras, sigue cerrado hasta la próxima.
     // El de las redes no: Sloth se conecta también para mirar la sesión, y lo abren Mis videos (al subir) y Opciones.
-    if (e.agente && !antes?.agente && e.hilo !== NAVEGADOR_REDES) {
+    if (e.agente && !antes?.agente && !esPaginaRedes(e.hilo)) {
       abrirNavegador(e.hilo, true)
       ponerPestanas(e.hilo, { ...pestanasDe(e.hilo), activa: e.hilo })
     }
@@ -188,7 +188,7 @@ function tapado(caja: HTMLElement, r: DOMRect) {
 /** El panel: sus pestañas, su barra y, debajo, la caja donde la ventana pone la página de la pestaña. */
 export function PanelNavegador({ hilo, trabajando }: { hilo: string; trabajando: boolean }) {
   const { ids, activa } = usePestanas(hilo)
-  const redes = hilo === NAVEGADOR_REDES
+  const redes = esPaginaRedes(hilo)
   const e = useEstado(activa)
   const guardada = usePantalla(activa)
   const caja = useRef<HTMLDivElement>(null)
