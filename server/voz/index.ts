@@ -20,6 +20,7 @@ import { avisarVigia } from '../vigia.ts'
 import { esDeLaPagina } from '../../shared/vigia.ts'
 import { etiquetaDeFallo } from '../../shared/flow.ts'
 import { vozPorApi } from './apis.ts'
+import { conRespaldo, vozLocal } from './local.ts'
 import { enviarAudio, muestras } from './muestras.ts'
 import { voicesCloning } from './voices-cloning.ts'
 
@@ -53,7 +54,8 @@ import { voicesCloning } from './voices-cloning.ts'
  * Las voces de Fish Audio y ElevenLabs (`fish:<id>`, `elevenlabs:<id>`) van por su API, con la llave de cada quien
  * (`apis.ts`): no pasan por la página ni esperan su fila, y dejan el WAV en el mismo sitio, con la misma huella. Igual
  * las de Voices Cloning (`vc:<id>`, `voices-cloning.ts`), el proveedor de Sloth, que van por el cobro con los créditos
- * que da Sloth.
+ * que da Sloth, y la tuya clonada gratis en esta computadora (`local:<id>`, `local.ts`), que si no está instalada o
+ * falla sale con su respaldo y lo dice en el `aviso` del trabajo.
  */
 
 const URL_VOZ = 'https://aistudio.google.com/generate-speech'
@@ -125,6 +127,18 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
 
   const apis = vozPorApi(carpeta)
   const vc = voicesCloning(carpeta, socio)
+  const local = vozLocal(carpeta, app)
+  /** ¿Se puede generar ya con esta voz? AI Studio con la cuenta, Voices Cloning si lo ofrece, las de llave con su llave. */
+  const puede = (v: string) => {
+    const { motor } = motorDe(v)
+    return motor === 'ai-studio' ? !!cuenta : motor === 'vc' ? vc.puede() : motor === 'local' ? local.instalado() : apis.tieneLlave(motor)
+  }
+  /** La voz con que sale `nombre`: la tuya local cae a su respaldo si no está instalada (o si `motivo`, porque falló). */
+  const resolver = (nombre: string, motivo?: string) => {
+    const { motor, id } = motorDe(nombre)
+    return motor === 'local' ? conRespaldo(nombre, local.instalado(), local.respaldo(id), puede, motivo) : { voz: nombre }
+  }
+  const huellaDe = (voz: string, texto: string) => createHash('sha1').update(`${voz.toLowerCase()}\n${texto}`).digest('hex')
   const deMuestra = muestras(carpeta)
   // Las frases con que se probaron voces en el menú, para oírlas otra vez sin gastar. Se quedan las últimas.
   const pruebas = join(carpeta, 'pruebas')
@@ -548,13 +562,13 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     }
   }
 
-  /** Una voz de Fish Audio o ElevenLabs: por su API, sin la página. */
+  /** Una voz de Fish Audio, ElevenLabs, Voices Cloning o la tuya local: sin la página. */
   async function generarPorApi(t: Trabajo) {
     t.estado = 'generando'
     porApi++
+    const { motor, id } = motorDe(t.voz)
     try {
-      const { motor, id } = motorDe(t.voz)
-      const { wav, segundos } = motor === 'vc' ? await vc.generar(id, t.texto) : await apis.generar(t.voz, t.texto)
+      const { wav, segundos } = motor === 'vc' ? await vc.generar(id, t.texto) : motor === 'local' ? await local.generar(id, t.texto) : await apis.generar(t.voz, t.texto)
       mkdirSync(dirname(t.salida), { recursive: true })
       guardar(t.salida, wav)
       guardar(`${t.salida}.huella`, t.huella)
@@ -562,16 +576,27 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       t.archivo = t.salida
       t.estado = 'lista'
     } catch (e) {
+      // La tuya local que falla sale con su respaldo, que puede ser de AI Studio (y entonces hace su fila).
+      const otra = motor === 'local' ? resolver(t.voz, mensaje(e)) : null
+      if (otra && 'voz' in otra) {
+        Object.assign(t, { voz: otra.voz, aviso: otra.aviso, huella: huellaDe(otra.voz, t.texto), estado: 'en-fila' })
+        if (motorDe(otra.voz).motor === 'ai-studio') fila.push(t), void seguir()
+        else void generarPorApi(t)
+        return
+      }
       t.estado = 'error'
-      t.error = mensaje(e)
+      t.error = otra && 'error' in otra ? otra.error : mensaje(e)
     } finally {
       porApi--
     }
   }
 
-  function pedir(texto: string, nombre: string, salida: string): Trabajo {
-    const huella = createHash('sha1').update(`${nombre.toLowerCase()}\n${texto}`).digest('hex')
-    const t: Trabajo = { id: randomBytes(6).toString('hex'), estado: 'en-fila', voz: nombre, palabras: texto.split(/\s+/).length, texto, salida, huella }
+  function pedir(texto: string, pedida: string, salida: string): Trabajo {
+    // La tuya local sin instalar sale ya con su respaldo, y lo dice; la huella es la de la voz con que sale.
+    const r = resolver(pedida)
+    const nombre = 'voz' in r ? r.voz : pedida
+    const huella = huellaDe(nombre, texto)
+    const t: Trabajo = { id: randomBytes(6).toString('hex'), estado: 'en-fila', voz: nombre, palabras: texto.split(/\s+/).length, texto, salida, huella, ...('aviso' in r && r.aviso ? { aviso: r.aviso } : {}) }
     trabajos.set(t.id, t)
     // Los de hace rato ya los recogió su agente.
     for (const id of [...trabajos.keys()].slice(0, -100)) trabajos.delete(id)
@@ -593,7 +618,8 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     ...(error ? { error } : {}),
     ...(negada && cuenta ? { negada } : {}),
     motores: apis.estado(),
-    vc: vc.estado()
+    vc: vc.estado(),
+    local: local.estado()
   })
 
   // ── La API ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -651,10 +677,12 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       if (motor === 'vc' && !vc.puede()) await vc.refrescar()
       if (motor === 'vc' && !vc.puede())
         return enviar(409, { error: 'Las voces de Sloth no están disponibles en esta computadora (hace falta la cuenta de Sloth y créditos de voz). Mientras, pídele la voz al usuario.' }), true
-      if (motor !== 'ai-studio' && motor !== 'vc' && !apis.tieneLlave(motor))
+      if (motor !== 'ai-studio' && motor !== 'vc' && motor !== 'local' && !apis.tieneLlave(motor))
         return enviar(409, { error: `No hay llave de ${MOTORES[motor]}: que el usuario la ponga en Opciones → Voz. Mientras, pídele la voz.` }), true
       if (motor === 'ai-studio' && !cuenta)
         return enviar(409, { error: 'No hay cuenta de Google conectada para AI Studio: que el usuario la conecte en Opciones → Voz (o en el selector Voz del compositor). Mientras, pídele la voz.' }), true
+      const conQue = resolver(d.voz.trim())
+      if ('error' in conQue) return enviar(409, { error: conQue.error }), true
       return enviar(200, publico(pedir(texto, d.voz.trim(), resolve(d.salida)))), true
     }
     if (await deMuestra.api(req, res, path)) return true
@@ -665,7 +693,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       const nombre = d.voz?.trim()
       if (!texto || !nombre) return enviar(400, { error: 'Escribe una frase y elige una voz.' }), true
       const { motor } = motorDe(nombre)
-      if (motor === 'ai-studio' ? !cuenta : motor === 'vc' ? !vc.puede() : !apis.tieneLlave(motor)) return enviar(409, { error: 'Esa voz aún no está conectada.' }), true
+      if (!puede(nombre)) return enviar(409, { error: motor === 'local' ? 'Para oír tu voz con tu frase, instala Chatterbox en Opciones → Voz e imágenes → Clonar tu voz gratis.' : 'Esa voz aún no está conectada.' }), true
       const huella = createHash('sha1').update(`${nombre.toLowerCase()}\n${texto}`).digest('hex').slice(0, 20)
       const t = pedir(texto, nombre, join(pruebas, `${huella}.wav`))
       const hasta = Date.now() + ESPERA_MAXIMA
@@ -710,6 +738,31 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
       }
     }
     if (await vc.api(req, res, path, estado)) return true
+    // Tu voz gratis en esta computadora (Chatterbox): instalarlo, quitarlo, clonar y quitar una voz tuya.
+    const enLocal = /^\/api\/voz\/local\/(instalar|quitar|clonar|borrar|respaldo)$/.exec(path)
+    if (enLocal && metodo === 'POST') {
+      try {
+        if (enLocal[1] === 'instalar') local.instalar()
+        if (enLocal[1] === 'quitar') local.desinstalar()
+        if (enLocal[1] === 'clonar') {
+          const q = new URL(req.url ?? '', 'http://x').searchParams
+          const audio = await bytes(req)
+          if (audio.length < 1000) return enviar(400, { error: 'Elige una grabación de tu voz.' }), true
+          if (audio.length > 25e6) return enviar(400, { error: 'La grabación pesa más de 25 MB: con un minuto basta.' }), true
+          const respaldo = q.get('respaldo')?.trim()
+          await local.clonar(q.get('nombre')?.trim() || 'Mi voz', audio, respaldo && motorDe(respaldo).motor !== 'local' ? respaldo : undefined)
+        }
+        if (enLocal[1] === 'borrar' || enLocal[1] === 'respaldo') {
+          const { id, respaldo } = await cuerpo<{ id?: unknown; respaldo?: unknown }>(req)
+          if (typeof id !== 'string') return enviar(400, { error: 'Falta la voz.' }), true
+          if (enLocal[1] === 'borrar') local.borrar(id)
+          else if (typeof respaldo === 'string' && respaldo) local.ponerRespaldo(id, respaldo)
+        }
+        return enviar(200, estado()), true
+      } catch (e) {
+        return enviar(400, { error: mensaje(e) }), true
+      }
+    }
     // Fish Audio y ElevenLabs: poner o quitar la llave, volver a leer sus voces y clonar la tuya.
     const m = /^\/api\/voz\/(fish|elevenlabs|vibi|groq)\/(llave|voces|clonar)$/.exec(path)
     if (m && metodo === 'POST') {
@@ -745,7 +798,7 @@ export function voz(app: string, socio: Parameters<typeof voicesCloning>[1]) {
     /** La sección Administrador del creador (`/api/admin*`, `voices-cloning.ts`). */
     admin: vc.apiAdmin,
     /** Por qué no se puede reiniciar el servidor: cortaría una voz a medias. */
-    ocupado: () => (trabajando || porApi ? 'Sloth está generando una voz. Espera a que termine.' : null),
+    ocupado: () => (trabajando || porApi ? 'Sloth está generando una voz. Espera a que termine.' : local.ocupado()),
     /** Lo que Flow (`server/flow/`) toma de aquí: la cuenta y el Edge con la sesión, en el turno de la voz (ver `enTurno`). */
     google: {
       cuenta: () => cuenta,

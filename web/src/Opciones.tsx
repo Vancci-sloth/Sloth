@@ -263,7 +263,7 @@ function OpcionesAgentes() {
 type Apartado = readonly [id: string, titulo: string, icono: NombreIcono]
 
 const CREACION = [
-  ['google', 'Google AI Studio', 'microfono'], ['sloth', 'Voces de Sloth', 'sonido'], ['externos', 'Proveedores externos', 'globo'],
+  ['google', 'Google AI Studio', 'microfono'], ['local', 'Clonar tu voz gratis', 'pantalla'], ['sloth', 'Voces de Sloth', 'sonido'], ['externos', 'Proveedores externos', 'globo'],
   ['flow', 'Google Flow y Vids', 'imagen'], ['privacidad', 'Privacidad de Flow', 'escudo'], ['meta', 'Meta Muse', 'imagen'],
   ['magnific', 'Magnific', 'imagen'], ['vigia', 'Vigía de Google', 'escudo']
 ] as const satisfies readonly Apartado[]
@@ -296,6 +296,7 @@ function OpcionesCreacion({ apartado }: { apartado?: string }) {
   return <NavegacionOpciones seccion="creacion" titulo="Voz e imágenes" apartados={apartados} activa={activa}>
     <header className="opciones-apartados-cabecera"><h2>{titulo}</h2>
       {activa === 'google' && <p>Conecta tu cuenta de Google para generar narraciones. También puedes usarla en Google Flow.</p>}
+      {activa === 'local' && <p>Clona tu voz gratis con un modelo abierto que corre en tu computadora. Es opcional: se baja solo si lo pides.</p>}
       {activa === 'sloth' && <p>Gestiona tu clave, tus créditos y las voces que aparecen en el compositor.</p>}
       {activa === 'externos' && <p>Conecta un proveedor con su llave de API para añadir sus voces al selector.</p>}
       {activa === 'flow' && <p>Gestiona las cuentas y los créditos para generar imágenes con Nano Banana y clips con Veo. Google Vids hace clips con estas mismas cuentas, con su propio cupo y sin gastar créditos.</p>}

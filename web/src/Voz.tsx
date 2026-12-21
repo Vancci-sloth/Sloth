@@ -63,9 +63,9 @@ function widget(): Promise<VoiceWidget> {
 /** La opción del menú que abre la ventana de Voices Cloning, que no es ninguna voz. */
 const ABRIR_VC = ' voices-cloning'
 
-/** El estado de la voz. Mientras esperas en Edge (o Chrome), se vuelve a preguntar cada 2 s. */
+/** El estado de la voz. Mientras esperas en Edge (o Chrome), se vuelve a preguntar cada 2 s; mientras se instala la voz local, cada 3. */
 export function useVoz() {
-  const { estado, error, recibir, poner: setEstado, setError } = useSondeo<EstadoVoz>('/api/voz', (e) => (e?.conectando ? 2000 : 0))
+  const { estado, error, recibir, poner: setEstado, setError } = useSondeo<EstadoVoz>('/api/voz', (e) => (e?.conectando ? 2000 : e?.local?.instalando ? 3000 : 0))
   /** Lo de Fish Audio y ElevenLabs: devuelve la promesa y falla si falla, para que su fila diga por qué. */
   const aProveedor = (p: Promise<EstadoVoz>) => p.then((e) => void setEstado(e))
   const [errorVc, setErrorVc] = useState('')
@@ -147,7 +147,22 @@ export function useVoz() {
       return datos
     },
     /** Quita una voz tuya guardada en esta computadora (`tuya-…`), con su grabación. */
-    quitarTuya: (p: ProveedorVoz, id: string) => aProveedor(api(`/api/voz/${p}/quitar`, { id }))
+    quitarTuya: (p: ProveedorVoz, id: string) => aProveedor(api(`/api/voz/${p}/quitar`, { id })),
+    /** La voz gratis en esta computadora (Chatterbox): bajarlo, quitarlo, clonar y quitar una voz tuya. */
+    instalarLocal: () => aProveedor(api('/api/voz/local/instalar', {})),
+    quitarLocal: () => aProveedor(api('/api/voz/local/quitar', {})),
+    borrarLocal: (id: string) => aProveedor(api('/api/voz/local/borrar', { id })),
+    /** Con qué voz sale la tuya local si Chatterbox no está o falla: la que estaba elegida antes. */
+    respaldoLocal: (id: string, respaldo: string) => aProveedor(api('/api/voz/local/respaldo', { id, respaldo })),
+    /** Guarda tu voz de una grabación y devuelve el estado nuevo, con ella primero. `respaldo`: la que estaba elegida. */
+    clonarLocal: async (nombre: string, audio: File, respaldo?: string): Promise<EstadoVoz> => {
+      const q = new URLSearchParams({ nombre, ...(respaldo ? { respaldo } : {}) })
+      const r = await fetch(`/api/voz/local/clonar?${q}`, { method: 'POST', headers: { 'content-type': audio.type || 'audio/webm' }, body: audio })
+      const datos = await r.json().catch(() => ({ error: `El servidor respondió ${r.status}` }))
+      if (!r.ok) throw new Error(datos.error ?? `El servidor respondió ${r.status}`)
+      setEstado(datos)
+      return datos
+    }
   }
 }
 
@@ -157,11 +172,15 @@ const PROVEEDORES: ProveedorVoz[] = ['fish', 'elevenlabs', 'vibi', 'groq']
 
 /**
  * ¿Se puede generar con esta voz? La de AI Studio, con la cuenta; la de Fish Audio o ElevenLabs, con su llave; la de
- * Voices Cloning, si Sloth la ofrece aquí.
+ * Voices Cloning, si Sloth la ofrece aquí; la tuya local, con Chatterbox instalado o, si no, con su respaldo.
  */
 export function vozPosible(e: EstadoVoz | undefined, voz: string): boolean {
   if (!voz || !e || voz === ABRIR_VC) return false
-  const { motor } = motorDe(voz)
+  const { motor, id } = motorDe(voz)
+  if (motor === 'local') {
+    const v = e.local?.voces.find((x) => x.id === id)
+    return !!v && (!!e.local.instalado || (!!v.respaldo && vozPosible(e, v.respaldo)))
+  }
   return motor === 'ai-studio' ? !!e.cuenta : motor === 'vc' ? !!e.vc?.disponible : !!e.motores?.[motor]?.llave
 }
 
@@ -169,16 +188,17 @@ export function vozPosible(e: EstadoVoz | undefined, voz: string): boolean {
 export function nombreDeVoz(e: EstadoVoz | undefined, voz: string): string {
   const { motor, id } = motorDe(voz)
   if (motor === 'ai-studio') return voz
-  return (motor === 'vc' ? e?.vc?.voces : e?.motores?.[motor]?.voces)?.find((v) => v.id === id)?.nombre ?? id
+  return (motor === 'vc' ? e?.vc?.voces : motor === 'local' ? e?.local?.voces : e?.motores?.[motor]?.voces)?.find((v) => v.id === id)?.nombre ?? id
 }
 
 /** «9,878 créditos», los que te quedan de Voices Cloning. */
 const creditosVc = (e: EstadoVoz | undefined) => (typeof e?.vc?.creditos === 'number' ? `${e.vc.creditos.toLocaleString('es-MX')} créditos` : '')
 
-/** «Fola · AI Studio», «Mi voz · Fish Audio». */
+/** «Fola · AI Studio», «Mi voz · Fish Audio». La tuya local sin Chatterbox dice con cuál sale. */
 const etiqueta = (e: EstadoVoz | undefined, voz: string) => {
-  const { motor } = motorDe(voz)
-  return `${nombreDeVoz(e, voz)} · ${motor === 'ai-studio' ? 'AI Studio' : MOTORES[motor]}`
+  const { motor, id } = motorDe(voz)
+  const respaldo = motor === 'local' && !e?.local?.instalado ? e?.local?.voces.find((v) => v.id === id)?.respaldo : undefined
+  return `${nombreDeVoz(e, voz)} · ${motor === 'ai-studio' ? 'AI Studio' : MOTORES[motor]}${respaldo ? ` (sin instalar: sale con ${nombreDeVoz(e, respaldo)})` : ''}`
 }
 
 /**
@@ -247,9 +267,10 @@ export function GenerarVoz({ onGenerar }: { onGenerar(texto: string): Promise<vo
  * Opciones → Voz: la cuenta de Google con que Sloth genera las voces en AI Studio y las llaves de Fish Audio y
  * ElevenLabs. `voz` es el de Opciones, que comparte con Google Flow.
  */
-export function VozOpciones({ voz, vista }: { voz: UsoVoz; vista: 'google' | 'sloth' | 'externos' }) {
+export function VozOpciones({ voz, vista }: { voz: UsoVoz; vista: 'google' | 'sloth' | 'externos' | 'local' }) {
   const e = voz.estado
   if (vista === 'sloth') return <VoicesCloningOpciones voz={voz} />
+  if (vista === 'local') return <VozLocalOpciones voz={voz} />
   if (vista === 'externos') return <>{PROVEEDORES.map(p => <ProveedorOpciones key={p} p={p} voz={voz} />)}</>
   return (
       <div className="item">
@@ -532,6 +553,106 @@ function ProveedorOpciones({ p, voz }: { p: ProveedorVoz; voz: UsoVoz }) {
         </form>
       )}
       {(error || (m?.error && !ocupado)) && <p className="bad small fila-extra">{error || m?.error}</p>}
+    </div>
+  )
+}
+
+/** Con qué genera la voz local en esta computadora, dicho para el usuario. */
+const DISPOSITIVO: Record<NonNullable<EstadoVoz['local']>['dispositivo'], string> = { nvidia: 'tu tarjeta NVIDIA', apple: 'la GPU de tu Mac', procesador: 'el procesador (sin GPU)' }
+/** Medido el 21-dic-2026 (ADR 0038): lo que tarda un minuto de voz en el procesador, sin GPU. */
+const SIN_GPU = 'unos 6 o 7 minutos en una laptop reciente'
+const gb = (n: number) => `${n.toLocaleString('es-MX', { maximumFractionDigits: 1 })} GB`
+
+/**
+ * Opciones → Voz e imágenes → Clonar tu voz gratis: Chatterbox en esta computadora (`server/voz/local.ts`). Qué es, cuánto
+ * baja y qué pide; bajarlo con su avance y quitarlo; guardar tu voz de una grabación y quitar las tuyas.
+ */
+function VozLocalOpciones({ voz }: { voz: UsoVoz }) {
+  const l = voz.estado?.local
+  const [ocupado, setOcupado] = useState('')
+  const [error, setError] = useState('')
+  const [nombre, setNombre] = useState('Mi voz')
+  const archivo = useRef<HTMLInputElement>(null)
+  const hacer = (que: string, p: Promise<unknown>) => {
+    setOcupado(que)
+    setError('')
+    return p.then(() => true, (x: Error) => (setError(x.message), false)).finally(() => setOcupado(''))
+  }
+  if (!l) return null
+  return (
+    <div className="item" id="voz-local">
+      <div className="fila">
+        <Logo de="local" nombre={MOTORES.local} />
+        <div className="fila-nombre">
+          <strong>Chatterbox, en tu computadora</strong>
+          <span>
+            {l.instalado
+              ? `Instalado · genera con ${DISPOSITIVO[l.dispositivo]} · ${!l.voces.length ? 'aún sin voces tuyas' : l.voces.length === 1 ? 'una voz tuya en el menú Voz' : `${l.voces.length} voces tuyas en el menú Voz`}`
+              : 'Clona tu voz con unos segundos de grabación. No gasta créditos y no sube nada.'}
+          </span>
+        </div>
+        {l.noSePuede ? (
+          <span className="estado falta">No disponible aquí</span>
+        ) : l.instalando ? (
+          <span className="estado moviendo" role="status">{l.instalando === 'esperando' ? 'En espera' : `${l.paso ?? 'Preparando la instalación'}…`}</span>
+        ) : l.instalado ? (
+          <Picker
+            className="acciones"
+            label={<span className="estado">{ocupado || 'Instalado'}</span>}
+            value=""
+            disabled={!!ocupado || l.generando}
+            groups={[
+              { label: 'Chatterbox', options: [{ value: 'quitar', label: `Quitarlo de esta computadora (libera unos ${gb(l.descarga)})` }] },
+              ...(l.voces.length ? [{ label: 'Quitar una voz tuya', options: l.voces.map((v) => ({ value: `borrar:${v.id}`, label: v.nombre })) }] : [])
+            ]}
+            onChange={(q) => {
+              if (q === 'quitar') void hacer('Quitando…', voz.quitarLocal())
+              if (q.startsWith('borrar:')) void hacer('Quitando…', voz.borrarLocal(q.slice(7)))
+            }}
+          />
+        ) : (
+          <button className="primary" disabled={!!ocupado} onClick={() => void hacer('Poniendo en la fila…', voz.instalarLocal())}>
+            {ocupado || `Descargar e instalar (${gb(l.descarga)})`}
+          </button>
+        )}
+      </div>
+      {l.noSePuede && <p className="bad small fila-extra">{l.noSePuede}</p>}
+      {!l.instalado && !l.noSePuede && (
+        <div className="fila-extra">
+          <p className="muted small">
+            <strong>Descarga:</strong> {gb(l.descarga)}, una sola vez, a tu usuario. No viene con Sloth y se quita con un clic.
+          </p>
+          <p className="muted small">
+            <strong>Qué pide:</strong> con una tarjeta NVIDIA de 4 GB o más, o un Mac con Apple Silicon, sale rápido. Sin GPU usa el procesador: pide 8 GB de RAM (mejor 16) y un minuto de voz tarda {SIN_GPU}. Aquí generaría con {DISPOSITIVO[l.dispositivo]}.
+          </p>
+          <p className="muted small">
+            <strong>Tu voz es tuya:</strong> la grabación y la voz se quedan en esta computadora; nada se sube. Chatterbox (Resemble AI, licencia MIT) habla español y le deja una marca de agua que no se oye y dice que la voz es generada.
+          </p>
+        </div>
+      )}
+      {!l.instalado && !l.noSePuede && l.voces.length > 0 && (
+        <p className="muted small fila-extra">Tienes {l.voces.length === 1 ? 'una voz tuya guardada' : `${l.voces.length} voces tuyas guardadas`}: sin Chatterbox, cada una sale con la voz que tenías elegida antes, y el agente te lo dice.</p>
+      )}
+      {l.instalado && (
+        <form
+          className="fila-extra"
+          onSubmit={(ev) => {
+            ev.preventDefault()
+            const f = archivo.current?.files?.[0]
+            if (f && nombre.trim()) void hacer('Guardando…', voz.clonarLocal(nombre.trim(), f)).then((ok) => ok && archivo.current && (archivo.current.value = ''))
+          }}
+        >
+          <div className="opcion-fila">
+            <input placeholder="Cómo se llama" aria-label="Cómo se llama tu voz" value={nombre} onChange={(ev) => setNombre(ev.target.value)} />
+            <input ref={archivo} type="file" accept="audio/*,.m4a,.opus" aria-label="Grabación de tu voz" />
+            <button className="primary" disabled={!!ocupado || !nombre.trim()}>
+              {ocupado || 'Guardar tu voz'}
+            </button>
+          </div>
+          <p className="muted small">De 10 segundos a un minuto hablando tú, sin música ni ruido. También puedes grabarla en el menú Voz de un video, con «Clonar tu voz». Sale en el menú Voz como las demás.</p>
+        </form>
+      )}
+      {(error || l.error) && <p className="bad small fila-extra">{error || l.error}</p>}
     </div>
   )
 }

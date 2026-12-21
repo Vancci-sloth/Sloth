@@ -198,13 +198,35 @@ export interface EstadoVoz {
   motores: Record<ProveedorVoz, EstadoProveedorVoz>
   /** Voices Cloning, el proveedor de Sloth (`server/voz/voices-cloning.ts`). */
   vc: EstadoVoicesCloning
+  /** Tu voz clonada gratis en esta computadora, con Chatterbox (`server/voz/local.ts`). */
+  local: EstadoVozLocal
 }
 
 /** Los proveedores de voz con llave de API, además de AI Studio. */
 export type ProveedorVoz = 'fish' | 'elevenlabs' | 'vibi' | 'groq'
 
-/** Los motores de voz que no son AI Studio: los de llave y Voices Cloning (`vc:<id>`). */
-export type FuenteVoz = ProveedorVoz | 'vc'
+/** Los motores de voz que no son AI Studio: los de llave, Voices Cloning (`vc:<id>`) y el local (`local:<id>`). */
+export type FuenteVoz = ProveedorVoz | 'vc' | 'local'
+
+/** Una voz tuya clonada en esta computadora. `respaldo`: con cuál sale si Chatterbox no está instalado o falla. */
+export type VozLocal = VozApi & { respaldo?: string }
+
+/**
+ * Clonar tu voz gratis en esta computadora, con Chatterbox (opcional: no se baja con Sloth). `noSePuede`: por qué no en
+ * esta computadora (Mac con Intel, Windows con ARM); sin él, sí se puede. `instalando`: si se baja ahora o espera su
+ * turno, y `paso`, en qué va. `descarga`: lo que bajaría, en GB, con lo que ya hay. `dispositivo`: con qué genera.
+ */
+export interface EstadoVozLocal {
+  noSePuede?: string
+  instalado: boolean
+  instalando?: 'instalando' | 'esperando'
+  paso?: string
+  error?: string
+  descarga: number
+  dispositivo: 'nvidia' | 'apple' | 'procesador'
+  generando: boolean
+  voces: VozLocal[]
+}
 
 /**
  * Voices Cloning, el proveedor de voz de Sloth: sin llave propia, con los créditos que da Sloth (su cobro guarda la del
@@ -274,6 +296,8 @@ export interface TrabajoVoz {
   archivo?: string
   segundos?: number
   error?: string
+  /** Salió con otra voz y por qué (la de tu computadora no estaba instalada o falló): el agente se lo dice al usuario. */
+  aviso?: string
 }
 
 /**

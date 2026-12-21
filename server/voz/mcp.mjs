@@ -16,7 +16,7 @@ const HERRAMIENTAS = [
   {
     name: 'voces',
     description:
-      'Lista las voces y cuentas conectadas de Google AI Studio, Fish Audio, ElevenLabs, Vibi, Groq y Voices Cloning. Usa en generar_voz el identificador que aparece en la lista, con su prefijo. «Tuya» indica una voz que el usuario clonó.',
+      'Lista las voces y cuentas conectadas de Google AI Studio, Fish Audio, ElevenLabs, Vibi, Groq, Voices Cloning y las del usuario clonadas gratis en su computadora (Chatterbox). Usa en generar_voz el identificador que aparece en la lista, con su prefijo. «Tuya» indica una voz que el usuario clonó.',
     inputSchema: {
       type: 'object',
       properties: { buscar: { type: 'string', description: 'Solo las que tengan esto en su nombre, cómo suenan o su grupo («deep», «Podcast»)' } }
@@ -29,7 +29,7 @@ const HERRAMIENTAS = [
     inputSchema: {
       type: 'object',
       properties: {
-        voz: { type: 'string', description: 'El nombre de la voz de AI Studio o el identificador completo que devuelve voces (fish:…, elevenlabs:…, vibi:…, groq:… o vc:…).' },
+        voz: { type: 'string', description: 'El nombre de la voz de AI Studio o el identificador completo que devuelve voces (fish:…, elevenlabs:…, vibi:…, groq:…, vc:… o local:…).' },
         texto: { type: 'string', description: 'Lo que se narra' },
         archivo: { type: 'string', description: 'O la ruta absoluta de un .md o .txt con lo que se narra' },
         salida: { type: 'string', description: 'La ruta absoluta del .wav que deja, como <carpeta del video>/fuentes/voz/ai-studio.wav' }
@@ -52,7 +52,9 @@ async function pedir(ruta, datos) {
 }
 
 function contar(t) {
-  if (t.estado === 'lista') return `Lista: ${t.archivo} (${t.segundos} s de voz, ${t.voz}, ${t.palabras} palabras).`
+  // Si salió con otra voz (la de su computadora no estaba o falló), el agente se lo dice al usuario.
+  const aviso = t.aviso ? ` Aviso para el usuario: ${t.aviso}` : ''
+  if (t.estado === 'lista') return `Lista: ${t.archivo} (${t.segundos} s de voz, ${t.voz}, ${t.palabras} palabras).${aviso}`
   if (t.estado === 'error') throw new Error(`La voz no salió: ${t.error}`)
   return `Sigue ${t.estado === 'en-fila' ? 'esperando su turno' : 'generándose'} (${t.palabras} palabras, voz ${t.voz}). Llama a estado_voz con id "${t.id}" para esperarla; mientras, sigue con lo que no necesita la voz.`
 }
@@ -87,7 +89,11 @@ const LLAMADAS = {
           : `Voices Cloning${creditos}: sin voces elegidas. El usuario las elige en el menú Voz («Abrir voces y funciones…»).`
       )
     }
-    if (!e.cuenta && !Object.values(e.motores ?? {}).some((motor) => motor.llave) && !e.vc?.disponible) renglones.push('Nada conectado: que el usuario conecte una en Opciones → Voz. Mientras, pídele la voz.')
+    // Las tuyas en su computadora (Chatterbox): sin instalarlo salen con su respaldo, y generar_voz lo avisa.
+    const locales = (e.local?.voces ?? []).filter((v) => con(v.nombre, 'tuya'))
+    if (locales.length)
+      renglones.push(`En su computadora, gratis (Chatterbox${e.local.instalado ? '' : ', sin instalar: sale con su respaldo'}): ${locales.map((v) => `${v.nombre} (tuya) = local:${v.id}`).join('; ')}`)
+    if (!e.cuenta && !Object.values(e.motores ?? {}).some((motor) => motor.llave) && !e.vc?.disponible && !locales.length) renglones.push('Nada conectado: que el usuario conecte una en Opciones → Voz. Mientras, pídele la voz.')
     return renglones.join('\n')
   },
   async generar_voz({ voz, texto, archivo, salida }) {

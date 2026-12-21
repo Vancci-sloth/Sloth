@@ -45,7 +45,7 @@ const NOMBRE_MOTOR: Record<Motor, string> = { 'ai-studio': 'AI Studio', ...MOTOR
  * De dónde sale cada motor, para no confundirlos: Fish Audio y ElevenLabs van con la llave que pusiste; AI Studio, con
  * tu cuenta de Google; Voices Cloning es el de Sloth, con sus créditos.
  */
-const ORIGEN: Record<Motor, string> = { 'ai-studio': 'tu cuenta de Google', fish: 'tu llave', elevenlabs: 'tu llave', vibi: 'tu llave', groq: 'tu llave', vc: 'tus créditos' }
+const ORIGEN: Record<Motor, string> = { 'ai-studio': 'tu cuenta de Google', fish: 'tu llave', elevenlabs: 'tu llave', vibi: 'tu llave', groq: 'tu llave', vc: 'tus créditos', local: 'gratis en tu computadora' }
 const conOrigen = (m: Motor) => `${NOMBRE_MOTOR[m]} · ${ORIGEN[m]}`
 /** La sección de las de ElevenLabs que tu plan gratis no deja usar (las de su biblioteca). */
 const PIDEN_PAGO = (n: number) => `ElevenLabs · ${n} ${n === 1 ? 'pide' : 'piden'} plan de pago · se oye su muestra`
@@ -53,7 +53,7 @@ const PIDEN_PAGO = (n: number) => `ElevenLabs · ${n} ${n === 1 ? 'pide' : 'pide
 const DE_VC: Record<string, string> = { elevenlabs: 'ElevenLabs', edge: 'Edge', minimax: 'MiniMax', capcut: 'CapCut', vbee: 'Vbee', fishaudio: 'Fish', clone: 'Clonada' }
 /** De dónde sale una fila: su uso en AI Studio; en Voices Cloning, también de cuál de los suyos. */
 const origenDe = (it: { motor: Motor; uso?: string; de?: string }) => it.uso ?? ((it.motor === 'vc' || it.motor === 'vibi') && it.de ? `${NOMBRE_MOTOR[it.motor]} · ${DE_VC[it.de] ?? it.de}` : conOrigen(it.motor))
-const LOGO: Record<Motor, string> = { 'ai-studio': 'gemini', fish: 'fish', elevenlabs: 'elevenlabs', vibi: 'vibi', groq: 'groq', vc: 'sloth' }
+const LOGO: Record<Motor, string> = { 'ai-studio': 'gemini', fish: 'fish', elevenlabs: 'elevenlabs', vibi: 'vibi', groq: 'groq', vc: 'sloth', local: 'local' }
 /** Las voces tuyas guardadas en esta computadora (`server/voz/apis.ts`, `TUYA`): se pueden quitar desde el menú. */
 const TUYA = 'tuya-'
 /** Con qué frase se prueba una voz que no trae muestra, si no escribiste la tuya. */
@@ -117,6 +117,9 @@ export function itemsDeVoz(e: EstadoVoz | undefined): Item[] {
   const items: Item[] = []
   for (const m of ['fish', 'elevenlabs', 'vibi', 'groq'] as ProveedorVoz[]) if (e.motores?.[m]?.llave) items.push(...e.motores[m].voces.map((v) => itemDeApi(m, v)))
   if (e.vc?.disponible) items.push(...e.vc.voces.map((v) => itemDeApi('vc', v)))
+  // Las tuyas en esta computadora, también sin Chatterbox: salen con su respaldo, y la fila lo dice.
+  for (const v of e.local?.voces ?? [])
+    items.push({ ...itemDeApi('local', v), como: e.local.instalado ? 'Tu voz · gratis' : v.respaldo ? `Sin instalar: sale con ${v.respaldo}` : 'Sin instalar: instálala en Opciones' })
   if (e.cuenta)
     for (const v of e.voces) {
       const { texto, tono } = comoSuena(v.descripcion)
@@ -514,7 +517,7 @@ function Panel(props: { voz: UsoVoz; valor: string; propia?: string; ancho?: num
     if (recientes.length) s.push({ titulo: 'Recientes', items: recientes })
     const favs = favoritas.map((v) => porValor.get(v)).filter((i): i is Item => !!i)
     if (favs.length) s.push({ titulo: 'Favoritas', items: favs })
-    for (const m of ['fish', 'elevenlabs', 'vc'] as const) {
+    for (const m of ['local', 'fish', 'elevenlabs', 'vc'] as const) {
       const tuyas = todas.filter((i) => i.propia && i.motor === m)
       if (tuyas.length) s.push({ titulo: `Tus voces · ${conOrigen(m)}`, items: tuyas })
     }
@@ -595,6 +598,8 @@ function Panel(props: { voz: UsoVoz; valor: string; propia?: string; ancho?: num
     // Con ella no saldría la voz del video: se dice aquí, no a medio video.
     if (it.bloqueo) return oir.avisar(`${it.nombre}: ${it.bloqueo} para generar con ella. Su muestra sí se oye; para el video, usa otra voz.`)
     guardarLista(RECIENTES, [it.valor, ...leerLista(RECIENTES).filter((v) => v !== it.valor)].slice(0, 6))
+    // Tu voz local recuerda la que estaba elegida: con esa sale si Chatterbox no está o falla.
+    if (it.motor === 'local' && props.valor && motorDe(props.valor).motor !== 'local') void voz.respaldoLocal(motorDe(it.valor).id, props.valor).catch(() => {})
     if (it.remota) {
       setEligiendo(it.valor)
       const m = motorDe(it.valor).motor
@@ -628,7 +633,7 @@ function Panel(props: { voz: UsoVoz; valor: string; propia?: string; ancho?: num
   }
 
   const conGoogle = !!e?.cuenta
-  const puedeClonar = !!(e?.motores?.fish?.llave || e?.motores?.elevenlabs?.llave || e?.vc?.disponible)
+  const puedeClonar = !!(e?.motores?.fish?.llave || e?.motores?.elevenlabs?.llave || e?.vc?.disponible || e?.local?.instalado)
   const idDe = (n: number) => `voz-fila-${n}`
   let n = props.propia !== undefined && !buscando ? 1 : 0
 
@@ -637,6 +642,7 @@ function Panel(props: { voz: UsoVoz; valor: string; propia?: string; ancho?: num
       <div className={`picker-menu voz-panel ${props.abajo ? 'down' : ''} ${props.abierto ? '' : 'voz-oculto'}`} inert={!props.abierto} aria-hidden={!props.abierto} style={{ maxHeight: props.alto, width: props.ancho ?? 520, left: props.izquierda }} role="dialog" aria-label="Clonar tu voz">
         <Clonar
           voz={voz}
+          antes={props.valor}
           onListo={(v) => {
             setClonando(false)
             if (!v) return
@@ -791,7 +797,7 @@ function Panel(props: { voz: UsoVoz; valor: string; propia?: string; ancho?: num
                   <span className="voz-motor" title={conOrigen(it.motor)}>
                     <Logo de={LOGO[it.motor]} nombre={NOMBRE_MOTOR[it.motor]} chico />
                   </span>
-                  {it.valor.includes(`:${TUYA}`) && (
+                  {(it.valor.includes(`:${TUYA}`) || it.motor === 'local') && (
                     // Tu voz guardada aquí: el primer clic pregunta, el segundo la quita (con su grabación).
                     <button
                       className={`voz-fav voz-quitar ${aQuitar === it.valor ? 'on' : ''}`}
@@ -803,7 +809,8 @@ function Panel(props: { voz: UsoVoz; valor: string; propia?: string; ancho?: num
                         if (aQuitar !== it.valor) return setAQuitar(it.valor)
                         setAQuitar('')
                         // Si era la elegida, el video vuelve a «la mando yo»: esa voz ya no se puede generar.
-                        void voz.quitarTuya(motorDe(it.valor).motor as ProveedorVoz, motorDe(it.valor).id).then(() => props.onQuitada(it.valor), () => {})
+                        const { motor, id } = motorDe(it.valor)
+                        void (motor === 'local' ? voz.borrarLocal(id) : voz.quitarTuya(motor as ProveedorVoz, id)).then(() => props.onQuitada(it.valor), () => {})
                       }}
                     >
                       <Icono de="basura" />
@@ -848,6 +855,15 @@ function Panel(props: { voz: UsoVoz; valor: string; propia?: string; ancho?: num
                   <small>Cientos de voces con tus créditos: buscas, oyes y eliges</small>
                 </span>
               </button>
+            )}
+            {e?.local && !e.local.instalado && !e.local.noSePuede && (
+              <a href="#/opciones/creacion/local">
+                <Logo de="local" nombre="Chatterbox" chico />
+                <span className="voz-texto">
+                  <strong>Clonar tu voz gratis</strong>
+                  <small>En tu computadora, sin créditos: se instala en Opciones</small>
+                </span>
+              </a>
             )}
             {(!e?.motores?.fish?.llave || !e?.motores?.elevenlabs?.llave) && (
               <a href="#/opciones">
@@ -928,15 +944,17 @@ const PARA_LEER = [
 ]
 
 /**
- * Clonar tu voz sin salir del menú: la grabas ahí mismo (o subes una grabación) y queda en Fish Audio o ElevenLabs,
- * en tu cuenta (o en Voices Cloning, con los créditos de Sloth). `onListo` recibe la voz nueva.
+ * Clonar tu voz sin salir del menú: la grabas ahí mismo (o subes una grabación) y queda gratis en esta computadora
+ * (Chatterbox, si está instalado), en Fish Audio o ElevenLabs, en tu cuenta, o en Voices Cloning, con los créditos de
+ * Sloth. `antes`: la voz elegida, que la local guarda de respaldo. `onListo` recibe la voz nueva.
  */
-function Clonar({ voz, onListo, onVolver }: { voz: UsoVoz; onListo(v?: string): void; onVolver(): void }) {
+function Clonar({ voz, antes, onListo, onVolver }: { voz: UsoVoz; antes?: string; onListo(v?: string): void; onVolver(): void }) {
   const e = voz.estado
-  const destinos = (['fish', 'elevenlabs'] as ProveedorVoz[]).filter((p) => e?.motores?.[p]?.llave)
+  type Destino = ProveedorVoz | 'vc' | 'local'
+  const destinos: Destino[] = [...(e?.local?.instalado ? (['local'] as const) : []), ...(['fish', 'elevenlabs'] as ProveedorVoz[]).filter((p) => e?.motores?.[p]?.llave)]
   /** El plan gratis de ElevenLabs no deja clonar (`can_use_instant_voice_cloning`). */
-  const sinClonar = (p: ProveedorVoz | 'vc') => p === 'elevenlabs' && e?.motores?.elevenlabs?.plan?.clonar === false
-  const [destino, setDestino] = useState<ProveedorVoz | 'vc'>(destinos[0] ?? 'vc')
+  const sinClonar = (p: Destino) => p === 'elevenlabs' && e?.motores?.elevenlabs?.plan?.clonar === false
+  const [destino, setDestino] = useState<Destino>(destinos[0] ?? 'vc')
   const [nombre, setNombre] = useState('Mi voz')
   const [archivo, setArchivo] = useState<File>()
   const [grabando, setGrabando] = useState(false)
@@ -995,8 +1013,9 @@ function Clonar({ voz, onListo, onVolver }: { voz: UsoVoz; onListo(v?: string): 
     setOcupado(true)
     setError('')
     try {
-      const nuevo = destino === 'vc' ? await voz.clonarVc(nombre.trim(), archivo) : await voz.clonar(destino, nombre.trim(), archivo)
-      const nueva = (destino === 'vc' ? nuevo.vc?.voces : nuevo.motores?.[destino]?.voces)?.find((v) => v.propia && v.nombre === nombre.trim())
+      const respaldo = antes && motorDe(antes).motor !== 'local' ? antes : undefined
+      const nuevo = destino === 'vc' ? await voz.clonarVc(nombre.trim(), archivo) : destino === 'local' ? await voz.clonarLocal(nombre.trim(), archivo, respaldo) : await voz.clonar(destino, nombre.trim(), archivo)
+      const nueva = (destino === 'vc' ? nuevo.vc?.voces : destino === 'local' ? nuevo.local?.voces : nuevo.motores?.[destino]?.voces)?.find((v) => v.propia && v.nombre === nombre.trim())
       onListo(nueva ? `${destino}:${nueva.id}` : undefined)
     } catch (x) {
       setError(x instanceof Error ? x.message : String(x))
@@ -1052,12 +1071,17 @@ function Clonar({ voz, onListo, onVolver }: { voz: UsoVoz; onListo(v?: string): 
             ? `Lee en voz alta, natural, sin ruido de fondo. Unos ${30 - segundos} s más.`
             : 'Listo cuando quieras: con 30 s a un minuto sale mejor.'
           : archivo
-            ? `${archivo.name}, ${(archivo.size / 1e6).toFixed(1)} MB. Queda privada: en tu cuenta de ${MOTORES[destino]}${destino === 'fish' ? ' o, si no deja crearla sin saldo, en esta computadora' : ''}.`
-            : 'De 30 s a un minuto hablando tú, sin música. Queda privada, en tu cuenta.'}
+            ? destino === 'local'
+              ? `${archivo.name}, ${(archivo.size / 1e6).toFixed(1)} MB. Se queda en esta computadora: no se sube a ningún lado.`
+              : `${archivo.name}, ${(archivo.size / 1e6).toFixed(1)} MB. Queda privada: en tu cuenta de ${MOTORES[destino]}${destino === 'fish' ? ' o, si no deja crearla sin saldo, en esta computadora' : ''}.`
+            : destino === 'local'
+              ? 'De 10 s a un minuto hablando tú, sin música. Se queda en esta computadora y no gasta créditos.'
+              : 'De 30 s a un minuto hablando tú, sin música. Queda privada, en tu cuenta.'}
         {sinClonar(destino) && ' Tu plan gratis de ElevenLabs no deja clonar: elige Fish Audio o Sloth, o sube de plan en ElevenLabs.'}
       </p>
       <input className="voz-nombre" value={nombre} onChange={(ev) => setNombre(ev.target.value)} placeholder="Cómo se llama" aria-label="Cómo se llama tu voz" />
       {destino === 'vc' && <p className="small muted">En Sloth, con tus créditos.</p>}
+      {destino === 'local' && <p className="small muted">Gratis, con Chatterbox en tu computadora{antes && motorDe(antes).motor !== 'local' ? '. Si un día no está, sale con la voz que tenías elegida' : ''}.</p>}
       {error && <p className="bad small">{error}</p>}
       <div className="voz-clonar-pie">
         <button className="primary" disabled={ocupado || grabando || !archivo || !nombre.trim() || sinClonar(destino)} onClick={() => void clonar()}>
