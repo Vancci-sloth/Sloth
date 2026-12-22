@@ -12,7 +12,9 @@ const RAROS = [
 ]
 
 test('encuentra lo mismo que globSync, en el mismo orden', () => {
-  const d = mkdtempSync(join(tmpdir(), 'glob-'))
+  // Un nivel más adentro: `../*` no debe ver los temporales de otras pruebas, que van y vienen.
+  const base = mkdtempSync(join(tmpdir(), 'glob-'))
+  const d = join(base, 'raiz')
   try {
     for (const c of ['out/sub', '.git', 'fuentes/material/dos', 'cuadros', 'clips', 'portada', 'revision', 'fuera']) mkdirSync(join(d, c), { recursive: true })
     for (const f of ['guion.md', 'Guión final.md', 'portada.png', 'material.md', '.git/x', 'out/final.mp4', 'out/a.mp4', 'out/b.MP4', 'out/_c.mp4', 'out/.d.mp4', 'out/render-1.mp4', 'out/reel-x.mp4', 'out/[corchete].mp4', 'out/#x.mp4', 'out/sub/e.mp4', 'cuadros/esc-1.jpg', 'cuadros/esc-10.jpg', 'cuadros/esc-2.jpg', 'clips/esc-1.mp4', 'portada/uno.png', 'fuentes/material/uno.png', 'fuentes/material/dos/tres.jpg', 'fuera/a.mp4', 'fuera/z.mp4'])
@@ -28,6 +30,6 @@ test('encuentra lo mismo que globSync, en el mismo orden', () => {
       assert.deepEqual(encontrados(d, g).map((a) => a.ruta), antes.map((r) => r.replaceAll('\\', '/')), JSON.stringify(g))
     }
   } finally {
-    rmSync(d, { recursive: true, force: true })
+    rmSync(base, { recursive: true, force: true })
   }
 })
