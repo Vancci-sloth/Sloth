@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { WebSocket, WebSocketServer } from 'ws'
 import type { Celular } from '../shared/types.ts'
-import { cabecerasParaSloth, celular, direcciones, enlaceDe, llaveDe, mismaLlave } from './celular.ts'
+import { cabecerasParaSloth, celular, DEL_CELULAR, direcciones, enlaceDe, llaveDe, mismaLlave } from './celular.ts'
 
 test('a Sloth le llega como un script de esta computadora: sin origen, sin llave y con su host', () => {
   const h = cabecerasParaSloth(
@@ -18,6 +18,8 @@ test('a Sloth le llega como un script de esta computadora: sin origen, sin llave
   const ws = cabecerasParaSloth({ connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-key': 'k' }, 4848, true)
   assert.equal(ws.upgrade, 'websocket')
   assert.equal(ws.connection, 'Upgrade')
+  // Solo el WebSocket dice que es del celular: a ese no se le mandan los borradores.
+  assert.equal(ws[DEL_CELULAR], '1')
 })
 
 test('la llave va en Authorization o en ?llave=, y se compara entera', () => {

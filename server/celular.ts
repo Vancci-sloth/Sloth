@@ -29,6 +29,9 @@ export const ESQUEMA = 'slothmovil'
 /** Lo que no pasa a Sloth: lo que diría que viene de otro sitio, la llave y lo que es solo de esta conexión. */
 const FUERA = new Set(['host', 'origin', 'referer', 'authorization', 'cookie', 'keep-alive', 'proxy-connection', 'transfer-encoding'])
 
+/** La que lleva el WebSocket de la app del celular: no pinta lo que se va escribiendo, y Sloth no se lo manda. */
+export const DEL_CELULAR = 'x-sloth-celular'
+
 /** Las cabeceras para Sloth, como las de un script de esta computadora. Con `subir`, las del WebSocket se quedan. */
 export function cabecerasParaSloth(headers: IncomingHttpHeaders, puerto: number, subir = false): Record<string, string> {
   const fuera: Record<string, string> = {}
@@ -38,6 +41,7 @@ export function cabecerasParaSloth(headers: IncomingHttpHeaders, puerto: number,
     fuera[k] = Array.isArray(v) ? v.join(', ') : v
   }
   fuera.host = `127.0.0.1:${puerto}`
+  if (subir) fuera[DEL_CELULAR] = '1'
   return fuera
 }
 
