@@ -100,7 +100,9 @@ function Panel({ hilo, agente, cerrar }: { hilo?: string; agente?: string; cerra
     const r = await api<Datos>('/api/medios/actividad?hilo=' + encodeURIComponent(todos ? '' : hilo ?? '') + (agente && !catalogo.current ? '&voces=1' : ''))
     if (lector.current === turno) {
       if (r.voces) catalogo.current = r.voces
-      poner({ ...r, voces: catalogo.current ?? [] })
+      const nuevo = { ...r, voces: catalogo.current ?? [] }
+      // Igual que antes, no se vuelve a dibujar; con algo en marcha sí, porque enseña sus segundos.
+      poner((d) => (d && !nuevo.pedidos.some(activo) && JSON.stringify(d) === JSON.stringify(nuevo) ? d : nuevo))
     }
   }
   useEffect(() => {
