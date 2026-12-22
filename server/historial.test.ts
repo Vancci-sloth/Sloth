@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import test from 'node:test'
 import { cadaLinea, leerHistorial, primerUsuario } from './historial.ts'
@@ -17,7 +18,7 @@ test('la vista compacta sobrevive al reinicio, se invalida al escribir y conserv
   const file = join(dir, 'hilo.jsonl'), vista = join(dir, 'vistas/hilo.json')
   guardar(file, [
     { t: 'tool', id: 'a', name: 'Bash', input: { command: 'prueba' } },
-    { t: 'tool_update', id: 'a', output: 'viejo', error: true },
+    { t: 'tool_update', id: 'a', output: 'viejo '.repeat(50), error: true },
     { t: 'tool_update', id: 'a', output: 'actual' },
     { t: 'tool_update', id: 'a', delta: ' y final', done: true },
   ].map((e) => JSON.stringify(e)).join('\n') + '\n')
@@ -36,6 +37,41 @@ test('la vista compacta sobrevive al reinicio, se invalida al escribir y conserv
   assert.equal(item.kind === 'tool' && item.error, true)
   guardar(vista, '{roto')
   assert.deepEqual(await leerHistorial(file, vista), nueva, 'una caché dañada se reconstruye')
+})
+
+test('sin salidas repetidas no se guarda una copia entera del registro, y se lee por tandas sin perder líneas', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'prueba-historial-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, 'hilo.jsonl'), vista = join(dir, 'vistas', 'hilo.json')
+  // Una línea de varias tandas, un separador de línea de Unicode dentro de un texto y saltos de Windows.
+  const eventos = [
+    { t: 'user', text: 'hola\u2028otra', at: 1 },
+    ...Array.from({ length: 4000 }, (_, i) => ({ t: 'text', id: `m${i}`, delta: `${i} áéí 🦥 `.repeat(20) })),
+    { t: 'text', id: 'larga', delta: '漢🦥'.repeat(300_000) },
+    { t: 'turn_end' }
+  ]
+  writeFileSync(file, eventos.map((e, i) => JSON.stringify(e) + (i % 2 ? '\r\n' : '\n')).join('') + '\n{línea dañada')
+  mkdirSync(join(dir, 'vistas'))
+  writeFileSync(vista, JSON.stringify({ version: 1, bytes: 1, mtime: 1, terminado: true, events: [] }))
+  assert.deepEqual(await leerHistorial(file, vista), eventos)
+  assert.ok(!existsSync(vista), 'la vista de antes, que ya no vale, se quita')
+  assert.deepEqual(readdirSync(join(dir, 'vistas')), [])
+  assert.deepEqual(await leerHistorial(join(dir, 'no-existe.jsonl'), vista), [])
+})
+
+test('la vista dice si el registro acaba a medias, para cerrar esa línea antes de seguir', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'prueba-historial-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, 'hilo.jsonl'), vista = join(dir, 'vistas', 'hilo.json')
+  const lineas = ['uno', 'dos', 'tres'].map((o) => JSON.stringify({ t: 'tool_update', id: 'a', output: o.repeat(500) })).join('\n')
+  for (const [fin, terminado] of [['\n', true], ['', false]] as const) {
+    writeFileSync(file, lineas + fin)
+    const leido = await leerHistorial(file, vista)
+    const guardada = JSON.parse(readFileSync(vista, 'utf8'))
+    assert.equal(guardada.terminado, terminado)
+    assert.deepEqual(guardada.events, leido)
+    assert.deepEqual(leido.map((e) => e.t === 'tool_update' && e.output?.length), [undefined, undefined, 2000])
+  }
 })
 
 test('el primer mensaje se lee del principio, aunque el registro sea enorme o tenga líneas dañadas', (t) => {
