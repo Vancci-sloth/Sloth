@@ -375,7 +375,8 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     return salida
   }
 
-  // Si el video es vertical se pregunta una vez por archivo y versión.
+  // Si el video es vertical se pregunta una vez por archivo y versión, a pocos ffprobe a la vez.
+  const FFPROBES = 3
   const formas = new Map<string, Promise<boolean>>()
   function vertical(ruta: string, t: number) {
     const clave = `${ruta}|${t}`
@@ -418,8 +419,14 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     })
   }
 
+  /** Casi siempre ya se sabe por la cabecera del MP4 (`formaDe`). Solo se abre ffprobe para el que no se pudo leer. */
   async function verticales(videos: VideoHecho[]) {
-    const si = await Promise.all(videos.map((v) => vertical(v.ruta, v.t)))
+    const si: boolean[] = []
+    let i = 0
+    const turno = async () => {
+      for (let k = i++; k < videos.length; k = i++) si[k] = videos[k].vertical ?? (await vertical(videos[k].ruta, videos[k].t))
+    }
+    await Promise.all(Array.from({ length: FFPROBES }, turno))
     return videos.filter((_, i) => si[i])
   }
   const verticalesDe = (card: Card) => verticales(videosDe(card, sessions))
