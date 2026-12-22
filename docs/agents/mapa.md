@@ -7,6 +7,7 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   middleware para la interfaz. Las rutas van por dominio: `rutas-sesiones.ts` (hilos, lotes, adjuntos), `rutas-cards.ts`
   (series, marcas, afinar, cambios, borrar), `rutas-agentes.ts` (cuentas, llaves, límites, requisitos) y el `index.ts`
   de cada carpeta (`redes/`, `flow/`, `voz/`…).
+  La app compilada entra por `server/arranque.mjs`, que guarda el código ya compilado en `data/cache-node`.
 - `server/claude.ts`: Claude con `@anthropic-ai/claude-agent-sdk`, en streaming; la sesión sigue viva entre turnos y
   carga las skills y el CLAUDE.md del usuario. Lo traduce todo a `AgentEvent`, lo único que conoce la interfaz; otro
   proveedor sería otro adaptador que cumpla `AgentRun` (`server/agent.ts`).
@@ -466,7 +467,7 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   fuera de Sloth, al Explorador, al Finder o a otra app (`window.sloth.arrastrar`); solo en la ventana, no en la web.
 - `python/procesos/`: lo que las skills corren con el Python de Sloth (transcribir la voz o un video ajeno), lanzado por
   `proceso()` de `sloth.py` o `comun.py`. Con NVIDIA transcribe Whisper, ya cargado en `video-base/scripts/voz_viva.py`
-  (ADR 0008); sin ella, Parakeet y `alineador.py` (`parakeet.py` dice cuál y por qué).
+  (ADR 0008); sin ella, Parakeet y `alineador.py`, que no carga WhisperX (`parakeet.py` dice cuál y por qué).
 - `server/cuenta.ts`, `server/version.ts` y `server/opciones.ts`: la cuenta de Claude (la de ChatGPT, en
   `server/cuenta-codex.ts`, con sus límites de `limites-codex.ts`; cada ventana lleva lo que dura, y con eso
   `shared/ritmo-limite.ts` dice si a ese paso alcanza; los de Muse son su último aviso, `limitesMuse`), la versión de Claude y de Codex

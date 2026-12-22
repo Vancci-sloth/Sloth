@@ -27,6 +27,49 @@ nada de lo que recibe la gente. Varias ideas razonables de abajo no sirvieron: p
 - **Cuánto tarda un video y en qué:** `npm run medir-videos -- --estilo <skill> --fases`, de las transcripciones de Claude
   y de Codex, de esta copia y de la app instalada. El plan para bajarlo: `docs/plan-videos-rapidos.md`.
 
+## Toda la app, de una pasada (22 de diciembre)
+
+Medido con la máquina ocupada al 90–100 % por otras sesiones: por eso se alternó antes y después, y donde se pudo se contó
+tiempo de procesador y no de reloj. Los hilos y videos de las filas con «inventados» no son reales.
+
+| Qué                                                        | Antes            | Después         |
+| ---------------------------------------------------------- | ---------------- | --------------- |
+| La app compilada, sin instalador                           | 518,7 MB, 7.146 archivos | 456,2 MB, 2.355 archivos |
+| Sus paquetes (`app/node_modules`)                          | 72,1 MB          | 12,2 MB         |
+| Arranque del servidor, procesador (mediana de 14)          | 733 ms           | 639 ms          |
+| Lo mismo, 3 s después de verse la ventana (mediana de 4 y 5) | 2,4 s     | 2,0 s           |
+| «Mis videos», primera vez (300 inventados)                 | 2,8–4,6 s con el servidor detenido | 0,15–0,2 s sin detenerlo |
+| «Mis videos», las siguientes                               | 140–500 ms       | 70–130 ms       |
+| El avance de 300 hilos en la barra                         | 550–1.200 ms     | 150–600 ms      |
+| Abrir un hilo de 12 MB                                     | 217 ms, 56 ms detenido | 105–117 ms, 12 ms detenido |
+| Actividad de los agentes                                   | 3,1–3,7 s        | 0,8 s, luego ~20 ms |
+| Modelos UGC con 100 trabajos                               | 140–380 ms       | ~5 ms           |
+| Dibujar un trozo de una respuesta de 20 KB                 | 7,7 ms           | 0,2 ms          |
+| Plegar tres turnos de 2.000 pasos                          | 4,3 ms           | 0,1 ms          |
+| Afinar los tiempos de una voz sin NVIDIA                   | además, 11–56 s de abrir WhisperX | 3–4 s de carga |
+| Ponerle la portada a un video de 12 s hecho con NVIDIA     | 8,9 s, recomprimiéndolo | 3,6 s, cuadros idénticos |
+| Lo mismo, hecho con x264                                   | 4,6 s            | 1,8 s, mismo archivo |
+
+- **Lo que se lee de un archivo que no cambia se recuerda:** `leidoDe` (`server/disco.ts`) guarda por ruta, tamaño y fecha lo
+  que costó sacar de un video, y sigue ahí al reabrir Sloth (`data/videos-leidos.json`).
+- **Un bucle largo suelta el servidor** cada 10 ms (`videosSinDetener`) o cada tanda (`leerHistorial`). Lo que importa no es
+  cuánto tarda, sino cuánto detiene: mide las dos cosas.
+- **La copia rápida de un hilo** (`leerHistorial`) solo se guarda si ahorra al menos un 25 %: si no, era otro tanto de disco
+  sin leer más deprisa.
+- **Los trozos de texto van en grupos de 100 ms** con todos los agentes (`conTrozosJuntos`): cada uno era una línea en disco,
+  un mensaje y un redibujado.
+- **La ventana no cambió:** con la máquina así de ocupada tardó de 2,1 a 9,5 s en montarse, con cualquiera de las dos
+  versiones, y dos arranques de la de antes ni cargaron en un minuto. La espera es el turno de procesador, no el servidor.
+- **`node` guarda su código compilado** en `data/cache-node/<versión>` (`server/arranque.mjs`). Node solo la escribe al salir
+  bien, y Sloth casi nunca sale así: por eso se escribe a los 20 s, y `medir-arranque.mjs` espera ese rato en el primero, que no cuenta.
+- **Una sola copia de `playwright-core`:** `npm` metía otra dentro de `playwright`. Compilar falla si vuelve (`compilar.mjs`),
+  y prueba que cada paquete cargue y que el MCP del navegador conteste.
+- **Con la ventana oculta nada pregunta cada pocos segundos** (`mientrasSeVe`): lo nuevo que sondee, que lo use.
+- **Una copia de prueba no es tuya:** hereda tus variables de entorno y tu carpeta de usuario, y con ellas entra a tu
+  Instagram o enlaza sus skills en `~/.claude`. `medir-arranque.mjs` se las quita; a mano, haz lo mismo.
+- Se descartó: recordar la lista de cada carpeta (con lo de arriba ya no hace falta) y revisar los tipos a la vez que el
+  render del explicativo (compiten por el procesador).
+
 ## Lo que ya se hizo (31 de octubre, Windows, 42 hilos reales)
 
 | Qué                                        | Antes     | Después   |

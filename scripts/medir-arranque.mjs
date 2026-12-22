@@ -82,10 +82,11 @@ const LEER = `(() => {
   }
 })()`
 
-async function unaVez() {
+async function unaVez(calienta = false) {
   if (process.env.ANTES) execSync(process.env.ANTES, { stdio: 'ignore' })
   const t0 = Date.now()
-  const { ELECTRON_RUN_AS_NODE: _, XDG_DATA_HOME: __, ...env } = process.env
+  // Sin lo que cambia dónde corre, ni tus cuentas: con las llaves de tus variables de entorno entraría a tu Instagram o tu YouTube.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(ELECTRON_RUN_AS_NODE|XDG_DATA_HOME|SLOTH_.*|PUBLICAR)$|TOKEN|SECRET|_KEY|INSTAGRAM|YOUTUBE/i.test(k)))
   const casa = WINDOWS
     ? { USERPROFILE: CASA, APPDATA: join(CASA, 'AppData', 'Roaming'), CLAUDE_CONFIG_DIR: join(CASA, '.claude'), CODEX_HOME: join(CASA, '.codex') }
     : { HOME: CASA }
@@ -133,6 +134,8 @@ async function unaVez() {
       r[`memoria${freno}x`] = despues.JSHeapUsedSize / 1048576
     }
     cdp.cerrar()
+    // El servidor guarda su código ya compilado a los 20 s de abrir (`server/arranque.mjs`): cerrado antes, se mediría sin él.
+    if (calienta) await dormir(Math.max(0, t0 + 25_000 - Date.now()))
     return r
   } finally {
     if (WINDOWS) spawnSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { windowsHide: true })
@@ -145,7 +148,7 @@ async function unaVez() {
   }
 }
 
-await unaVez().catch((e) => console.log(`El primero solo calienta: ${e.message}`)) // Copia las skills: no cuenta.
+await unaVez(true).catch((e) => console.log(`El primero solo calienta: ${e.message}`)) // Copia las skills y guarda el código compilado: no cuenta.
 const filas = []
 for (let i = 0; i < Number(veces); i++) {
   filas.push(await unaVez())
