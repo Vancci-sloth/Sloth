@@ -63,6 +63,26 @@ const AHORRO = 0.25
 /** Y si cabe de sobra en una cadena de Node (512 MB), que es como se vuelve a leer. */
 const MAX_VISTA = 256 * 1024 * 1024
 
+/** Como `cadaLinea`, sin detener al servidor: entre una tanda y otra atiende lo demás. Dice si acaba con su salto. */
+export async function porTandas(file: string, cada: (linea: Buffer) => void): Promise<boolean> {
+  let terminado = false
+  // Lo que quedó de una línea al final de cada tanda.
+  let partes: Buffer[] = []
+  for await (const leido of createReadStream(file, { highWaterMark: TANDA }) as AsyncIterable<Buffer>) {
+    terminado = leido[leido.length - 1] === 10
+    let inicio = 0
+    for (let fin; (fin = leido.indexOf(10, inicio)) !== -1; inicio = fin + 1) {
+      const trozo = leido.subarray(inicio, fin)
+      cada(partes.length ? Buffer.concat([...partes, trozo]) : trozo)
+      partes = []
+    }
+    if (inicio < leido.length) partes.push(leido.subarray(inicio))
+    await respiro()
+  }
+  if (partes.length) cada(Buffer.concat(partes))
+  return terminado
+}
+
 /** Vista regenerable del JSONL: solo la última salida de cada herramienta, con los mismos índices que el original. */
 const lecturas = new Map<string, Promise<AgentEvent[]>>()
 export function leerHistorial(file: string, vista: string): Promise<AgentEvent[]> {
@@ -106,21 +126,7 @@ async function construir(file: string, vista: string): Promise<AgentEvent[]> {
     }
     events.push(e)
   }
-  let terminado = false
-  // Lo que quedó de una línea al final de cada tanda.
-  let partes: Buffer[] = []
-  for await (const leido of createReadStream(file, { highWaterMark: TANDA }) as AsyncIterable<Buffer>) {
-    terminado = leido[leido.length - 1] === 10
-    let inicio = 0
-    for (let fin; (fin = leido.indexOf(10, inicio)) !== -1; inicio = fin + 1) {
-      const trozo = leido.subarray(inicio, fin)
-      poner(partes.length ? Buffer.concat([...partes, trozo]) : trozo)
-      partes = []
-    }
-    if (inicio < leido.length) partes.push(leido.subarray(inicio))
-    await respiro()
-  }
-  if (partes.length) poner(Buffer.concat(partes))
+  const terminado = await porTandas(file, poner)
   try {
     if (sobra >= fuente.size * AHORRO) await guardarVista(file, vista, { version: 1, bytes: fuente.size, mtime: fuente.mtimeMs, terminado }, events)
     else if (vieja) await rm(vista, { force: true })
