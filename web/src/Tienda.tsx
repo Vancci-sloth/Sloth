@@ -283,8 +283,9 @@ export function cobroDe(p: Precio | undefined): string {
 export function ApoyarParaInstalar({ nombre, estilos, modelo, onListo, onCerrar }: { nombre: string; estilos?: number; /** Es un modelo 3D de la comunidad (`Modelos3DComunidad.tsx`). */ modelo?: boolean; onListo(): void; onCerrar(): void }) {
   // Cuántos estilos hay: lo trae la tienda; desde una publicación, se pregunta.
   const [cuantos, setCuantos] = useState(estilos)
+  // Solo si falta apoyar, sin la tienda entera: mientras se espera el pago se pregunta una y otra vez.
   const mirar = (alApoyar?: () => void) =>
-    api<TiendaEstilos>('/api/comunidad/estilos').then(
+    api<Pick<TiendaEstilos, 'sinApoyo'>>('/api/comunidad/estilos?solo=apoyo').then(
       (t) => (t.sinApoyo ? setCuantos(t.sinApoyo.estilos) : alApoyar?.()),
       () => {}
     )

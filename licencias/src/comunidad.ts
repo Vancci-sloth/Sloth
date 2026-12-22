@@ -79,7 +79,7 @@ import { AVISO_BINANCE, COMO_PONER_BINANCE } from '../../shared/fondo.ts'
 import { faltaEnEstilo, guiaConSuPrueba, guiaDe, pruebaDe, TIPO_HILO } from '../../shared/guia.ts'
 import { fondo } from './fondo.ts'
 import { cerrar, mio, pagado, participar, reparto, salir } from './reparto.ts'
-import { descartar, olvidarNumeros, pruebas, tienda, usos } from './tienda.ts'
+import { descartar, olvidarNumeros, pruebas, soloApoyo, tienda, TIENDA_GUARDADA, usos } from './tienda.ts'
 import { ganada, rifa } from './rifa.ts'
 import { guardado, olvidar } from './guardado.ts'
 import { almacen } from './almacen.ts'
@@ -324,7 +324,7 @@ export async function comunidad(req: Request, env: Env, url: URL, ctx: Execution
   if (ruta === '/comunidad/fondo/reparto' && req.method === 'GET') return json(await reparto(env, yo, url))
   if (ruta === '/comunidad/fondo/cerrar' && req.method === 'POST') return json(await cerrar(env, yo, await cuerpo(req)))
   if (ruta === '/comunidad/fondo/pagado' && req.method === 'POST') return json(await pagado(env, yo, await cuerpo(req)))
-  if (ruta === '/comunidad/estilos' && req.method === 'GET') return json(await tienda(env, yo, url))
+  if (ruta === '/comunidad/estilos' && req.method === 'GET') return json(url.searchParams.get('solo') === 'apoyo' ? await soloApoyo(env, yo) : await tienda(env, yo, url))
   if (ruta === '/comunidad/modelos' && req.method === 'GET') return json(await seccionModelos(env, yo))
   if (ruta === '/comunidad/modelos/paquetes' && req.method === 'POST') return paquetesDeModelos(env, yo, await cuerpo(req))
   if (ruta === '/comunidad/almacen' && req.method === 'GET') {
@@ -1481,6 +1481,8 @@ async function perfil(env: Env, yo: Miembro, c: Record<string, unknown>): Promis
   await env.DB.prepare('UPDATE miembros SET nombre = ?, foto = ?, foto_animada = ?, banner = ?, banner_animado = ?, bio = ?, tema = ?, creditos = ?, redes = ? WHERE id = ?')
     .bind(nombre, foto, fotoAnimada, banner, bannerAnimado, bio, tema, creditos, redes, yo.id)
     .run()
+  // La tienda de estilos, guardada para todos, dice cómo se llama cada autor.
+  if (nombre !== yo.nombre) await olvidar(env, TIENDA_GUARDADA)
   // Las de antes que ya no usa nada.
   const siguen = [foto, banner, fotoAnimada, bannerAnimado]
   const viejas = antes.filter((l) => !siguen.includes(l))

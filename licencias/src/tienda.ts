@@ -26,13 +26,14 @@
  * Cada estilo se lleva del fondo la parte de sus puntos.
  *
  * - `GET /comunidad/estilos?q=&orden=favoritos|usados|descargas|ganando|nuevos&autor=`: los estilos con sus números;
- *   con `autor`, solo los de ese miembro (los de su perfil, `web/src/Perfil.tsx`).
+ *   con `autor`, solo los de ese miembro (los de su perfil, `web/src/Perfil.tsx`). Con `solo=apoyo`, nada más si falta
+ *   apoyar (`soloApoyo`).
  * - `POST /comunidad/estilos/uso` `{usos: [{publicacion, tipo: 'descarga' | 'video', huella?, prueba?}]}`: lo que se hizo
  *   en esta computadora. Lo repetido, lo del autor, sin prueba o de un estilo que no está aprobado se ignora sin error.
  * - Solo el creador: `GET /comunidad/estilos/pruebas?publicacion=&periodo=` y `POST /comunidad/estilos/descartar`
  *   `{publicacion, periodo?, videos?: [{equipo, huella}], miembro?, descartado}`.
  */
-import type { Autor, EstiloTienda, FondoComunidad, OrdenTienda, PruebasEstilo, TiendaEstilos } from '../../shared/types.ts'
+import type { Autor, EstiloTienda, FondoComunidad, OrdenTienda, PruebasEstilo, PublicacionComunidad, TiendaEstilos } from '../../shared/types.ts'
 import { aLaVista, apoya, armar, conCupo, esCreador, esDe, type Guardada, type Miembro, miembros, OCULTAR, palabrasDe, sinAcentos, urlDe } from './comunidad.ts'
 import { esPeriodo, fondo, periodoFondo } from './fondo.ts'
 import { guardado, olvidar } from './guardado.ts'
@@ -238,6 +239,69 @@ export async function numerosDe(env: Env, periodo: string): Promise<Numeros> {
 /** Que los números se vuelvan a leer: cambió quién participa o qué cuenta. */
 export const olvidarNumeros = (env: Pick<Env, 'DB'>) => olvidar(env, 'numeros:')
 
+/** Lo más que da la tienda de una vez: los más nuevos. */
+const DE_UNA = 300
+/** Lo que ve toda la comunidad. Lleva un valor: `OCULTAR`. */
+const publicos = () => `categoria = 'estilos' AND reportes < ? AND ${aLaVista()}`
+/** Lo que se guarda de la tienda (`guardado`): los estilos como los ve cualquiera. */
+export const TIENDA_GUARDADA = 'tienda:'
+/** De qué versión de un estilo es lo guardado: cambia al editarlo, aprobarlo, fijarlo o esconder su versión nueva. */
+const SELLO = "coalesce(editada, '') || ' ' || aprobada || ' ' || (publica IS NOT NULL) || ' ' || fijada || ' ' || autor"
+/** Quien no es nadie: lo que se arma para él no lleva nada de ningún miembro. */
+const NADIE: Miembro = { id: '', clave: '', nombre: '', foto: null, creado: '', visto: '', creditos: 0 }
+
+/**
+ * Los estilos que ve toda la comunidad y, de los suyos, también lo que aún se revisa, del más nuevo al más viejo.
+ *
+ * Armarlos lee la tabla, los comentarios y a cada miembro que sale: lo que es igual para todos va guardado y solo se
+ * vuelve a armar cuando algo cambió. Qué está a la vista no lo dice lo guardado sino una lectura en vivo y ligera, que trae
+ * de cada uno su sello, sus números y si le gusta a `yo`: así lo que se publica, se aprueba, se edita, se esconde o se
+ * borra se ve al momento, y nada guardado sale si ya no debe. Los de `yo` se arman para él, y sustituyen a los guardados.
+ */
+async function losDeTodos(env: Env, yo: Miembro): Promise<PublicacionComunidad[]> {
+  type Vivo = Pick<Guardada, 'id' | 'likes' | 'comentarios' | 'actividad' | 'ultimo_comentario'> & { sello: string; megusta: number }
+  type Armados = Record<string, { sello: string; p: PublicacionComunidad }>
+  const armados = (recontar = false) =>
+    guardado<Armados>(env, `${TIENDA_GUARDADA}publica`, async () => {
+      const { results } = await env.DB.prepare(`SELECT *, ${SELLO} AS sello FROM publicaciones WHERE ${publicos()} ORDER BY creada DESC LIMIT ${DE_UNA}`)
+        .bind(OCULTAR)
+        .all<Guardada & { sello: string }>()
+      const pubs = await armar(env, NADIE, results)
+      return Object.fromEntries(pubs.map((p, i) => [p.id, { sello: results[i].sello, p }]))
+    }, recontar)
+  const [[v, s], antes] = await Promise.all([
+    env.DB.batch([
+      env.DB.prepare(
+        `SELECT id, likes, comentarios, actividad, ultimo_comentario, ${SELLO} AS sello, EXISTS (SELECT 1 FROM likes l WHERE l.publicacion = publicaciones.id AND l.miembro = ?) AS megusta FROM publicaciones WHERE ${publicos()} ORDER BY creada DESC LIMIT ${DE_UNA}`
+      ).bind(yo.id, OCULTAR),
+      env.DB.prepare(`SELECT * FROM publicaciones WHERE autor = ? AND categoria = 'estilos' ORDER BY creada DESC LIMIT ${DE_UNA}`).bind(yo.id)
+    ]),
+    armados()
+  ])
+  const vivos = v.results as unknown as Vivo[]
+  const [suyos, deTodos] = await Promise.all([
+    armar(env, yo, s.results as unknown as Guardada[]),
+    vivos.every((x) => antes[x.id]?.sello === x.sello) ? antes : armados(true)
+  ])
+  const mios = new Set(suyos.map((p) => p.id))
+  const ajenos = vivos.flatMap((x): PublicacionComunidad[] => {
+    const g = deTodos[x.id]
+    if (!g || mios.has(x.id)) return []
+    return [{ ...g.p, likes: x.likes, megusta: !!x.megusta, comentarios: x.comentarios, actividad: x.actividad, ultimoComentario: x.ultimo_comentario ?? undefined }]
+  })
+  return [...suyos, ...ajenos].sort((a, b) => b.creada.localeCompare(a.creada)).slice(0, DE_UNA)
+}
+
+/** Si a `yo` le falta apoyar para instalar un estilo, y cuántos hay. */
+const faltaApoyo = (yo: Miembro, n: Numeros): Pick<TiendaEstilos, 'sinApoyo'> => (apoya(yo) ? {} : { sinApoyo: { estilos: n.estilos.size } })
+
+/**
+ * `GET /comunidad/estilos?solo=apoyo`: solo eso, sin la tienda. La app lo pregunta cada pocos segundos mientras espera el
+ * pago (`ApoyarParaInstalar` en `web/src/Tienda.tsx`); un cobro de antes no conoce `solo` y contesta con la tienda entera,
+ * que también lo dice.
+ */
+export const soloApoyo = async (env: Env, yo: Miembro) => faltaApoyo(yo, await numerosActuales(env))
+
 /**
  * `GET /comunidad/estilos`: los que `yo` puede ver (lo suyo por aprobar también), con sus números, buscados y ordenados.
  * A quien no apoya, los mismos, y que no los puede instalar (`sinApoyo`).
@@ -255,37 +319,28 @@ export async function tienda(env: Env, yo: Miembro, url: URL): Promise<TiendaEst
     donde.push('autor = ?'), valores.push(autor)
   }
   // Las palabras solo llevan letras y números (`palabrasDe`): ni `%` ni `_` llegan al LIKE.
-  for (const p of palabrasDe(url.searchParams.get('q') ?? '')) {
+  const palabras = palabrasDe(url.searchParams.get('q') ?? '')
+  for (const p of palabras) {
     donde.push(`(${sinAcentos('titulo')} LIKE ? OR ${sinAcentos('texto')} LIKE ? OR ${sinAcentos('adjuntos')} LIKE ?)`)
     valores.push(`%${p}%`, `%${p}%`, `%${p}%`)
   }
-  const [filas, n, f] = await Promise.all([
-    env.DB.prepare(`SELECT * FROM publicaciones WHERE ${donde.join(' AND ')} ORDER BY creada DESC LIMIT 300`)
-      .bind(...valores)
-      .all<Guardada>(),
-    numerosActuales(env),
-    fondo(env).catch(() => null)
-  ])
-  const pubs = await armar(env, yo, filas.results)
-  const titulos = new Map<string, string>()
-  const faltan = [...new Set(pubs.map((p) => n.origen.get(p.id)).filter((d): d is string => !!d))]
-  // D1 acepta hasta 100 valores por consulta.
-  for (let i = 0; i < faltan.length; i += 90) {
-    const parte = faltan.slice(i, i + 90)
-    for (const r of (await env.DB.prepare(`SELECT id, titulo FROM publicaciones WHERE ${aLaVista()} AND id IN (${parte.map(() => '?').join(', ')})`).bind(...parte).all<{ id: string; titulo: string }>()).results)
-      titulos.set(r.id, r.titulo)
-  }
+  // La tienda entera, que es lo que pide la app, va guardada para todos; lo del creador, un perfil o una búsqueda, en vivo.
+  const enVivo = async () =>
+    armar(env, yo, (await env.DB.prepare(`SELECT * FROM publicaciones WHERE ${donde.join(' AND ')} ORDER BY creada DESC LIMIT ${DE_UNA}`).bind(...valores).all<Guardada>()).results)
+  const [pubs, n, f] = await Promise.all([esCreador(yo) || autor || palabras.length ? enVivo() : losDeTodos(env, yo), numerosActuales(env), fondo(env).catch(() => null)])
   const estilos: EstiloTienda[] = pubs.map((p) => {
     const s = n.siempre.get(p.id) ?? { descargas: 0, videos: 0, personas: 0, variantes: 0 }
     const mes = n.mes.get(p.id) ?? { personas: 0, videos: 0, variantes: 0, puntos: 0 }
-    const de = n.origen.get(p.id)
+    const de = n.origen.get(p.id) ?? ''
+    // El estilo del que salió, si sigue a la vista.
+    const origen = n.estilos.get(de)
     return {
       publicacion: p,
       ...s,
       mes,
       participa: !!n.estilos.get(p.id)?.participa,
       estimado: f && n.estilos.get(p.id)?.participa ? estimado(f, mes.puntos, n.total) : [],
-      ...(de && titulos.has(de) ? { basadoEn: { id: de, titulo: titulos.get(de)! } } : {})
+      ...(origen ? { basadoEn: { id: de, titulo: origen.titulo } } : {})
     }
   })
   const por: Record<OrdenTienda, (e: EstiloTienda) => number | string> = {
@@ -301,7 +356,7 @@ export async function tienda(env: Env, yo: Miembro, url: URL): Promise<TiendaEst
     const y = clave(b)
     return x === y ? b.publicacion.creada.localeCompare(a.publicacion.creada) : x < y ? 1 : -1
   })
-  return { estilos, fondo: f, puntos: n.total, reglas: { ...PUNTOS, dias: ANTIGUEDAD / 86_400_000 }, ...(apoya(yo) ? {} : { sinApoyo: { estilos: n.estilos.size } }) }
+  return { estilos, fondo: f, puntos: n.total, reglas: { ...PUNTOS, dias: ANTIGUEDAD / 86_400_000 }, ...faltaApoyo(yo, n) }
 }
 
 /** `POST /comunidad/estilos/uso`: lo que se hizo con estilos de la comunidad en la computadora de `yo`. */
