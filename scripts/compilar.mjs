@@ -8,10 +8,11 @@
 // servidor ya armados, y solo las skills de sus
 // cards. No lleva lo que solo sirve aquí: tus datos (`data/`, `trabajo/`, y tus huellas, tus poses y tus modelos 3D en
 // las skills) ni Ideas. Lo que se esconde en el código depende de `VENTA` (`shared/venta.ts`).
-import { execFileSync, execSync } from 'node:child_process'
+import { exec, execFileSync, execSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import react from '@vitejs/plugin-react'
 import { build as esbuild } from 'esbuild'
 import { build as vite } from 'vite'
@@ -64,7 +65,12 @@ const NOVEDAD = readFileSync(join(REPO, 'novedad.txt'), 'utf8').split(/\r?\n/)[0
  * Los paquetes que el servidor carga o lanza. Lo demás ya va dentro de server/index.mjs o de la interfaz. De los agentes
  * van solo su SDK y su lanzador: su programa (cientos de MB cada uno) se baja al elegirlo (`server/agentes.ts`).
  */
-const PAQUETES = ['@anthropic-ai/claude-agent-sdk', '@openai/codex', '@opencode/client', '@playwright/mcp', 'playwright-core', 'ws']
+const PAQUETES = ['@anthropic-ai/claude-agent-sdk', '@openai/codex', '@playwright/mcp', 'playwright-core', 'ws']
+/**
+ * El cliente de OpenCode va dentro de server/index.mjs (86 KB): instalado traía `effect` entero, 14 MB que su versión con
+ * promesas no usa.
+ */
+const DENTRO = /^@opencode\/client$/
 /**
  * Lo que se copia de las skills y de los procesos de Python, sin lo tuyo (tus huellas, tus poses, tus modelos 3D, lo
  * que ignora .gitignore y las llaves): scripts/vender.mjs, que también lo lista sin compilar.
@@ -80,7 +86,15 @@ const paso = (texto) => console.log(`\n· ${texto}`)
 process.env.NODE_ENV = 'production'
 
 paso('Comprobando los tipos')
-execSync('npm run typecheck', { cwd: REPO, stdio: 'inherit' })
+// Los tres proyectos a la vez (los mismos de `npm run typecheck`): son independientes.
+const TSC = join(REPO, 'node_modules', 'typescript', 'bin', 'tsc')
+await Promise.all(
+  [[], ['-p', 'nube'], ['-p', 'licencias']].map((args) =>
+    promisify(exec)([process.execPath, TSC, '--noEmit', ...args].map((a) => `"${a}"`).join(' '), { cwd: REPO, maxBuffer: 64 * 1024 * 1024 }).catch((e) => {
+      throw new Error(`Los tipos no pasan:\n${e.stdout || e.message}`)
+    })
+  )
+)
 
 try {
   rmSync(SALIDA, { recursive: true, force: true })
@@ -119,6 +133,7 @@ const { metafile } = await esbuild({
   define: { __VENTA__: 'true', __NUBE__: JSON.stringify(nube.outputFiles[0].text) },
   minifySyntax: true,
   plugins: [
+    { name: 'dentro', setup: (b) => b.onResolve({ filter: DENTRO }, ({ path }) => ({ path: fileURLToPath(import.meta.resolve(path)) })) },
     { name: 'sin-ideas', setup: (b) => b.onLoad({ filter: IDEAS }, () => ({ contents: SIN_IDEAS, loader: 'js' })) },
     // Sin `privado/` (`server/extras.ts`), su importación es un módulo vacío: así no queda fuera del paquete ni se busca en disco.
     {
@@ -144,6 +159,8 @@ const faltan = new Set(
 if (faltan.size) throw new Error(`El servidor importa paquetes que no van en la app: ${[...faltan].join(', ')}. Añádelos a PAQUETES.`)
 // La página del motor en vivo no va dentro del servidor: la arma cada proyecto de video con sus propios paquetes.
 cpSync(join(REPO, 'server', 'motor-pagina.jsx'), join(APP, 'server', 'motor-pagina.jsx'))
+// El que abre el servidor (scripts/start.mjs), con la caché de compilación de Node.
+cpSync(join(REPO, 'server', 'arranque.mjs'), join(APP, 'server', 'arranque.mjs'))
 // Los MCP de la voz, de Flow y de Meta los lanza cada agente con el Node de Sloth: van tal cual, sin paquetes.
 cpSync(join(REPO, 'server', 'voz', 'mcp.mjs'), join(APP, 'server', 'voz', 'mcp.mjs'))
 cpSync(join(REPO, 'server', 'flow', 'mcp.mjs'), join(APP, 'server', 'flow', 'mcp.mjs'))
@@ -156,11 +173,21 @@ cpSync(join(REPO, 'server', 'cursor-puente.mjs'), join(APP, 'server', 'cursor-pu
 paso('Instalando los paquetes')
 const instalada = (p) => JSON.parse(readFileSync(join(REPO, 'node_modules', p, 'package.json'), 'utf8')).version
 const dependencias = Object.fromEntries(PAQUETES.map((p) => [p, instalada(p)]))
-writeFileSync(join(APP, 'package.json'), `${JSON.stringify({ name: 'sloth', version: VERSION, private: true, type: 'module', dependencies: dependencias }, null, 2)}\n`)
-// Sin los opcionales: son los programas de Claude y Codex para cada sistema, que se bajan al elegirlos.
-execSync('npm install --omit=dev --omit=optional --no-audit --no-fund --prefer-offline', { cwd: APP, stdio: 'inherit' })
+writeFileSync(join(APP, 'package.json'), `${JSON.stringify({ name: 'sloth', version: VERSION, private: true, type: 'module', dependencies: dependencias, overrides: { '@playwright/mcp': { 'playwright-core': '$playwright-core' } } }, null, 2)}\n`)
+// Sin los opcionales: son los programas de Claude y Codex para cada sistema, que se bajan al elegirlos. Ni los `peer` del
+// SDK de Claude (el SDK de su API, el de MCP, zod y un servidor web, unos 12 MB): su sdk.mjs ya los lleva dentro.
+execSync('npm install --omit=dev --omit=optional --legacy-peer-deps --no-audit --no-fund --prefer-offline', { cwd: APP, stdio: 'inherit' })
+// Playwright MCP pide una versión de prueba de playwright-core y llegaban tres copias de 12 MB: arriba se le da la del
+// servidor (la misma versión, ya publicada). Y `playwright` es el corredor de tests, que su cli.js no carga.
+rmSync(join(APP, 'node_modules', 'playwright'), { recursive: true, force: true })
+// Las páginas del visor de trazas, el grabador y el informe de tests de Playwright: nadie las abre desde Sloth.
+rmSync(join(APP, 'node_modules', 'playwright-core', 'lib', 'vite'), { recursive: true, force: true })
 // Lo que corre es el .js: los tipos, las fuentes y sus mapas son la mitad de node_modules.
 for (const f of readdirSync(join(APP, 'node_modules'), { recursive: true, withFileTypes: true })) if (f.isFile() && /\.([cm]?ts|map)$/.test(f.name)) rmSync(join(f.parentPath, f.name))
+// Con lo de arriba, que cada paquete cargue desde ahí: si una versión nueva pide algo que ya no va, se ve al compilar.
+for (const p of PAQUETES.filter((p) => p !== '@openai/codex' && p !== '@playwright/mcp')) execFileSync(process.execPath, ['--input-type=module', '-e', `await import('${p}')`], { cwd: APP, stdio: ['ignore', 'ignore', 'inherit'] })
+execFileSync(process.execPath, [join('node_modules', '@playwright', 'mcp', 'cli.js'), '--version'], { cwd: APP, stdio: ['ignore', 'ignore', 'inherit'] })
+if (existsSync(join(APP, 'node_modules', '@playwright', 'mcp', 'node_modules'))) throw new Error('Playwright MCP volvió a traer su propia copia de playwright-core: revisa `overrides`.')
 
 // Las skills van aparte, en resources: la app las pone en app\skills al estrenar cada versión sin pisar lo que llevan de
 // tus videos (`prepararSkills` en electron/main.ts).
@@ -250,6 +277,9 @@ if (WINDOWS) {
   for (const [f, cli] of [['npm', 'npm-cli.js'], ['npx', 'npx-cli.js']])
     writeFileSync(join(destino, 'bin', f), `#!/bin/sh\nd="$(dirname "$0")"\nexec "$d/node" "$d/../lib/node_modules/npm/bin/${cli}" "$@"\n`, { mode: 0o755 })
 }
+
+// El manual de npm (`npm help`), unos 2,5 MB y 400 archivos: nadie lo lee desde Sloth.
+for (const d of ['docs', 'man']) rmSync(join(SALIDA, 'node', ...(WINDOWS ? [] : ['lib']), 'node_modules', 'npm', d), { recursive: true, force: true })
 
 paso('Armando la ventana')
 rmSync(VENTANA, { recursive: true, force: true })

@@ -54,8 +54,10 @@ export function chromiumDelSistema(chromePrimero: boolean): string | undefined {
 }
 
 function automatico(chromePrimero: boolean): string | undefined {
-  const chrome = [...(WINDOWS ? [predeterminado()].filter((e): e is string => !!e) : []), ...CHROME]
-  return [...(chromePrimero ? [...chrome, ...EDGE] : [...EDGE, ...chrome]), ...OTROS].find((e) => existsSync(e))
+  const hay = (exes: string[]) => exes.find((e) => existsSync(e))
+  // El predeterminado se pregunta al registro, que detiene al programa: solo si hace falta, y casi siempre basta con Edge.
+  const chrome = () => hay([(WINDOWS && predeterminado()) || '', ...CHROME])
+  return (chromePrimero ? (chrome() ?? hay(EDGE)) : (hay(EDGE) ?? chrome())) ?? hay(OTROS)
 }
 
 /**

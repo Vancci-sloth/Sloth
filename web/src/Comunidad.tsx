@@ -1,9 +1,9 @@
-import { type DragEvent, type MouseEvent as Clic, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type DragEvent, type MouseEvent as Clic, memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { AdjuntoComunidad, CategoriaComunidad, FeedComunidad, OrdenComunidad, PublicacionComunidad } from '../../shared/types'
 import { api, ErrorApi } from './api'
 import { CampoAscii } from './CampoAscii'
 import { Abierta } from './ComunidadAbierta'
-import { Cara, ElegirSeccion, enlacesDe, escribeEn, EstadoEstilo, EstadoMejora, fechaLarga, hace, hayDialogo, Icono, IconoInsignia, INSIGNIAS, irAPerfilDe, Nombre, Persona, PuntoPresencia, SECCIONES, seccionDe, Texto, VER_PERFIL, type VerPerfil, type Yo } from './ComunidadBase'
+import { Cara, ElegirSeccion, enlacesDe, escribeEn, EstadoEstilo, EstadoMejora, fechaLarga, hace, Hace, hayDialogo, Icono, IconoInsignia, INSIGNIAS, irAPerfilDe, Nombre, Persona, PuntoPresencia, SECCIONES, seccionDe, Texto, VER_PERFIL, type VerPerfil, type Yo } from './ComunidadBase'
 import { conocidas, consulta as consultaDe, guardado, guardar as guardarVista, olvidar, olvidarTodo, pedir, precargarPublicacion, precargarVista, recordar, ultimoFeed } from './comunidadDatos'
 import { ParaInstalar } from './ComunidadInstalar'
 import { Avisos, Bienvenida, Buscador, Perfil, Votar } from './ComunidadPaneles'
@@ -341,6 +341,18 @@ export function Comunidad() {
     }
   }
 
+  // Lo que hacen las tarjetas, siempre las mismas funciones (van memorizadas) y con lo de ahora.
+  const alTarjeta = useRef<AccionesTarjeta>(null as never)
+  alTarjeta.current = {
+    abrir: (p) => setAbierta(p.id),
+    foco: (p) => (cursor.current = lista?.findIndex((x) => x.id === p.id) ?? -1),
+    megusta: (p) => conNombre(() => void megusta(p))
+  }
+  const accionesTarjeta = useMemo<AccionesTarjeta>(
+    () => ({ abrir: (p) => alTarjeta.current.abrir(p), foco: (p) => alTarjeta.current.foco(p), megusta: (p) => alTarjeta.current.megusta(p) }),
+    []
+  )
+
   function visto(id: string) {
     setVistas((v) => {
       const nuevas = Object.fromEntries([...Object.entries({ ...v, [id]: new Date().toISOString() })].sort((a, b) => b[1].localeCompare(a[1])).slice(0, 400))
@@ -561,12 +573,10 @@ export function Comunidad() {
                 <Tarjeta
                   key={p.id}
                   p={p}
-                  yo={yo}
+                  miId={yo?.id}
                   nueva={nueva === p.id}
                   visto={vistas[p.id]}
-                  onAbrir={() => setAbierta(p.id)}
-                  onFoco={() => (cursor.current = lista.indexOf(p))}
-                  onMegusta={() => conNombre(() => void megusta(p))}
+                  acciones={accionesTarjeta}
                 />
               ))}
               {/* Al acercarse aquí entra la página siguiente, que ya se pidió. */}
@@ -660,8 +670,16 @@ export function Comunidad() {
 export const irAComunidad = () => void (location.hash = '/comunidad')
 export const irAMiPerfil = () => void (location.hash = '/comunidad/perfil')
 
+interface AccionesTarjeta {
+  abrir(p: PublicacionComunidad): void
+  foco(p: PublicacionComunidad): void
+  megusta(p: PublicacionComunidad): void
+}
+interface PropsTarjeta { p: PublicacionComunidad; miId?: string; nueva: boolean; visto?: string; acciones: AccionesTarjeta }
+
 /** Una publicación en el feed: quién, cuándo y dónde; su título y el principio del texto; su portada; y lo que generó. */
-function Tarjeta({ p, yo, nueva, visto, onAbrir, onFoco, onMegusta }: { p: PublicacionComunidad; yo?: Yo; nueva: boolean; visto?: string; onAbrir(): void; onFoco(): void; onMegusta(): void }) {
+const Tarjeta = memo(function Tarjeta({ p, miId, nueva, visto, acciones }: PropsTarjeta) {
+  const onAbrir = () => acciones.abrir(p)
   const portada = p.adjuntos.find((a) => a.tipo === 'video') ?? p.adjuntos.find((a) => a.tipo === 'imagen')
   const imagen = portada && (portada.tipo === 'imagen' ? portada.url : portada.posterUrl)
   const estilo = p.adjuntos.find((a) => a.tipo === 'estilo')
@@ -671,7 +689,7 @@ function Tarjeta({ p, yo, nueva, visto, onAbrir, onFoco, onMegusta }: { p: Publi
   // tarjeta (CSS `.com-post .enlaces`), para que se puedan abrir sin que el clic abra el post.
   const enlacesFeed = enlacesDe(p.texto ?? '', 2)
   // Nuevo: llegó después de la última vez que la abriste, y no lo escribiste tú.
-  const nuevoComentario = !!p.ultimoComentario && (!visto || p.ultimoComentario > visto) && p.comentaron[0]?.id !== yo?.id
+  const nuevoComentario = !!p.ultimoComentario && (!visto || p.ultimoComentario > visto) && p.comentaron[0]?.id !== miId
   // Se abre con su título, un botón que cubre toda la tarjeta (`.com-post-abrir::after`); me gusta va encima. Al pasar
   // por ella, sus comentarios se piden: al abrirla ya están.
   // Al detenerse en ella (no al pasar de largo con la rueda): 120 ms encima.
@@ -687,7 +705,7 @@ function Tarjeta({ p, yo, nueva, visto, onAbrir, onFoco, onMegusta }: { p: Publi
     onAbrir()
   }
   const botonAbrir = (contenido: ReactNode, etiqueta?: string) => (
-    <button className="com-post-abrir" aria-label={etiqueta} onClick={onAbrir} onFocus={() => (onFoco(), adelantar())}>
+    <button className="com-post-abrir" aria-label={etiqueta} onClick={onAbrir} onFocus={() => (acciones.foco(p), adelantar())}>
       {contenido}
     </button>
   )
@@ -709,7 +727,7 @@ function Tarjeta({ p, yo, nueva, visto, onAbrir, onFoco, onMegusta }: { p: Publi
           </Persona>
           <span className="com-meta">
             <time dateTime={p.creada} title={fechaLarga(p.creada)}>
-              {hace(p.creada)}
+              <Hace cuando={p.creada} />
             </time>
             <span>·</span>
             <span>{seccionDe(p.categoria).nombre}</span>
@@ -753,7 +771,7 @@ function Tarjeta({ p, yo, nueva, visto, onAbrir, onFoco, onMegusta }: { p: Publi
         </div>
         {portada && (
           <div className={`com-post-portada${portada.tipo === 'video' && portada.vertical ? ' vertical' : ''}`}>
-            {imagen ? <img src={imagen} alt="" loading="lazy" /> : <video src={portada.url} muted preload="metadata" />}
+            {imagen ? <img src={imagen} alt="" loading="lazy" decoding="async" /> : <video src={portada.url} muted preload="metadata" />}
             {/* Un video se reproduce; un modelo 3D se gira al abrirlo. */}
             {(portada.tipo === 'video' || modelo?.glb) && (
               <span className="com-play">
@@ -765,7 +783,7 @@ function Tarjeta({ p, yo, nueva, visto, onAbrir, onFoco, onMegusta }: { p: Publi
         )}
       </div>
       <footer className="com-post-pie">
-        <button className={`com-gusta${p.megusta ? ' on' : ''}`} title={p.megusta ? 'Ya no me gusta' : 'Me gusta'} aria-pressed={!!p.megusta} onClick={(e) => (e.stopPropagation(), onMegusta())}>
+        <button className={`com-gusta${p.megusta ? ' on' : ''}`} title={p.megusta ? 'Ya no me gusta' : 'Me gusta'} aria-pressed={!!p.megusta} onClick={(e) => (e.stopPropagation(), acciones.megusta(p))}>
           <Icono de="pulgar" /> {p.likes}
           <span className="com-oculto"> me gusta</span>
         </button>
@@ -781,10 +799,11 @@ function Tarjeta({ p, yo, nueva, visto, onAbrir, onFoco, onMegusta }: { p: Publi
         )}
         {p.ultimoComentario && (
           <span className={`com-ultimo${nuevoComentario ? ' nuevo' : ''}`} title={fechaLarga(p.ultimoComentario)}>
-            {nuevoComentario ? 'Nuevo comentario' : 'Último comentario'} {hace(p.ultimoComentario)}
+            {nuevoComentario ? 'Nuevo comentario' : 'Último comentario'} <Hace cuando={p.ultimoComentario} />
           </span>
         )}
       </footer>
     </article>
   )
-}
+  // El feed se lee cada minuto y casi siempre llega igual, en objetos nuevos: se compara lo que dicen.
+}, (a, b) => a.miId === b.miId && a.nueva === b.nueva && a.visto === b.visto && a.acciones === b.acciones && (a.p === b.p || JSON.stringify(a.p) === JSON.stringify(b.p)))

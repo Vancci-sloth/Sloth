@@ -68,17 +68,27 @@ const leerFicha = (id: unknown): TrabajoUgc | undefined => {
   // Un id que no tiene su forma no es un trabajo: ni `..`, ni otra carpeta, ni algo que no sea texto.
   if (typeof id !== 'string' || !ID_UGC.test(id)) return undefined
   try {
-    const t = JSON.parse(readFileSync(ficha(id), 'utf8')) as TrabajoUgc
+    const { size, mtimeMs } = statSync(ficha(id))
+    let leida = leidas.get(id)
+    if (leida?.size !== size || leida.mtimeMs !== mtimeMs) leidas.set(id, (leida = { size, mtimeMs, texto: readFileSync(ficha(id), 'utf8') }))
+    const t = JSON.parse(leida.texto) as TrabajoUgc
     return t && t.id === id ? t : undefined
   } catch {
+    leidas.delete(id)
     return undefined
   }
 }
+/**
+ * El texto de cada ficha, mientras su archivo no cambie: la página las pide todas a cada rato, y abrir cien archivos se
+ * llevaba 200 ms. El texto y no el trabajo: quien lo pide lo cambia antes de guardarlo.
+ */
+const leidas = new Map<string, { size: number; mtimeMs: number; texto: string }>()
 
 function escribirFicha(t: TrabajoUgc) {
   mkdirSync(carpeta(t.id), { recursive: true })
   // `hayVideo` es de servir: se calcula al leer, no se guarda.
   const { hayVideo: _h, ...resto } = t
+  leidas.delete(t.id)
   guardar(ficha(t.id), JSON.stringify(resto, null, 2))
 }
 

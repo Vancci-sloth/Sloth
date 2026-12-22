@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { abrirBase, buscarEn } from './radar/base.ts'
+import { CADA, lasQueTocan, leerFuentes, nombreDe } from './radar/fuentes.ts'
 import { docDePost, fechaDe, type Post } from './radar/post.ts'
 
 test('una fecha en el futuro no sube al principio ni divide entre cero', () => {
@@ -41,4 +44,17 @@ test('un post sin fecha o sin el texto de su cita no tumba la cuenta', () => {
   const bien = docDePost(base, 'x:@a', desde)
   assert.equal(bien?.titulo, 'Post de @a')
   assert.match(bien!.texto, /^@a \(A\) · \d{4}-\d\d-\d\d \d\d:\d\d UTC · 0 likes/)
+})
+
+test('una fuente recién leída no toca hasta que pasa lo suyo: sin ninguna, el radar no abre otro proceso', () => {
+  const db = abrirBase(':memory:')
+  const app = join(tmpdir(), 'sin-fuentes-elegidas')
+  const ahora = Date.now()
+  const { fuentes } = leerFuentes(app)
+  assert.equal(lasQueTocan(app, db, ahora).length, fuentes.length, 'la primera vez, todas')
+  const leida = db.prepare('insert into fuentes (nombre, ultima) values (?, ?)')
+  for (const f of fuentes) leida.run(nombreDe(f), ahora)
+  assert.deepEqual(lasQueTocan(app, db, ahora + 5 * 60_000), [])
+  assert.deepEqual(lasQueTocan(app, db, ahora + CADA.hn).map((f) => f.tipo), ['hn'])
+  db.close()
 })

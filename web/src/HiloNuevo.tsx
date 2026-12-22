@@ -59,6 +59,8 @@ export function useStored<T>(key: string, initial: T): [T, (value: T) => void] {
 
 /** Los enlaces de un texto, sin repetir, en su orden. */
 const enlacesDe = (text: string) => [...new Set(text.match(new RegExp(LINK, 'g')) ?? [])]
+/** El formato que trae escrito una idea. */
+const formatoDe = (text: string) => /^Formato: (vertical|horizontal)\s*$/m.exec(text)?.[1] as 'vertical' | 'horizontal' | undefined
 
 /** El único inicio: la card elegida arriba, el compositor y debajo las cards para cambiar de skill. */
 export function NewSession(props: {
@@ -118,7 +120,10 @@ export function NewSession(props: {
   const publicar = usePublicar(enEstilo && card.etapas ? card : null, videos) // redes
   // El video de una carpeta de fuera, sin hilo que abrir, se ve en grande.
   const [viendo, setViendo] = useState<string | null>(null)
-  const enlaces = enlacesDe(props.draft?.text ?? '')
+  // Lo que se lee de lo que vas escribiendo: sus enlaces y su formato. Si no cambian, React no vuelve a dibujar.
+  const [enlacesEscritos, setEnlacesEscritos] = useState(() => enlacesDe(props.draft?.text ?? '').join('\n'))
+  const [formatoEscrito, setFormatoEscrito] = useState(() => formatoDe(props.draft?.text ?? ''))
+  const enlaces = enlacesEscritos ? enlacesEscritos.split('\n') : []
   const [porEnlace, setPorEnlace] = useStored<Record<string, boolean>>('porEnlace', {})
   const series = useSeries(card)
   const [serie, setSerie] = useState('')
@@ -131,7 +136,6 @@ export function NewSession(props: {
   const laMarca = conMarcas && marcas.otras.includes(marca) ? marca : ''
   const lote = !!card.lote && enlaces.length > 1 && !!porEnlace[card.id]
   const [formatos, setFormatos] = useStored<Record<string, 'vertical' | 'horizontal'>>('formato', {})
-  const formatoEscrito = /^Formato: (vertical|horizontal)\s*$/m.exec(props.draft?.text ?? '')?.[1] as 'vertical' | 'horizontal' | undefined
   const formato = formatoEscrito ?? formatos[card.id] ?? 'vertical'
   const conFormato = !!card.etapas
   const voz = useVoz()
@@ -169,7 +173,11 @@ export function NewSession(props: {
       choice={choice}
       autoFocus
       draft={props.draft}
-      onDraft={props.onDraft}
+      onDraft={(d) => {
+        setEnlacesEscritos(enlacesDe(d.text).join('\n'))
+        setFormatoEscrito(formatoDe(d.text))
+        props.onDraft(d)
+      }}
       bloqueo={sinCuenta ? 'Primero conecta tu cuenta (arriba)' : undefined}
       placeholder={card.id === NUEVO_ESTILO ? 'Describe el estilo de video que quieres crear o adjunta referencias…'
         : card.skill ? `Qué quieres de ${card.title}… o escribe / para cambiar de estilo` : 'Qué cambio quieres en Sloth…'}

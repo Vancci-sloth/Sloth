@@ -160,11 +160,8 @@
 /* ===== «Mi perfil»: el editor a un lado y tu tarjeta al otro, que se queda a la vista mientras bajas ===== */
 .miperfil-editor { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 20px; }
 .miperfil-vista { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 10px; }
-.miperfil-nota { margin: 0; color: var(--muted); font-size: 12.5px; text-align: center; }
 .miperfil-tarjeta[data-de='bio'] { --tinte: var(--acento-voz); }
 .miperfil-tarjeta[data-de='redes'] { --tinte: var(--acento-tiktok); }
-
-.miperfil-imagenes { display: flex; flex-direction: column; gap: 10px; }
 .miperfil-imagen { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
 .miperfil-imagen-nombre { width: 58px; color: var(--text); font-size: 14px; font-weight: 650; }
 
@@ -172,21 +169,6 @@
 .miperfil-bio textarea { min-height: 104px; padding-bottom: 30px; font: inherit; font-size: 15px; line-height: 1.5; resize: none; }
 .miperfil-cuenta { position: absolute; right: 14px; bottom: 12px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .miperfil-cuenta.tope { color: var(--bad); font-weight: 700; }
-
-.miperfil-redes { display: flex; flex-direction: column; gap: 10px; }
-.miperfil-red { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 12px; }
-.miperfil-red .logo { border-radius: 50%; }
-.miperfil-red .miperfil-nombre { padding: 10px 14px; font-size: 15px; }
-.miperfil-red.mala .miperfil-nombre { border-color: color-mix(in srgb, var(--bad) 60%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 16%, transparent); }
-.miperfil-red-aviso { grid-column: 2; margin: 0; color: var(--bad); font-size: 13px; }
-
-/* Guardar o descartar, juntos en la barra de abajo. */
-.miperfil-pie-botones { display: flex; align-items: center; gap: 8px; }
-.miperfil-descartar {
-  padding: 10px 18px; border-radius: 12px; border: 1px solid var(--cristal-borde); background: var(--cristal-fondo); box-shadow: var(--cristal-reflejo);
-  color: var(--text); font-size: 14px; font-weight: 700; transition: border-color 0.15s, transform 0.14s;
-}
-.miperfil-descartar:hover:not(:disabled) { transform: translateY(-2px); border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
 
 /* El encuadre del banner (RecortarBanner.tsx): la franja con la que sale, tres veces más ancha que alta. */
 .recortar-banner {
@@ -203,8 +185,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .perfil-tarjeta, .perfil-banner img, .perfil-avatar, .perfil-insignia { animation: none; }
-  .perfil-red, .perfil-ver, .perfil-publicaciones button, .perfil-insignia, .perfil-insignia-nota, .perfil-editar-banner, .perfil-editar-foto, .miperfil-descartar { transition: none; }
-  .perfil-red:hover, .perfil-ver:hover, .perfil-insignia:is(:hover, :focus-visible), .miperfil-descartar:hover:not(:disabled), .perfil-avatar > button:is(:hover, :focus-visible) .perfil-editar-foto { transform: none; }
+  .perfil-red, .perfil-ver, .perfil-publicaciones button, .perfil-insignia, .perfil-insignia-nota, .perfil-editar-banner, .perfil-editar-foto { transition: none; }
+  .perfil-red:hover, .perfil-ver:hover, .perfil-insignia:is(:hover, :focus-visible), .perfil-avatar > button:is(:hover, :focus-visible) .perfil-editar-foto { transform: none; }
 }
 
 /* ===== El tema de cada quien: dos colores que tiñen su tarjeta en degradado, de arriba abajo =====
@@ -253,8 +235,7 @@
 .perfil-tarjeta.con-tema .perfil-avatar .com-presencia { --aro: color-mix(in srgb, var(--tema-a) 30%, var(--bg)); }
 .perfil-tarjeta.compacta .perfil-avatar .com-presencia { --t: 16px; right: 3px; bottom: 3px; }
 /* Sin marco, la foto cruza el borde del banner con su silueta circular limpia. */
-.perfil-tarjeta .perfil-avatar:not([data-marco]),
-.miperfil-marco .perfil-avatar:not([data-marco]) { padding: 0; background: transparent; }
+.perfil-tarjeta .perfil-avatar:not([data-marco]) { padding: 0; background: transparent; }
 :is(.perfil-avatar,.avatar-probador):not([data-marco]) .com-cara { border: 0; box-shadow: none; background-color: var(--bg); }
 .perfil-tarjeta .perfil-avatar:not([data-marco]) .com-presencia { --aro: var(--bg); }
 .perfil-avatar > button:is(:hover,:focus-visible) .perfil-editar-foto { opacity: 1; }
@@ -301,41 +282,9 @@
 /* ===== «Mi perfil» por secciones: a la izquierda qué se edita, en medio tu tarjeta y a la derecha su editor ===== */
 .miperfil-centro.ancho { max-width: 1240px; }
 .miperfil-tres { display: grid; grid-template-columns: 236px 340px minmax(0, 1fr); gap: 22px; align-items: start; }
-.miperfil-secciones { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 8px; }
-.miperfil-seccion {
-  display: flex; flex-direction: column; gap: 9px; width: 100%; padding: 11px 13px; border-radius: 16px; text-align: left;
-  border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); background: color-mix(in srgb, var(--bg) 60%, transparent);
-  color: var(--suave); transition: border-color 0.15s, background 0.15s, transform 0.14s, color 0.15s;
-  animation: miperfil-entra 0.38s cubic-bezier(.2,.8,.2,1) both;
-}
-.miperfil-seccion:hover { transform: translateX(2px); color: var(--text); border-color: color-mix(in srgb, var(--text) 24%, transparent); }
-.miperfil-seccion[aria-current='true'] { color: var(--text); border-color: var(--cristal-borde); background: var(--cristal-fondo); box-shadow: var(--cristal-reflejo), var(--com-elegido-aro); }
-.miperfil-seccion-nombre { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
-.miperfil-seccion-nombre .ico { width: 15px; height: 15px; }
-/* Las miniaturas: lo que hay puesto en cada sección, en pequeño. */
-.miperfil-mini { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 7px 9px; border-radius: 11px; background: color-mix(in srgb, var(--bg) 62%, transparent); overflow: hidden; }
-.miperfil-mini .com-cara.chica { width: 30px; height: 30px; border: 0; }
-.miperfil-mini-marco { flex: none; width: 26px; height: 26px; margin: 0 4px; padding: 0; border-radius: 50%; background: var(--panel-2); animation: none; }
-.miperfil-mini-color { flex: none; width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(180deg, var(--a), var(--b)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gris-50) 24%, transparent); }
-.miperfil-mini-color.sin { background: var(--cristal-fondo); }
-.miperfil-mini-banner { flex: 1; height: 30px; border-radius: 9px; overflow: hidden; background: linear-gradient(115deg, color-mix(in srgb, var(--acento-imagen) 55%, var(--panel-2)), color-mix(in srgb, var(--acento-codex) 45%, var(--panel-2))); }
-.miperfil-mini-banner img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.miperfil-mini.nombre .perfil-nombre { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 .miperfil-subtitulo { margin: 4px 0 -4px; color: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
 .miperfil-ayuda { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
-
-/* Los marcos de la foto, cada uno puesto sobre tu cara. */
-.miperfil-marcos { display: flex; flex-wrap: wrap; gap: 10px; }
-.miperfil-marco {
-  display: flex; flex-direction: column; align-items: center; gap: 12px; width: 92px; padding: 14px 6px 9px; border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--text) 11%, transparent); background: color-mix(in srgb, var(--bg) 55%, transparent);
-  color: var(--suave); font-size: 13px; font-weight: 650; transition: border-color 0.15s, transform 0.14s;
-}
-.miperfil-marco:hover { transform: translateY(-2px); color: var(--text); }
-.miperfil-marco[aria-checked='true'] { color: var(--text); border-color: color-mix(in srgb, var(--gris-300) 70%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gris-300) 16%, transparent); }
-.miperfil-marco .perfil-avatar { align-self: center; margin: 0; padding: 4px; animation: none; --tema-a: var(--acento-imagen); --tema-b: var(--acento-voz); }
-.miperfil-marco .perfil-avatar .com-cara { width: 40px; height: 40px; font-size: 16px; }
 
 /* Tema y cartel: el cuadro alto con su degradado y sus dos cuadritos, y al lado los ya hechos. */
 .miperfil-tarjeta[data-de='tema'] { --tinte: var(--acento-instagram); }
@@ -356,18 +305,14 @@
   .miperfil-tres { grid-template-columns: 220px minmax(0, 1fr); }
   .miperfil-tres > .miperfil-vista { grid-column: 2; grid-row: 1; position: static; max-width: 380px; }
   .miperfil-tres > .miperfil-editor { grid-column: 2; }
-  .miperfil-secciones { grid-row: 1 / span 2; }
 }
 @media (max-width: 760px) {
   .miperfil-tres { grid-template-columns: minmax(0, 1fr); }
   .miperfil-tres > :is(.miperfil-vista, .miperfil-editor) { grid-column: 1; grid-row: auto; }
-  .miperfil-secciones { position: static; grid-row: auto; flex-direction: row; flex-wrap: wrap; }
-  .miperfil-seccion { width: auto; flex: 1 1 150px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .miperfil-seccion { animation: none; }
-  .miperfil-seccion, .miperfil-marco, .miperfil-tema { transition: none; }
-  .miperfil-seccion:hover, .miperfil-marco:hover, .miperfil-tema:hover { transform: none; }
+  .miperfil-tema { transition: none; }
+  .miperfil-tema:hover { transform: none; }
 }
 
 /* El lápiz y «Poner un banner» van sobre cualquier color: sus tonos son fijos, no los del texto de la tarjeta (que en un

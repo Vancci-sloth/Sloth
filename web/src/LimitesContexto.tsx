@@ -3,6 +3,7 @@ import { NOMBRE_AGENTE, type Proveedor } from '../../shared/providers'
 import { enCuanto, ritmoLimite, textoRitmo } from '../../shared/ritmo-limite'
 import type { CuentaEnFlow, EstadoFlow, GastoFlow, LimitesClaude } from '../../shared/types'
 import { api } from './api'
+import { mientrasSeVe } from './recordado'
 
 /** Cuánto falta para el reinicio. No supone que una ventana vencida tenga ya el 100% disponible. También en `LimiteClaude.tsx`. */
 export function reinicio(fecha: string, ahora: number): string {
@@ -23,8 +24,8 @@ function Cuenta({ id, nombre, ahora, sinPlan = 'El proveedor no informa límites
       () => { if (vigente) setError(true) },
     )
     void leer()
-    const reloj = setInterval(leer, 60_000)
-    return () => { vigente = false; clearInterval(reloj) }
+    const parar = mientrasSeVe(leer, 60_000)
+    return () => { vigente = false; parar() }
   }, [id])
   return (
     <span className="context-provider">
@@ -62,8 +63,7 @@ const CON_PLAN: Proveedor[] = ['claude', 'codex', 'opencode', 'muse']
 export function LimitesContexto({ proveedor }: { proveedor: Proveedor }) {
   const [ahora, setAhora] = useState(Date.now)
   useEffect(() => {
-    const reloj = setInterval(() => setAhora(Date.now()), 60_000)
-    return () => clearInterval(reloj)
+    return mientrasSeVe(() => setAhora(Date.now()), 60_000)
   }, [])
   if (!CON_PLAN.includes(proveedor)) return null
   return (

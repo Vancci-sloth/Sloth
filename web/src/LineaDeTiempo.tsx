@@ -317,7 +317,8 @@ function Ondas({ sessionId, pistas, porSeg, izq, ancho }: { sessionId: string; p
         .catch(() => { if (!corte.signal.aborted) setFallos((f) => ({ ...f, [ruta]: true })) })
     }
     return () => corte.abort()
-  }, [sessionId, pistas])
+    // Por las rutas y su versión, no por la lista: es nueva en cada aviso, y la onda se borraba y se volvía a pedir.
+  }, [sessionId, clave])
 
   useLayoutEffect(() => {
     const c = lienzo.current

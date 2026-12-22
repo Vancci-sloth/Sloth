@@ -65,8 +65,9 @@ if (a) {
   const err = ffmpeg(['-i', video, '-map', '0:v:0', '-vf', 'blackdetect=d=0.05:pix_th=0.08', '-an', '-f', 'null', '-'])
   const negros = [...err.matchAll(/black_start:([\d.]+) black_end:([\d.]+)/g)].map((m) => `${(+m[1]).toFixed(2)}–${(+m[2]).toFixed(2)} s`)
   fila('cuadros negros', negros.length ? negros.join(', ') : 'ninguno', negros.length === 0 || Boolean(o['negro-ok']))
-  // Un fotograma vacío es plano: lo más claro y lo más oscuro casi iguales. Se miran el 0 y el de 0,3 s.
-  const e2 = ffmpeg(['-i', video, '-map', '0:v:0', '-vf', `select='lt(t\\,0.31)*(eq(n\\,0)+eq(n\\,${Math.round(0.3 * fps)}))',signalstats,metadata=print`, '-an', '-f', 'null', '-'])
+  // Un fotograma vacío es plano: lo más claro y lo más oscuro casi iguales. Se miran el 0 y el de 0,3 s, y solo se lee ese
+  // principio: sin `-t`, ffmpeg abría el vídeo entero.
+  const e2 = ffmpeg(['-t', '0.5', '-i', video, '-map', '0:v:0', '-vf', `select='lt(t\\,0.31)*(eq(n\\,0)+eq(n\\,${Math.round(0.3 * fps)}))',signalstats,metadata=print`, '-an', '-f', 'null', '-'])
   const rangos = [...e2.matchAll(/YMIN=(\d+)[\s\S]*?YMAX=(\d+)/g)].map((m) => Number(m[2]) - Number(m[1]))
   const vacio = rangos.length > 0 && rangos.every((r) => r < 12)
   fila('arranque', vacio ? 'vacío (un color plano)' : 'con imagen', !vacio, 'fotogramas 0 y 0,3 s')

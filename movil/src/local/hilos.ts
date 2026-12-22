@@ -2,6 +2,9 @@
  * Los hilos del modo «Solo en el celular»: viven en el teléfono (`<documentos>/estado/`), no en una computadora. Cada uno
  * guarda los mismos `AgentEvent` que un hilo de Sloth (así se dibuja con `buildTimeline` de la computadora) y la
  * conversación con la API tal cual se mandó, que se añade sin reescribir para que el razonamiento guardado siga valiendo.
+ *
+ * Van en dos archivos: `<id>.json` (los eventos), que se guarda cada segundo mientras el agente escribe, y
+ * `<id>.mensajes.json` (la conversación, con tus fotos dentro), que solo se guarda cuando le llega un mensaje.
  */
 import { useSyncExternalStore } from 'react'
 import type Anthropic from '@anthropic-ai/sdk'
@@ -22,11 +25,14 @@ export interface HiloLocal {
   archived?: boolean
 }
 
-type Estado = { events: AgentEvent[]; messages: Anthropic.Beta.BetaMessageParam[] }
+type Mensajes = Anthropic.Beta.BetaMessageParam[]
+/** `guardados` es la conversación que ya está en su archivo: si `messages` es otra, falta guardarla. */
+type Estado = { events: AgentEvent[]; messages: Mensajes; guardados?: Mensajes }
 
 const dir = () => new Directory(Paths.document, 'estado')
 const indice = () => new File(dir(), 'indice.json')
 const archivoDe = (id: string) => new File(dir(), `${id}.json`)
+const mensajesEn = (id: string) => new File(dir(), `${id}.mensajes.json`)
 
 let hilos: HiloLocal[] = []
 const estados = new Map<string, Estado>()
@@ -65,16 +71,34 @@ export async function guardarYa(id: string) {
   clearTimeout(pendientes.get(id))
   pendientes.delete(id)
   const e = estados.get(id)
-  if (e) await escribir(archivoDe(id), e)
+  if (!e) return
+  // La conversación, primero: un hilo de antes la lleva dentro de `<id>.json`, y no se le quita hasta que está en el suyo.
+  const { messages } = e
+  if (messages !== e.guardados) {
+    await escribir(mensajesEn(id), messages)
+    e.guardados = messages
+  }
+  await escribir(archivoDe(id), { events: e.events })
+}
+
+/** Lo que hay en un archivo; `undefined` si no está o no se puede leer. */
+async function leido(f: File): Promise<any> {
+  try {
+    return f.exists ? JSON.parse(await f.text()) : undefined
+  } catch {
+    return undefined
+  }
 }
 
 async function estadoDe(id: string): Promise<Estado> {
   const ya = estados.get(id)
   if (ya) return ya
-  let e: Estado = { events: [], messages: [] }
-  try {
-    if (archivoDe(id).exists) e = JSON.parse(await archivoDe(id).text()) as Estado
-  } catch { /* Un hilo ilegible se abre vacío. */ }
+  const [hilo, guardados] = await Promise.all([leido(archivoDe(id)), leido(mensajesEn(id)) as Promise<Mensajes | undefined>])
+  // Mientras se leía pudo abrirlo otro: manda ese, que ya puede llevar algo nuevo.
+  const otro = estados.get(id)
+  if (otro) return otro
+  // Un hilo ilegible se abre vacío. Los de antes llevan la conversación con sus eventos (`messages`).
+  const e: Estado = { events: hilo?.events ?? [], messages: guardados ?? hilo?.messages ?? [], guardados }
   estados.set(id, e)
   return e
 }
@@ -119,7 +143,7 @@ export async function borrarHilo(id: string) {
   estados.delete(id)
   avisarLista()
   await guardarIndice()
-  if (archivoDe(id).exists) archivoDe(id).delete()
+  for (const f of [archivoDe(id), mensajesEn(id)]) if (f.exists) f.delete()
   borrarCarpeta(id)
 }
 

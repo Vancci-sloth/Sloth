@@ -2,7 +2,7 @@
  * Un hilo del celular: el mismo chat que uno de la computadora (las filas de `Hilo.tsx`), con el agente corriendo en el
  * teléfono. Arriba, sus archivos y «Seguir en la computadora».
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -18,6 +18,8 @@ import { Fila, Trabajando } from '../Hilo'
 import { copiarAdjuntos } from './NuevoLocal'
 
 const SIN_RELEVOS: { model: string }[] = []
+/** Las fotos del hilo ya están en el celular. Fija, como `responder`: si cambiara, cada trozo de texto volvería a pintar el chat entero. */
+const imagenLocal = (uri: string) => uri
 
 export function HiloLocal({ route, navigation }: NativeStackScreenProps<RutasCelular, 'HiloLocal'>) {
   const { id } = route.params
@@ -35,11 +37,11 @@ export function HiloLocal({ route, navigation }: NativeStackScreenProps<RutasCel
 
   const items = useMemo(() => (events ? delHilo(buildTimeline(events)) : []), [events])
   const alReves = useMemo(() => [...items].reverse(), [items])
+  const responder = useCallback((texto: string) => turno(id, texto, []), [id])
 
   if (!hilo) return <Vacio icono="alerta" titulo="Ese hilo ya no está" />
   if (!events) return <Cargando texto="Abriendo el hilo…" />
 
-  const responder = (texto: string) => turno(id, texto, [])
   return (
     <KeyboardAvoidingView style={s.raiz} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
       <Pressable onPress={() => navigation.navigate('ArchivosLocal', { id })} style={s.barra}>
@@ -55,7 +57,7 @@ export function HiloLocal({ route, navigation }: NativeStackScreenProps<RutasCel
         keyExtractor={(item) => item.key}
         contentContainerStyle={s.lista}
         keyboardShouldPersistTaps="handled"
-        renderItem={({ item }) => <Fila item={item} imagen={(uri) => uri} agente="claude" relevos={SIN_RELEVOS} onResponder={responder} onOpcion={setRespuesta} />}
+        renderItem={({ item }) => <Fila item={item} imagen={imagenLocal} agente="claude" relevos={SIN_RELEVOS} onResponder={responder} onOpcion={setRespuesta} />}
         ListHeaderComponent={hilo.running ? <Trabajando /> : undefined}
       />
       <View style={[s.pie, { paddingBottom: abajo + 8 }]}>

@@ -42,7 +42,8 @@
   content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   backdrop-filter: blur(calc((1 - var(--avance)) * 6px)) saturate(calc(0.55 + var(--avance) * 0.45)) brightness(calc(0.72 + var(--avance) * 0.28));
   -webkit-backdrop-filter: blur(calc((1 - var(--avance)) * 6px)) saturate(calc(0.55 + var(--avance) * 0.45)) brightness(calc(0.72 + var(--avance) * 0.28));
-  transition: backdrop-filter 2.2s linear, -webkit-backdrop-filter 2.2s linear;
+  /* A saltos, 15 por segundo, como las ondas: suave, redibujaba el velo entero 60 veces por segundo todo el clip. */
+  transition: backdrop-filter 2.2s steps(33), -webkit-backdrop-filter 2.2s steps(33);
 }
 /* En la tarjeta, que es pequeña, el mismo desenfoque taparía las ondas: va a la mitad. */
 .ugc-ficha-vista .ugc-ficha-medios.cargando::before {
@@ -161,7 +162,7 @@
 }
 /* La lente no es un `backdrop-filter`: detrás está la foto borrosa, y deformar algo borroso no se ve. Es una copia de
    la foto, nítida, encajada sobre la de detrás (la píldora va a 10px de tres bordes; `--forma` da el alto) y deformada
-   con el filtro. Es estática: se pinta una vez. */
+   con el filtro. Quieta, se pinta una vez; mientras algo se genera va con las ondas, a saltos. */
 .vidrio-liquido > .vidrio-lente { position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; pointer-events: none; }
 .vidrio-lente img {
   position: absolute; left: -10px; bottom: -10px; width: calc(100% + 20px); aspect-ratio: var(--forma, 0.5625); max-width: none;

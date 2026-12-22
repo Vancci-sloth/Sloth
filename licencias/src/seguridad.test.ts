@@ -20,7 +20,7 @@ function d1() {
     first: async () => db.prepare(sql).get(...(args as never[])) ?? null,
     run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...(args as never[])).changes) } })
   })
-  return { db, DB: { prepare: (sql: string) => consulta(sql, []) } }
+  return { db, DB: { prepare: (sql: string) => consulta(sql, []), batch: async (qs: ReturnType<typeof consulta>[]) => Promise.all(qs.map((q) => q.all())) } }
 }
 
 /** R2 de mentira: lo justo para `ultima.json`, `anterior/` y servir un archivo. */

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import fs, { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import fs, { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -71,4 +71,41 @@ test('si no se puede ni reemplazar ni escribir, guardar falla sin dejar el tempo
 
   assert.throws(() => guardar(archivo, 'después'), /EBUSY/)
   assert.equal(existsSync(`${archivo}.tmp`), false)
+})
+
+test('lo leído de cada video se recuerda de un arranque a otro, y no vale si el video cambió', async () => {
+  const d = mkdtempSync(join(tmpdir(), 'leidos-'))
+  // Cada import con otra consulta es un arranque: la memoria empieza vacía.
+  const arranque = async (n: number) => {
+    const m = (await import(`./disco.ts?arranque=${n}`)) as typeof import('./disco.ts')
+    m.recordarLeidos(join(d, 'leidos.json'))
+    return m
+  }
+  try {
+    const [v, otro] = [join(d, 'v.mp4'), join(d, 'otro.mp4')]
+    writeFileSync(v, 'uno')
+    writeFileSync(otro, 'dos')
+    const uno = await arranque(1)
+    const real = uno.huella(v)
+    uno.huella(otro)
+    await uno.guardarLeidos()
+    // Con otra huella en el archivo se nota que sale de ahí, sin leer el video.
+    const guardado = JSON.parse(readFileSync(join(d, 'leidos.json'), 'utf8'))
+    assert.equal(guardado[v].huella, real)
+    guardado[v].huella = 'f'.repeat(64)
+    writeFileSync(join(d, 'leidos.json'), JSON.stringify(guardado))
+    rmSync(otro)
+    const dos = await arranque(2)
+    assert.equal(dos.huella(v), 'f'.repeat(64))
+    assert.equal(dos.huella(otro), '')
+    await dos.guardarLeidos()
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(d, 'leidos.json'), 'utf8'))), [v])
+    // El mismo tamaño con otra fecha es otra versión.
+    utimesSync(v, new Date(1e12), new Date(1e12))
+    assert.equal(dos.huella(v), real)
+    writeFileSync(join(d, 'leidos.json'), '{"a')
+    assert.equal((await arranque(3)).huella(v), real)
+  } finally {
+    rmSync(d, { recursive: true, force: true })
+  }
 })

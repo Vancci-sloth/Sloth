@@ -34,7 +34,7 @@ export function Thumbs({ images, onRemove, onAnotar }: { images: Attached[]; onR
       {images.map((image) => (
         <div key={image.path} className="thumb">
           <button onClick={() => setOpen(image.src)} title="Ampliar">
-            <img src={image.src} alt="" />
+            <img src={image.src} alt="" loading="lazy" decoding="async" />
           </button>
           {onRemove && (
             <button className="thumb-x" title="Quitar" onClick={() => onRemove(image)}>

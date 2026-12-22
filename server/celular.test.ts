@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { createServer, get, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
+import { gunzipSync } from 'node:zlib'
 import { WebSocket, WebSocketServer } from 'ws'
 import type { Celular } from '../shared/types.ts'
-import { cabecerasParaSloth, celular, direcciones, enlaceDe, llaveDe, mismaLlave } from './celular.ts'
+import { cabecerasParaSloth, celular, DEL_CELULAR, direcciones, enlaceDe, llaveDe, mismaLlave } from './celular.ts'
 
 test('a Sloth le llega como un script de esta computadora: sin origen, sin llave y con su host', () => {
   const h = cabecerasParaSloth(
@@ -18,6 +19,8 @@ test('a Sloth le llega como un script de esta computadora: sin origen, sin llave
   const ws = cabecerasParaSloth({ connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-key': 'k' }, 4848, true)
   assert.equal(ws.upgrade, 'websocket')
   assert.equal(ws.connection, 'Upgrade')
+  // Solo el WebSocket dice que es del celular: a ese no se le mandan los borradores.
+  assert.equal(ws[DEL_CELULAR], '1')
 })
 
 test('la llave va en Authorization o en ?llave=, y se compara entera', () => {
@@ -49,12 +52,16 @@ test('el QR lleva todas las direcciones y la llave', () => {
 })
 
 // De punta a punta: un Sloth de mentira que dice qué le llegó, y la puerta del celular delante.
+const LARGO = JSON.stringify({ events: Array.from({ length: 5000 }, (_, i) => ({ t: 'text', id: `m${i}`, delta: 'áéí 🦥' })) })
 const app = mkdtempSync(join(tmpdir(), 'sloth-celular-'))
 const visto: { url?: string; headers?: IncomingMessage['headers']; cuerpo?: string } = {}
 const sloth = createServer(async (req: IncomingMessage, res: ServerResponse) => {
   let cuerpo = ''
   for await (const t of req) cuerpo += t
   Object.assign(visto, { url: req.url, headers: req.headers, cuerpo })
+  if (req.url === '/api/historial') return void res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(LARGO) }).end(LARGO)
+  if (req.url === '/api/video') return void res.writeHead(200, { 'content-type': 'video/mp4' }).end(LARGO)
+  if (req.url === '/api/corto') return void res.writeHead(200, { 'content-type': 'application/json', 'content-length': 11 }).end('{"ok":true}')
   res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}')
 })
 const wss = new WebSocketServer({ noServer: true })
@@ -127,6 +134,27 @@ test('encendida, solo deja pasar con la llave y reenvía /api a Sloth', async ()
   assert.equal(visto.headers?.host, `127.0.0.1:${puerto}`)
   assert.equal(visto.headers?.origin, undefined)
   assert.equal(visto.cuerpo, '{"text":"hola"}')
+})
+
+test('el JSON largo va comprimido si el celular lo acepta; un video, un rango o uno corto, como están', async () => {
+  const e = await pedirLocal('/api/celular', { activo: true })
+  const pedir = (ruta: string, headers: Record<string, string> = {}) =>
+    new Promise<{ headers: IncomingMessage['headers']; datos: Buffer }>((ok, mal) => {
+      get(`http://127.0.0.1:${e.puerto}${ruta}?llave=${e.llave}`, { headers: { 'accept-encoding': 'gzip', ...headers } }, async (r) => {
+        const t: Buffer[] = []
+        for await (const x of r) t.push(x as Buffer)
+        ok({ headers: r.headers, datos: Buffer.concat(t) })
+      }).on('error', mal)
+    })
+  const largo = await pedir('/api/historial')
+  assert.equal(largo.headers['content-encoding'], 'gzip')
+  assert.equal(largo.headers['content-length'], undefined)
+  assert.equal(largo.headers['access-control-allow-origin'], '*')
+  assert.ok(largo.datos.length < Buffer.byteLength(LARGO) / 5)
+  assert.equal(gunzipSync(largo.datos).toString(), LARGO)
+  const como = { sinPedirlo: await pedir('/api/historial', { 'accept-encoding': 'identity' }), rango: await pedir('/api/historial', { range: 'bytes=0-' }), video: await pedir('/api/video') }
+  for (const [n, r] of Object.entries(como)) assert.deepEqual([r.headers['content-encoding'], r.datos.toString()], [undefined, LARGO], n)
+  assert.equal((await pedir('/api/corto')).datos.toString(), '{"ok":true}')
 })
 
 test('el WebSocket pasa entero, y cambiar la llave desconecta al que tenía la de antes', async () => {

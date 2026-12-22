@@ -420,10 +420,11 @@ export function respaldo(o: Opciones) {
     return (subiendo ??= (async () => {
       const c = await o.credencial()
       if (!c || g.guardar === false) return
+      const hace = g.subido ? Date.now() - Date.parse(g.subido) : Infinity
+      if (hace < CADA) return
       const f = fuentes()
       const huella = huellaDe(f)
-      const hace = g.subido ? Date.now() - Date.parse(g.subido) : Infinity
-      if (!huella || hace < CADA || (huella === g.huella && hace < RENOVAR)) return
+      if (!huella || (huella === g.huella && hace < RENOVAR)) return
       try {
         const { paquete, manifiesto } = await armar(f)
         const resumen: ResumenRespaldo = { estilos: manifiesto.estilos, chats: manifiesto.chats }

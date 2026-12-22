@@ -1,9 +1,8 @@
-import { closeSync, createReadStream, mkdirSync, openSync, readSync } from 'node:fs'
+import { closeSync, createReadStream, mkdirSync, openSync, readSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { readFile, stat } from 'node:fs/promises'
-import { createInterface } from 'node:readline'
+import { readFile, rm, stat, writeFile } from 'node:fs/promises'
 import type { AgentEvent } from '../shared/types.ts'
-import { guardar } from './disco.ts'
+import { renombrar } from './disco.ts'
 
 type Usuario = Extract<AgentEvent, { t: 'user' }>
 
@@ -56,6 +55,34 @@ export function primerUsuario(file: string): Usuario | undefined {
   return usuario
 }
 
+/** Lo que se lee, se convierte o se escribe antes de dejar que el servidor atienda lo demás. */
+const TANDA = 512 * 1024
+const respiro = () => new Promise((r) => setImmediate(r))
+/** La vista se guarda si ahorra al menos esta parte del registro: si no, es una copia casi entera que no acelera nada. */
+const AHORRO = 0.25
+/** Y si cabe de sobra en una cadena de Node (512 MB), que es como se vuelve a leer. */
+const MAX_VISTA = 256 * 1024 * 1024
+
+/** Como `cadaLinea`, sin detener al servidor: entre una tanda y otra atiende lo demás. Dice si acaba con su salto. */
+export async function porTandas(file: string, cada: (linea: Buffer) => void): Promise<boolean> {
+  let terminado = false
+  // Lo que quedó de una línea al final de cada tanda.
+  let partes: Buffer[] = []
+  for await (const leido of createReadStream(file, { highWaterMark: TANDA }) as AsyncIterable<Buffer>) {
+    terminado = leido[leido.length - 1] === 10
+    let inicio = 0
+    for (let fin; (fin = leido.indexOf(10, inicio)) !== -1; inicio = fin + 1) {
+      const trozo = leido.subarray(inicio, fin)
+      cada(partes.length ? Buffer.concat([...partes, trozo]) : trozo)
+      partes = []
+    }
+    if (inicio < leido.length) partes.push(leido.subarray(inicio))
+    await respiro()
+  }
+  if (partes.length) cada(Buffer.concat(partes))
+  return terminado
+}
+
 /** Vista regenerable del JSONL: solo la última salida de cada herramienta, con los mismos índices que el original. */
 const lecturas = new Map<string, Promise<AgentEvent[]>>()
 export function leerHistorial(file: string, vista: string): Promise<AgentEvent[]> {
@@ -69,27 +96,29 @@ export function leerHistorial(file: string, vista: string): Promise<AgentEvent[]
 async function construir(file: string, vista: string): Promise<AgentEvent[]> {
   const fuente = await stat(file).catch((e) => { if (e.code === 'ENOENT') return undefined; throw e })
   if (!fuente) return []
+  let vieja = true
   try {
     const guardada = JSON.parse(await readFile(vista, 'utf8'))
     if (guardada.version === 1 && guardada.bytes === fuente.size && guardada.mtime === fuente.mtimeMs && Array.isArray(guardada.events)) return guardada.events
-  } catch { /* Sin vista válida se reconstruye del registro original. */ }
+  } catch (e) {
+    // Sin vista válida se reconstruye del registro original.
+    vieja = (e as NodeJS.ErrnoException).code !== 'ENOENT'
+  }
   const events: AgentEvent[] = []
   const salidas = new Map<string, number[]>()
-  const input = createReadStream(file)
-  let terminado = false
-  input.on('data', (chunk: Buffer) => { terminado = chunk[chunk.length - 1] === 10 })
-  const lines = createInterface({ input, crlfDelay: Infinity })
-  for await (const line of lines) {
-    if (!line) continue
+  let sobra = 0 // Lo que ocupan las salidas repetidas que se quitan.
+  const poner = (linea: Buffer) => {
+    if (!linea.length) return
     let e: AgentEvent
-    try { e = JSON.parse(line) }
-    catch { continue } // Una línea incompleta no impide leer el resto.
+    try { e = JSON.parse(linea.toString()) }
+    catch { return } // Una línea incompleta no impide leer el resto.
     if (e.t === 'tool_update' && (e.output !== undefined || e.delta !== undefined)) {
       const anteriores = salidas.get(e.id) ?? []
       if (e.output !== undefined) {
         for (const i of anteriores) {
           const previo = events[i] as Extract<AgentEvent, { t: 'tool_update' }>
-          const { output: _, delta: __, ...resto } = previo
+          const { output, delta, ...resto } = previo
+          sobra += (output?.length ?? 0) + (delta?.length ?? 0)
           events[i] = resto
         }
         salidas.set(e.id, [events.length])
@@ -97,13 +126,34 @@ async function construir(file: string, vista: string): Promise<AgentEvent[]> {
     }
     events.push(e)
   }
-  const despues = await stat(file).catch(() => undefined)
-  if (despues?.size === fuente.size && despues.mtimeMs === fuente.mtimeMs) {
-    try {
-      mkdirSync(dirname(vista), { recursive: true })
-      guardar(vista, JSON.stringify({ version: 1, bytes: fuente.size, mtime: fuente.mtimeMs, terminado, events }))
-    }
-    catch { /* El historial sigue disponible aunque no se pueda guardar su caché. */ }
-  }
+  const terminado = await porTandas(file, poner)
+  try {
+    if (sobra >= fuente.size * AHORRO) await guardarVista(file, vista, { version: 1, bytes: fuente.size, mtime: fuente.mtimeMs, terminado }, events)
+    else if (vieja) await rm(vista, { force: true })
+  } catch { /* El historial sigue disponible aunque no se pueda guardar su caché. */ }
   return events
+}
+
+/** Escribe la vista por tandas, y la deja en su sitio solo si el registro sigue siendo el que se leyó. */
+async function guardarVista(file: string, vista: string, datos: { version: 1; bytes: number; mtime: number; terminado: boolean }, events: AgentEvent[]) {
+  const partes = [JSON.stringify(datos).slice(0, -1), ',"events":[']
+  let tanda = 0
+  let total = 0
+  for (let i = 0; i < events.length; i++) {
+    const texto = JSON.stringify(events[i])
+    partes.push(i ? ',' : '', texto)
+    total += texto.length + 1
+    if (total > MAX_VISTA) return
+    if ((tanda += texto.length) < TANDA) continue
+    tanda = 0
+    await respiro()
+  }
+  partes.push(']}')
+  mkdirSync(dirname(vista), { recursive: true })
+  const tmp = `${vista}.tmp`
+  await writeFile(tmp, partes.join(''))
+  // Justo antes de ponerla: el hilo pudo seguir, o borrarse, mientras se escribía.
+  const ahora = statSync(file, { throwIfNoEntry: false })
+  if (ahora?.size === datos.bytes && ahora.mtimeMs === datos.mtime) renombrar(tmp, vista)
+  else await rm(tmp, { force: true })
 }

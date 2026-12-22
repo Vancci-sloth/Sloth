@@ -1,11 +1,12 @@
 /** Una publicación de la comunidad entera: su texto, sus imágenes o su video, me gusta y los comentarios para contestar. */
-import { useEffect, useState } from 'react'
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { memo, useEffect, useMemo, useState } from 'react'
+import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useVideoPlayer, VideoView } from 'expo-video'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { AdjuntoComunidad, ComentarioComunidad, PublicacionComunidad } from '../../../shared/types'
 import { comunidad } from '../comunidadApi'
+import { conversaciones, type Conversacion } from '../comunidadPuro'
 import { Icono } from '../Icono'
 import { Markdown } from '../Markdown'
 import type { Rutas } from '../rutas'
@@ -29,6 +30,7 @@ export function Publicacion({ route, navigation }: NativeStackScreenProps<Rutas,
     const seccion = SECCIONES.find((x) => x.id === a?.publicacion.categoria)
     navigation.setOptions({ title: seccion?.nombre ?? 'Comunidad' })
   }, [a?.publicacion.categoria, navigation])
+  const hilos = useMemo(() => conversaciones(a?.comentarios ?? []), [a?.comentarios])
 
   if (!a) return error ? <View style={{ flex: 1, backgroundColor: c.bg, padding: 16 }}><Aviso texto={error} /></View> : <Cargando />
   const p = a.publicacion
@@ -58,46 +60,45 @@ export function Publicacion({ route, navigation }: NativeStackScreenProps<Rutas,
     }
   }
 
-  const primeros = a.comentarios.filter((x) => !x.responde)
+  const cabecera = (
+    <View style={s.cabecera}>
+      <View style={s.autor}>
+        <Cara autor={p.autor} tam={40} />
+        <View style={{ flex: 1 }}>
+          <Text style={s.nombre}>{p.autor.nombre}</Text>
+          <Text style={s.detalle}>{hace(p.creada)}</Text>
+        </View>
+      </View>
+      {!!p.titulo && <Text style={s.titulo}>{p.titulo}</Text>}
+      {!!p.texto && <Markdown texto={p.texto} />}
+      {p.adjuntos.map((x) => (
+        <Adjunto key={x.llave} a={x} />
+      ))}
+      <View style={s.acciones}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Me gusta" onPress={() => void megusta()} style={s.accion}>
+          <Icono de="pulgar" color={p.megusta ? c.amber : c.muted} tam={18} />
+          <Text style={[s.detalle, p.megusta && { color: c.amber }]}>{p.likes}</Text>
+        </Pressable>
+        <View style={s.accion}>
+          <Icono de="hilo" color={c.muted} tam={18} />
+          <Text style={s.detalle}>{p.comentarios}</Text>
+        </View>
+      </View>
+      <Aviso texto={error} />
+    </View>
+  )
   return (
     <KeyboardAvoidingView style={s.raiz} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
-      <ScrollView contentContainerStyle={s.contenido} keyboardShouldPersistTaps="handled">
-        <View style={s.autor}>
-          <Cara autor={p.autor} tam={40} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.nombre}>{p.autor.nombre}</Text>
-            <Text style={s.detalle}>{hace(p.creada)}</Text>
-          </View>
-        </View>
-        {!!p.titulo && <Text style={s.titulo}>{p.titulo}</Text>}
-        {!!p.texto && <Markdown texto={p.texto} />}
-        {p.adjuntos.map((x) => (
-          <Adjunto key={x.llave} a={x} />
-        ))}
-        <View style={s.acciones}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Me gusta" onPress={() => void megusta()} style={s.accion}>
-            <Icono de="pulgar" color={p.megusta ? c.amber : c.muted} tam={18} />
-            <Text style={[s.detalle, p.megusta && { color: c.amber }]}>{p.likes}</Text>
-          </Pressable>
-          <View style={s.accion}>
-            <Icono de="hilo" color={c.muted} tam={18} />
-            <Text style={s.detalle}>{p.comentarios}</Text>
-          </View>
-        </View>
-        <Aviso texto={error} />
-        {primeros.map((x) => (
-          <View key={x.id} style={{ gap: 8 }}>
-            <Comentario c={x} onResponder={() => setResponde(x)} />
-            {a.comentarios
-              .filter((r) => r.responde === x.id)
-              .map((r) => (
-                <View key={r.id} style={s.respuesta}>
-                  <Comentario c={r} onResponder={() => setResponde(x)} />
-                </View>
-              ))}
-          </View>
-        ))}
-      </ScrollView>
+      {/* Sin recortar lo que sale de la pantalla: en Android puede cortar el video de la cabecera y la selección de texto. */}
+      <FlatList
+        data={hilos}
+        keyExtractor={(x) => x.primero.id}
+        contentContainerStyle={s.contenido}
+        keyboardShouldPersistTaps="handled"
+        removeClippedSubviews={false}
+        ListHeaderComponent={cabecera}
+        renderItem={({ item }) => <ConRespuestas de={item} onResponder={setResponde} />}
+      />
       <View style={[s.campoCaja, { paddingBottom: abajo + 8 }]}>
         {responde && (
           <Pressable onPress={() => setResponde(undefined)} style={s.respondiendo}>
@@ -115,6 +116,21 @@ export function Publicacion({ route, navigation }: NativeStackScreenProps<Rutas,
     </KeyboardAvoidingView>
   )
 }
+
+/** Un comentario con sus respuestas. `memo`: escribir en el campo de abajo no los vuelve a dibujar. */
+const ConRespuestas = memo(function ConRespuestas({ de, onResponder }: { de: Conversacion; onResponder(x: ComentarioComunidad): void }) {
+  const responder = () => onResponder(de.primero)
+  return (
+    <View style={{ gap: 8 }}>
+      <Comentario c={de.primero} onResponder={responder} />
+      {de.respuestas.map((r) => (
+        <View key={r.id} style={s.respuesta}>
+          <Comentario c={r} onResponder={responder} />
+        </View>
+      ))}
+    </View>
+  )
+})
 
 function Comentario({ c: x, onResponder }: { c: ComentarioComunidad; onResponder(): void }) {
   return (
@@ -161,6 +177,7 @@ function VideoAdjunto({ a }: { a: AdjuntoComunidad }) {
 const s = StyleSheet.create({
   raiz: { flex: 1, backgroundColor: c.bg },
   contenido: { padding: 16, gap: 12 },
+  cabecera: { gap: 12 },
   autor: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   nombre: { color: c.text, fontSize: 15.5, fontWeight: '700' },
   nombreChico: { color: c.text, fontSize: 13.5, fontWeight: '700' },

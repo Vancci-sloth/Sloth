@@ -41,8 +41,6 @@
 .m3d-orden > .picker-trigger { padding: 4px 8px; border-radius: 10px; }
 .m3d-orden svg { width: 15px; height: 15px; }
 .m3d-pista { color: var(--suave); }
-/* Los atajos, a la vista en la cabeza (en angosto, sin teclado, no se dicen). */
-.m3d-teclas { color: var(--suave); }
 
 /* El buscador. */
 .m3d-busca { flex: 1 1 280px; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 0 8px 0 12px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--suave); transition: border-color 0.15s, background 0.15s; }
@@ -231,13 +229,12 @@ body:has(.lightbox) :is(.m3d-visor, .m3d-vista-barra, .m3d-marcador-capa, .m3d-m
 @media (max-width: 520px) {
   .m3d-cabeza-titulo { display: grid; gap: 4px; }
   .m3d-cabeza-conteo { padding-bottom: 0; }
-  .m3d-proyectos ul { grid-template-columns: 1fr; }
 }
 body .m3d-borrador.composer { display: grid; gap: 10px; padding: 16px; }
 body .m3d-compositor.composer { --acento-modelo: var(--acento-imagen); margin: 0; padding: 14px 16px; }
 .m3d-borrador-titulo { display: flex; align-items: center; gap: 8px; }
 .m3d-borrador-titulo svg { width: 18px; height: 18px; color: var(--acento-imagen); }
-.m3d-borrador-titulo h2, .m3d-proyectos h2 { margin: 0; font-size: 16px; }
+.m3d-borrador-titulo h2 { margin: 0; font-size: 16px; }
 .m3d-borrador textarea {
   width: 100%; min-height: 86px; max-height: 240px; padding: 10px; resize: vertical;
   color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 9px;
@@ -268,7 +265,7 @@ body .m3d-compositor.composer { --acento-modelo: var(--acento-imagen); margin: 0
 .m3d-adjuntar svg { width: 15px; height: 15px; }
 .m3d-ejemplos button { padding: 3px 8px; border: 1px solid var(--line); border-radius: 8px; }
 .m3d-ejemplos button.activa { color: var(--text); border-color: var(--acento-imagen); background: var(--amber-tinte); }
-.m3d-referencias, .m3d-proyectos ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.m3d-referencias { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .m3d-referencias li { position: relative; }
 .m3d-referencias img { display: block; width: 64px; height: 64px; border: 1px solid var(--line); border-radius: 8px; object-fit: cover; }
 .m3d-referencias button {
@@ -276,15 +273,7 @@ body .m3d-compositor.composer { --acento-modelo: var(--acento-imagen); margin: 0
   border-radius: 6px; color: var(--text); background: var(--bg);
 }
 .m3d-referencias button svg { width: 13px; height: 13px; }
-.m3d > .m3d-proyectos { margin-block: 30px 18px; padding-top: 17px; border-top: 1px solid var(--line); }
-.m3d-proyectos h2 { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.m3d-proyectos ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-block-start: 10px; }
-.m3d-proyectos li { min-width: 0; max-width: 100%; }
-.m3d-proyectos a { display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--panel) 70%, transparent); color: var(--text); text-decoration: none; transition: border-color .15s, background .15s; }
-.m3d-proyectos a:hover { border-color: var(--acento-imagen); background: var(--panel); }
-.m3d-proyectos a > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.m3d-proyectos a > small { flex: none; margin-left: auto; color: var(--muted); font-size: 11px; }
-.m3d-proyectos svg, .m3d-editor-cabecera svg, .m3d-usar a svg { width: 16px; height: 16px; flex: none; }
+.m3d-editor-cabecera svg, .m3d-usar a svg { width: 16px; height: 16px; flex: none; }
 .m3d-editor { display: flex; flex-direction: column; width: min(100%, 1180px); height: 100%; min-height: 0; box-sizing: border-box; margin-inline: auto; padding: 0 20px; overflow: hidden; }
 .m3d-editor > :not(.m3d-velo, .m3d-visor, .m3d-visor-borde, .campo-ascii) { width: 100%; max-width: none; padding-inline: 0; }
 .m3d-editor-cabecera { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding-block: 14px 9px; }
@@ -453,10 +442,6 @@ body .m3d-compositor.composer { --acento-modelo: var(--acento-imagen); margin: 0
 .m3d-editor-chat-titulo { flex: none; min-height: 51px; padding: 8px 4px 9px 0; }
 .m3d-editor-chat-historial { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 14px 20px 0; scrollbar-gutter: stable; }
 .m3d-editor-chat-historial > * + * { margin-top: 14px; }
-.m3d-editor-chat-historial .m3d-proyectos { margin: 0; }
-.m3d-editor-chat-historial .m3d-proyectos h2 { margin-bottom: 8px; }
-.m3d-editor-mensaje { display: flex; justify-content: flex-end; }
-.m3d-editor-mensaje span { max-width: 92%; padding: 10px 12px; border-radius: 14px 14px 4px 14px; background: var(--panel); color: var(--text); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .m3d-generacion { display: grid; align-content: center; justify-items: center; gap: 10px; color: var(--suave); font-size: 14px; }
 .m3d-generacion svg { width: 32px; height: 32px; color: var(--acento-imagen); }
 .m3d-generacion img { width: min(70%, 320px); max-height: 35vh; object-fit: contain; }
@@ -531,24 +516,6 @@ body .m3d-editor-panel .m3d-borrador { flex: none; width: 100%; box-sizing: bord
   background: var(--bg);
   scrollbar-gutter: stable;
 }
-.m3d-editor-chat-inner {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  /* Activa el mismo carril interactivo del editor de Imágenes incluso cuando el historial aún es corto. */
-  min-height: calc(100% + 4px);
-  padding: 18px 14px 22px 10px;
-}
-.m3d-editor-chat-inner > * { flex: none; }
-.m3d-editor-chat-inner .m3d-editor-mensaje { margin: 4px 0 0; }
-.m3d-editor-mensaje span {
-  max-width: min(92%, 330px);
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px 14px 4px 14px;
-  background: var(--panel-2);
-}
-.m3d-editor-ayuda { margin: auto 0 0; color: var(--muted); font-size: 12px; }
 .m3d-editor-panel > .m3d-borrador {
   position: relative;
   z-index: 1;
@@ -591,9 +558,7 @@ body .m3d-editor-panel .m3d-borrador { flex: none; width: 100%; box-sizing: bord
 }
 .m3d-borrador-selectores { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .m3d-borrador-enviar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
-.m3d-borrador-selectores .m3d-adjuntar,
-.m3d-borrador-selectores .picker-trigger,
-.m3d-borrador-selectores .afinar-boton {
+.m3d-borrador-selectores .m3d-adjuntar, .m3d-borrador-selectores .picker-trigger {
   min-height: 28px;
   max-width: 100%;
   padding: 3px 8px;
@@ -601,12 +566,9 @@ body .m3d-editor-panel .m3d-borrador { flex: none; width: 100%; box-sizing: bord
   border-radius: 12px;
   background: color-mix(in srgb, var(--panel) 70%, transparent);
 }
-.m3d-borrador-selectores .afinar-boton { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
-.m3d-borrador-selectores .afinar-boton svg { width: 14px; height: 14px; }
 .m3d-editor-panel .m3d-borrador-selectores .m3d-adjuntar { width: 30px; justify-content: center; padding-inline: 0; }
 .m3d-borrador-selectores .picker-trigger { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.m3d-editor-panel > .m3d-borrador[data-proveedor] .m3d-borrador-selectores .picker-trigger,
-.m3d-editor-panel > .m3d-borrador[data-proveedor] .m3d-borrador-selectores .afinar-boton {
+.m3d-editor-panel > .m3d-borrador[data-proveedor] .m3d-borrador-selectores .picker-trigger {
   border-color: color-mix(in srgb, var(--acento-modelo) 48%, var(--line));
 }
 .m3d-borrador-enviar .m3d-generar { display: grid; place-items: center; flex: 0 0 34px; }

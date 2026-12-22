@@ -5,7 +5,7 @@ import { textoParaVoz } from '../../shared/voz'
 import type { Avance, CarpetaDeVideo, FileDraft } from '../../shared/types'
 import { api } from './api'
 import { Picker } from './Composer'
-import type { EventosEstudio } from './eventos'
+import { type EventosEstudio, useEscritos } from './eventos'
 import { imageUrl } from './Images'
 import { GenerarVoz } from './Voz' // voz de AI Studio
 import './Etapas.css'
@@ -61,19 +61,14 @@ export function useAvance(sessionId: string) {
 export type Pasos = ReturnType<typeof usePasos>
 
 /**
- * Lo que se sabe de cada etapa: en cuál va, qué está escribiendo el agente y qué entregó ya el usuario. Es lo que enseña
- * el estudio de video (`Estudio.tsx`). Lo que piensa el agente va en el chat, que en el estudio está siempre a la vista.
+ * Lo que el agente está escribiendo en la etapa `i` (con `Write` o con un heredoc en la consola): va a la etapa que
+ * enseña ese archivo, hasta que el archivo de verdad lo alcanza. Una ruta relativa es de la carpeta del video, o de la de
+ * su card si empieza por el nombre de esa carpeta. Una herramienta que falló no deja nada.
  */
-export function usePasos(avance: Avance | null, estudio: EventosEstudio, escritos: FileDraft[], working: boolean) {
-  const etapas = avance?.etapas ?? []
-  // En cuál va y cuáles se saltó: lo mismo que lee la barra lateral (`shared/etapas.ts`).
-  const { current, saltada } = enCurso(etapas)
-  // Lo que el agente está escribiendo (con `Write` o con un heredoc en la consola) va a la etapa que enseña ese archivo,
-  // hasta que el archivo de verdad lo alcanza. Una ruta relativa es de la carpeta del video, o de la de su card si empieza
-  // por el nombre de esa carpeta. Una herramienta que falló no deja nada.
-  const folder = (avance?.carpeta ?? '').replaceAll('\\', '/').toLowerCase() + '/'
+function escribiendo({ etapas, carpeta, fallidas }: Pasos, escritos: FileDraft[], i: number): string | undefined {
+  const folder = carpeta.replaceAll('\\', '/').toLowerCase() + '/'
   const nombre = folder.split('/').at(-2) + '/'
-  const writing = etapas.map(() => undefined as string | undefined)
+  let texto: string | undefined
   for (const d of escritos) {
     const path = d.path.replaceAll('\\', '/')
     const relativa = !/^([a-z]:)?\/|^~/i.test(path)
@@ -81,11 +76,22 @@ export function usePasos(avance: Avance | null, estudio: EventosEstudio, escrito
       ? path.replace(/^\.\//, '').replace(new RegExp(`^${nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i'), '')
       : path.toLowerCase().startsWith(folder) && path.slice(folder.length)
     if (!ruta) continue
-    if (estudio.fallidas.has(d.id.split('#')[0])) continue
-    const i = etapas.findIndex((e) => e.muestra && globRegex(e.muestra).test(ruta))
-    if (i < 0 || etapas[i].archivos.some((a) => a.ruta === ruta && a.t >= d.at)) continue
-    writing[i] = d.text
+    if (fallidas.has(d.id.split('#')[0])) continue
+    if (etapas.findIndex((e) => e.muestra && globRegex(e.muestra).test(ruta)) !== i || etapas[i].archivos.some((a) => a.ruta === ruta && a.t >= d.at)) continue
+    texto = d.text
   }
+  return texto
+}
+
+/**
+ * Lo que se sabe de cada etapa: en cuál va y qué entregó ya el usuario. Lo que el agente escribe no va aquí sino en
+ * `EtapaCuerpo`, que es quien lo enseña: con cada trozo se volvía a dibujar el estudio entero, línea de tiempo incluida.
+ * Lo que piensa el agente va en el chat, que en el estudio está siempre a la vista.
+ */
+export function usePasos(avance: Avance | null, estudio: EventosEstudio, working: boolean) {
+  const etapas = avance?.etapas ?? []
+  // En cuál va y cuáles se saltó: lo mismo que lee la barra lateral (`shared/etapas.ts`).
+  const { current, saltada } = enCurso(etapas)
   // Lo que el usuario ya entregó a una etapa que lo esperaba: el último archivo con su extensión que mandó por el chat
   // (o por su zona) desde que acabó la etapa anterior. La etapa no está hecha hasta que el agente lo procesa, pero ya no
   // espera a nadie.
@@ -100,7 +106,7 @@ export function usePasos(avance: Avance | null, estudio: EventosEstudio, escrito
   const espera = (i: number) => !!etapas[i].espera && !etapas[i].hecha && !recibido[i]
   const state = (i: number) =>
     etapas[i].hecha ? 'hecha' : saltada(i) ? 'saltada' : i === current ? (espera(i) ? 'espera' : working ? 'en curso' : recibido[i] ? 'recibido' : 'en pausa') : 'pendiente'
-  return { etapas, current, ultimaHerramienta: estudio.ultimaHerramienta, writing, recibido, espera, state, saltada, working }
+  return { etapas, current, ultimaHerramienta: estudio.ultimaHerramienta, carpeta: avance?.carpeta ?? '', fallidas: estudio.fallidas, recibido, espera, state, saltada, working }
 }
 
 /** Las carpetas de video como opciones de un `Picker`: el nombre y, si se sabe, el hilo que la tiene. */
@@ -150,6 +156,7 @@ export function CarpetaDelHilo({ sessionId, carpeta }: { sessionId: string; carp
 /** Lo que se ve de una etapa: su estado, lo que espera o recibió del usuario y lo que dejó. */
 export function EtapaCuerpo({ sessionId, p, i }: { sessionId: string; p: Pasos; i: number }) {
   const etapa = p.etapas[i]
+  const escrito = escribiendo(p, useEscritos(sessionId), i)
   return (
     <>
       <div className="etapa-titulo">
@@ -159,8 +166,8 @@ export function EtapaCuerpo({ sessionId, p, i }: { sessionId: string; p: Pasos; 
         </span>
       </div>
       <EtapaEspera sessionId={sessionId} p={p} i={i} />
-      <Muestra sessionId={sessionId} archivos={etapa.archivos} writing={p.writing[i]} copiar={etapa.copiar} />
-      {!etapa.archivos.length && !etapa.espera && p.writing[i] === undefined &&<div className="muted small">{etapa.hecha ? 'Hecha.' : 'Aún no hay nada que ver.'}</div>}
+      <Muestra sessionId={sessionId} archivos={etapa.archivos} writing={escrito} copiar={etapa.copiar} />
+      {!etapa.archivos.length && !etapa.espera && escrito === undefined && <div className="muted small">{etapa.hecha ? 'Hecha.' : 'Aún no hay nada que ver.'}</div>}
     </>
   )
 }

@@ -30,10 +30,18 @@ def es_horizontal(video: str) -> bool:
     return ancho > alto
 
 
-def cuadros(video: str, w: int, h: int):
+# Los cuadros que se miden a la vez (30 s): el video entero en memoria pasaba de 16 MB por segundo.
+TANDA = 900
+
+
+def tandas(video: str, w: int, h: int):
+    """Los cuadros en gris y en chico, de TANDA en TANDA."""
     cmd = ["ffmpeg", "-nostdin", "-v", "error", "-i", video, "-vf", f"fps=30,scale={w}:{h},format=gray", "-f", "rawvideo", "-"]
-    datos = subprocess.run(cmd, capture_output=True, check=True).stdout
-    return np.frombuffer(datos, dtype=np.uint8).reshape(-1, h, w).astype(np.int16)
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE) as p:
+        while datos := p.stdout.read(TANDA * w * h):
+            yield np.frombuffer(datos, dtype=np.uint8).reshape(-1, h, w).astype(np.int16)
+    if p.returncode:
+        raise subprocess.CalledProcessError(p.returncode, cmd)
 
 
 def centro(todo, horizontal: bool):
@@ -44,32 +52,52 @@ def centro(todo, horizontal: bool):
     return todo[:, int(h * 0.22):int(h * 0.70)]
 
 
-def parpadeos(todo) -> list[tuple[float, float]]:
-    """Los cuadros que cambian contra sus dos vecinos cuando los vecinos son casi iguales: (segundo, % de la pantalla)."""
+def saltos(todo) -> list[float]:
+    """De cada cuadro con vecinos, el % de la pantalla que cambia contra los dos cuando ellos son casi iguales."""
     a = np.abs(np.diff(todo, axis=0))  # a[i]: del cuadro i al i+1
-    salto = np.array([((np.minimum(a[n - 1], a[n]) > 40) & (np.abs(todo[n + 1] - todo[n - 1]) < 12)).mean() * 100
-                      for n in range(1, len(todo) - 1)])
+    return [((np.minimum(a[n - 1], a[n]) > 40) & (np.abs(todo[n + 1] - todo[n - 1]) < 12)).mean() * 100
+            for n in range(1, len(todo) - 1)]
+
+
+def parpadeos(salto: list[float]) -> list[tuple[float, float]]:
+    """Los cuadros que cambian contra sus dos vecinos cuando los vecinos son casi iguales: (segundo, % de la pantalla)."""
     salto = np.concatenate([[0], salto, [0]])
     return [(n / 30, salto[n]) for n in range(1, len(salto) - 1)
             if salto[n] > 2 and salto[n] > 3 * max(salto[n - 1], salto[n + 1])]
+
+
+def medidas(video: str, horizontal: bool):
+    """El cambio medio del centro en cada cuadro, los saltos de toda la pantalla, cuántos cuadros hay y el % lleno."""
+    dif: list[np.ndarray] = []
+    salto: list[float] = []
+    n = llenos = puntos = 0
+    antes = None  # Los dos últimos cuadros de la tanda anterior: lo que se mide es contra los vecinos.
+    for nuevos in tandas(video, *((320, 180) if horizontal else (180, 320))):
+        c = centro(nuevos, horizontal)
+        fondo = np.median(c[:, :, :4], axis=(1, 2))[:, None, None]  # cada cuadro con su fondo (oscuro o claro)
+        llenos += int((np.abs(c - fondo) > 18).sum())
+        puntos += c.size
+        n += len(nuevos)
+        todo = nuevos if antes is None else np.concatenate([antes, nuevos])
+        repetidos = 0 if antes is None else len(antes) - 1
+        dif.append(np.abs(np.diff(centro(todo, horizontal), axis=0)).mean(axis=(1, 2))[repetidos:])
+        salto += saltos(todo)
+        antes = todo[-2:]
+    return np.concatenate(dif), salto, n, llenos / puntos * 100
 
 
 def main() -> None:
     print(f"{'video':42} {'quieto':>7} {'movim.':>7} {'nov/min':>8} {'lleno':>6} {'parado':>7}")
     for v in sys.argv[1:]:
         horizontal = es_horizontal(v)
-        todo = cuadros(v, *((320, 180) if horizontal else (180, 320)))
-        c = centro(todo, horizontal)
-        dif = np.abs(np.diff(c, axis=0)).mean(axis=(1, 2))
+        dif, salto, n, lleno = medidas(v, horizontal)
         quieto = (dif < 0.25).mean() * 100
         # Picos: un cuadro que cambia mucho más que su entorno.
         umbral = max(1.5, np.percentile(dif, 90))
         picos = [i for i in range(1, len(dif) - 1) if dif[i] > umbral and dif[i] >= dif[i - 1] and dif[i] >= dif[i + 1]]
         # Agrupar picos a menos de 6 cuadros.
         grupos = [p for k, p in enumerate(picos) if k == 0 or p - picos[k - 1] > 6]
-        minutos = len(c) / 30 / 60
-        fondo = np.median(c[:, :, :4], axis=(1, 2))[:, None, None]  # cada cuadro con su fondo (oscuro o claro)
-        lleno = (np.abs(c - fondo) > 18).mean() * 100
+        minutos = n / 30 / 60
         # Parado: el tramo más largo en que la media de cada segundo (30 cuadros) no llega a 0.5.
         seg = np.convolve(dif, np.ones(30) / 30, mode="same") < 0.5
         parado = largo = fin = 0
@@ -82,7 +110,7 @@ def main() -> None:
         if quieto > 25 or dif.mean() < 2.5 or parado > 4:
             print("✘ poco movimiento (quieto ≤ 25 %, movimiento ≥ 2.5, parado ≤ 4 s): la cámara la pone el director (src/director/guion.ts)."
                   + (f" Lo más parado va de {desde:.1f} a {desde + parado:.1f} s." if parado > 4 else ""))
-        if malos := parpadeos(todo):
+        if malos := parpadeos(salto):
             print("✘ parpadea en " + ", ".join(f"{t:.2f} s ({p:.0f} %)" for t, p in malos) + ": algo sale un solo cuadro. Míralo "
                   "cuadro a cuadro: ffmpeg -ss <s-0.1> -i <video> -frames:v 6 …")
 

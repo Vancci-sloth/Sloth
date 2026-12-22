@@ -3,6 +3,7 @@ import type { CalendarioYoutube } from '../../shared/youtube'
 import { diasYoutube } from '../../shared/youtube-fechas'
 import { api } from './api'
 import { Logo } from './Logos'
+import { mientrasSeVe } from './recordado'
 import './Redes.css'
 import './Youtube.css'
 
@@ -19,10 +20,10 @@ export function CalendarioYoutube() {
     let vivo = true
     const leer = () => api<CalendarioYoutube>('/api/youtube/calendario').then((r) => { if (vivo) { setDatos(r); setAhora(new Date()); setError('') } }, (e) => { if (vivo) setError(e.message) })
     void leer()
-    const t = setInterval(leer, datos?.pendientes ? 5000 : 60_000)
+    const parar = mientrasSeVe(leer, datos?.pendientes ? 5000 : 60_000)
     addEventListener('sloth-youtube', leer)
     addEventListener('sloth-videos', leer)
-    return () => { vivo = false; clearInterval(t); removeEventListener('sloth-youtube', leer); removeEventListener('sloth-videos', leer) }
+    return () => { vivo = false; parar(); removeEventListener('sloth-youtube', leer); removeEventListener('sloth-videos', leer) }
   }, [!!datos?.pendientes])
   if (!datos?.cuenta) return error ? <p className="bad small">No se pudo leer el calendario de YouTube: {error}</p> : null
   const c = diasYoutube(datos.publicaciones, ahora, datos.siguiente)

@@ -1,4 +1,4 @@
-import { type CSSProperties, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, lazy, type RefObject, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { rutaEditorImagen } from '../../shared/estilos-imagen'
 import { CANAL_CARD, IDEAS_CARD } from '../../shared/ideas' // ideas
 import { chatsPorModelo3D, MODELO3D_CARD, rutaEditor3D } from '../../shared/modelos3d' // modelos 3D
@@ -76,6 +76,16 @@ type View =
 type Saved = Draft & { cardId: string; at: number }
 
 const filled = (d?: Draft) => !!d && (!!d.text.trim() || !!d.images.length)
+
+/** Lo que se está escribiendo en un borrador y aún no pasa a los demás. */
+type Escrito = { id: string; cardId: string; d: Draft }
+/** Los borradores con lo escrito dentro. */
+function conEscrito(all: Record<string, Saved>, { id, cardId, d }: Escrito): Record<string, Saved> {
+  const old = all[id]
+  // Abrirlo no lo cambia: así no salta al principio de la lista solo por mirarlo.
+  if (old ? old.html === d.html && old.images.length === d.images.length : !filled(d)) return all
+  return { ...all, [id]: { ...old, ...d, cardId, at: Date.now() } }
+}
 /** Cuánto lleva quieto un hilo antes de archivarse solo (ver «Archivado automático» en App). */
 const QUIETO = 12 * 3600_000
 const newId = () => Math.random().toString(36).slice(2, 10)
@@ -203,6 +213,34 @@ export function App() {
     }
   })
   useEffect(() => localStorage.setItem('drafts', JSON.stringify(drafts)), [drafts])
+  // Lo que escribes espera aquí a que pares un momento (o un segundo, si no paras): pasarlo a `drafts` dibuja la app entera,
+  // y con cada tecla se notaba. `asentar` lo pasa ya: va antes de cambiar de vista, de chat o de card.
+  const escrito = useRef<Escrito & { desde: number; reloj: ReturnType<typeof setTimeout> }>(undefined)
+  const asentar = () => {
+    const e = escrito.current
+    olvidarEscrito()
+    if (e) setDrafts((all) => conEscrito(all, e))
+  }
+  const olvidarEscrito = () => {
+    clearTimeout(escrito.current?.reloj)
+    escrito.current = undefined
+  }
+  const escribir = (e: Escrito) => {
+    if (escrito.current && escrito.current.id !== e.id) asentar()
+    clearTimeout(escrito.current?.reloj)
+    const desde = escrito.current?.desde ?? Date.now()
+    escrito.current = { ...e, desde, reloj: setTimeout(asentar, Math.max(0, Math.min(250, desde + 1000 - Date.now()))) }
+  }
+  const alDia = useRef(drafts)
+  alDia.current = drafts
+  useEffect(() => {
+    // Al cerrar o recargar ya no da tiempo a dibujar: se guarda directo.
+    const guardar = () => void (escrito.current && localStorage.setItem('drafts', JSON.stringify(conEscrito(alDia.current, escrito.current))))
+    const alOcultar = () => document.hidden && guardar()
+    addEventListener('pagehide', guardar)
+    document.addEventListener('visibilitychange', alOcultar)
+    return () => (removeEventListener('pagehide', guardar), document.removeEventListener('visibilitychange', alOcultar))
+  }, [])
   // El hilo nuevo en blanco también escribe en un borrador, que solo sale en la lista cuando lo dejas a medias. Se
   // recuerda también al cerrar Sloth: al volver, lo que escribías sigue en el campo, no en «Borradores».
   const [freshId, setFreshId] = useState(() => sessionStorage.getItem('fresh') || localStorage.getItem('fresh') || newId())
@@ -211,7 +249,7 @@ export function App() {
 
   useEffect(() => {
     // En el celular la barra desplegada va encima de todo: al elegir algo se pliega sola, como en una app de teléfono.
-    const onHash = () => (setView(readHash()), matchMedia('(max-width: 760px)').matches && plegar(true))
+    const onHash = () => (asentar(), setView(readHash()), matchMedia('(max-width: 760px)').matches && plegar(true))
     addEventListener('hashchange', onHash)
     return () => removeEventListener('hashchange', onHash)
   }, [])
@@ -375,6 +413,7 @@ export function App() {
    * la galería de un estilo seguía en el sitio de las cards.
    */
   function abrirChatDeEstilo(cardId?: string) {
+    asentar()
     setFreshId(newId())
     go({ kind: 'new', cardId })
   }
@@ -396,6 +435,7 @@ export function App() {
   }, []) // estilos compartidos
 
   function dropDraft(id: string) {
+    if (escrito.current?.id === id) olvidarEscrito()
     setDrafts(({ [id]: _, ...rest }) => rest)
     if (view.kind === 'draft' && view.id === id) go({ kind: 'new' })
   }
@@ -709,23 +749,7 @@ export function App() {
         {plegada ? (
           <button className="buscar" title="Buscar chats (Ctrl+K)" aria-label="Buscar chats" onClick={buscar}><Icono de="buscar" /></button>
         ) : (
-          <div className="buscar" onClick={() => campoBusca.current?.focus()}>
-            <Icono de="buscar" />
-            <input
-              ref={campoBusca}
-              placeholder="Buscar chats"
-              aria-label="Buscar chats"
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              onKeyDown={(e) => e.key === 'Escape' && (setBusca(''), e.currentTarget.blur())}
-            />
-            <CampoAscii variante="malla" />
-            {busca ? (
-              <button className="buscar-x" title="Borrar la búsqueda" onClick={() => setBusca('')}>
-                <Icono de="cerrar" />
-              </button>
-            ) : <kbd>Ctrl K</kbd>}
-          </div>
+          <Buscador campo={campoBusca} inicial={busca} onBuscar={setBusca} />
         )}
         <div className="sessions">
           {q ? (
@@ -899,21 +923,16 @@ export function App() {
             models={models}
             draft={drafts[draftId]}
             onNuevoEstilo={() => abrirChatDeEstilo(NUEVO_ESTILO)}
-            onDraft={(d) =>
-              setDrafts((all) => {
-                const old = all[draftId]
-                // Abrirlo no lo cambia: así no salta al principio de la lista solo por mirarlo.
-                if (old ? old.html === d.html && old.images.length === d.images.length : !filled(d)) return all
-                return { ...all, [draftId]: { ...old, ...d, cardId: newCard.id, at: Date.now() } }
-              })
-            }
+            onDraft={(d) => escribir({ id: draftId, cardId: newCard.id, d })}
             onPick={(c) => {
+              asentar()
               localStorage.setItem('card', c.id)
               // En un borrador la card es suya; en el hilo nuevo va en el hash.
               setDrafts((all) => (all[draftId] ? { ...all, [draftId]: { ...all[draftId], cardId: c.id } } : all))
               if (view.kind === 'new') go({ kind: 'new', cardId: c.id })
             }}
             onCreated={(id, todos) => {
+              if (escrito.current?.id === draftId) olvidarEscrito()
               setDrafts(({ [draftId]: _, ...rest }) => rest)
               // Nació desde el + de una carpeta: va a ella, también los videos de un lote.
               if (proyectoNuevo) void aProyecto(todos ?? [id], proyectoNuevo).catch(() => {})
@@ -936,6 +955,37 @@ export function App() {
       <GanasteRifa />
       <AvisoDeRevision />
       {avisosEstilos && <EstiloCambio cards={cards} activa={newCard?.id} pausado={view.kind === 'modelos3d' || (view.kind === 'session' && !!sessions.find((s) => s.id === view.id)?.modelo3d)} onDesactivar={() => setAvisosEstilos(false)} />}
+    </div>
+  )
+}
+
+/**
+ * El campo «Buscar chats». Lleva él su texto: filtrar la lista dibuja la app entera, y va detrás (`startTransition`), sin
+ * frenar lo que escribes.
+ */
+function Buscador({ campo, inicial, onBuscar }: { campo: RefObject<HTMLInputElement | null>; inicial: string; onBuscar(texto: string): void }) {
+  const [texto, setTexto] = useState(inicial)
+  const poner = (t: string) => {
+    setTexto(t)
+    startTransition(() => onBuscar(t))
+  }
+  return (
+    <div className="buscar" onClick={() => campo.current?.focus()}>
+      <Icono de="buscar" />
+      <input
+        ref={campo}
+        placeholder="Buscar chats"
+        aria-label="Buscar chats"
+        value={texto}
+        onChange={(e) => poner(e.target.value)}
+        onKeyDown={(e) => e.key === 'Escape' && (poner(''), e.currentTarget.blur())}
+      />
+      <CampoAscii variante="malla" />
+      {texto ? (
+        <button className="buscar-x" title="Borrar la búsqueda" onClick={() => poner('')}>
+          <Icono de="cerrar" />
+        </button>
+      ) : <kbd>Ctrl K</kbd>}
     </div>
   )
 }

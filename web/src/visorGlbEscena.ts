@@ -140,7 +140,9 @@ export async function montarGlb(caja: HTMLElement, url: string, senal: AbortSign
   try {
     await respirar(senal)
   } catch (e) {
+    entorno.dispose()
     lienzo.dispose()
+    lienzo.forceContextLoss()
     throw e
   }
   escena.add(modelo)
@@ -244,7 +246,10 @@ export async function montarGlb(caja: HTMLElement, url: string, senal: AbortSign
   // Los shaders, en paralelo y sin detener la página (si la GPU lo permite); el lienzo entra ya con el modelo listo.
   await lienzo.compileAsync(escena, camara).catch(() => undefined)
   if (senal.aborted) {
+    controles.dispose()
+    entorno.dispose()
     lienzo.dispose()
+    lienzo.forceContextLoss()
     throw new DOMException('Cancelado', 'AbortError')
   }
   caja.append(lienzo.domElement)

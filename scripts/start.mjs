@@ -14,7 +14,7 @@ let opened = process.argv.includes('--no-open')
 // Compilar Electron mientras arranca el servidor evita hacerlo después de anunciar la dirección.
 const ventanaPreparada = opened ? Promise.resolve() : import('./electron.mjs').then((m) => m.prepararVentana()).then(() => null, (error) => error)
 // La app compilada (`scripts/compilar.mjs`) trae el servidor ya armado; el repo lo corre con tsx.
-const SERVIDOR = existsSync(join(APP, 'server', 'index.mjs')) ? ['server/index.mjs'] : ['--import', 'tsx', 'server/index.ts']
+const SERVIDOR = existsSync(join(APP, 'server', 'index.mjs')) ? ['server/arranque.mjs'] : ['--import', 'tsx', 'server/index.ts']
 // Lo que corren los agentes (`node`, `npm`, `codex`) sale de este Node y de los paquetes de Sloth, aunque la computadora
 // no tenga otros.
 const camino = [dirname(process.execPath), join(APP, 'node_modules', '.bin')]

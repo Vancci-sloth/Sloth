@@ -11,7 +11,7 @@ import { llaveEnUso } from './acceso.ts'
 import { ORIGINAL, perfilesAgente } from './perfiles-agentes.ts'
 import { limitesClaude, perfilClaudeAutorizando } from './cuenta.ts'
 import { limitesCodex, perfilCodexAutorizando } from './cuenta-codex.ts'
-import { conRutas, sinArrancar, type AgentRun, type SkillRef } from './agent.ts'
+import { conRutas, conTrozosJuntos, sinArrancar, type AgentRun, type SkillRef } from './agent.ts'
 import { conAgente } from './agentes.ts'
 import { startClaude } from './claude.ts'
 import { startCodex } from './codex.ts'
@@ -178,7 +178,7 @@ export class Sessions {
       const start = OTROS[p]?.start ?? (p === 'codex' ? startCodex : p === 'opencode' ? startOpenCode : startClaude)
       // Solo Claude Code trabaja sin poder escribir ni ejecutar: a otro agente no se le da a leer algo ajeno.
       if (opts.soloLeer && start !== startClaude) return sinArrancar(opts, 'Esto solo lo lee Claude: aquí es el único que trabaja sin poder escribir ni ejecutar nada. Elige un modelo de Claude.')
-      return conAgente(p, opts, (o) => start(o))
+      return conAgente(p, opts, (o) => start(start === startClaude ? o : conTrozosJuntos(o)))
     },
     /** Lo que le falta al video del hilo, leído de su carpeta (`queFalta`, etapas.ts); nada si no es de un estilo. */
     private faltaDe: (meta: SessionMeta) => string[] = () => []

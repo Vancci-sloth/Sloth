@@ -7,6 +7,7 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   middleware para la interfaz. Las rutas van por dominio: `rutas-sesiones.ts` (hilos, lotes, adjuntos), `rutas-cards.ts`
   (series, marcas, afinar, cambios, borrar), `rutas-agentes.ts` (cuentas, llaves, límites, requisitos) y el `index.ts`
   de cada carpeta (`redes/`, `flow/`, `voz/`…).
+  La app compilada entra por `server/arranque.mjs`, que guarda el código ya compilado en `data/cache-node`.
 - `server/claude.ts`: Claude con `@anthropic-ai/claude-agent-sdk`, en streaming; la sesión sigue viva entre turnos y
   carga las skills y el CLAUDE.md del usuario. Lo traduce todo a `AgentEvent`, lo único que conoce la interfaz; otro
   proveedor sería otro adaptador que cumpla `AgentRun` (`server/agent.ts`).
@@ -466,7 +467,7 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   fuera de Sloth, al Explorador, al Finder o a otra app (`window.sloth.arrastrar`); solo en la ventana, no en la web.
 - `python/procesos/`: lo que las skills corren con el Python de Sloth (transcribir la voz o un video ajeno), lanzado por
   `proceso()` de `sloth.py` o `comun.py`. Con NVIDIA transcribe Whisper, ya cargado en `video-base/scripts/voz_viva.py`
-  (ADR 0008); sin ella, Parakeet y `alineador.py` (`parakeet.py` dice cuál y por qué).
+  (ADR 0008); sin ella, Parakeet y `alineador.py`, que no carga WhisperX (`parakeet.py` dice cuál y por qué).
 - `server/cuenta.ts`, `server/version.ts` y `server/opciones.ts`: la cuenta de Claude (la de ChatGPT, en
   `server/cuenta-codex.ts`, con sus límites de `limites-codex.ts`; cada ventana lleva lo que dura, y con eso
   `shared/ritmo-limite.ts` dice si a ese paso alcanza; los de Muse son su último aviso, `limitesMuse`), la versión de Claude y de Codex
@@ -503,8 +504,8 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   `server/avances.ts`). Opciones se reparte en `Opciones.tsx`, `OpcionesCuentas.tsx`, `OpcionesOtrosAgentes.tsx`,
   `OpcionesRequisitos.tsx` y `OpcionesBase.tsx`. Un desplegable es siempre `Desplegable`
   (`Desplegable.tsx`, sobre el `Picker` del compositor), nunca un `<select>`: un test lo para.
-- «Nuevo chat» (`NewSession` en `HiloNuevo.tsx`): los carteles de los estilos caben enteros en cualquier ventana
-  (`encajar.ts`), `/` en el campo cambia de estilo (`menu-estilos.ts`), Alt+N (Cmd+N en Mac) o Ctrl+Mayús+O abren uno
+- «Nuevo chat» (`NewSession` en `HiloNuevo.tsx`): los carteles de los estilos van en un carrusel (`Carteles`, en el
+  mismo archivo), `/` en el campo cambia de estilo (`menu-estilos.ts`), Alt+N (Cmd+N en Mac) o Ctrl+Mayús+O abren uno
   desde cualquier parte, y lo que llega del servidor arranca con lo último sabido (`recordado.ts`) para que nada salte.
   «Afinar», junto a enviar (`server/afinar.ts`, `POST /api/afinar`): el agente elegido reescribe el pedido con la card, su
   SKILL.md, la marca y «Sobre ti»; lo que solo decide el usuario queda como hueco en el campo (`huecoChip` en

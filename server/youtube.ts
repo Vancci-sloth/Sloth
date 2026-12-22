@@ -7,7 +7,7 @@ import type { Card, EstadoRitmo, Model, Ritmo, VideoHecho } from '../shared/type
 import { VIGENCIA_YOUTUBE } from '../shared/youtube.ts'
 import type { BorradorYoutube, CalendarioYoutube, CatalogoYoutube, ConexionYoutube, CuentaYoutube, DatosYoutube, EstadoSubidaYoutube, VideoParaYoutube } from '../shared/youtube.ts'
 import { aLaPapelera, guardar, huella } from './disco.ts'
-import { folderOf, servir, videosDe } from './etapas.ts'
+import { folderOf, servir, videosDe, videosSinDetener } from './etapas.ts'
 import { leer, escribir } from './opciones.ts'
 import type { Credencial } from './comunidad.ts'
 import { COBRO } from './licencia.ts'
@@ -258,10 +258,13 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
     return textos
   }
   const publico = (s: SubidaYoutube): EstadoSubidaYoutube => ({ estado: s.datos.cuando && s.estado === 'terminado' ? 'preparando' : s.estado, enviados: s.enviados, total: s.total, id: s.id, error: s.error, datos: s.datos })
-  function todos(cardId?: string) {
+  async function todos(cardId?: string) {
     const unicos = new Map<string, VideoHecho>()
     for (const c of cards()) if (c.etapas?.length && (!cardId || c.id === cardId))
-      for (const v of videosDe(c, sessions)) if (!unicos.has(huella(v.ruta))) unicos.set(huella(v.ruta), v)
+      for (const v of await videosSinDetener(c, sessions)) {
+        const h = huella(v.ruta)
+        if (!unicos.has(h)) unicos.set(h, v)
+      }
     return [...unicos.values()]
   }
   function buscar(cardId: unknown, ruta: unknown): VideoHecho {
@@ -287,7 +290,7 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
   async function catalogo(cardId?: string): Promise<CatalogoYoutube> {
     const videos: VideoParaYoutube[] = []
     let verticales = 0
-    const lista = todos(cardId)
+    const lista = await todos(cardId)
     for (let i = 0; i < lista.length; i += 3) {
       const tanda = await Promise.all(lista.slice(i, i + 3).map(async (v) => {
         const forma = await formaYoutube(v)

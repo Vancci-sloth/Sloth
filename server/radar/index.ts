@@ -7,16 +7,16 @@ import { fileURLToPath } from 'node:url'
 import type { FuenteRadar, FuentesRadar } from '../../shared/types.ts'
 import { VENTA } from '../../shared/venta.ts'
 import { abrirBase, buscarEn } from './base.ts'
-import { aTexto, guardarFuentes, leerFuentes, nombreDe } from './fuentes.ts'
+import { aTexto, guardarFuentes, lasQueTocan, leerFuentes, nombreDe } from './fuentes.ts'
 import { interpretar, probar } from './probar.ts'
 import { proponerFuentes } from './proponer.ts'
 
 /**
- * El radar: un buscador propio de noticias. Cada 5 minutos, en segundo plano, lee lo nuevo de las fuentes que eligió el
- * usuario en Opciones → Radar (`fuentes.ts`; sin elegir, unas 120 de IA y tecnología: las cuentas de X que importan, los
- * blogs de los laboratorios, los medios, Hacker News, GitHub Trending) y lo guarda entero en `data/radar/radar.db`.
- * Buscar ahí tarda milisegundos y no cuesta nada: la investigación de un video empieza con casi todo ya leído. Lo que el
- * radar no tiene (lo de hace meses, la biografía de alguien) se busca en la web como siempre.
+ * El radar: un buscador propio de noticias. Cada 5 minutos, en segundo plano, lee las fuentes a las que ya les toca, de
+ * las que eligió el usuario en Opciones → Radar (`fuentes.ts`; sin elegir, unas 120 de IA y tecnología: las cuentas de
+ * X que importan, los blogs de los laboratorios, los medios, Hacker News, GitHub Trending) y lo guarda entero en
+ * `data/radar/radar.db`. Buscar ahí tarda milisegundos y no cuesta nada: la investigación de un video empieza con casi
+ * todo ya leído. Lo que el radar no tiene (lo de hace meses, la biografía de alguien) se busca en la web como siempre.
  *
  * - `POST /api/radar/buscar` `{consultas: string[], n?, horas?, textos?}`: por consulta, lo más pertinente y reciente.
  * - `GET /api/radar`: cuántos documentos hay, de cuándo, y cada fuente leída alguna vez con su última lectura y su error.
@@ -31,8 +31,10 @@ export function radar(app: string) {
   const base = () => (db ??= abrirBase(join(carpeta, 'radar.db')))
   let hijo: ChildProcess | null = null
 
+  let pasada = 0
   function rastrear() {
     if (hijo) return
+    pasada = Date.now()
     // Compilada (`scripts/compilar.mjs`), el rastreo va armado aparte; aquí es el .ts, que corre con tsx (`execArgv`).
     const script = VENTA ? join(app, 'server', 'radar', 'rastrear.mjs') : join(dirname(fileURLToPath(import.meta.url)), 'rastrear.ts')
     hijo = spawn(process.execPath, [...process.execArgv, script], { cwd: app, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
@@ -46,7 +48,15 @@ export function radar(app: string) {
   }
   // El primero, un minuto después de arrancar: no compite con lo que hace Sloth al abrir.
   setTimeout(rastrear, 60_000).unref()
-  setInterval(rastrear, 5 * 60_000).unref()
+  /** Abrir otro proceso para ver que a ninguna fuente le toca es gasto de más. Al menos una al día, que borra lo viejo. */
+  setInterval(() => {
+    if (hijo) return
+    let toca = true
+    try {
+      toca = Date.now() - pasada > 864e5 || lasQueTocan(app, base(), Date.now()).length > 0
+    } catch { /* Con la base dañada u ocupada, que lo diga la pasada en su registro. */ }
+    if (toca) rastrear()
+  }, 5 * 60_000).unref()
 
   /** Las fuentes que se leen, con lo que se sabe de cada una. Lo leído de una que se quitó se queda en la base. */
   function fuentes(): FuentesRadar {

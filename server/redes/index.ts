@@ -9,7 +9,7 @@ import type { BrowserContext, Page } from 'playwright-core'
 import { huecos, RITMO_VERTICAL, tocaElDia, validarRitmo } from '../../shared/ritmo.ts'
 import type { AvisoRedes, Borrador, CalendarioRed, Card, EstadoRitmo, MarcasDeRedes, Publicacion, Red, RedesDelEstilo, RedesEstilo, RedId, Ritmo, ServerPush, TandaRedes, VideoHecho } from '../../shared/types.ts'
 import { aLaPapelera, guardar as guardarArchivo, huella } from '../disco.ts'
-import { folderOf, servir, videosDe } from '../etapas.ts'
+import { folderOf, servir, videosDe, videosSinDetener } from '../etapas.ts'
 import type { Sessions } from '../sessions.ts'
 import { cuerpo as body, json } from '../http.ts'
 import { montarNube, nubeAlDia } from './cloudflare.ts'
@@ -106,6 +106,42 @@ interface Datos {
 }
 
 const execFileP = promisify(execFile)
+
+/**
+ * Con las publicaciones de un video: ya está en todas las redes conectadas, y en ninguna (tampoco en una desconectada)
+ * espera, sube o falló. Lo descartado no lo pide.
+ */
+const salio = (ps: Publicacion[], conectadas: RedId[]) =>
+  !!conectadas.length && conectadas.every((r) => ps.some((p) => p.red === r && SALIO.includes(p.estado))) && ps.every((p) => SALIO.includes(p.estado) || p.estado === 'descartado')
+
+/**
+ * Las publicaciones de cada video, por su contenido, y cuáles ya salieron o tienen programada otra versión. La huella de
+ * cada uno se pide una vez y lo demás sale de un índice: buscarlo entre todas, red por red, crecía con los videos por las
+ * publicaciones.
+ */
+export function marcasDeVideos(rutas: string[], todas: Publicacion[], redes: RedId[], conectadas: RedId[]): Pick<MarcasDeRedes, 'publicaciones' | 'otraVersion' | 'programados'> {
+  const porHuella = new Map<string, Publicacion[]>()
+  const porRuta = new Map<string, Publicacion[]>()
+  const meter = (m: typeof porRuta, clave: string, p: Publicacion) => (m.has(clave) ? m.get(clave)!.push(p) : m.set(clave, [p]))
+  for (const p of todas) {
+    meter(porHuella, p.huella, p)
+    meter(porRuta, p.ruta, p)
+  }
+  const publicaciones: MarcasDeRedes['publicaciones'] = {}
+  const otraVersion: string[] = []
+  const programados: string[] = []
+  for (const ruta of rutas) {
+    const h = huella(ruta)
+    const suyas = (h && porHuella.get(h)) || []
+    const ps = redes.map((r) => suyas.find((p) => p.red === r)).filter((p) => !!p)
+    if (ps.length) publicaciones[ruta] = ps
+    // Hay algo programado de otra versión de este archivo: se volvió a exportar en la misma ruta. Lo descartado no cuenta:
+    // no está en la red, y la versión nueva es otro video, que no hereda el descarte.
+    if (porRuta.get(ruta)?.some((p) => p.estado !== 'descartado' && p.huella !== h)) otraVersion.push(ruta)
+    if (salio(suyas, conectadas)) programados.push(ruta)
+  }
+  return { publicaciones, otraVersion, programados }
+}
 /** El ritmo de redes.json; si falta o no vale, el de siempre. */
 function ritmoGuardado(r: Partial<Ritmo> | undefined) {
   try {
@@ -295,24 +331,10 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     return h ? datos.publicaciones.find((p) => p.red === red && p.huella === h) : undefined
   }
 
-  /**
-   * El video ya está en todas las redes conectadas, y en ninguna (tampoco en una desconectada) espera, sube o falló: su
-   * archivo ya no hace falta. Lo descartado no lo pide.
-   */
+  /** El archivo de un video ya no hace falta (`salio`). */
   function yaSalio(ruta: string) {
     const h = huella(ruta)
-    const ps = h ? datos.publicaciones.filter((p) => p.huella === h) : []
-    const redes = conectadas()
-    return !!redes.length && redes.every((r) => ps.some((p) => p.red === r.id && SALIO.includes(p.estado))) && ps.every((p) => SALIO.includes(p.estado) || p.estado === 'descartado')
-  }
-
-  /**
-   * Hay algo programado de otra versión de este archivo: se volvió a exportar en la misma ruta. Lo descartado no cuenta: no
-   * está en la red, y la versión nueva es otro video, que no hereda el descarte.
-   */
-  function otraVersion(ruta: string) {
-    const h = huella(ruta)
-    return datos.publicaciones.some((p) => p.ruta === ruta && p.estado !== 'descartado' && p.huella !== h)
+    return !!h && salio(datos.publicaciones.filter((p) => p.huella === h), conectadas().map((r) => r.id))
   }
 
   /**
@@ -375,7 +397,8 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     return salida
   }
 
-  // Si el video es vertical se pregunta una vez por archivo y versión.
+  // Si el video es vertical se pregunta una vez por archivo y versión, a pocos ffprobe a la vez.
+  const FFPROBES = 3
   const formas = new Map<string, Promise<boolean>>()
   function vertical(ruta: string, t: number) {
     const clave = `${ruta}|${t}`
@@ -418,8 +441,14 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     })
   }
 
+  /** Casi siempre ya se sabe por la cabecera del MP4 (`formaDe`). Solo se abre ffprobe para el que no se pudo leer. */
   async function verticales(videos: VideoHecho[]) {
-    const si = await Promise.all(videos.map((v) => vertical(v.ruta, v.t)))
+    const si: boolean[] = []
+    let i = 0
+    const turno = async () => {
+      for (let k = i++; k < videos.length; k = i++) si[k] = videos[k].vertical ?? (await vertical(videos[k].ruta, videos[k].t))
+    }
+    await Promise.all(Array.from({ length: FFPROBES }, turno))
     return videos.filter((_, i) => si[i])
   }
   const verticalesDe = (card: Card) => verticales(videosDe(card, sessions))
@@ -432,19 +461,10 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     // Sin esperar a la nube: si algo cambió, el aviso por el WebSocket hace que la vista lo vuelva a pedir.
     sincronizar().catch((err) => console.error('redes:', mensaje(err)))
     const suyos = await verticales(videos)
-    const publicaciones: Record<string, Publicacion[]> = {}
-    const otra: string[] = []
-    for (const v of suyos) {
-      const ps = REDES.map((r) => publicacion(r.id, v.ruta)).filter((p) => !!p)
-      if (ps.length) publicaciones[v.ruta] = ps
-      if (otraVersion(v.ruta)) otra.push(v.ruta)
-    }
     return {
       verticales: suyos.map((v) => v.ruta),
-      publicaciones,
+      ...marcasDeVideos(suyos.map((v) => v.ruta), datos.publicaciones, REDES.map((r) => r.id), conectadas().map((r) => r.id)),
       redes: conectadas().map((r) => r.id),
-      otraVersion: otra,
-      programados: suyos.filter((v) => yaSalio(v.ruta)).map((v) => v.ruta),
       enNavegador: datos.publicaciones.some((p) => p.estado === 'subiendo' && !!REDES.find((r) => r.id === p.red)?.login) || undefined,
       calendario: calendario()
     }
@@ -856,7 +876,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     const e = /^\/api\/redes\/estilos\/([\w-]+)$/.exec(path)
     const card = e && cards().find((c) => c.id === e[1])
     if (e && !card) return json(res, 404, { error: 'No existe ese estilo' })
-    if (card && !post) return json(res, 200, { ajustes: ajustes(card.id), ...(await marcas(videosDe(card, sessions))) } satisfies RedesEstilo)
+    if (card && !post) return json(res, 200, { ajustes: ajustes(card.id), ...(await marcas(await videosSinDetener(card, sessions))) } satisfies RedesEstilo)
     if (card && post) {
       const cambio = await body<Partial<RedesDelEstilo>>(req)
       const a = ajustes(card.id)

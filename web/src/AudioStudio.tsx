@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { gsap } from 'gsap'
 import { MAX_NOMBRE_AUDIO, MAX_TEXTO_AUDIO, MAX_TONO_AUDIO, PAUSA_UGC, RITMOS_UGC, partesAudio, promptAudioUgc, textoConPausas, type AudioUgc, type PalabraUgc, type RitmoUgc } from '../../shared/ugc-audio'
 import { revisarPiezaUgc, tipoPiezaUgc } from '../../shared/ugc-estudio'
@@ -89,6 +89,45 @@ const TONOS_RAPIDOS = ['cercano', 'sonriendo', 'con energía', 'tranquilo', 'ser
 
 const sinMovimiento = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
+/** Las barras del audio abierto. Memorizadas: el tiempo cambia 12 veces por segundo, y ellas solo cuando avanza una. */
+const BarrasDeOnda = memo(function BarrasDeOnda({ picos, hablado, pasadas }: { picos: number[]; hablado: boolean[]; pasadas: number }) {
+  return (picos.length ? picos : Array.from({ length: BARRAS }, () => 0.08)).map((pico, i) => {
+    // Solo cuenta la voz: donde no cae ninguna palabra es silencio, aunque se oiga ruido de fondo.
+    const callado = !hablado[i]
+    return <i key={i} className={`${i < pasadas ? 'pasada' : ''}${callado ? ' pausa' : ''}`} style={{ height: callado ? '6%' : `${Math.max(6, pico * 100)}%` }} />
+  })
+})
+
+/**
+ * Lo que se va diciendo, tal como salió del audio: la palabra de ahora, y cada pausa mientras dura. `corte` es el último
+ * principio o fin de palabra ya pasado: entre uno y otro nada cambia, y no se vuelve a dibujar.
+ */
+const LoQueSuena = memo(function LoQueSuena({ palabras, corte }: { palabras: PalabraUgc[]; corte: number }) {
+  // Como la letra de Spotify: la línea de lo que suena queda arriba y, al acabarla, la siguiente sube a su sitio.
+  const sigue = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    const p = sigue.current
+    if (!p) return
+    const dichas = p.querySelectorAll<HTMLElement>('.ahora, .dicha')
+    const arriba = dichas.length ? dichas[dichas.length - 1].offsetTop : 0
+    if (Math.abs(p.scrollTop - arriba) > 2) p.scrollTo({ top: arriba, behavior: sinMovimiento() ? 'auto' : 'smooth' })
+  }, [corte])
+  return (
+    <p ref={sigue} className="audio-sigue" aria-hidden="true">
+      {palabras.map((p, i) => {
+        const antes = palabras[i - 1]
+        const silencio = antes ? Math.round((p.start - antes.end) * 10) / 10 : 0
+        return (
+          <span key={i}>
+            {silencio >= PAUSA_UGC && <mark className={corte >= antes.end && corte < p.start ? 'ahora' : ''}>{coma(silencio)} s</mark>}
+            <span className={corte >= p.start && corte < p.end ? 'ahora' : corte >= p.end ? 'dicha' : ''}>{p.text.trim()} </span>
+          </span>
+        )
+      })}
+    </p>
+  )
+})
+
 /**
  * La cabecera del audio abierto, con sus colores: su orbe, que es el botón de escuchar y late con el volumen; lo que
  * se le pase (`children`: el nombre y sus acciones); la onda, que avanza barra a barra y marca las pausas; y debajo, lo
@@ -134,15 +173,6 @@ function Onda({ audio, children }: { audio: AudioUgc; children: ReactNode }) {
     }, raiz)
     return () => ctx.revert()
   }, [])
-  // Como la letra de Spotify: la línea de lo que suena queda arriba y, al acabarla, la siguiente sube a su sitio.
-  const sigue = useRef<HTMLParagraphElement>(null)
-  useEffect(() => {
-    const p = sigue.current
-    if (!p) return
-    const dichas = p.querySelectorAll<HTMLElement>('.ahora, .dicha')
-    const arriba = dichas.length ? dichas[dichas.length - 1].offsetTop : 0
-    if (Math.abs(p.scrollTop - arriba) > 2) p.scrollTo({ top: arriba, behavior: sinMovimiento() ? 'auto' : 'smooth' })
-  }, [ahora])
   // Cuando llega la onda de verdad, sus barras crecen desde el centro.
   useEffect(() => {
     if (!picos.length || !raiz.current || sinMovimiento()) return
@@ -152,12 +182,19 @@ function Onda({ audio, children }: { audio: AudioUgc; children: ReactNode }) {
     return () => ctx.revert()
   }, [picos.length])
   // El orbe late con el volumen de lo que suena: el pico de la barra por la que va.
+  const barra = Math.min(BARRAS - 1, Math.floor((ahora / (total || 1)) * BARRAS))
+  const nivel = sonando && hablado[barra] ? picos[barra] ?? 0 : 0
   useEffect(() => {
     if (!orbe.current || sinMovimiento()) return
-    const barra = Math.min(BARRAS - 1, Math.floor((ahora / (total || 1)) * BARRAS))
-    const nivel = sonando && hablado[barra] ? picos[barra] ?? 0 : 0
     gsap.to(orbe.current, { scale: 1 + nivel * 0.16, duration: 0.18, ease: 'power2.out', overwrite: 'auto' })
-  }, [ahora, sonando])
+  }, [nivel])
+  let pasadas = 0
+  while (pasadas < BARRAS && ((pasadas + 0.5) / BARRAS) * total <= ahora) pasadas++
+  let corte = -1
+  for (const p of audio.palabras) {
+    if (p.start <= ahora) corte = Math.max(corte, p.start)
+    if (p.end <= ahora) corte = Math.max(corte, p.end)
+  }
   const ir = (segundo: number) => {
     if (!sonido.current) return
     sonido.current.currentTime = segundo
@@ -189,30 +226,27 @@ function Onda({ audio, children }: { audio: AudioUgc; children: ReactNode }) {
           onPointerDown={(e) => { if (e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); irA(e) }}
           onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) irA(e) }}
           onKeyDown={(e) => { if (e.key === 'ArrowLeft') ir(Math.max(0, ahora - 1)); if (e.key === 'ArrowRight') ir(Math.min(total, ahora + 1)) }}>
-          {(picos.length ? picos : Array.from({ length: BARRAS }, () => 0.08)).map((pico, i) => {
-            const segundo = ((i + 0.5) / BARRAS) * total
-            // Solo cuenta la voz: donde no cae ninguna palabra es silencio, aunque se oiga ruido de fondo.
-            const callado = !hablado[i]
-            return <i key={i} className={`${segundo <= ahora ? 'pasada' : ''}${callado ? ' pausa' : ''}`} style={{ height: callado ? '6%' : `${Math.max(6, pico * 100)}%` }} />
-          })}
+          <BarrasDeOnda picos={picos} hablado={hablado} pasadas={pasadas} />
         </div>
         <span className="muted small audio-reloj">{coma(Math.round(ahora * 10) / 10)} / {coma(Math.round(total * 10) / 10)} s</span>
       </div>
-      {/* Lo que se va diciendo, tal como salió del audio: la palabra de ahora, y cada pausa mientras dura. */}
-      <p ref={sigue} className="audio-sigue" aria-hidden="true">
-        {audio.palabras.map((p, i) => {
-          const antes = audio.palabras[i - 1]
-          const silencio = antes ? Math.round((p.start - antes.end) * 10) / 10 : 0
-          return (
-            <span key={i}>
-              {silencio >= PAUSA_UGC && <mark className={ahora >= antes.end && ahora < p.start ? 'ahora' : ''}>{coma(silencio)} s</mark>}
-              <span className={ahora >= p.start && ahora < p.end ? 'ahora' : ahora >= p.end ? 'dicha' : ''}>{p.text.trim()} </span>
-            </span>
-          )
-        })}
-      </p>
+      <LoQueSuena palabras={audio.palabras} corte={corte} />
     </section>
   )
+}
+
+/** La onda de una fila de la lista. La que suena lleva su propio reloj: la lista entera no se dibuja 10 veces por segundo. */
+function OndaDeFila({ x, sonido }: { x: AudioUgc; sonido?: RefObject<HTMLAudioElement | null> }) {
+  const [avance, setAvance] = useState(0)
+  useEffect(() => {
+    if (!sonido) return
+    const r = setInterval(() => {
+      const s = sonido.current
+      if (s && s.duration) setAvance(s.currentTime / s.duration)
+    }, 100)
+    return () => (clearInterval(r), setAvance(0))
+  }, [sonido])
+  return miniOnda(x, ONDA_FILA).map((b, i) => <i key={i} className={sonido && (i + 0.5) / ONDA_FILA <= avance ? 'pasada' : ''} style={{ height: `${b.alto}%` }} />)
 }
 
 /** Los niveles grabados, en `BARRAS` barras: mientras caben, uno por barra y el resto vacías; luego, juntados. */
@@ -337,24 +371,14 @@ export function AudioStudio({ onUsar }: { onUsar(audio: AudioUgc): void }) {
   const [error, setError] = useState('')
   const [grabar, setGrabar] = useState(false)
   const [borrar, setBorrar] = useState<string>()
-  /** El que suena en la lista, y por dónde va (de 0 a 1). Un solo reproductor para todas las filas. */
+  /** El que suena en la lista. Un solo reproductor para todas las filas. */
   const [suena, setSuena] = useState<string>()
-  const [avance, setAvance] = useState(0)
   const sonido = useRef<HTMLAudioElement>(null)
-  useEffect(() => {
-    if (!suena) return
-    const r = setInterval(() => {
-      const s = sonido.current
-      if (s && s.duration) setAvance(s.currentTime / s.duration)
-    }, 100)
-    return () => clearInterval(r)
-  }, [suena])
   const tocar = (x: AudioUgc) => {
     const s = sonido.current
     if (!s) return
     if (suena === x.id) return (s.pause(), setSuena(undefined))
     s.src = fuente(x.id)
-    setAvance(0)
     setSuena(x.id)
     void s.play().catch(() => setSuena(undefined))
   }
@@ -544,7 +568,7 @@ export function AudioStudio({ onUsar }: { onUsar(audio: AudioUgc): void }) {
                       {/* Con porcentaje, la barra lo marca; sin él (cargando, en cola) va y viene: no se inventa un avance. */}
                       {x.estado === 'transcribiendo' ? <span className={`ugc-progreso${x.avance !== undefined ? ' medido' : ''}`}><i style={x.avance !== undefined ? { width: `${Math.max(4, x.avance * 100)}%` } : undefined} /></span>
                         : x.estado ? null
-                        : miniOnda(x, ONDA_FILA).map((b, i) => <i key={i} className={suenaEste && (i + 0.5) / ONDA_FILA <= avance ? 'pasada' : ''} style={{ height: `${b.alto}%` }} />)}
+                        : <OndaDeFila x={x} sonido={suenaEste ? sonido : undefined} />}
                     </span>
                     <span className="audio-fila-acciones">
                       {!x.estado && <button type="button" className="audio-fila-accion" title="Usar en un modelo" aria-label={`Usar ${x.nombre} en un modelo`} onClick={() => onUsar(x)}><Icono de="flechaArriba" /></button>}

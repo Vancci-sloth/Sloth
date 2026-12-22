@@ -3,13 +3,14 @@
  * con tu cuenta (por tu computadora o, sin ella, directo: `comunidadApi.ts`). Se lee por secciones, se abre una publicación con sus
  * comentarios y se escribe una nueva. Sin cuenta de la comunidad, dice cómo crearla en la computadora.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import type { Autor, CategoriaComunidad, FeedComunidad, PublicacionComunidad } from '../../../shared/types'
 import { ErrorApi } from '../api'
-import { comunidad } from '../comunidadApi'
+import { comunidad, enviosComunidad } from '../comunidadApi'
+import { tocaLeer, type Lectura } from '../comunidadPuro'
 import { Icono, type NombreIcono } from '../Icono'
 import type { Rutas } from '../rutas'
 import { c, radio } from '../tema'
@@ -55,21 +56,37 @@ export function Comunidad() {
   const [masCargando, setMasCargando] = useState(false)
 
   const consulta = (extra: Record<string, string> = {}) => new URLSearchParams({ ...(seccion ? { categoria: seccion } : {}), ...extra }).toString()
-  const leer = useCallback(
-    () =>
-      comunidad<FeedComunidad>(`/comunidad?${consulta()}`).then(
-        (f) => (setFeed(f), setLista(f.publicaciones), setError(undefined)),
-        (e) => setError({ texto: e.message, sinCuenta: e instanceof ErrorApi && e.status === 401 })
-      ),
-    [seccion]
-  )
+  const lectura = useRef<Lectura>({ cuando: 0, envios: 0 })
+  const leer = useCallback(() => {
+    const esta: Lectura = (lectura.current = { cuando: Date.now(), envios: enviosComunidad() })
+    return comunidad<FeedComunidad>(`/comunidad?${consulta()}`).then(
+      (f) => {
+        // Si ya se pidió otra (cambiaste de sección), manda la última.
+        if (lectura.current !== esta) return
+        setFeed(f)
+        setLista(f.publicaciones)
+        setError(undefined)
+      },
+      (e) => {
+        if (lectura.current !== esta) return
+        esta.cuando = 0
+        setError({ texto: e.message, sinCuenta: e instanceof ErrorApi && e.status === 401 })
+      }
+    )
+  }, [seccion])
   useEffect(() => {
     setFeed(undefined)
     void leer()
   }, [leer])
 
-  // Navegar de vuelta tras publicar o comentar: la lista se pone al día.
-  useEffect(() => navigation.addListener('focus', () => void leer()), [navigation, leer])
+  // Navegar de vuelta tras publicar o comentar: la lista se pone al día. Si solo leíste, se queda donde ibas.
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        if (tocaLeer(lectura.current, Date.now(), enviosComunidad())) void leer()
+      }),
+    [navigation, leer]
+  )
 
   function masAbajo() {
     const ultima = lista.filter((p) => !p.fijada).at(-1)

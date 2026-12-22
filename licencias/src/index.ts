@@ -126,6 +126,7 @@ import {
   publicar,
   rangoDe,
   servir,
+  servirDirecto,
   sistema,
   sistemaDelBinario,
   sistemaDelYml,
@@ -192,7 +193,7 @@ export {
   type PagoMp,
   type Precios
 }
-export { deTodos, instaladorDe, liberada, liberar, rangoDe, servir, sistema, sistemaDelBinario, sistemaDelYml, sobran, versionDe }
+export { deTodos, instaladorDe, liberada, liberar, rangoDe, servir, servirDirecto, sistema, sistemaDelBinario, sistemaDelYml, sobran, versionDe }
 export { firmaDeMercadoPago, firmaDeNowpayments }
 
 /** El modo activo del entorno (`produccion` o `prueba`), según Stripe o Mercado Pago. */
@@ -365,10 +366,8 @@ async function precios(env: Env, codigo?: unknown, alDia = false) {
   // La tarjeta, con Stripe y la clave de sus avisos, a los mismos precios en `MONEDA`.
   const conTarjeta = !!(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET)
   // Cuántos estilos tiene la tienda de la comunidad (los que ven todos, como `sinApoyo` en `tienda.ts`), para que la página
-  // diga «Más de N estilos». Si la consulta falla, no va: el precio no depende de ella.
-  const estilos = await env.DB.prepare(`SELECT COUNT(*) AS n FROM publicaciones WHERE categoria = 'estilos' AND ${aLaVista()}`)
-    .first<{ n: number }>()
-    .then((f) => f?.n ?? 0, () => 0)
+  // diga «Más de N estilos». Recorre la sección: va guardado, como los conteos. Si falla, no va: el precio no depende de él.
+  const estilos = await guardado(env, 'precio:estilos', async () => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM publicaciones WHERE categoria = 'estilos' AND ${aLaVista()}`).first<{ n: number }>())?.n ?? 0).catch(() => 0)
   return {
     ...t,
     ...(estilos ? { estilos } : {}),

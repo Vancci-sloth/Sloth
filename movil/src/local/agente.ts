@@ -191,6 +191,10 @@ export async function turno(id: string, texto: string, adjuntos: AdjuntoLocal[])
         {
           model: modelo,
           max_tokens: 64000,
+          // La API pone esta marca de caché en lo último de la conversación y la recorre en cada vuelta: así lo ya
+          // mandado se lee de la caché y no se cobra entero otra vez. Va en el pedido, no en el hilo guardado; con la de
+          // las instrucciones son dos de las cuatro que admite.
+          cache_control: { type: 'ephemeral' },
           system: [{ type: 'text', text: sistema, cache_control: { type: 'ephemeral' } }],
           tools: herramientas(modelo),
           messages: await mensajesDe(id),

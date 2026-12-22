@@ -1,10 +1,11 @@
-// Los estilos pre-aprobados por Sloth y la versión que sigue a la vista mientras se revisa otra (ADR 0024), de punta a
-// punta: con las migraciones reales, D1 sobre SQLite y R2 de mentira, como los pide la app.
+// Los estilos pre-aprobados por Sloth y la versión que sigue a la vista mientras se revisa otra (ADR 0024), y la tienda
+// que se guarda para todos (`losDeTodos` en `tienda.ts`), de punta a punta: con las migraciones reales, D1 sobre SQLite y R2
+// de mentira, como los pide la app.
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
-import type { AvisoComunidad, FeedComunidad, PublicacionComunidad } from '../../shared/types.ts'
+import type { AvisoComunidad, EstiloTienda, FeedComunidad, PublicacionComunidad, TiendaEstilos } from '../../shared/types.ts'
 import worker from './index.ts'
 
 const EQUIPO = '0f8fad5bd9cb469fa16570867728950e'
@@ -14,12 +15,14 @@ function cobro() {
   const db = new DatabaseSync(':memory:')
   const carpeta = new URL('../migrations/', import.meta.url)
   for (const m of readdirSync(carpeta).sort()) db.exec(readFileSync(new URL(m, carpeta), 'utf8'))
+  /** Lo que se le pidió a D1. */
+  const pedidas: string[] = []
   type Consulta = { sql: string; bind(...mas: unknown[]): Consulta; all(): Promise<{ results: unknown[] }>; first(): Promise<unknown>; run(): Promise<{ meta: { changes: number } }> }
   const consulta = (sql: string, args: unknown[]): Consulta => ({
     sql,
     bind: (...mas: unknown[]) => consulta(sql, [...args, ...mas]),
-    all: async () => ({ results: db.prepare(sql).all(...(args as never[])) }),
-    first: async () => db.prepare(sql).get(...(args as never[])) ?? null,
+    all: async () => (pedidas.push(sql), { results: db.prepare(sql).all(...(args as never[])) }),
+    first: async () => (pedidas.push(sql), db.prepare(sql).get(...(args as never[])) ?? null),
     run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...(args as never[])).changes) } })
   })
   // El batch de D1 da las filas de cada consulta: las que leen, se leen; las demás, se corren.
@@ -71,7 +74,7 @@ function cobro() {
       { tipo: 'video', llave: llave('mp4') }
     ]
   }
-  return { db, archivos, miembro, creador, pedir, estilo }
+  return { db, archivos, miembro, creador, pedir, estilo, pedidas }
 }
 
 test('Sloth pre-aprueba el estilo de alguien: ya lo ve la comunidad, a su autor le llega un aviso y puede dejarlo así', async () => {
@@ -159,4 +162,103 @@ test('al quitarle la aprobación a uno con otra versión en revisión, deja de v
   await c.pedir(c.creador, `/comunidad/p/${id}`, { aprobada: false })
   assert.equal((await c.pedir(caro, `/comunidad/p/${id}`)).status, 404)
   assert.equal(c.archivos.has('comunidad/aaaaaaaaaaaaaaaaaaaa.estilo'), false)
+})
+
+/** La tienda como la ve `quien`, sin los números del fondo. */
+const tiendaDe = async (c: ReturnType<typeof cobro>, quien: Record<string, string>) => (await c.pedir<TiendaEstilos>(quien, '/comunidad/estilos')).json
+const pubs = (t: { estilos: EstiloTienda[] }) => t.estilos.map((e) => e.publicacion)
+const titulosDe = async (c: ReturnType<typeof cobro>, quien: Record<string, string>) => pubs(await tiendaDe(c, quien)).map((p) => p.titulo).sort()
+
+test('la tienda se arma una vez para todos, y cada quien ve lo suyo: nada de una persona queda en lo guardado', async () => {
+  const c = cobro()
+  const [ana, beto, caro] = ['ana', 'beto', 'caro'].map(c.miembro)
+  const publicar = async (quien: Record<string, string>, de: string, n: string) =>
+    (await c.pedir<PublicacionComunidad>(quien, '/comunidad/publicar', { categoria: 'estilos', titulo: `Estilo ${n}`, texto: 'Hace videos.', adjuntos: c.estilo(n, de) })).json.id
+  const a = await publicar(ana, 'ana', 'a')
+  const b = await publicar(beto, 'beto', 'b')
+  for (const id of [a, b]) assert.equal((await c.pedir(c.creador, `/comunidad/p/${id}`, { aprobada: true })).status, 200)
+  // Uno de Beto espera al creador, y a Beto le gusta el de Ana.
+  const enRevision = await publicar(beto, 'beto', 'd')
+  // Beto entra primero: lo suyo no se queda en lo que se guarda.
+  assert.deepEqual(await titulosDe(c, beto), ['Estilo a', 'Estilo b', 'Estilo d'])
+  await c.pedir(beto, `/comunidad/p/${a}/megusta`, {})
+  assert.deepEqual(await titulosDe(c, caro), ['Estilo a', 'Estilo b'])
+
+  // Otra visita ya no arma nada: ni los comentarios ni quién es cada miembro.
+  c.pedidas.length = 0
+  const deCaro = await tiendaDe(c, caro)
+  assert.equal(c.pedidas.some((sql) => /FROM comentarios|FROM miembros m WHERE m\.id IN/.test(sql)), false)
+  const deBeto = await tiendaDe(c, beto)
+  const de = (t: TiendaEstilos, id: string) => pubs(t).find((p) => p.id === id)
+  // El me gusta de Beto cuenta para todos y solo a él se le ve puesto.
+  assert.deepEqual([de(deCaro, a)?.likes, de(deCaro, a)?.megusta], [1, false])
+  assert.deepEqual([de(deBeto, a)?.likes, de(deBeto, a)?.megusta], [1, true])
+  // El suyo por aprobar, solo él y el creador.
+  assert.equal(de(deBeto, enRevision)?.porAprobar, true)
+  assert.equal(de(deCaro, enRevision), undefined)
+  assert.equal(de(await tiendaDe(c, c.creador), enRevision)?.porAprobar, true)
+  assert.deepEqual(deCaro.sinApoyo, { estilos: 2 })
+  assert.equal((await tiendaDe(c, c.creador)).sinApoyo, undefined)
+  const guardada = String(c.db.prepare("SELECT valor FROM guardado WHERE nombre = 'tienda:publica'").get()?.valor)
+  assert.doesNotMatch(guardada, /"megusta":true|porAprobar|sinApoyo|publicaAun|incompleto|reportes|evidencia|Estilo d/)
+
+  // Lo que ve quien no es nadie especial es lo mismo que en vivo (su perfil, `autor`, no pasa por lo guardado).
+  const enVivo = (await c.pedir<TiendaEstilos>(caro, '/comunidad/estilos?autor=ana')).json
+  const { presencia: _, ...autor } = de(deCaro, a)!.autor
+  const { presencia: __, ...autorVivo } = de(enVivo, a)!.autor
+  assert.deepEqual({ ...de(deCaro, a), autor }, { ...de(enVivo, a), autor: autorVivo })
+})
+
+test('publicar, aprobar, editar, cambiar de nombre, reportar y borrar se ve en la tienda al momento, con ella ya guardada', async () => {
+  const c = cobro()
+  const [ana, caro] = ['ana', 'caro'].map(c.miembro)
+  assert.deepEqual(await titulosDe(c, caro), [])
+  const id = (await c.pedir<PublicacionComunidad>(ana, '/comunidad/publicar', { categoria: 'estilos', titulo: 'Recetas', texto: 'Recetas.', adjuntos: c.estilo('a', 'ana') })).json.id
+  assert.deepEqual(await titulosDe(c, ana), ['Recetas'], 'a su autor le sale en cuanto lo publica')
+  assert.deepEqual(await titulosDe(c, caro), [])
+  await c.pedir(c.creador, `/comunidad/p/${id}`, { aprobada: true })
+  assert.deepEqual(await titulosDe(c, caro), ['Recetas'])
+  // Cambia el título: el mismo paquete no espera otra vez.
+  await c.pedir(ana, `/comunidad/p/${id}`, { titulo: 'Recetas de Ana' })
+  assert.deepEqual([await titulosDe(c, ana), await titulosDe(c, caro)], [['Recetas de Ana'], ['Recetas de Ana']])
+  // Manda otro paquete: los demás siguen con lo de antes; ella y el creador ven lo nuevo.
+  await c.pedir(ana, `/comunidad/p/${id}`, { titulo: 'Recetas nuevas', adjuntos: c.estilo('c', 'ana') })
+  assert.deepEqual([await titulosDe(c, ana), await titulosDe(c, caro), await titulosDe(c, c.creador)], [['Recetas nuevas'], ['Recetas de Ana'], ['Recetas nuevas']])
+  const vista = pubs(await tiendaDe(c, caro))[0]
+  assert.equal(vista.adjuntos[0].llave, 'aaaaaaaaaaaaaaaaaaaa.estilo')
+  assert.deepEqual([vista.porAprobar, vista.publicaAun], [undefined, undefined])
+  await c.pedir(c.creador, `/comunidad/p/${id}`, { aprobada: true })
+  assert.equal(pubs(await tiendaDe(c, caro))[0].adjuntos[0].llave, 'cccccccccccccccccccc.estilo')
+  // Un comentario sube su cuenta; quien lo hizo cambia de nombre.
+  await c.pedir(caro, `/comunidad/p/${id}/comentar`, { texto: 'Qué bueno' })
+  const con = pubs(await tiendaDe(c, caro))[0]
+  // Con el del creador, que al aprobarlo dice cómo cobrar.
+  assert.equal(con.comentarios, 2)
+  await c.pedir(ana, '/comunidad/perfil', { nombre: 'Ana López' })
+  assert.equal(pubs(await tiendaDe(c, caro))[0].autor.nombre, 'Ana López')
+  // Escondido por reportes: solo su autora lo ve.
+  c.db.prepare('UPDATE publicaciones SET reportes = 3 WHERE id = ?').run(id)
+  assert.deepEqual([await titulosDe(c, ana), await titulosDe(c, caro)], [['Recetas nuevas'], []])
+  c.db.prepare('UPDATE publicaciones SET reportes = 0 WHERE id = ?').run(id)
+  assert.deepEqual(await titulosDe(c, caro), ['Recetas nuevas'])
+  // Sin aprobación, y borrado.
+  await c.pedir(c.creador, `/comunidad/p/${id}`, { aprobada: false })
+  assert.deepEqual([await titulosDe(c, ana), await titulosDe(c, caro)], [['Recetas nuevas'], []])
+  await c.pedir(ana, `/comunidad/p/${id}/borrar`, {})
+  assert.deepEqual([await titulosDe(c, ana), await titulosDe(c, caro), await titulosDe(c, c.creador)], [[], [], []])
+})
+
+test('mientras se espera el pago se pregunta solo si ya se apoya, sin traer la tienda', async () => {
+  const c = cobro()
+  const [ana, caro] = ['ana', 'caro'].map(c.miembro)
+  const id = (await c.pedir<PublicacionComunidad>(ana, '/comunidad/publicar', { categoria: 'estilos', titulo: 'Recetas', texto: 'Recetas.', adjuntos: c.estilo('a', 'ana') })).json.id
+  await c.pedir(c.creador, `/comunidad/p/${id}`, { aprobada: true })
+  const mirar = async () => (await c.pedir<Partial<TiendaEstilos>>(caro, '/comunidad/estilos?solo=apoyo')).json
+  assert.deepEqual(await mirar(), { sinApoyo: { estilos: 1 } })
+  // Entra su pago, con el mismo correo: ya no falta.
+  c.db.prepare("INSERT INTO licencias (id, clave, email, plan, monto, moneda, estado, creada, pagado_hasta, modo) VALUES ('l', 'SLOTH-CCCC-CCCC-CCCC-CCCC', 'caro@x.com', 'mensual', 10, 'USD', 'authorized', '2026-11-29', '2099-01-01T00:00:00Z', 'produccion')").run()
+  assert.deepEqual(await mirar(), {})
+  // Una app de antes pide la tienda sin `solo`, y ahí también lo dice.
+  assert.equal((await tiendaDe(c, caro)).sinApoyo, undefined)
+  assert.equal((await tiendaDe(c, caro)).estilos.length, 1)
 })

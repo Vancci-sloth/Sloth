@@ -3,7 +3,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { query, type AgentDefinition, type McpServerStatus, type ModelInfo, type Options, type Query, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { AgentEvent, Model, Tokens } from '../shared/types.ts'
-import { IMAGE_TYPES, Inbox, sinArrancar, stringify, tipoImagen, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
+import { IMAGE_TYPES, Inbox, juntarTrozos, sinArrancar, stringify, tipoImagen, type AgentOptions, type AgentRun, type SkillRef } from './agent.ts'
 import { aTiempo, esperaDespierta } from './silencio.ts'
 import { herramientasIdeas } from './ideas/mcp.ts' // ideas
 
@@ -465,32 +465,6 @@ export function startClaude(opts: AgentOptions, consultar: typeof query = query)
       if (!todas) close()
     },
     close
-  }
-}
-
-/**
- * Los trozos de texto y de pensamiento llegan de ~11 caracteres, uno por mensaje del SDK, y cada evento es una línea en
- * disco, un mensaje por el WebSocket y un redibujado de la app. Se juntan los seguidos del mismo bloque y salen cada
- * 100 ms, o antes si llega cualquier otro evento: así nada se adelanta al texto que iba antes.
- */
-function juntarTrozos(onEvent: (event: AgentEvent) => void): (event: AgentEvent) => void {
-  let trozo: Extract<AgentEvent, { t: 'text' | 'thinking' }> | null = null
-  let reloj: ReturnType<typeof setTimeout> | undefined
-  const soltar = () => {
-    clearTimeout(reloj)
-    const listo = trozo
-    trozo = null
-    if (listo) onEvent(listo)
-  }
-  return (event) => {
-    if ((event.t === 'text' || event.t === 'thinking') && trozo?.t === event.t && trozo.id === event.id && trozo.parent === event.parent) {
-      trozo.delta += event.delta
-      return
-    }
-    soltar()
-    if (event.t !== 'text' && event.t !== 'thinking') return onEvent(event)
-    trozo = { ...event }
-    reloj = setTimeout(soltar, 100)
   }
 }
 

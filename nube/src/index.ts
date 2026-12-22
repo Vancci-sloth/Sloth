@@ -3,9 +3,9 @@
  * minuto), aunque la computadora esté apagada. Sloth le habla con `SECRETO`; Instagram solo ve `/v/<ref>.mp4`, una ruta
  * al azar que nadie más conoce. Ver `docs/adr/0003-instagram-por-su-api.md`.
  *
- * En el bucket: `videos/<ref>.mp4` (hasta que sale), `cola/<ref>.json` (lo que falta, con `cuando` y `estado` en sus
- * metadatos para no abrirlo en cada minuto; también lo que ya salió y aún tiene su video), `hechas/<ref>.json` (lo que
- * ya salió) y `privado/token.json`.
+ * En el bucket: `videos/<ref>.mp4` (hasta que sale), `cola/<ref>.json` (lo que falta, con `cuando`, `estado` y el principio
+ * de su `texto` en sus metadatos para no abrirlo en cada minuto ni al enseñar la lista; también lo que ya salió y aún
+ * tiene su video), `hechas/<ref>.json` (lo que ya salió) y `privado/token.json`.
  */
 
 interface Env {
@@ -122,13 +122,9 @@ export default {
         return json({ ok: true })
       }
       if (que === 'publicaciones' && !ref && req.method === 'GET') {
-        const items: Item[] = []
-        for (const prefijo of ['cola/', 'hechas/'])
-          for (const o of await listarTodo(env, { prefix: prefijo })) {
-            const item = await (await env.VIDEOS.get(o.key))?.json<Item>()
-            if (item) items.push({ ...item, caption: item.caption.slice(0, 80) })
-          }
-        return json(items)
+        const listas = await Promise.all(['cola/', 'hechas/'].map((prefix) => listarTodo(env, { prefix, include: ['customMetadata'] })))
+        const items = await Promise.all(listas.flat().map((o) => enLista(env, o)))
+        return json(items.filter((i) => !!i))
       }
     } catch (e) {
       return json({ error: mensaje(e) }, 400)
@@ -180,6 +176,21 @@ async function listarTodo(env: Env, opciones: R2ListOptions): Promise<R2Object[]
   return todos
 }
 
+/**
+ * Un registro como sale en la lista, que Sloth pide cada pocos minutos: sin abrirlo, con lo que dicen sus metadatos. Se
+ * abre el que falló, por su `error` y su `media` (si la tiene, sí salió), y el de una nube de antes, que no lleva `texto`.
+ */
+async function enLista(env: Env, o: R2Object): Promise<Pick<Item, 'ref' | 'caption' | 'cuando' | 'estado'> | null> {
+  const { cuando, estado, texto } = o.customMetadata ?? {}
+  if (texto !== undefined && estado !== 'error')
+    return { ref: o.key.replace(/^.*\/|\.json$/g, ''), caption: decodeURIComponent(texto), cuando: Number(cuando), estado: estado as Item['estado'] }
+  const item = await (await env.VIDEOS.get(o.key))?.json<Item>()
+  return item ? { ...item, caption: item.caption.slice(0, 80) } : null
+}
+
+/** El principio de un texto, codificado: los metadatos de R2 no llevan acentos ni emojis tal cual. */
+const paraMetadatos = (texto: string) => encodeURIComponent([...texto].slice(0, 80).join('').replace(/\p{Cs}/gu, ''))
+
 /** Quita registros de `hechas/` con más de `RETENCION_HECHAS` para que el bucket no crezca sin fin. */
 async function purgarHechas(env: Env, ahora: number) {
   const viejas = (await listarTodo(env, { prefix: 'hechas/' })).filter((o) => ahora - o.uploaded.getTime() > RETENCION_HECHAS).map((o) => o.key)
@@ -217,14 +228,14 @@ async function avanzar(env: Env, t: string, item: Item) {
 }
 
 /**
- * Guarda el item donde va según su estado, con `cuando` y `estado` a la vista en los metadatos. Lo que salió pasa a
+ * Guarda el item donde va según su estado, con `cuando`, `estado` y `texto` a la vista en los metadatos. Lo que salió pasa a
  * `hechas/` con su video ya borrado. Si borrarlo falla, lo publicado no se deshace: sigue en la cola como `publicado`, y el
  * minuto siguiente lo vuelve a intentar.
  */
 async function guardar(env: Env, item: Item) {
   const hecho = item.estado === 'publicado' && (await env.VIDEOS.delete(`videos/${item.ref}.mp4`).then(() => true, () => false))
   await env.VIDEOS.put(`${hecho ? 'hechas' : 'cola'}/${item.ref}.json`, JSON.stringify(item), {
-    customMetadata: { cuando: String(item.cuando), estado: item.estado }
+    customMetadata: { cuando: String(item.cuando), estado: item.estado, texto: paraMetadatos(item.caption) }
   })
   if (hecho) await env.VIDEOS.delete(`cola/${item.ref}.json`)
 }

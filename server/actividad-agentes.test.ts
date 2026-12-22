@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -33,4 +33,28 @@ test('agrupa los turnos de un hilo traspasado por agente, modelo registrado y d�
     { ...tokens, fecha, modelo: 'codex:gpt', turnos: 2, turnosFallidos: 1, turnosConTokens: 1 },
     { ...tokens, fecha, modelo: 'codex:otro', turnos: 1, turnosFallidos: 0, turnosConTokens: 1 }
   ])
+})
+
+test('al volver a mirar solo se lee el hilo que cambió, y lo sumado antes no se cuenta dos veces', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'sloth-actividad-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const at = Date.now()
+  const turnos = (n: number, input = 1) => Array.from({ length: n }, () => `${JSON.stringify({ t: 'turn_end', ok: true, at, model: 'opus', tokens: { input, output: 0, cacheRead: 0 } })}\n`).join('')
+  const [quieto, vivo] = [join(dir, 'quieto.jsonl'), join(dir, 'vivo.jsonl')]
+  const fecha = new Date(at - 60_000)
+  await writeFile(quieto, turnos(2))
+  await utimes(quieto, fecha, fecha)
+  await writeFile(vivo, turnos(1))
+  const hilo = (id: string) => ({ id, model: 'opus', updatedAt: at }) as SessionMeta
+  const consultar = actividadAgentes(dir, () => [hilo('quieto'), hilo('vivo')])
+  assert.equal((await consultar('claude'))[0].input, 3)
+
+  // El quieto, con el mismo tamaño y la misma fecha, no se vuelve a abrir: lo que diga ahora no se ve.
+  await writeFile(quieto, turnos(2, 9))
+  await utimes(quieto, fecha, fecha)
+  await writeFile(vivo, turnos(5))
+  t.mock.timers.enable({ apis: ['Date'], now: at + 31_000 })
+  const [uso] = await consultar('claude')
+  assert.equal(uso.input, 7)
+  assert.equal(uso.turnos, 7)
 })

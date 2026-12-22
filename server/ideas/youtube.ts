@@ -10,20 +10,24 @@ export class Detenido extends Error {}
 
 type Lanzador = { exe: string; args: string[] }
 let lanzador: Lanzador | null = null
+/** Cuándo se miró sin suerte el Python del sistema: abrirlo detiene al servidor, así que no se repite en cada vista. */
+let sinSuerte = -Infinity
 
 /**
  * Cómo se lanza yt-dlp: con el Python de Sloth y sus banderas (sin `-B` reescribiría sus `.pyc` y la app de YouTube
- * volvería a bajar 4 GB), o con un Python del sistema que lo tenga instalado. `null` si no hay ninguno; se vuelve a
- * mirar cada vez, por si se instaló mientras tanto.
+ * volvería a bajar 4 GB), o con un Python del sistema que lo tenga instalado. `null` si no hay ninguno. El de Sloth se
+ * busca cada vez, por si se instaló mientras tanto; el del sistema, como mucho cada minuto.
  */
 export function ytdlp(): Lanzador | null {
   if (lanzador) return lanzador
   const sloth = rutaPythonSloth()
   if (sloth) return (lanzador = { exe: sloth, args: ['-E', '-s', '-B', '-X', 'utf8'] })
+  if (performance.now() - sinSuerte < 60_000) return null
   try {
     execFileSync('python', ['-c', 'import yt_dlp'], { stdio: 'ignore', timeout: 20000, windowsHide: true })
     return (lanzador = { exe: 'python', args: ['-X', 'utf8'] })
   } catch {
+    sinSuerte = performance.now()
     return null
   }
 }

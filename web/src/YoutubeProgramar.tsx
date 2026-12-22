@@ -13,6 +13,7 @@ import { YoutubeRecomendaciones } from './YoutubeRecomendaciones'
 import { YoutubeEliminar } from './YoutubeEliminar'
 import { Picker } from './Composer'
 import { Icono } from './Iconos'
+import { mientrasSeVe } from './recordado'
 import { PUBLICACIONES_CARD } from '../../shared/publicaciones'
 
 /** La revisión por lote de YouTube: guarda borradores, exige revisar título y miniatura y confirma las fechas juntas. */
@@ -37,8 +38,7 @@ export function YoutubeLote({ videos, cardId }: { videos: VideoHecho[]; cardId?:
   const trabajando = datos?.videos.some(enCurso)
   useEffect(() => {
     if (!trabajando) return
-    const t = setInterval(leer, 5000)
-    return () => clearInterval(t)
+    return mientrasSeVe(leer, 5000)
   }, [trabajando, cardId])
   if (!videos.length) return null
   const pendientes = datos?.videos.filter((v) => !bloqueado(v)) ?? []
@@ -140,8 +140,7 @@ export function RevisionYoutube({ cardId, ruta, cerrar, onCambio }: { cardId?: s
   const trabajando = catalogo?.videos.some(enCurso)
   useEffect(() => {
     if (!trabajando) return
-    const t = setInterval(() => leer().catch((e) => setError(e.message)), 2000)
-    return () => clearInterval(t)
+    return mientrasSeVe(() => leer().catch((e) => setError(e.message)), 2000)
   }, [trabajando, cardId, ruta])
   function cambiar(v: VideoParaYoutube, cambios: Partial<BorradorYoutube>, editorial = true) {
     setBorradores((bs) => ({ ...bs, [v.huella]: { ...bs[v.huella], ...cambios, ...(editorial ? { revisado: false } : {}) } }))

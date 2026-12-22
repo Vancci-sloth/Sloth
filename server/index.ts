@@ -26,6 +26,7 @@ import { alEntrarClaude, conectando } from './cuenta.ts'
 import { conectandoOpenCode } from './cuenta-opencode.ts'
 import { enlacesApi } from './enlaces.ts' // tarjeta de los enlaces
 import { cerrarVigilantesOciosos, etapasApi, folderOf, queFalta, videosApi, videosDe } from './etapas.ts' // panel de etapas
+import { recordarLeidos } from './disco.ts'
 import { cerrarMotoresOciosos } from './motor.ts'
 import { modelos3d } from './modelos3d.ts' // modelos 3D
 import { modelos3dAcciones } from './modelos3d-acciones.ts' // modelos 3D
@@ -56,7 +57,7 @@ import { peticionDeConfianza } from './origen.ts'
 import { actualizarYtDlp, BANDERAS, instalandoAlgo, motorSloth, pythonSlothEntero, rutaPythonSloth } from './requisitos.ts'
 import { espacio } from './espacio.ts' // espacio en disco
 import { equipo } from './equipo.ts' // tu equipo
-import { celular } from './celular.ts' // tu celular
+import { celular, DEL_CELULAR } from './celular.ts' // tu celular
 import { licencia } from './licencia.ts' // suscripción
 import { Sessions, ultimoTexto, vuelveLimite } from './sessions.ts'
 import { imagenCodex } from './imagen-codex.ts' // estudio de Imágenes
@@ -152,6 +153,8 @@ const clients = new Set<WebSocket>()
 const suscripciones = new Map<WebSocket, string | null>()
 /** Los WebSockets que llegaron por la web, con su dispositivo: al quitarlo en Opciones se cierran. */
 const deLaWeb = new Map<WebSocket, string>()
+/** Los de la app del celular, que no pinta los borradores: no le llegan, y ahorra datos y batería. */
+const celulares = new WeakSet<WebSocket>()
 // Sloth en la web (server/web.ts, ADR 0025): esta misma interfaz desde otro dispositivo, por un túnel de Cloudflare.
 const web = slothWeb({
   app: APP,
@@ -174,6 +177,7 @@ let revision: ReturnType<typeof revisionDeEstilos> | undefined
 function broadcast(msg: ServerPush) {
   let text: string | undefined
   for (const ws of clients) {
+    if (msg.type === 'draft' && celulares.has(ws)) continue
     if ((msg.type === 'events' || msg.type === 'draft') && suscripciones.has(ws) && suscripciones.get(ws) !== msg.sessionId) continue
     enviarCliente(ws, text ??= JSON.stringify(msg))
   }
@@ -273,6 +277,7 @@ function cards(): Card[] {
 // van con el canal que conecta YouTube.
 // Quien apoya conecta su canal con la app de Google de Sloth, que vive en el cobro; los demás, con la suya.
 const subirLargos = youtube(APP, sessions, cards, `http://127.0.0.1:${PORT}/api/youtube/oauth`, undefined, () => modelos, undefined, appSloth(() => llaveDelCreador() ?? suscripcion.credencial()))
+recordarLeidos(join(APP, 'data', 'videos-leidos.json')) // lo leído de cada video, de un arranque a otro
 const publicar = redes(APP, sessions, cards, broadcast, subirLargos.lectura) // redes
 // El piloto (`server/piloto.ts`): videos de una marca con su brief, a mano o, si lo enciendes, solos y a la cola de redes. // piloto
 const elPiloto = piloto({
@@ -849,6 +854,7 @@ server.on('upgrade', (req, socket, head) => {
   wss.handleUpgrade(req, socket, head, (ws) => {
     clients.add(ws)
     if (dispositivo) deLaWeb.set(ws, dispositivo)
+    if (req.headers[DEL_CELULAR]) celulares.add(ws)
     ws.on('message', (data) => {
       try {
         const msg = JSON.parse(data.toString())

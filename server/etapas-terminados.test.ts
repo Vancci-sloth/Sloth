@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { Card } from '../shared/types.ts'
-import { terminados } from './etapas.ts'
+import type { Sessions } from './sessions.ts'
+import { terminados, videosDe, videosSinDetener } from './etapas.ts'
 
 const carpeta = () => {
   const d = mkdtempSync(join(tmpdir(), 'terminados-'))
@@ -50,5 +51,32 @@ test('sin MP4 hecho no hay video', () => {
     assert.deepEqual(terminados(card([{ nombre: 'Render', listo: 'out/*.mp4' }]), d), [])
   } finally {
     rmSync(d, { recursive: true, force: true })
+  }
+})
+
+test('«Mis videos» sin detener al servidor es la misma lista, y ve al momento el que llega y el que se va', async () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'videos-'))
+  try {
+    const c = { ...card([{ nombre: 'Video', listo: 'out/*.mp4', muestra: 'out/*.mp4' }]), cwd }
+    const sesiones = { list: () => [] } as unknown as Sessions
+    const antes = new Date(Date.now() - 60_000)
+    const poner = (nombre: string) => {
+      mkdirSync(join(cwd, nombre, 'out'), { recursive: true })
+      writeFileSync(join(cwd, nombre, 'out', 'final.mp4'), nombre)
+      utimesSync(join(cwd, nombre, 'out', 'final.mp4'), antes, antes)
+    }
+    const titulos = async () => {
+      const lista = videosDe(c, sesiones)
+      assert.deepEqual(await videosSinDetener(c, sesiones), lista)
+      return lista.map((v) => v.titulo).sort()
+    }
+    poner('uno')
+    poner('dos')
+    assert.deepEqual(await titulos(), ['dos', 'uno'])
+    poner('tres')
+    rmSync(join(cwd, 'uno', 'out', 'final.mp4'))
+    assert.deepEqual(await titulos(), ['dos', 'tres'])
+  } finally {
+    rmSync(cwd, { recursive: true, force: true })
   }
 })

@@ -5,7 +5,8 @@
 //
 // En Mac y Linux, la carpeta es la de su ejecutable (linux-unpacked, mac) y sus datos van a una `casa-de-medir` dentro de ella.
 // Con la variable ANTES, ese comando corre antes de cada arranque: en Linux, para vaciar la caché del disco y medir en frío.
-// Los hilos se copian sin nada que retome un agente. Por cada arranque dice, en ms desde que se lanzó Sloth.exe: cuándo
+// Los hilos se copian sin nada que retome un agente, y la carpeta de usuario es una vacía (`casa-de-medir`): con la tuya,
+// enlazaría sus skills en ~/.claude y actuaría con tus llaves. Por cada arranque dice, en ms desde que se lanzó Sloth.exe: cuándo
 // empezó a cargar la interfaz (`servidor`), cuándo se montó (`montada`) y cuándo llegaron los datos (`estado`). Luego
 // recarga la interfaz en esta máquina y frenada 4 y 6 veces, como en una computadora más lenta: `monta` es lo que tarda en
 // montarse y `script`, el JavaScript que corrió. Windows no pinta una ventana tapada: por eso no se usa el primer pintado.
@@ -81,11 +82,16 @@ const LEER = `(() => {
   }
 })()`
 
-async function unaVez() {
+async function unaVez(calienta = false) {
   if (process.env.ANTES) execSync(process.env.ANTES, { stdio: 'ignore' })
   const t0 = Date.now()
-  const { ELECTRON_RUN_AS_NODE: _, XDG_DATA_HOME: __, ...env } = process.env
-  const p = spawn(PROGRAMA, [`--remote-debugging-port=${DEPURA}`], { env: { ...env, PORT: String(PUERTO), ...(WINDOWS ? {} : { HOME: CASA }) }, stdio: 'ignore', detached: !WINDOWS })
+  // Sin lo que cambia dónde corre, ni tus cuentas: con las llaves de tus variables de entorno entraría a tu Instagram o tu YouTube.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(ELECTRON_RUN_AS_NODE|XDG_DATA_HOME|SLOTH_.*|PUBLICAR)$|TOKEN|SECRET|_KEY|INSTAGRAM|YOUTUBE/i.test(k)))
+  const casa = WINDOWS
+    ? { USERPROFILE: CASA, APPDATA: join(CASA, 'AppData', 'Roaming'), CLAUDE_CONFIG_DIR: join(CASA, '.claude'), CODEX_HOME: join(CASA, '.codex') }
+    : { HOME: CASA }
+  for (const c of Object.values(casa)) mkdirSync(c, { recursive: true })
+  const p = spawn(PROGRAMA, [`--remote-debugging-port=${DEPURA}`], { env: { ...env, PORT: String(PUERTO), ...casa }, stdio: 'ignore', detached: !WINDOWS })
   try {
     let objetivo
     for (let i = 0; i < 2400 && !objetivo; i++) {
@@ -128,6 +134,8 @@ async function unaVez() {
       r[`memoria${freno}x`] = despues.JSHeapUsedSize / 1048576
     }
     cdp.cerrar()
+    // El servidor guarda su código ya compilado a los 20 s de abrir (`server/arranque.mjs`): cerrado antes, se mediría sin él.
+    if (calienta) await dormir(Math.max(0, t0 + 25_000 - Date.now()))
     return r
   } finally {
     if (WINDOWS) spawnSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { windowsHide: true })
@@ -140,7 +148,7 @@ async function unaVez() {
   }
 }
 
-await unaVez().catch((e) => console.log(`El primero solo calienta: ${e.message}`)) // Copia las skills: no cuenta.
+await unaVez(true).catch((e) => console.log(`El primero solo calienta: ${e.message}`)) // Copia las skills y guarda el código compilado: no cuenta.
 const filas = []
 for (let i = 0; i < Number(veces); i++) {
   filas.push(await unaVez())

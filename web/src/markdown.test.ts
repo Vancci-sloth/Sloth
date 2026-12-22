@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bloquesDeMarkdown, markdown } from './markdown.ts'
+import { bloquesDeMarkdown, bloquesQueCrecen, markdown } from './markdown.ts'
 
 const TEXTOS = [
   '',
@@ -22,6 +22,37 @@ test('Markdown: mientras el texto crece, solo cambia el último bloque', () => {
   const despues = bloquesDeMarkdown('Uno.\n\nDos.\n\nTres y más')
   assert.deepEqual(despues.slice(0, -1), antes.slice(0, -1))
   assert.notEqual(despues.at(-1), antes.at(-1))
+})
+
+/** Lo que un analizador por trozos puede partir mal: cada uno cambia lo de antes al llegar una letra más. */
+const QUE_CRECEN = [
+  ...TEXTOS,
+  'texto\n#etiqueta\n\n# Título\n\nUno\n===\n\nDos\n---\n\nfin',
+  '1. a\n\n2. b\n\n   - dentro\n\n3) otra\n\n- [ ] tarea\n- [x] hecha\n\n\n    código\n\n\tmás código',
+  '> cita\nsigue\n\n> otra\n> ```\n> código\n\nfuera',
+  '```md\n# no es título\n\n- ni lista\n```\n\n~~~\nsin cerrar\n\n| a |',
+  'a | b\n--|--\n1 | 2\n\n3 | 4\n\n| suelta |',
+  '<details>\n<summary>x</summary>\n\ndentro\n\n</details>\n\n<!-- nota\n\nlarga -->\n\n<pre>\n\nhola\n</pre>',
+  'Ver [uno] y [uno][1].\n\nMás texto.\n\n[1]: https://uno.example\n\n[uno]: https://dos.example "título"\n\nFin [1].',
+  '<a href="https://x.example">abierto https://auto.example\n\nhttps://otro.example</a>\n\nhttps://tres.example',
+  'Con saltos de Windows.\r\n\r\n- a\r\n- b\r\n\r\nFin.'
+]
+
+test('Markdown: por trozos sale lo mismo que analizando el texto entero, en cada paso', () => {
+  for (const t of [...QUE_CRECEN, QUE_CRECEN.join('\n\n')])
+    for (const paso of [1, 3, 17]) {
+      const analizar = bloquesQueCrecen()
+      for (let n = 0; n < t.length + paso; n += paso) {
+        const parte = t.slice(0, n)
+        assert.deepEqual(analizar(parte), bloquesDeMarkdown(parte), JSON.stringify(parte.slice(-80)))
+      }
+    }
+})
+
+test('Markdown: por trozos, un texto que no sigue al de antes se analiza entero', () => {
+  const analizar = bloquesQueCrecen()
+  for (const t of ['Uno.\n\nDos.\n\nTres.', 'Uno.\n\nDos.\n\nTres.\n\nCuatro.', 'Otro.\n\nTexto.', 'Otro.', ''])
+    assert.deepEqual(analizar(t), bloquesDeMarkdown(t))
 })
 
 test('Markdown: una imagen del disco se pide al servidor del hilo; sin hilo, queda su texto', () => {
