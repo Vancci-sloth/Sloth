@@ -44,8 +44,18 @@ export async function recordarCredencial() {
 
 const porComputadora = () => modoActual() === 'computadora' && !!conexion()
 
+/** Lo que llevas mandado a la comunidad (publicar, comentar, me gusta): si subió, lo que enseña el feed ya cambió. */
+let envios = 0
+export const enviosComunidad = () => envios
+
 /** `ruta` es la del Worker (`/comunidad?…`, `/comunidad/p/<id>`); con la computadora lleva `/api` delante. */
 export async function comunidad<T = any>(ruta: string, body?: unknown): Promise<T> {
+  const r = await pedir<T>(ruta, body)
+  if (body !== undefined) envios++
+  return r
+}
+
+async function pedir<T>(ruta: string, body?: unknown): Promise<T> {
   if (porComputadora()) return api<T>(`/api${ruta}`, body)
   if (!credencial) throw new ErrorApi('Para ver la comunidad sin tu computadora, conéctate a ella una vez: el celular guarda tu cuenta de la comunidad.', 401)
   const quien: Record<string, string> = 'llave' in credencial ? { authorization: `Bearer ${credencial.llave}` } : { 'x-sloth-clave': credencial.clave, 'x-sloth-equipo': credencial.equipo }
