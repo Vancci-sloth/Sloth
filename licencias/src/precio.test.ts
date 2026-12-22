@@ -30,5 +30,12 @@ test('el precio dice cuántos estilos tiene la tienda de la comunidad: los aprob
   pub.run('estilo-2', 'estilos', 1)
   pub.run('en-revision', 'estilos', 0)
   pub.run('platica', 'general', 1)
+  // Se cuentan cada 10 minutos, para todos: hasta entonces, lo de antes.
+  assert.equal('estilos' in (await precio()), false)
+  db.exec("UPDATE guardado SET hasta = 0 WHERE nombre = 'precio:estilos'")
   assert.equal((await precio()).estilos, 2)
+  // Si no se pueden contar, el precio sale igual.
+  db.exec("DELETE FROM guardado WHERE nombre = 'precio:estilos'")
+  db.exec('ALTER TABLE publicaciones RENAME TO otra')
+  assert.deepEqual([(await precio()).mensual, 'estilos' in (await precio())], [10, false])
 })

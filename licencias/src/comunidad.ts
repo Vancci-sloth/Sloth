@@ -84,7 +84,7 @@ import { ganada, rifa } from './rifa.ts'
 import { guardado, olvidar } from './guardado.ts'
 import { almacen } from './almacen.ts'
 import { DE_APOYO } from './planes.ts'
-import { BLOQUEADA, CLAVE, EQUIPO, cupo, delCreador, esFundador, type Env, type Fila, Rechazo, cuerpo, json, letras, liberar, servir, vigencia, vigilar } from './index.ts'
+import { BLOQUEADA, CLAVE, EQUIPO, cupo, delCreador, esFundador, type Env, type Fila, Rechazo, cuerpo, json, letras, liberar, servir, servirDirecto, vigencia, vigilar } from './index.ts'
 
 export const CATEGORIAS: CategoriaComunidad[] = ['general', 'hice', 'ayuda', 'mejoras', 'estilos', 'modelos', 'anuncios']
 /** Las secciones donde va un paquete que corre en la computadora de quien lo instala: esperan a que el creador las apruebe. */
@@ -387,17 +387,22 @@ export async function comunidad(req: Request, env: Env, url: URL, ctx: Execution
 async function quien(req: Request, env: Env): Promise<Miembro> {
   const ahora = Date.now()
   let clave = CREADOR
+  let m: Miembro | null = null
   if (!delCreador(req, env)) {
     clave = (req.headers.get('x-sloth-clave') ?? '').replace(/\s+/g, '').toUpperCase()
     const equipo = req.headers.get('x-sloth-equipo') ?? ''
-    const fila =
-      CLAVE.test(clave) && EQUIPO.test(equipo)
-        ? await env.DB.prepare(
-            "SELECT l.estado, l.pagado_hasta, l.email, EXISTS (SELECT 1 FROM licencias v WHERE v.email = l.email AND v.estado = 'vetada') AS vetada FROM licencias l JOIN equipos e ON e.clave = l.clave WHERE l.clave = ? AND e.equipo = ?"
-          )
-            .bind(clave, equipo)
-            .first<Pick<Fila, 'estado' | 'pagado_hasta' | 'email'> & { vetada: number }>()
-        : null
+    let fila: (Pick<Fila, 'estado' | 'pagado_hasta' | 'email'> & { vetada: number }) | undefined
+    if (CLAVE.test(clave) && EQUIPO.test(equipo)) {
+      // Su permiso y quién es, en un solo viaje a la base: va en cada petición. Quién es no se mira hasta que pasa lo de abajo.
+      const [permiso, suyo] = await env.DB.batch([
+        env.DB.prepare(
+          "SELECT l.estado, l.pagado_hasta, l.email, EXISTS (SELECT 1 FROM licencias v WHERE v.email = l.email AND v.estado = 'vetada') AS vetada FROM licencias l JOIN equipos e ON e.clave = l.clave WHERE l.clave = ? AND e.equipo = ?"
+        ).bind(clave, equipo),
+        env.DB.prepare(`SELECT m.*, ${insignia(env)} FROM miembros m JOIN licencias l ON l.clave = m.clave WHERE l.email = (SELECT email FROM licencias WHERE clave = ?) ORDER BY m.creado LIMIT 1`).bind(clave)
+      ])
+      fila = (permiso.results as NonNullable<typeof fila>[])[0]
+      m = (suyo.results as Miembro[])[0] ?? null
+    }
     if (fila?.vetada) {
       await vigilar(env, fila.email, 'intentó entrar a la comunidad con su cuenta bloqueada', true)
       throw new Rechazo(403, BLOQUEADA)
@@ -408,10 +413,8 @@ async function quien(req: Request, env: Env): Promise<Miembro> {
       throw new Rechazo(403, 'Detectamos actividad sospechosa: esto no viene de la app de Sloth. Tu cuenta queda vigilada.')
     }
   }
-  const m =
-    (await env.DB.prepare(`SELECT m.*, ${insignia(env)} FROM miembros m JOIN licencias l ON l.clave = m.clave WHERE l.email = (SELECT email FROM licencias WHERE clave = ?) ORDER BY m.creado LIMIT 1`)
-      .bind(clave)
-      .first<Miembro>()) ?? (await env.DB.prepare(`SELECT m.*, ${insignia(env)} FROM miembros m WHERE m.clave = ?`).bind(clave).first<Miembro>())
+  // El creador no lleva licencia, y quien entra por primera vez aún no es miembro: por su clave.
+  m ??= await env.DB.prepare(`SELECT m.*, ${insignia(env)} FROM miembros m WHERE m.clave = ?`).bind(clave).first<Miembro>()
   if (m) {
     if (ahora - Date.parse(m.visto) > VISTO) {
       // Quien pide está aquí ahora: lo que se arme con él en esta misma petición ya lo dice.
@@ -646,7 +649,7 @@ async function feed(env: Env, yo: Miembro, url: URL): Promise<FeedComunidad> {
     { categoria: url.searchParams.get('categoria') ?? '', antes: url.searchParams.get('antes') ?? '', orden: url.searchParams.get('orden') ?? '' }
   )
   const ahora = Date.now()
-  const [[pubs, cuentas], numeros] = await Promise.all([
+  const [[pubs, cuentas], numeros, metas] = await Promise.all([
     env.DB.batch([
       env.DB.prepare(sql).bind(...valores),
       env.DB.prepare(
@@ -665,7 +668,8 @@ async function feed(env: Env, yo: Miembro, url: URL): Promise<FeedComunidad> {
       )
         .bind(new Date(ahora).toISOString(), new Date(ahora - DIA).toISOString())
         .first<{ miembros: number; activos: number }>())!
-    )
+    ),
+    roadmap(env, yo)
   ])
   const filas = pubs.results as unknown as Guardada[]
   const n = cuentas.results[0] as { publicaciones: number; comentarios: number; avisos: number }
@@ -674,7 +678,7 @@ async function feed(env: Env, yo: Miembro, url: URL): Promise<FeedComunidad> {
     miembros: numeros.miembros,
     activos: numeros.activos,
     avisos: n.avisos,
-    roadmap: await roadmap(env, yo),
+    roadmap: metas,
     publicaciones: await armar(env, yo, filas.slice(0, PAGINA)),
     mas: filas.length > PAGINA
   }
@@ -818,8 +822,7 @@ async function abrir(env: Env, yo: Miembro, id: string): Promise<{ publicacion: 
   ])
   const comentarios = (todos.results as unknown as ComentarioGuardado[]).filter((c) => laVe(c, yo))
   const leGustan = new Set((gustan.results as { comentario: string }[]).map((g) => g.comentario))
-  const autores = await miembros(env, comentarios.map((c) => c.autor))
-  const [publicacion] = await armar(env, yo, [f], true)
+  const [autores, [publicacion]] = await Promise.all([miembros(env, comentarios.map((c) => c.autor)), armar(env, yo, [f], true)])
   return {
     publicacion,
     comentarios: comentarios
@@ -1268,13 +1271,16 @@ async function llavesDeComentarios(env: Env, sql: string, ...valores: string[]):
 /** Un comentario y, si es de primer nivel, sus respuestas, con sus imágenes. */
 async function borrarComentario(env: Env, yo: Miembro, c: ComentarioGuardado): Promise<{ ok: true }> {
   if (c.autor !== yo.id && !esCreador(yo)) throw new Rechazo(403, 'Solo quien lo escribió puede borrarlo.')
-  const ellos = 'SELECT id FROM comentarios WHERE id = ? OR responde = ?'
-  const fotos = await llavesDeComentarios(env, 'SELECT adjuntos FROM comentarios WHERE id = ? OR responde = ?', c.id, c.id)
+  // Con su publicación, que lleva índice: `responde` y el `comentario` de un aviso no, y se recorrían las tablas enteras.
+  const suyos = 'publicacion = ? AND (id = ? OR responde = ?)'
+  const ellos = `SELECT id FROM comentarios WHERE ${suyos}`
+  const cuales = [c.publicacion, c.id, c.id]
+  const fotos = await llavesDeComentarios(env, `SELECT adjuntos FROM comentarios WHERE ${suyos}`, ...cuales)
   await env.DB.batch([
-    env.DB.prepare(`DELETE FROM likes_comentarios WHERE comentario IN (${ellos})`).bind(c.id, c.id),
-    env.DB.prepare(`DELETE FROM reportes WHERE objeto IN (${ellos})`).bind(c.id, c.id),
-    env.DB.prepare(`DELETE FROM avisos WHERE comentario IN (${ellos})`).bind(c.id, c.id),
-    env.DB.prepare('DELETE FROM comentarios WHERE id = ? OR responde = ?').bind(c.id, c.id),
+    env.DB.prepare(`DELETE FROM likes_comentarios WHERE comentario IN (${ellos})`).bind(...cuales),
+    env.DB.prepare(`DELETE FROM reportes WHERE objeto IN (${ellos})`).bind(...cuales),
+    env.DB.prepare(`DELETE FROM avisos WHERE publicacion = ? AND comentario IN (${ellos})`).bind(c.publicacion, ...cuales),
+    env.DB.prepare(`DELETE FROM comentarios WHERE ${suyos}`).bind(...cuales),
     env.DB.prepare(
       'UPDATE publicaciones SET comentarios = (SELECT COUNT(*) FROM comentarios WHERE publicacion = ?), ultimo_comentario = (SELECT MAX(creada) FROM comentarios WHERE publicacion = ?) WHERE id = ?'
     ).bind(c.publicacion, c.publicacion, c.publicacion)
@@ -1373,14 +1379,17 @@ export async function favorita(env: Env, id: string, c: Record<string, unknown>)
 }
 
 async function coleccion(env: Env, id: string): Promise<ColeccionPerfil> {
-  const { results: gustan } = await env.DB.prepare('SELECT articulo FROM favoritas_decoracion WHERE miembro = ?').bind(id).all<{ articulo: ColeccionPerfil['propias'][number] }>()
-  const { results } = await env.DB.prepare('SELECT articulo, precio FROM compras_decoracion WHERE miembro = ?').bind(id).all<{ articulo: ColeccionPerfil['propias'][number]; precio: number }>()
+  const [{ results: gustan }, { results }, cartel] = await Promise.all([
+    env.DB.prepare('SELECT articulo FROM favoritas_decoracion WHERE miembro = ?').bind(id).all<{ articulo: ColeccionPerfil['propias'][number] }>(),
+    env.DB.prepare('SELECT articulo, precio FROM compras_decoracion WHERE miembro = ?').bind(id).all<{ articulo: ColeccionPerfil['propias'][number]; precio: number }>(),
+    cartelActivo(env)
+  ])
   const incluidas = [...DECORACIONES, ...EFECTOS_PERFIL].filter(d => d.precio === 0).map(d => d.id)
   return {
     saldo: FICHAS_BIENVENIDA - results.reduce((total, compra) => total + compra.precio, 0),
     propias: [...new Set([...incluidas, ...results.map(compra => compra.articulo)])],
     favoritas: gustan.map((f) => f.articulo),
-    ...(await cartelActivo(env))
+    ...cartel
   }
 }
 
@@ -1604,33 +1613,38 @@ export const llavesEn = (texto: string) => [...texto.matchAll(/[a-z0-9]{20}\.(?:
 export const sueltos = (viejas: string[], usadas: Set<string>) => viejas.filter((l) => !usadas.has(l))
 
 async function servirArchivo(req: Request, env: Env, llave: string): Promise<Response> {
-  const cabeza = LLAVE.test(llave) ? await env.DESCARGAS.head(`comunidad/${llave}`) : null
-  if (!cabeza) throw new Rechazo(404, 'No existe')
-  // El paquete de un estilo no es libre como las imágenes ni como su publicación, que ve cualquiera: se pide con la
-  // cuenta, y lo baja quien apoya o quien lo subió.
-  // Su autor también baja el que Sloth le arregló al pre-aprobarlo, que subió el creador: está en su publicación.
-  // El de un modelo 3D, igual: la app de quien apoya lo tiene en la memoria, y al acabarse el apoyo ya no lo vuelve a bajar.
+  if (!LLAVE.test(llave)) throw new Rechazo(404, 'No existe')
   const estilo = ESTILO.test(llave) || MODELO.test(llave)
-  if (estilo) {
-    const yo = await quien(req, env)
-    if (!apoya(yo) && !esDe(cabeza.customMetadata, yo.id) && !(await enLoSuyo(env, yo, llave))) throw new Rechazo(402, MODELO.test(llave) ? SOLO_APOYO_MODELO : SOLO_APOYO)
-  }
-  // El hilo donde se hizo el video de una prueba es de quien lo subió: lo leen él y el creador, nadie más.
   const hilo = HILO.test(llave)
-  if (hilo) {
-    const yo = await quien(req, env)
-    if (!esCreador(yo) && !esDe(cabeza.customMetadata, yo.id)) throw new Rechazo(404, 'No existe')
-  }
-  return servir(req, env, `comunidad/${llave}`, cabeza.size, {
+  const cabeceras = (o: R2Object) => ({
     // El modelo 3D de una publicación lo lee la app con fetch (desde su propia dirección): es libre, como sus fotos.
     ...(GLB.test(llave) ? { 'access-control-allow-origin': '*' } : {}),
-    ...(cabeza.httpMetadata?.contentEncoding ? { 'content-encoding': cabeza.httpMetadata.contentEncoding } : {}),
-    'content-type': hilo ? 'application/json' : (cabeza.httpMetadata?.contentType ?? 'application/octet-stream'),
+    ...(o.httpMetadata?.contentEncoding ? { 'content-encoding': o.httpMetadata.contentEncoding } : {}),
+    'content-type': hilo ? 'application/json' : (o.httpMetadata?.contentType ?? 'application/octet-stream'),
     'cache-control': estilo || hilo ? 'private, no-store' : 'public, max-age=31536000, immutable',
     // Lo subió un miembro: abierto directo en el navegador, que nunca corra como página de api.sloth.vancci.org.
     'x-content-type-options': 'nosniff',
     'content-security-policy': "default-src 'none'; sandbox"
   })
+  // Una imagen o un video no pide permiso: sale con una sola lectura de R2. Lo de abajo mira antes de quién es.
+  const directo = !estilo && !hilo && req.method === 'GET' ? await servirDirecto(req, env, `comunidad/${llave}`, cabeceras) : null
+  if (directo) return directo
+  const cabeza = await env.DESCARGAS.head(`comunidad/${llave}`)
+  if (!cabeza) throw new Rechazo(404, 'No existe')
+  // El paquete de un estilo no es libre como las imágenes ni como su publicación, que ve cualquiera: se pide con la
+  // cuenta, y lo baja quien apoya o quien lo subió.
+  // Su autor también baja el que Sloth le arregló al pre-aprobarlo, que subió el creador: está en su publicación.
+  // El de un modelo 3D, igual: la app de quien apoya lo tiene en la memoria, y al acabarse el apoyo ya no lo vuelve a bajar.
+  if (estilo) {
+    const yo = await quien(req, env)
+    if (!apoya(yo) && !esDe(cabeza.customMetadata, yo.id) && !(await enLoSuyo(env, yo, llave))) throw new Rechazo(402, MODELO.test(llave) ? SOLO_APOYO_MODELO : SOLO_APOYO)
+  }
+  // El hilo donde se hizo el video de una prueba es de quien lo subió: lo leen él y el creador, nadie más.
+  if (hilo) {
+    const yo = await quien(req, env)
+    if (!esCreador(yo) && !esDe(cabeza.customMetadata, yo.id)) throw new Rechazo(404, 'No existe')
+  }
+  return servir(req, env, `comunidad/${llave}`, cabeza.size, cabeceras(cabeza))
 }
 
 /**

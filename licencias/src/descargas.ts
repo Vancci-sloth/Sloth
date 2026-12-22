@@ -174,6 +174,36 @@ export async function actualizaciones(req: Request, env: Env, url: URL): Promise
 /** Un archivo de `DESCARGAS`, entero o el pedazo que pide `Range`. */
 export async function servir(req: Request, env: Env, archivo: string, bytes: number, extra: Record<string, string>): Promise<Response> {
   const rango = rangoDe(req.headers.get('range'), bytes)
+  if (req.method === 'HEAD') return responder(null, rango, bytes, extra)
+  const obj = await env.DESCARGAS.get(archivo, rango ? { range: rango } : undefined)
+  if (!obj) throw new Rechazo(404, 'No se encontró el archivo.')
+  return responder(obj, rango, bytes, extra)
+}
+
+/**
+ * Lo mismo con una sola lectura de R2, para lo que cualquiera puede ver: cuánto mide y qué es (`extra`) llegan con el
+ * archivo. `null` si no está o si pide un pedazo que R2 no da tal cual: ese va por `servir`, que antes mira cuánto mide.
+ */
+export async function servirDirecto(req: Request, env: Env, archivo: string, extra: (o: R2Object) => Record<string, string>): Promise<Response | null> {
+  const pide = req.headers.get('range')
+  const m = /^bytes=(\d+)-(\d*)$/.exec(pide?.trim() ?? '')
+  if (pide && !m) return null
+  const offset = Number(m?.[1])
+  const length = m?.[2] ? Number(m[2]) - offset + 1 : undefined
+  if (length !== undefined && length < 1) return null
+  const obj = await env.DESCARGAS.get(archivo, m ? { range: length ? { offset, length } : { offset } } : undefined).catch(() => null)
+  if (!obj) return null
+  const rango = rangoDe(pide, obj.size)
+  const dado = obj.range as { offset?: number; length?: number } | undefined
+  if (m && (!rango || !dado || dado.offset !== rango.offset || (dado.length ?? obj.size - rango.offset) !== rango.length)) {
+    await obj.body.cancel()
+    return null
+  }
+  return responder(obj, rango, obj.size, extra(obj))
+}
+
+/** La respuesta con el archivo (sin `obj`, solo sus cabeceras), entero o el pedazo `rango`. */
+function responder(obj: R2ObjectBody | null, rango: { offset: number; length: number } | undefined, bytes: number, extra: Record<string, string>): Response {
   const cabeceras = new Headers({
     'content-type': 'application/octet-stream',
     'accept-ranges': 'bytes',
@@ -182,9 +212,7 @@ export async function servir(req: Request, env: Env, archivo: string, bytes: num
   })
   if (rango) cabeceras.set('content-range', `bytes ${rango.offset}-${rango.offset + rango.length - 1}/${bytes}`)
   const status = rango ? 206 : 200
-  if (req.method === 'HEAD') return new Response(null, { status, headers: cabeceras })
-  const obj = await env.DESCARGAS.get(archivo, rango ? { range: rango } : undefined)
-  if (!obj) throw new Rechazo(404, 'No se encontró el archivo.')
+  if (!obj) return new Response(null, { status, headers: cabeceras })
   cabeceras.set('etag', obj.httpEtag)
   // Ya comprimido (el `.glb` de un modelo 3D): que Cloudflare no lo vuelva a comprimir.
   return new Response(obj.body, { status, headers: cabeceras, ...(cabeceras.has('content-encoding') ? { encodeBody: 'manual' as const } : {}) })
