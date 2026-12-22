@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
 import type { FuenteRadar } from '../../shared/types.ts'
 import { guardar } from '../disco.ts'
 
@@ -154,4 +155,10 @@ export function guardarFuentes(app: string, lista: FuenteRadar[] | null) {
   }
   mkdirSync(dirname(archivo(app)), { recursive: true })
   guardar(archivo(app), `${JSON.stringify(fuentes.map(aTexto), null, 2)}\n`)
+}
+
+/** Las fuentes a las que ya les toca, de las que eligió el usuario (`data/radar/fuentes.json`) o las de siempre. */
+export function lasQueTocan(app: string, db: DatabaseSync, ahora: number): Fuente[] {
+  const ultimas = new Map((db.prepare('select nombre, ultima from fuentes').all() as Array<{ nombre: string; ultima: number }>).map((f) => [f.nombre, f.ultima]))
+  return leerFuentes(app).fuentes.filter((f) => (ultimas.get(nombreDe(f)) ?? 0) + CADA[f.tipo] <= ahora)
 }

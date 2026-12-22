@@ -1,5 +1,5 @@
 /**
- * Una pasada del radar, en su propio proceso (lo lanza `index.ts` cada 5 minutos; también se puede correr a mano con
+ * Una pasada del radar, en su propio proceso (lo lanza `index.ts`, que mira cada 5 minutos si hay algo que leer; también se puede correr a mano con
  * `node --import tsx server/radar/rastrear.ts`): mira las fuentes a las que ya les toca, lee entera cada página nueva y
  * la guarda en la base. Lo que ya está no se vuelve a leer. Las páginas se leen con un `fetch` y el texto se saca del
  * HTML sin navegador: lo que un sitio no deja leer así queda con lo que traía el feed, y se lee con Edge al usarlo.
@@ -9,7 +9,7 @@ import { existsSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { abrirBase, type Doc } from './base.ts'
-import { CADA, leerFuentes, nombreDe, type Fuente } from './fuentes.ts'
+import { lasQueTocan, nombreDe, type Fuente } from './fuentes.ts'
 import { canonica, entidades, traer } from './leer.ts'
 import { docDePost, fechaDe, type Post } from './post.ts'
 
@@ -233,10 +233,8 @@ const LEER: { [T in Fuente['tipo']]: (f: Extract<Fuente, { tipo: T }>) => Promis
 
 // ——— La pasada ———
 
-const ultimas = new Map((db.prepare('select nombre, ultima from fuentes').all() as Array<{ nombre: string; ultima: number }>).map((f) => [f.nombre, f.ultima]))
-// Las que eligió el usuario (`data/radar/fuentes.json`) o las de siempre. Lo que ya leyó una fuente que quitó se queda en
-// la base hasta que se borra por viejo.
-const toca = leerFuentes(APP).fuentes.filter((f) => (ultimas.get(nombreDe(f)) ?? 0) + CADA[f.tipo] <= ahora)
+// Lo que ya leyó una fuente que quitó el usuario se queda en la base hasta que se borra por viejo.
+const toca = lasQueTocan(APP, db, ahora)
 const marcar = db.prepare(`insert into fuentes (nombre, ultima, error, nuevos) values (?, ?, ?, ?)
   on conflict (nombre) do update set ultima = excluded.ultima, error = excluded.error, nuevos = excluded.nuevos`)
 const resumen: string[] = []
