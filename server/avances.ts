@@ -44,17 +44,23 @@ export function avances(sessions: Sessions, cards: () => Card[], avisar: (msg: S
   }
 
   /**
-   * Todos, al arrancar y cuando cambian las cards: unos milisegundos cada uno (con el disco frío, más), así que de uno en
-   * uno, para no frenar lo demás. Primero los que se ven, sin archivar.
+   * Todos al arrancar, y después los de las cards a las que les cambiaron las etapas (no al cambiarle el título o el color
+   * a una): unos milisegundos cada uno (con el disco frío, más), así que de uno en uno, para no frenar lo demás. Primero
+   * los que se ven, sin archivar.
    */
   let cola: string[] = []
+  let etapas = new Map<string, string>()
   function repasar() {
+    const antes = etapas
+    etapas = new Map(cards().map((c) => [c.id, esDeEstudio(c) ? JSON.stringify(c.etapas) : '']))
     const parada = !cola.length
-    cola = sessions
+    const suyos = sessions
       .list()
+      .filter((s) => etapas.get(s.cardId) !== antes.get(s.cardId))
       .sort((a, b) => Number(!!a.archived) - Number(!!b.archived))
       .map((s) => s.id)
-    if (parada) setImmediate(siguiente)
+    cola = [...new Set([...cola, ...suyos])]
+    if (parada && cola.length) setImmediate(siguiente)
   }
   function siguiente() {
     const id = cola.shift()
