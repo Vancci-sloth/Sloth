@@ -83,7 +83,14 @@ export function previas(dir: string, cards: () => Card[]) {
     if (url.pathname !== '/api/previas') return false
 
     const todas: Record<string, Previa> = {}
-    const nombres = await Promise.all(cards().map(async (c) => [c.id, c.etapas ? await previa(c) : undefined] as const))
+    // Buscar el último video de un estilo es mirar todas sus carpetas: entre uno y otro, el servidor atiende lo demás.
+    const pedidas: [string, Promise<string | undefined>][] = []
+    for (const c of cards()) {
+      if (!c.etapas) continue
+      pedidas.push([c.id, previa(c)])
+      await new Promise((r) => setImmediate(r))
+    }
+    const nombres = await Promise.all(pedidas.map(async ([id, hecha]) => [id, await hecha] as const))
     for (const [id, n] of nombres) if (n) todas[id] = { video: `/api/previas/${n}.mp4`, cuadro: `/api/previas/${n}.jpg` }
     // Las de videos que ya no son los últimos sobran.
     const usadas = new Set(nombres.map(([, n]) => n))
