@@ -35,6 +35,7 @@ tiempo de procesador y no de reloj. Los hilos y videos de las filas con «invent
 | Qué                                                        | Antes            | Después         |
 | ---------------------------------------------------------- | ---------------- | --------------- |
 | La app compilada, sin instalador                           | 518,7 MB, 7.146 archivos | 456,2 MB, 2.355 archivos |
+| El instalador de Windows (0.5.4)                           | 226,9 MB         | 209,6 MB        |
 | Sus paquetes (`app/node_modules`)                          | 72,1 MB          | 12,2 MB         |
 | Arranque del servidor, procesador (mediana de 14)          | 733 ms           | 639 ms          |
 | Lo mismo, 3 s después de verse la ventana (mediana de 4 y 5) | 2,4 s     | 2,0 s           |
