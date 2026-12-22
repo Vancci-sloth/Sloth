@@ -1,4 +1,4 @@
-import { marked, type Tokens } from 'marked'
+import { marked, type Token, type Tokens, type TokensList } from 'marked'
 
 /**
  * Markdown a HTML, sin HTML crudo. Lo que se dibuja lo escribe un agente que lee páginas de fuera (y en Ideas cita
@@ -67,7 +67,11 @@ export const markdown = (texto: string) => marked.parse(texto, { async: false })
  */
 /** `editorActual`: en el editor 3D, el enlace «Abrir en el editor 3D» al mismo modelo que ya está abierto sobra y se quita. */
 export function bloquesDeMarkdown(texto: string, imagen?: (ruta: string) => string, editorActual?: string): string[] {
-  const tokens = marked.lexer(texto)
+  return dibujar(marked.lexer(texto), imagen, editorActual).flat()
+}
+
+/** El HTML de cada token, en su lugar: vacío si no pinta nada. */
+function dibujar(tokens: TokensList, imagen?: (ruta: string) => string, editorActual?: string): string[][] {
   if (editorActual)
     marked.walkTokens(tokens, (t) => {
       if (t.type !== 'link' || t.text.trim().toLowerCase() !== 'abrir en el editor 3d') return
@@ -76,10 +80,69 @@ export function bloquesDeMarkdown(texto: string, imagen?: (ruta: string) => stri
   imagenDelDisco = imagen
   try {
     // Cada bloque con las definiciones de enlaces del texto entero (`[uno][1]` … `[1]: https://…`).
-    return tokens
-      .flatMap((t) => (t.type === 'space' ? [] : [marked.parser(Object.assign([t], { links: tokens.links }))]))
-      .filter((html) => !editorActual || html.trim() !== '<p></p>')
+    return tokens.map((t) => {
+      if (t.type === 'space') return []
+      const html = marked.parser(Object.assign([t], { links: tokens.links }))
+      return editorActual && html.trim() === '<p></p>' ? [] : [html]
+    })
   } finally {
     imagenDelDisco = undefined
+  }
+}
+
+/** Una línea en blanco justo antes del bloque. */
+const TRAS_BLANCO = /\n[ \t]*\n$/
+
+/**
+ * El primer token que lo que falte por llegar aún puede cambiar. Lo de antes de una línea en blanco ya está cerrado, salvo
+ * una lista: sigue si lo nuevo resulta ser otro de sus puntos (un «2» suelto que acaba en «2. dos»). Sin línea en blanco,
+ * tampoco es seguro: «texto⏎#» es un título hasta que llega «#etiqueta».
+ */
+function primeroAbierto(tokens: Token[]): number {
+  let hasta = tokens.findLastIndex((t) => t.type !== 'space')
+  for (; hasta > 0; hasta--) {
+    const antes = tokens.slice(0, hasta).findLast((t) => t.type !== 'space')
+    if (antes?.type !== 'list' && TRAS_BLANCO.test((tokens[hasta - 2]?.raw ?? '') + tokens[hasta - 1].raw)) break
+  }
+  return Math.max(0, hasta)
+}
+
+/**
+ * `bloquesDeMarkdown` para un mensaje que se va escribiendo: da siempre lo mismo que ella con el texto entero, pero si el
+ * texto solo creció, analiza desde el último bloque que aún puede cambiar. Analizarlo todo con cada trozo era casi todo
+ * el trabajo de pintarlo (5 ms de 20 KB, hasta 20 veces por segundo).
+ */
+export function bloquesQueCrecen(imagen?: (ruta: string) => string, editorActual?: string): (texto: string) => string[] {
+  let previo: string | undefined
+  /** Los bloques ya cerrados y hasta qué letra del texto llegan. */
+  let cerrados: string[] = []
+  let desde = 0
+  return (texto) => {
+    const crecio = previo !== undefined && texto.startsWith(previo)
+    previo = texto
+    // Lo que se sale de su bloque obliga a leerlo todo: un `<a ` sin cerrar, y los saltos de línea de Windows, que cambian
+    // las posiciones.
+    if (!crecio || texto.includes('\r') || /<a\s/i.test(texto)) {
+      cerrados = []
+      desde = 0
+      return bloquesDeMarkdown(texto, imagen, editorActual)
+    }
+    const cola = texto.slice(desde)
+    const tokens = marked.lexer(cola)
+    // Una definición (`[1]: https://…`) cambia también los bloques de antes.
+    if (Object.keys(tokens.links).length) {
+      const todo = desde === 0
+      cerrados = []
+      desde = 0
+      return todo ? dibujar(tokens, imagen, editorActual).flat() : bloquesDeMarkdown(texto, imagen, editorActual)
+    }
+    // Antes de dibujar, que puede quitar un enlace.
+    const n = tokens.map((t) => t.raw).join('') === cola ? primeroAbierto(tokens) : 0
+    const largo = tokens.slice(0, n).reduce((s, t) => s + t.raw.length, 0)
+    const html = dibujar(tokens, imagen, editorActual)
+    const todos = [...cerrados, ...html.flat()]
+    cerrados = [...cerrados, ...html.slice(0, n).flat()]
+    desde += largo
+    return todos
   }
 }

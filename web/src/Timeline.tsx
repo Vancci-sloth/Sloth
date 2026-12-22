@@ -11,7 +11,7 @@ import { LINK, LINK_ICON, linkParts, pedirMejora, QUOTE, QUOTE_EVENT, QUOTE_ICON
 import { MarcaAgente } from './Logos'
 import { imageUrl, Thumbs } from './Images'
 import { buildTimeline, compact, delHilo, duration, errorLlano, finDeRuta, REINTENTAR, REINTENTAR_POR_PARTES, toolSummary, type Item, type Subagente } from './items'
-import { bloquesDeMarkdown } from './markdown'
+import { bloquesQueCrecen } from './markdown'
 import { BarraSubagente, FilaSubagente, GrupoSubagentes } from './Subagentes'
 import { abrirRuta } from './web'
 
@@ -60,7 +60,7 @@ function onMarkdownClick(e: React.MouseEvent, sessionId?: string) {
 }
 
 /**
- * El texto del agente, bloque a bloque (`bloquesDeMarkdown`). Mientras escribe solo cambia el último: los demás se quedan
+ * El texto del agente, bloque a bloque (`bloquesQueCrecen`). Mientras escribe solo cambia el último: los demás se quedan
  * en la página tal cual, sin volver a armarlos ni a medirlos, y lo que tengas seleccionado en ellos sigue seleccionado.
  * Van sin envoltorio, como si fueran un solo HTML (el CSS mira a los hijos de `.md`).
  */
@@ -72,14 +72,12 @@ const Markdown = memo(function Markdown({ text, sessionId }: { text: string; ses
   const caja = useRef<HTMLDivElement>(null)
   const [grande, setGrande] = useState<string>()
   const pintados = useRef<{ html: string; nodos: ChildNode[] }[]>([])
+  // Una imagen del disco (`![](C:\…\perro.jpg)`) se pide al servidor, como las que lee el agente.
+  const analizar = useMemo(() => bloquesQueCrecen(sessionId ? (ruta) => `/api/sessions/${sessionId}/imagen?ruta=${encodeURIComponent(ruta)}` : undefined, editorActual), [sessionId, editorActual])
   // Cada bloque de código lleva su botón «Copiar», fuera del <pre> para que no se desplace con él.
   const bloques = useMemo(
-    () =>
-      // Una imagen del disco (`![](C:\…\perro.jpg)`) se pide al servidor, como las que lee el agente.
-      bloquesDeMarkdown(text, sessionId ? (ruta) => `/api/sessions/${sessionId}/imagen?ruta=${encodeURIComponent(ruta)}` : undefined, editorActual).map((html) =>
-        html.replaceAll('<pre>', '<div class="code-block"><button class="copy" type="button">Copiar</button><pre>').replaceAll('</pre>', '</pre></div>')
-      ),
-    [text, sessionId, editorActual]
+    () => analizar(text).map((html) => html.replaceAll('<pre>', '<div class="code-block"><button class="copy" type="button">Copiar</button><pre>').replaceAll('</pre>', '</pre></div>')),
+    [text, analizar]
   )
   useLayoutEffect(() => {
     const el = caja.current!
@@ -148,8 +146,10 @@ function plegarTrabajo(lista: Item[], acabado: boolean): (Item | Trabajo)[] {
   const cerrar = (fin: boolean) => {
     if (fin) {
       const respuesta = turno.findLast((i) => i.kind === 'text' && !i.parent && i.text.trim())
-      const suyo = turno.filter((i) => i !== respuesta && esTrabajo(i, true))
-      fuera.push(...trabajo(suyo), ...turno.filter((i) => !suyo.includes(i)))
+      const suyo: Item[] = []
+      const visto: Item[] = []
+      for (const i of turno) (i !== respuesta && esTrabajo(i, true) ? suyo : visto).push(i)
+      fuera.push(...trabajo(suyo), ...visto)
     } else {
       let seguidos: Item[] = []
       for (const i of turno) {
@@ -366,7 +366,6 @@ export function Timeline({ running, background, sessionId, proveedor = 'claude',
 function PlegadoTrabajo({ t, abierto, onPlegar, pintar }: { t: Trabajo; abierto: boolean; onPlegar(abierto: boolean): void; pintar(fila: Fila): React.ReactNode }) {
   const pasos = t.items.filter((i) => i.kind !== 'thinking' || i.text.trim())
   if (!pasos.length) return null
-  const filas = enFilas(pasos)
   const n = `${pasos.length} ${pasos.length === 1 ? 'paso' : 'pasos'}`
   return (
     <div className="pasos">
@@ -374,7 +373,7 @@ function PlegadoTrabajo({ t, abierto, onPlegar, pintar }: { t: Trabajo; abierto:
         <span className="pasos-flecha">›</span>
         {t.vivo ? n : `Trabajó · ${n}`}
       </button>
-      {abierto && <div className="pasos-lista">{filas.map(pintar)}</div>}
+      {abierto && <div className="pasos-lista">{enFilas(pasos).map(pintar)}</div>}
     </div>
   )
 }
@@ -781,7 +780,7 @@ function Mirada({ src }: { src: string }) {
   return (
     <>
       <button className="tool-mirada" title="Ampliar" onClick={() => setGrande(true)}>
-        <img src={src} alt="" loading="lazy" onError={() => setFalla(true)} />
+        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFalla(true)} />
       </button>
       {grande && (
         <div className="lightbox" onClick={() => setGrande(false)}>
