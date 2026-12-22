@@ -5,7 +5,8 @@
 //
 // En Mac y Linux, la carpeta es la de su ejecutable (linux-unpacked, mac) y sus datos van a una `casa-de-medir` dentro de ella.
 // Con la variable ANTES, ese comando corre antes de cada arranque: en Linux, para vaciar la caché del disco y medir en frío.
-// Los hilos se copian sin nada que retome un agente. Por cada arranque dice, en ms desde que se lanzó Sloth.exe: cuándo
+// Los hilos se copian sin nada que retome un agente, y la carpeta de usuario es una vacía (`casa-de-medir`): con la tuya,
+// enlazaría sus skills en ~/.claude y actuaría con tus llaves. Por cada arranque dice, en ms desde que se lanzó Sloth.exe: cuándo
 // empezó a cargar la interfaz (`servidor`), cuándo se montó (`montada`) y cuándo llegaron los datos (`estado`). Luego
 // recarga la interfaz en esta máquina y frenada 4 y 6 veces, como en una computadora más lenta: `monta` es lo que tarda en
 // montarse y `script`, el JavaScript que corrió. Windows no pinta una ventana tapada: por eso no se usa el primer pintado.
@@ -85,7 +86,11 @@ async function unaVez() {
   if (process.env.ANTES) execSync(process.env.ANTES, { stdio: 'ignore' })
   const t0 = Date.now()
   const { ELECTRON_RUN_AS_NODE: _, XDG_DATA_HOME: __, ...env } = process.env
-  const p = spawn(PROGRAMA, [`--remote-debugging-port=${DEPURA}`], { env: { ...env, PORT: String(PUERTO), ...(WINDOWS ? {} : { HOME: CASA }) }, stdio: 'ignore', detached: !WINDOWS })
+  const casa = WINDOWS
+    ? { USERPROFILE: CASA, APPDATA: join(CASA, 'AppData', 'Roaming'), CLAUDE_CONFIG_DIR: join(CASA, '.claude'), CODEX_HOME: join(CASA, '.codex') }
+    : { HOME: CASA }
+  for (const c of Object.values(casa)) mkdirSync(c, { recursive: true })
+  const p = spawn(PROGRAMA, [`--remote-debugging-port=${DEPURA}`], { env: { ...env, PORT: String(PUERTO), ...casa }, stdio: 'ignore', detached: !WINDOWS })
   try {
     let objetivo
     for (let i = 0; i < 2400 && !objetivo; i++) {
