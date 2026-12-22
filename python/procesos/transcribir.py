@@ -198,9 +198,8 @@ def transcribe(files: list[str], options: dict) -> dict:
 
 def with_parakeet(voices: list[np.ndarray], options: dict, engine: str) -> tuple[list[list[dict]], float]:
     """
-    Las palabras de cada voz con Parakeet, afinadas con el alineador si hay torch (`engine` es `parakeet`): el de
-    `alineador.py`, que no importa WhisperX, o WhisperX con uno de Hugging Face. Cada trozo de Parakeet se alinea aparte:
-    si el alineador no sitúa todas sus palabras, se quedan las de Parakeet.
+    Las palabras de cada voz con Parakeet, afinadas con `alineador.py` si hay torch (`engine` es `parakeet`), que no
+    importa WhisperX. Cada trozo de Parakeet se alinea aparte: si el alineador no lo sitúa, se quedan las de Parakeet.
     """
     folder = Path(options["modelos"])
     n = len(voices)
@@ -222,7 +221,9 @@ def with_parakeet(voices: list[np.ndarray], options: dict, engine: str) -> tuple
     # Parakeet fuera antes de cargar el alineador: juntos, una voz de 11 min llegaba a 2,5 GB.
     free("cpu")
     started = time.perf_counter()
-    align_chunk = chunk_aligner(folder, options["alineador"])
+    from alineador import Aligner
+
+    align_chunk = Aligner(folder, options["alineador"]).chunk
     load += time.perf_counter() - started
     words = []
     for k, (voice, chunks) in enumerate(zip(voices, done)):
@@ -234,25 +235,6 @@ def with_parakeet(voices: list[np.ndarray], options: dict, engine: str) -> tuple
     del align_chunk
     free("cpu")
     return words, load
-
-
-def chunk_aligner(folder: Path, name: str):
-    """Lo que alinea un trozo de Parakeet en el procesador: `(voz, trozo) -> palabras`."""
-    if isinstance(models.aligner(name), models.TorchaudioModel):
-        from alineador import Aligner
-
-        return Aligner(folder, name).chunk
-
-    import whisperx
-
-    align_model, metadata = load_aligner(folder, name, "cpu")
-
-    def align(voice: np.ndarray, chunk: dict) -> list[dict]:
-        segment = {"text": " ".join(w["text"] for w in chunk["words"]), "start": chunk["start"], "end": chunk["end"]}
-        aligned = timed_words(whisperx.align([segment], align_model, metadata, voice, "cpu")["segments"])
-        return aligned if len(aligned) == len(chunk["words"]) else chunk["words"]
-
-    return align
 
 
 def rounded(words: list[dict]) -> list[dict]:

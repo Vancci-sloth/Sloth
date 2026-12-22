@@ -19,7 +19,9 @@ sabía cuánto iba a tardar, y la app de Mac, que es de Intel, no podía instala
 - **El alineador de siempre afina sus tiempos**, sin WhisperX (`python/procesos/alineador.py`, con `forced_align` de
   torchaudio): importar `whisperx.alignment` costaba 11 s más que torch solo. Los inicios quedan a 6–9 ms (mediana) de
   los de WhisperX en la GPU; sin alinear, a 65–92 ms, con un 32 % de palabras a más de 100 ms aun corrigiendo el
-  adelanto, que no basta para los subtítulos palabra por palabra.
+  adelanto, que no basta para los subtítulos palabra por palabra. Desde el 22 de diciembre sirve también con el de por
+  defecto, `xlsr-53-es`, que es de Hugging Face y aún pasaba por WhisperX: torchaudio arma la misma red (sale lo mismo,
+  sin diferencia) con los pesos leídos directo del archivo. Inicios a 8,5 ms y finales a 9,5 de los de WhisperX.
 - **Todo pasa por `python/procesos`**: `parakeet.engine()` elige el motor y las skills no cambian. Una voz de 11 min 10 s
   sale en unos 2 min en el mismo equipo, con 1,9 GB de memoria como mucho.
 - **Opciones → Tu equipo** (`server/equipo.ts`) dice qué eligió Sloth y cuánto tarda aquí la voz y el render, de lo que
