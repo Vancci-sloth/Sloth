@@ -159,6 +159,8 @@ const faltan = new Set(
 if (faltan.size) throw new Error(`El servidor importa paquetes que no van en la app: ${[...faltan].join(', ')}. Añádelos a PAQUETES.`)
 // La página del motor en vivo no va dentro del servidor: la arma cada proyecto de video con sus propios paquetes.
 cpSync(join(REPO, 'server', 'motor-pagina.jsx'), join(APP, 'server', 'motor-pagina.jsx'))
+// El que abre el servidor (scripts/start.mjs), con la caché de compilación de Node.
+cpSync(join(REPO, 'server', 'arranque.mjs'), join(APP, 'server', 'arranque.mjs'))
 // Los MCP de la voz, de Flow y de Meta los lanza cada agente con el Node de Sloth: van tal cual, sin paquetes.
 cpSync(join(REPO, 'server', 'voz', 'mcp.mjs'), join(APP, 'server', 'voz', 'mcp.mjs'))
 cpSync(join(REPO, 'server', 'flow', 'mcp.mjs'), join(APP, 'server', 'flow', 'mcp.mjs'))
