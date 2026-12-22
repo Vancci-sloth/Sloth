@@ -16,20 +16,11 @@
 /* La tienda es una página de «Mi perfil»: catálogo a la izquierda y probador pegado a la derecha. */
 .tavatar { display: flex; flex-direction: column; gap: 16px; animation: tavatar-entra 0.35s cubic-bezier(.2,.8,.2,1) backwards; }
 @keyframes tavatar-entra { from { opacity: 0; transform: translateY(14px); } }
-.tavatar-contenido { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; }
 .tavatar-cuadricula { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
 .tavatar-cuadricula small { color: var(--muted); }
 .tavatar-muestra { display: grid; place-items: center; width: 100%; height: 112px; }
 .tavatar-muestra .avatar-probador { width: 76px; font-size: 12px; }
 .tavatar-muestra .ico { width: 28px; height: 28px; }
-.tavatar-probador { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 12px; }
-.tavatar-probador h3 { margin: 0; }
-.tavatar-escena { display: grid; place-items: center; height: 250px; border-radius: 18px; border: 1px solid var(--line); background: radial-gradient(ellipse, var(--panel-2), var(--negro) 75%); }
-.tavatar-escena .avatar-probador { width: 144px; }
-.tavatar-miniaturas { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 12px; background: var(--panel); overflow-wrap: anywhere; }
-.tavatar-accion { padding: 12px; border-radius: 12px; background: var(--text); color: var(--bg); font-weight: 800; transition: translate 0.15s; }
-.tavatar-accion:hover:not(:disabled) { translate: 0 -2px; }
-.tavatar-accion:disabled { opacity: 0.4; }
 .sin-adorno { width: 25px; height: 25px; border-radius: 50%; border: 2px solid currentColor; background: linear-gradient(135deg,transparent 47%,currentColor 48% 52%,transparent 53%); }
 
 /* Lo que se mueve en cada decoración. Sin fin, así que va a pasos (steps): gasta poco. */
@@ -40,14 +31,6 @@
 @keyframes adorno-gira { to { rotate: 360deg; } }
 @keyframes adorno-late { 50% { opacity: 0.3; } }
 @keyframes adorno-flota { 50% { translate: 0 -2.5px; } }
-
-@media (max-width: 900px) {
-  .tavatar-contenido { grid-template-columns: minmax(0, 1fr); }
-  .tavatar-probador { order: -1; position: static; }
-  .tavatar-escena { height: 200px; }
-}
-@media (prefers-reduced-motion: reduce) {
-}
 
 .adorno-avatar[data-arte='mariposas'] { --luz: var(--acento-captions); --sombra: var(--acento-sync); }
 .adorno-avatar[data-arte='angel'] { --luz: var(--gris-50); --sombra: var(--acento-instagram-final); }
@@ -88,10 +71,6 @@
 
 /* Las fichas, de cristal negro: se ve el fondo y cada una se enciende con el color de su decoración. */
 .tavatar-cuadricula .tavatar-muestra { transition: scale 0.25s cubic-bezier(.3,1.8,.5,1); }
-.tavatar-tarjeta { animation: tavatar-entra 0.35s cubic-bezier(.3,1.6,.5,1) backwards; }
-.tavatar-tarjeta .perfil-tarjeta { width: 100%; }
-.tavatar-miniaturas { border: 1px solid color-mix(in srgb, var(--gris-50) 12%, transparent); background: color-mix(in srgb, var(--negro) 50%, transparent); }
-@media (prefers-reduced-motion: reduce) { .tavatar-tarjeta { animation: none; } }
 
 /* Las fichas: al pasar el cursor salen el corazón y los botones de comprar y vista previa. */
 .tavatar-cuadricula { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }

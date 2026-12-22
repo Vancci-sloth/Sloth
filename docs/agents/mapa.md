@@ -503,8 +503,8 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   `server/avances.ts`). Opciones se reparte en `Opciones.tsx`, `OpcionesCuentas.tsx`, `OpcionesOtrosAgentes.tsx`,
   `OpcionesRequisitos.tsx` y `OpcionesBase.tsx`. Un desplegable es siempre `Desplegable`
   (`Desplegable.tsx`, sobre el `Picker` del compositor), nunca un `<select>`: un test lo para.
-- «Nuevo chat» (`NewSession` en `HiloNuevo.tsx`): los carteles de los estilos caben enteros en cualquier ventana
-  (`encajar.ts`), `/` en el campo cambia de estilo (`menu-estilos.ts`), Alt+N (Cmd+N en Mac) o Ctrl+Mayús+O abren uno
+- «Nuevo chat» (`NewSession` en `HiloNuevo.tsx`): los carteles de los estilos van en un carrusel (`Carteles`, en el
+  mismo archivo), `/` en el campo cambia de estilo (`menu-estilos.ts`), Alt+N (Cmd+N en Mac) o Ctrl+Mayús+O abren uno
   desde cualquier parte, y lo que llega del servidor arranca con lo último sabido (`recordado.ts`) para que nada salte.
   «Afinar», junto a enviar (`server/afinar.ts`, `POST /api/afinar`): el agente elegido reescribe el pedido con la card, su
   SKILL.md, la marca y «Sobre ti»; lo que solo decide el usuario queda como hueco en el campo (`huecoChip` en
