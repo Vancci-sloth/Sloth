@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, renameSync, statSync } from 'node:fs'
+import { readdir, rm, stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { promisify } from 'node:util'
 
@@ -16,15 +17,24 @@ const execFileP = promisify(execFile)
 /** Nítida en la columna más ancha de la rejilla (unos 350 px en el estudio) con la pantalla escalada hasta el 175 %. */
 const ANCHO = 640
 const ALTO = 480
-/** Al arrancar se borran las de hace más de un mes, y lo que quedó a medias. La que se vuelva a pedir se rehace. */
+/** Un minuto después de arrancar se borran las de hace más de un mes. La que se vuelva a pedir se rehace. */
 const VIDA = 30 * 24 * 3600 * 1000
+/** Y lo que quedó a medias, si no se está escribiendo: a FFmpeg se le corta al minuto. */
+const A_MEDIAS = 10 * 60_000
 /** Cuántos FFmpeg a la vez: la primera vez llegan decenas, y un render puede estar ocupando la máquina. */
 const A_LA_VEZ = 3
 
+/** Borra las miniaturas viejas, una por una y sin detener al servidor: son miles, y antes se miraban todas al abrir. */
+export async function limpiarMiniaturas(dir: string, ahora = Date.now()) {
+  for (const f of await readdir(dir).catch(() => [])) {
+    const ruta = join(dir, f)
+    const st = await stat(ruta).catch(() => undefined)
+    if (st && ahora - st.mtimeMs > (f.startsWith('_') ? A_MEDIAS : VIDA)) await rm(ruta, { force: true }).catch(() => {})
+  }
+}
+
 export function miniaturas(dir: string) {
-  try {
-    for (const f of readdirSync(dir)) if (f.startsWith('_') || Date.now() - statSync(join(dir, f)).mtimeMs > VIDA) rmSync(join(dir, f), { force: true })
-  } catch {}
+  setTimeout(() => void limpiarMiniaturas(dir), 60_000).unref()
 
   // Dos peticiones de la misma esperan al mismo FFmpeg.
   const enCurso = new Map<string, Promise<string>>()
