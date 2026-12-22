@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream'
 import { basename, extname, isAbsolute, join, matchesGlob, relative, resolve, sep } from 'node:path'
 import { enCurso } from '../shared/etapas.ts'
 import type { Archivo, Avance, AvanceCorto, Card, CarpetaDeVideo, MarcasDeRedes, Render, ServerPush, SessionMeta, VideoFinal, VideoHecho, VideosDeTodos } from '../shared/types.ts'
+import { encontrados } from './glob.ts'
 import { cuerpo, json } from './http.ts'
 import { IMAGE_TYPES } from './agent.ts'
 import { aLaPapelera, huella, largo } from './disco.ts'
@@ -117,17 +118,12 @@ function cuenta(st: Stats, ruta: string, ahora: number): boolean {
 /** Lo que coincide con el glob y ya cuenta, con su `stat`. */
 function listos(folder: string, pattern: string): { ruta: string; st: Stats }[] {
   const ahora = Date.now()
-  return globSync(pattern, { cwd: folder }).flatMap((ruta) => {
-    const st = statSync(join(folder, ruta), { throwIfNoEntry: false })
-    return st && cuenta(st, ruta, ahora) ? [{ ruta: ruta.replaceAll('\\', '/'), st }] : []
-  })
+  return encontrados(folder, pattern).filter(({ ruta, st }) => cuenta(st, ruta, ahora))
 }
 
-function files(folder: string, pattern: string): Archivo[] {
-  return listos(folder, pattern)
-    .map(({ ruta, st }) => ({ ruta, t: st.mtimeMs }))
-    .sort((a, b) => a.t - b.t)
-}
+const porFecha = (archivos: ReturnType<typeof listos>): Archivo[] => archivos.map(({ ruta, st }) => ({ ruta, t: st.mtimeMs })).sort((a, b) => a.t - b.t)
+
+const files = (folder: string, pattern: string) => porFecha(listos(folder, pattern))
 
 /** El último archivo que coincide con el glob, si hay alguno. */
 const one = (folder: string, pattern?: string) => (pattern ? files(folder, pattern).at(-1) : undefined)
@@ -241,8 +237,11 @@ export function terminados(card: Card, folder: string): Archivo[] {
   const etapas = card.etapas ?? []
   const delVideo = etapas.some((e) => e.nombre === 'Video') ? etapas.filter((e) => e.nombre === 'Video' && e.muestra) : etapas.filter((e) => /\.mp4\b/i.test(e.muestra ?? e.listo)).slice(-1)
   return delVideo
-    .filter((e) => listos(folder, e.listo).length)
-    .flatMap((e) => files(folder, e.muestra ?? e.listo))
+    .flatMap((e) => {
+      const hechos = listos(folder, e.listo)
+      // Lo que enseña suele ser lo mismo que lo da por hecho: entonces no se busca dos veces.
+      return !hechos.length ? [] : (e.muestra ?? e.listo) === e.listo ? porFecha(hechos) : files(folder, e.muestra!)
+    })
     .filter((a) => a.ruta.endsWith('.mp4') && !basename(a.ruta).startsWith('_'))
 }
 
