@@ -1,10 +1,11 @@
-import { type ReactNode, useId } from 'react'
+import { type ReactNode, useEffect, useId, useState } from 'react'
 import type { Autor, CategoriaComunidad, FeedComunidad, Presencia, PublicacionComunidad } from '../../shared/types'
 import { Desplegable } from './Desplegable'
 import { TarjetasEnlaces } from './Enlaces'
 import { conEstilo } from './estiloNombre'
 import { LINK } from './etiquetas'
 import { Icono as IconoBase, type NombreIcono, trazosDe } from './Iconos'
+import { mientrasSeVe } from './recordado'
 
 export const SECCIONES: { id: CategoriaComunidad; nombre: string; icono: NombreIcono; escribe: string }[] = [
   { id: 'general', nombre: 'General', icono: 'hilo', escribe: 'Preséntate, platica o comparte lo que quieras.' },
@@ -33,6 +34,13 @@ export function hace(iso: string) {
   if (min < 7 * 24 * 60) return `hace ${Math.floor(min / 60 / 24)} d`
   const d = new Date(ms)
   return d.toLocaleDateString('es', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })
+}
+
+/** `hace`, que se pone al día solo cada minuto: quien lo enseña no tiene que volver a dibujarse. */
+export function Hace({ cuando }: { cuando: string }) {
+  const [, latir] = useState(0)
+  useEffect(() => mientrasSeVe(() => latir((n) => n + 1), 60_000), [])
+  return <>{hace(cuando)}</>
 }
 
 export const fechaLarga = (iso: string) => new Date(iso).toLocaleString('es', { dateStyle: 'full', timeStyle: 'short' })
