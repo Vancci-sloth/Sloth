@@ -3,7 +3,7 @@
  * cómo acaba cada turno y, abajo, el campo para seguir hablándole, también mientras trabaja. Los eventos se juntan con
  * `buildTimeline` de la computadora (`web/src/items.ts`): el hilo se lee igual en los dos.
  */
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -50,7 +50,8 @@ export function Hilo({ route, navigation }: NativeStackScreenProps<Rutas, 'Hilo'
   const actual = proveedorDe(meta?.model ?? '')
   const relevos = useMemo(() => PROVEEDORES.filter((p) => p !== actual).flatMap((p) => (p === 'opencode' ? conOpenCode(models) : conPrimero(models, p))?.principal ?? []), [models, actual])
 
-  const responder = (text: string, images?: string[]) => api(`/api/sessions/${id}/send`, { text, images })
+  // La misma función en cada dibujo: si cambiara, `Fila` (que es `memo`) volvería a pintar el chat entero con cada trozo.
+  const responder = useCallback((text: string, images?: string[]) => api(`/api/sessions/${id}/send`, { text, images }), [id])
 
   if (fallo && !events) return <View style={s.raiz}><View style={{ padding: 16 }}><Aviso texto={fallo} /></View></View>
   if (!events) return <Cargando texto="Abriendo el hilo…" />
