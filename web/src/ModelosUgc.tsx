@@ -1,6 +1,6 @@
 import { BotonMedios } from './Medios'
 import { abrirHilo } from './Estilos'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { AVISOS_UGC, clipsUgc, CORRIENDO_UGC, esFlowUgc, ESTILOS_UGC, MODOS_UGC, modoUgc, type ModoUgc, IDIOMA_UGC_POR_DEFECTO, IDIOMAS_UGC, MAX_GUION_UGC, estiloDe, idiomaDe, impideUgc, revisarPiezaUgc, tipoPiezaUgc, type EstiloUgc, type FormatoUgc, type IdiomaUgc, type PiezaUgc, type ProveedorEstudioUgc, type ResolucionUgc, type TrabajoUgc } from '../../shared/ugc-estudio'
 import type { Model, SessionMeta } from '../../shared/types'
 import { Confirm } from './Confirm'
@@ -16,6 +16,7 @@ import { gruposModelos, Picker } from './Composer'
 import { EXTRAS } from './extras'
 import { api } from './api'
 import { usePegarImagenes } from './pegar'
+import { mientrasSeVe } from './recordado'
 import './ModelosUgc.css'
 
 /**
@@ -212,6 +213,37 @@ function avanceUgc(t: TrabajoUgc, clase?: ProveedorEstudioUgc['clase']): number 
   return n ? (t.estado === 'bajando' ? 0.97 : Math.min(0.96, (hechos + uno) / n)) : uno
 }
 
+/** `avanceUgc` al paso de su transición, con su propio reloj: así solo se dibuja lo que lo enseña, no la página. */
+function useAvanceUgc(t: TrabajoUgc, clase?: ProveedorEstudioUgc['clase'], corre = true): number | undefined {
+  const [, latir] = useState(0)
+  useEffect(() => (corre ? mientrasSeVe(() => latir((n) => n + 1), 2000) : undefined), [corre])
+  return corre ? avanceUgc(t, clase) : undefined
+}
+
+/** La foto borrosa que se aclara según avanza. */
+function FotoQueSeAclara({ t, clase, src }: { t: TrabajoUgc; clase?: ProveedorEstudioUgc['clase']; src: string }) {
+  const avance = useAvanceUgc(t, clase) ?? 0
+  return <span className="ugc-ficha-medios cargando a-la-vista" style={{ '--avance': avance.toFixed(3) } as React.CSSProperties}><img src={src} alt="" /></span>
+}
+
+/** La barra de lo que lleva. */
+function BarraDeAvance({ t, clase }: { t: TrabajoUgc; clase?: ProveedorEstudioUgc['clase'] }) {
+  return <span className="ugc-progreso medido" aria-hidden="true"><i style={{ width: `${Math.round((useAvanceUgc(t, clase) ?? 0) * 100)}%` }} /></span>
+}
+
+/** Lo que se lee del estudio, con los mismos objetos de antes en lo que no cambió: solo se dibuja lo que cambió. */
+function conLoIgual(antes: Estudio | null, ahora: Estudio): Estudio {
+  const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+  if (!antes) return ahora
+  if (igual(antes, ahora)) return antes
+  const deAntes = new Map(antes.trabajos.map((t) => [t.id, t]))
+  return {
+    ...ahora,
+    proveedores: igual(antes.proveedores, ahora.proveedores) ? antes.proveedores : ahora.proveedores,
+    trabajos: ahora.trabajos.map((t) => { const a = deAntes.get(t.id); return a && igual(a, t) ? a : t })
+  }
+}
+
 /** Lo que se dice en un tramo, sin la cabecera ni las pausas: lo de dentro de sus comillas, de corrido. */
 const dichoEn = (dice: string) => [...dice.matchAll(/«([^»]*)»/g)].map((m) => m[1].trim()).join(' ')
 
@@ -358,6 +390,34 @@ function VistaFicha({ video, foto, avance }: { video?: string; foto?: string; av
   )
 }
 
+/** Un modelo de la galería. Memorizado: con algo en marcha el estudio se lee cada 2 s, y solo se dibuja el que cambió. */
+const Ficha = memo(function Ficha({ x, proveedor, sello, onAbrir }: { x: TrabajoUgc; proveedor?: ProveedorEstudioUgc; sello: number; onAbrir(id: string): void }) {
+  const corre = CORRIENDO_UGC(x.estado)
+  const avance = useAvanceUgc(x, proveedor?.clase, corre)
+  return (
+    <button type="button" className="ugc-ficha" onClick={() => onAbrir(x.id)}>
+      <span className="ugc-ficha-vista">
+        <VistaFicha video={x.hayVideo ? archivo(x.id, 'resultado', x.terminado ?? x.creado) : undefined}
+          foto={x.piezas.foto ? archivo(x.id, 'foto', sello) : undefined}
+          avance={avance} />
+        {corre && <span className="ugc-progreso" aria-hidden="true"><i /></span>}
+        {/* Su estilo, encima del video; y abajo, con qué se hizo y su forma. */}
+        {estiloDe(x.estilo) && <span className="ugc-ficha-estilo">{estiloDe(x.estilo)!.nombre}</span>}
+      </span>
+      <span className="ugc-ficha-pie">
+        <strong>{x.titulo}</strong>
+        <span className="ugc-ficha-con">
+          {proveedor ? <><Logo de={proveedor.id} nombre={proveedor.nombre} chico />{proveedor.nombre}</> : x.proveedor}
+          <i aria-hidden="true">·</i>{x.formato}
+        </span>
+        <span className={x.estado === 'error' ? 'falta' : undefined}>
+          {x.estado === 'listo' ? `Listo${x.segundos === undefined ? '' : ` · ${reloj(x.segundos)}`}` : x.estado === 'error' ? 'Falló' : x.aviso ?? AVISOS_UGC[x.estado]}
+        </span>
+      </span>
+    </button>
+  )
+})
+
 /**
  * Las tres tarjetas de modo (`TARJETAS`), que son botones: siempre a su tamaño, y la galería de lo que ya hiciste, debajo.
  * De los tres videos solo se mueve uno a la vez: el de la tarjeta bajo el cursor o con el
@@ -477,7 +537,7 @@ export function ModelosUgc({ abierto, onAbrir, modelosIA = [], sessions = [], on
    */
   const sinGuardar = useRef(new Map<string, string>())
 
-  const leer = () => api<Estudio>('/api/ugc/estudio').then((e) => { setEstudio(e); setErrorLectura('') }, (e: Error) => setErrorLectura(e.message))
+  const leer = () => api<Estudio>('/api/ugc/estudio').then((e) => { setEstudio((antes) => conLoIgual(antes, e)); setErrorLectura('') }, (e: Error) => setErrorLectura(e.message))
   // Al entrar, y al volver a la ventana: el agente o la skill pueden haber movido algo mientras tanto.
   useEffect(() => {
     const alVolver = () => void leer()
@@ -493,8 +553,7 @@ export function ModelosUgc({ abierto, onAbrir, modelosIA = [], sessions = [], on
   const hiloCorre = !!sessions.find((s) => s.id === t?.hilo)?.running
   useEffect(() => {
     if (!corriendo && !hiloCorre) return
-    const r = setInterval(() => void leer(), corriendo ? 2000 : 5000)
-    return () => clearInterval(r)
+    return mientrasSeVe(leer, corriendo ? 2000 : 5000)
   }, [corriendo, hiloCorre])
   // Al acabar el turno del agente se lee una vez más: lo que dejó hecho.
   useEffect(() => { if (!hiloCorre && t?.hilo) void leer() }, [hiloCorre])
@@ -511,6 +570,11 @@ export function ModelosUgc({ abierto, onAbrir, modelosIA = [], sessions = [], on
     setError('')
     setConfirma(undefined)
   }
+
+  /** Para las fichas, siempre la misma función y con lo de ahora. */
+  const alAbrir = useRef(abrir)
+  alAbrir.current = abrir
+  const abrirFicha = useCallback((id: string) => alAbrir.current(id), [])
 
   const tras = () => {
     setSello(Date.now())
@@ -823,28 +887,7 @@ export function ModelosUgc({ abierto, onAbrir, modelosIA = [], sessions = [], on
         )}
         {!enAudio && !t && estudio && !!estudio.trabajos.length && (
           <div className="ugc-galeria">
-            {estudio.trabajos.map((x) => (
-              <button key={x.id} type="button" className="ugc-ficha" onClick={() => abrir(x.id)}>
-                <span className="ugc-ficha-vista">
-                  <VistaFicha video={x.hayVideo ? archivo(x.id, 'resultado', x.terminado ?? x.creado) : undefined}
-                    foto={x.piezas.foto ? archivo(x.id, 'foto', sello) : undefined}
-                    avance={CORRIENDO_UGC(x.estado) ? avanceUgc(x, proveedores.find((p) => p.id === x.proveedor)?.clase) : undefined} />
-                  {CORRIENDO_UGC(x.estado) && <span className="ugc-progreso" aria-hidden="true"><i /></span>}
-                  {/* Su estilo, encima del video; y abajo, con qué se hizo y su forma. */}
-                  {estiloDe(x.estilo) && <span className="ugc-ficha-estilo">{estiloDe(x.estilo)!.nombre}</span>}
-                </span>
-                <span className="ugc-ficha-pie">
-                  <strong>{x.titulo}</strong>
-                  <span className="ugc-ficha-con">
-                    {(() => { const p = proveedores.find((p) => p.id === x.proveedor); return p ? <><Logo de={p.id} nombre={p.nombre} chico />{p.nombre}</> : x.proveedor })()}
-                    <i aria-hidden="true">·</i>{x.formato}
-                  </span>
-                  <span className={x.estado === 'error' ? 'falta' : undefined}>
-                    {x.estado === 'listo' ? `Listo${x.segundos === undefined ? '' : ` · ${reloj(x.segundos)}`}` : x.estado === 'error' ? 'Falló' : x.aviso ?? AVISOS_UGC[x.estado]}
-                  </span>
-                </span>
-              </button>
-            ))}
+            {estudio.trabajos.map((x) => <Ficha key={x.id} x={x} proveedor={proveedores.find((p) => p.id === x.proveedor)} sello={sello} onAbrir={abrirFicha} />)}
           </div>
         )}
 
@@ -882,9 +925,7 @@ export function ModelosUgc({ abierto, onAbrir, modelosIA = [], sessions = [], on
               <section className="ugc-pantalla">
                 {/* `--forma` es el ancho entre el alto: con ella la caja se queda con la forma del video también en 16:9 o 1:1. */}
                 <div className="ugc-espera" style={{ aspectRatio: t.formato.replace(':', ' / '), '--forma': (([a, b]) => (a / b || 0.5625).toFixed(4))(t.formato.split(':').map(Number)) } as React.CSSProperties}>
-                  <span className="ugc-ficha-medios cargando a-la-vista" style={{ '--avance': avanceUgc(t, clase).toFixed(3) } as React.CSSProperties}>
-                    <img src={archivo(t.id, 'foto', sello)} alt="" />
-                  </span>
+                  <FotoQueSeAclara t={t} clase={clase} src={archivo(t.id, 'foto', sello)} />
                   <span className="ugc-espera-paso vidrio-liquido" aria-hidden="true">
                     {/* La lente: la misma foto, nítida y deformada, encajada con la de detrás. Deformar el fondo borroso no se notaba. */}
                     <span className="vidrio-lente"><img src={archivo(t.id, 'foto', sello)} alt="" /></span>
@@ -941,7 +982,7 @@ export function ModelosUgc({ abierto, onAbrir, modelosIA = [], sessions = [], on
                       </div>
                       {error && <p className="bad small" role="alert">{error}</p>}
                     </div></div>
-                  : <span className="ugc-progreso medido" aria-hidden="true"><i style={{ width: `${Math.round(avanceUgc(t, clase) * 100)}%` }} /></span>}
+                  : <BarraDeAvance t={t} clase={clase} />}
                 {/* Encadenado: el resumen y la pista de clips, con sus cortes (`PistaClips`). */}
                 {!!clipsUgc(t, clase ?? 'habla').length && (() => {
                   const tramos = clipsUgc(t, clase ?? 'habla')
