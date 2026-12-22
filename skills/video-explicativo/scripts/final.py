@@ -87,11 +87,18 @@ def final(raiz: Path) -> None:
     render(raiz, video, "--crf=14", "--x264-preset=veryfast", "--pixel-format=yuv420p", "--color-space=bt709")
     musica(raiz, video)
     tamano = "1920x1080" if horizontal(raiz) else "1080x1920"
+    # Comprobar y medir solo leen el video: van a la vez. La huella espera a que el video esté bien, y la portada va al
+    # final, que cambia el archivo.
+    medir = subprocess.Popen([sys.executable, "-X", "utf8", str(SKILL / "scripts" / "medir.py"), str(video)],
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf8")
     r = subprocess.run(["node", str(BASE / "comprobar.mjs"), str(video), "--tamano", tamano], capture_output=True, text=True, encoding="utf8")
+    medido = medir.communicate()[0]
     print(r.stdout[-1500:])
     if r.returncode != 0 or "✘" in r.stdout:
         sys.exit("comprobar.mjs encontró problemas: arréglalos antes de entregar.")
-    correr(sys.executable, "-X", "utf8", str(SKILL / "scripts" / "medir.py"), str(video))
+    print(f"› medir.py {video}\n{medido}", flush=True)
+    if medir.returncode:
+        sys.exit("medir.py falló.")
     correr(sys.executable, "-B", "-X", "utf8", str(BASE / "huellas.py"), "cerrar", str(SKILL), str(video))
     portada = raiz / "portada.png"
     if horizontal(raiz):
