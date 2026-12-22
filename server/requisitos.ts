@@ -6,9 +6,12 @@ import { basename, dirname, join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { setTimeout as esperar } from 'node:timers/promises'
+import { promisify } from 'node:util'
 import type { MotorVoz as Motor, Requisito } from '../shared/types.ts'
 import { llaveEnUso } from './acceso.ts'
 import { correr } from './version.ts'
+
+const execFileP = promisify(execFile)
 
 /**
  * Lo que las skills necesitan fuera de Sloth: FFmpeg, Python y sus paquetes, el Python de Sloth y, opcional, la cuenta de
@@ -732,7 +735,7 @@ async function siguiente(app: string) {
   }
   try {
     paso = 'Verificando la instalación'
-    refrescarPath()
+    await refrescarPath()
     if ((await pieza.mirar(app)) !== null) delete fallos[pieza.id]
     else fallos[pieza.id] ??= 'La instalación terminó, pero Sloth todavía no encuentra todos los componentes. Puedes volver a intentarlo.'
   } catch (e) {
@@ -746,14 +749,14 @@ async function siguiente(app: string) {
  * Lo recién instalado entra en el PATH del usuario, no en el de este proceso, que se leyó al arrancar. Se vuelve a leer
  * para encontrarlo sin reiniciar Sloth, y así lo heredan también los agentes que se lancen desde ahora.
  */
-function refrescarPath() {
+async function refrescarPath() {
   // Fuera de Windows, todo va a `BAJADAS_BIN`, que ya estaba en el PATH.
   if (!WINDOWS) return
-  const leer = (de: string) =>
-    execFileSync('powershell.exe', ['-NoProfile', '-Command', `[Environment]::GetEnvironmentVariable('Path', '${de}')`], { encoding: 'utf8' }).trim()
   try {
+    // El de la máquina y el tuyo, cada uno en su línea, con un solo PowerShell y sin detener al servidor mientras abre.
+    const { stdout } = await execFileP('powershell.exe', ['-NoProfile', '-Command', "'Machine', 'User' | ForEach-Object { [Environment]::GetEnvironmentVariable('Path', $_) }"], { windowsHide: true })
     // Lo de este proceso va primero: el Python de Sloth debe seguir delante del que haya en el sistema.
-    const nuevo = [process.env.PATH ?? '', leer('Machine'), leer('User')].join(';').split(';').filter(Boolean)
+    const nuevo = [process.env.PATH ?? '', ...stdout.split(/\r?\n/).map((l) => l.trim())].join(';').split(';').filter(Boolean)
     process.env.PATH = [...new Set(nuevo)].join(';')
   } catch {
     // Sin PowerShell se queda como estaba: se verá al reiniciar.
