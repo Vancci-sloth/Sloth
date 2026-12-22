@@ -181,7 +181,8 @@ export function espacio(o: OpcionesEspacio) {
         }
       }
       if (liberado) console.log(`espacio: liberé ${legible(liberado)}${auto ? ' (solo, sin que nada trabajara)' : ''}.`)
-      return resumen(await candidatos(false), liberado)
+      // Solo, nadie mira el resumen: medir otra vez el disco entero para nada eran segundos de leer carpetas.
+      return resumen(auto ? [] : await candidatos(false), liberado)
     } finally {
       liberando = false
     }
