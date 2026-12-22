@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { closeSync, existsSync, openSync, readSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, type Stats, statSync, writeFileSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join, parse } from 'node:path'
+import { dirname, join, parse } from 'node:path'
 import { promisify } from 'node:util'
 
 /**
@@ -117,8 +118,56 @@ function aTrash(ruta: string) {
   }
 }
 
+/** Lo que se leyó de una versión de un video (su tamaño y su fecha): su huella y su forma (`formaDe`, en etapas.ts). */
+interface Leido {
+  size: number
+  mtime: number
+  huella?: string
+  forma?: { vertical?: boolean; segundos?: number }
+}
+const leidos = new Map<string, Leido>()
+/** Cuántos videos se recuerdan de un arranque a otro. */
+const MAX_LEIDOS = 5000
+let archivoLeidos = ''
+let porGuardar: NodeJS.Timeout | undefined
+
+/** Lo ya leído de esta versión de un archivo, para completarlo. Si cambió su tamaño o su fecha, empieza de cero. */
+export function leidoDe(ruta: string, st: Pick<Stats, 'size' | 'mtimeMs'>): Leido {
+  let l = leidos.get(ruta)
+  if (!l || l.size !== st.size || l.mtime !== st.mtimeMs) leidos.set(ruta, (l = { size: st.size, mtime: st.mtimeMs }))
+  return l
+}
+
+/** Se leyó algo nuevo: se guarda en unos segundos, junto con lo que falte de la misma pasada. */
+export function anotarLeido() {
+  if (archivoLeidos) porGuardar ??= setTimeout(() => void guardarLeidos().catch((e) => console.error('videos leídos:', e)), 5000).unref()
+}
+
+/**
+ * Recuerda entre un arranque y otro lo leído de cada video, en `archivo`: sin eso, la primera vez que se abría «Mis
+ * videos» se leían 2 MB de cada uno, y con cientos el servidor se quedaba segundos sin contestar. Es solo un atajo: si
+ * falta o está dañado, se vuelve a leer, y nada vale sin que el tamaño y la fecha del video sean los mismos.
+ */
+export function recordarLeidos(archivo: string) {
+  archivoLeidos = archivo
+  try {
+    for (const [ruta, l] of Object.entries(JSON.parse(readFileSync(archivo, 'utf8')) as Record<string, Leido>))
+      if (typeof l?.size === 'number' && typeof l.mtime === 'number' && /^[0-9a-f]{64}$/.test(l.huella ?? '') && !leidos.has(ruta)) leidos.set(ruta, l)
+  } catch {}
+}
+
+/** Guarda lo leído, sin los videos que ya no están ni, si son demasiados, los que se leyeron primero. */
+export async function guardarLeidos() {
+  clearTimeout(porGuardar)
+  porGuardar = undefined
+  for (const ruta of [...leidos.keys()]) if (!(await stat(ruta).catch(() => undefined))) leidos.delete(ruta)
+  for (const ruta of [...leidos.keys()].slice(0, Math.max(0, leidos.size - MAX_LEIDOS))) leidos.delete(ruta)
+  mkdirSync(dirname(archivoLeidos), { recursive: true })
+  // Una forma que no se pudo leer no se guarda: quizá solo falló esa vez.
+  guardar(archivoLeidos, JSON.stringify(Object.fromEntries([...leidos].map(([ruta, l]) => [ruta, l.forma?.vertical === undefined ? { ...l, forma: undefined } : l]))))
+}
+
 const MIB = 1024 * 1024
-const huellas = new Map<string, string>()
 
 /**
  * Lo que identifica el contenido de un video sin leerlo entero: sha256 de su tamaño, su primer MiB y su último MiB (en un
@@ -127,16 +176,15 @@ const huellas = new Map<string, string>()
  * y la galería de cada estilo, para enseñar una vez el mismo video copiado en dos carpetas.
  */
 export function huella(ruta: string): string {
-  let size: number
-  let mtime: number
+  let st: Stats
   try {
-    ;({ size, mtimeMs: mtime } = statSync(ruta))
+    st = statSync(ruta)
   } catch {
     return ''
   }
-  const clave = `${ruta}|${size}|${mtime}`
-  let h = huellas.get(clave)
-  if (h) return h
+  const { size } = st
+  const leido = leidoDe(ruta, st)
+  if (leido.huella) return leido.huella
   const hash = createHash('sha256').update(String(size))
   const b = Buffer.alloc(Math.min(MIB, size))
   const fd = openSync(ruta, 'r')
@@ -146,7 +194,7 @@ export function huella(ruta: string): string {
   } finally {
     closeSync(fd)
   }
-  h = hash.digest('hex')
-  huellas.set(clave, h)
-  return h
+  leido.huella = hash.digest('hex')
+  anotarLeido()
+  return leido.huella
 }

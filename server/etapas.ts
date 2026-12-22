@@ -9,7 +9,7 @@ import type { Archivo, Avance, AvanceCorto, Card, CarpetaDeVideo, MarcasDeRedes,
 import { encontrados } from './glob.ts'
 import { cuerpo, json } from './http.ts'
 import { IMAGE_TYPES } from './agent.ts'
-import { aLaPapelera, huella, largo } from './disco.ts'
+import { aLaPapelera, anotarLeido, huella, largo, leidoDe } from './disco.ts'
 import { motorDe, servirMotor, servirOnda } from './motor.ts'
 import type { Sessions } from './sessions.ts'
 
@@ -141,23 +141,27 @@ export function carpetasDe(card: Card): string[] {
 
 /**
  * Si un MP4 es vertical (más alto que ancho), leído de su cabecera (el `tkhd` de su pista de video), sin abrirlo entero
- * ni llamar a ffprobe. `undefined` si no se pudo leer. Se guarda por archivo y fecha.
+ * ni llamar a ffprobe. `undefined` si no se pudo leer. Se recuerda por archivo, tamaño y fecha (`leidoDe`).
  */
-export function esVertical(file: string, t: number): boolean | undefined {
-  return formaDe(file, t).vertical
+export function esVertical(file: string): boolean | undefined {
+  return formaDe(file).vertical
 }
 
 /** Lo mismo, y cuántos segundos dura (del `mvhd`), para la tarjeta de «Mis videos». */
-export function formaDe(file: string, t: number): Forma {
-  const clave = `${file}|${t}`
-  if (!formas.has(clave)) formas.set(clave, leerForma(file))
-  return formas.get(clave)!
+export function formaDe(file: string): Forma {
+  const st = statSync(file, { throwIfNoEntry: false })
+  if (!st) return {}
+  const leido = leidoDe(file, st)
+  if (!leido.forma) {
+    leido.forma = leerForma(file)
+    anotarLeido()
+  }
+  return leido.forma
 }
 interface Forma {
   vertical?: boolean
   segundos?: number
 }
-const formas = new Map<string, Forma>()
 
 const MAX_MOOV = 32 * 1024 * 1024
 
@@ -288,7 +292,7 @@ function otraVersion(meta: SessionMeta, sessions: Sessions): { antes: string; nu
 export async function videosApi(req: IncomingMessage, res: ServerResponse, url: URL, sessions: Sessions, cards: Card[], marcas?: (videos: VideoHecho[]) => Promise<MarcasDeRedes | undefined>, cuadro?: (video: string) => Promise<string>, previa?: { hacer(video: string): Promise<string>; lista(video: string): string | null }): Promise<boolean> {
   if (url.pathname === '/api/videos' && req.method === 'GET') {
     const porRuta = new Map<string, VideoHecho>()
-    for (const c of cards) if (c.etapas?.length) for (const v of videosDe(c, sessions)) if (!porRuta.has(v.ruta)) porRuta.set(v.ruta, v)
+    for (const c of cards) if (c.etapas?.length) for (const v of await videosSinDetener(c, sessions)) if (!porRuta.has(v.ruta)) porRuta.set(v.ruta, v)
     const videos = [...porRuta.values()].sort((a, b) => b.t - a.t)
     // Las portadas de los más nuevos se hacen ya, de fondo y en orden: cuando la rejilla las pida, están en el disco.
     for (const v of videos.slice(0, PORTADAS_DE_ANTEMANO)) void cuadro?.(v.ruta).catch(() => {})
@@ -368,7 +372,7 @@ export async function videosApi(req: IncomingMessage, res: ServerResponse, url: 
     return servir(req, res, file)
   }
 
-  return json(res, 200, videosDe(card, sessions))
+  return json(res, 200, await videosSinDetener(card, sessions))
 }
 
 /**
@@ -410,6 +414,26 @@ const PREVIAS_DE_ANTEMANO = 30
 
 /** Los videos terminados de un estilo, del más nuevo al más viejo. También los usan las redes (`server/redes/`). */
 export function videosDe(card: Card, sessions: Sessions): VideoHecho[] {
+  const paso = porCarpetas(card, sessions)
+  for (;;) {
+    const { done, value } = paso.next()
+    if (done) return value
+  }
+}
+
+/** Lo mismo, dejando que el servidor atienda lo demás cada 10 ms: con cientos de videos sin leer aún, son segundos. */
+export async function videosSinDetener(card: Card, sessions: Sessions): Promise<VideoHecho[]> {
+  const paso = porCarpetas(card, sessions)
+  for (let desde = performance.now(); ; ) {
+    const { done, value } = paso.next()
+    if (done) return value
+    if (performance.now() - desde < 10) continue
+    await new Promise((r) => setImmediate(r))
+    desde = performance.now()
+  }
+}
+
+function* porCarpetas(card: Card, sessions: Sessions): Generator<undefined, VideoHecho[]> {
   // La carpeta de cada hilo sale de su meta. Si dos hilos tienen la misma (uno siguió el episodio de otro), sus videos
   // son del que la hizo, el primero.
   const hilos = new Map<string, SessionMeta>()
@@ -436,9 +460,10 @@ export function videosDe(card: Card, sessions: Sessions): VideoHecho[] {
         t: a.t,
         sessionId: hilo?.id,
         cardId: card.id,
-        ...formaDe(file, a.t)
+        ...formaDe(file)
       })
     }
+    yield
   }
   return videos.sort((a, b) => b.t - a.t)
 }
@@ -503,7 +528,7 @@ function monitorDe(sessionId: string, card: Card, folder: string, etapas: Avance
     motor,
     vivo: vivo ? { url: `/api/sessions/${sessionId}/vivo/${vivo.ruta.split('/').map(encodeURIComponent).join('/')}`, t: vivo.t } : undefined,
     // El final quedó viejo si cambió una de sus entradas después del render; sin `entradas`, el guion.
-    renders: [...(video ? [{ ...video, viejo: cambioTras(folder, ed.entradas ?? [ed.guion], video), vertical: esVertical(join(folder, video.ruta), video.t) }] : []), ...otros]
+    renders: [...(video ? [{ ...video, viejo: cambioTras(folder, ed.entradas ?? [ed.guion], video), vertical: esVertical(join(folder, video.ruta)) }] : []), ...otros]
   }
 }
 
@@ -516,7 +541,7 @@ function rendersDe(etapas: Avance['etapas'], folder: string): Render[] {
     .filter((e) => e.fase === 'video')
     .reverse()
     .flatMap((e) => e.archivos.filter((a) => /\.(mp4|webm)$/i.test(a.ruta)).reverse())
-    .map((a) => ({ ...a, vertical: a.ruta.endsWith('.mp4') ? esVertical(join(folder, a.ruta), a.t) : undefined }))
+    .map((a) => ({ ...a, vertical: a.ruta.endsWith('.mp4') ? esVertical(join(folder, a.ruta)) : undefined }))
 }
 
 /**

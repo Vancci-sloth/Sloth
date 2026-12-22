@@ -9,7 +9,7 @@ import type { BrowserContext, Page } from 'playwright-core'
 import { huecos, RITMO_VERTICAL, tocaElDia, validarRitmo } from '../../shared/ritmo.ts'
 import type { AvisoRedes, Borrador, CalendarioRed, Card, EstadoRitmo, MarcasDeRedes, Publicacion, Red, RedesDelEstilo, RedesEstilo, RedId, Ritmo, ServerPush, TandaRedes, VideoHecho } from '../../shared/types.ts'
 import { aLaPapelera, guardar as guardarArchivo, huella } from '../disco.ts'
-import { folderOf, servir, videosDe } from '../etapas.ts'
+import { folderOf, servir, videosDe, videosSinDetener } from '../etapas.ts'
 import type { Sessions } from '../sessions.ts'
 import { cuerpo as body, json } from '../http.ts'
 import { montarNube, nubeAlDia } from './cloudflare.ts'
@@ -863,7 +863,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     const e = /^\/api\/redes\/estilos\/([\w-]+)$/.exec(path)
     const card = e && cards().find((c) => c.id === e[1])
     if (e && !card) return json(res, 404, { error: 'No existe ese estilo' })
-    if (card && !post) return json(res, 200, { ajustes: ajustes(card.id), ...(await marcas(videosDe(card, sessions))) } satisfies RedesEstilo)
+    if (card && !post) return json(res, 200, { ajustes: ajustes(card.id), ...(await marcas(await videosSinDetener(card, sessions))) } satisfies RedesEstilo)
     if (card && post) {
       const cambio = await body<Partial<RedesDelEstilo>>(req)
       const a = ajustes(card.id)

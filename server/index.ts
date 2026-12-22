@@ -26,6 +26,7 @@ import { alEntrarClaude, conectando } from './cuenta.ts'
 import { conectandoOpenCode } from './cuenta-opencode.ts'
 import { enlacesApi } from './enlaces.ts' // tarjeta de los enlaces
 import { cerrarVigilantesOciosos, etapasApi, folderOf, queFalta, videosApi, videosDe } from './etapas.ts' // panel de etapas
+import { recordarLeidos } from './disco.ts'
 import { cerrarMotoresOciosos } from './motor.ts'
 import { modelos3d } from './modelos3d.ts' // modelos 3D
 import { modelos3dAcciones } from './modelos3d-acciones.ts' // modelos 3D
@@ -273,6 +274,7 @@ function cards(): Card[] {
 // van con el canal que conecta YouTube.
 // Quien apoya conecta su canal con la app de Google de Sloth, que vive en el cobro; los demás, con la suya.
 const subirLargos = youtube(APP, sessions, cards, `http://127.0.0.1:${PORT}/api/youtube/oauth`, undefined, () => modelos, undefined, appSloth(() => llaveDelCreador() ?? suscripcion.credencial()))
+recordarLeidos(join(APP, 'data', 'videos-leidos.json')) // lo leído de cada video, de un arranque a otro
 const publicar = redes(APP, sessions, cards, broadcast, subirLargos.lectura) // redes
 // El piloto (`server/piloto.ts`): videos de una marca con su brief, a mano o, si lo enciendes, solos y a la cola de redes. // piloto
 const elPiloto = piloto({
