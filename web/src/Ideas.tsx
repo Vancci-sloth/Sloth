@@ -2277,7 +2277,7 @@ function Feed({ idea, d, onClose }: { idea: Idea; d: CanalCompleto; onClose(): v
           </div>
           {otros.map((v) => (
             <a className="feed-tile" key={v.id} href={enlace(v)} target="_blank" rel="noreferrer">
-              {v.red ? <Portada canalId={d.canal.id} v={v} className="feed-thumb" /> : <img className="feed-thumb" src={miniatura(v.id)} alt="" />}
+              {v.red ? <Portada canalId={d.canal.id} v={v} className="feed-thumb" /> : <img className="feed-thumb" src={miniatura(v.id)} alt="" loading="lazy" decoding="async" />}
               <strong>{v.titulo}</strong>
               <span className="muted small">
                 {v.canal} · {sinVistas(v) ? 'sin vistas' : `${mil(v.vistas)} vistas`} <Idioma de={v.idioma} />

@@ -753,7 +753,7 @@ function Tarjeta({ p, yo, nueva, visto, onAbrir, onFoco, onMegusta }: { p: Publi
         </div>
         {portada && (
           <div className={`com-post-portada${portada.tipo === 'video' && portada.vertical ? ' vertical' : ''}`}>
-            {imagen ? <img src={imagen} alt="" loading="lazy" /> : <video src={portada.url} muted preload="metadata" />}
+            {imagen ? <img src={imagen} alt="" loading="lazy" decoding="async" /> : <video src={portada.url} muted preload="metadata" />}
             {/* Un video se reproduce; un modelo 3D se gira al abrirlo. */}
             {(portada.tipo === 'video' || modelo?.glb) && (
               <span className="com-play">

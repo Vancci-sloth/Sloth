@@ -84,7 +84,7 @@ export const escribeEn = (t: EventTarget | null) => t instanceof HTMLElement && 
 /** La cara de alguien: su foto, el logo de Sloth si es el creador sin foto, o su inicial. */
 export function Cara({ autor, tam = '' }: { autor?: Autor; tam?: '' | 'chica' | 'grande' | 'enorme' }) {
   const clase = `com-cara ${tam}${autor?.insignia === 'fundador' || autor?.insignia === 'grande' ? ` aro-${autor.insignia}` : ''}`
-  if (autor?.foto) return <img className={clase} src={autor.foto} alt="" />
+  if (autor?.foto) return <img className={clase} src={autor.foto} alt="" loading="lazy" decoding="async" />
   if (autor?.creador)
     return (
       <span className={`${clase} sloth`}>
