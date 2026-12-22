@@ -49,6 +49,7 @@ import { Icon, type Choice } from './Composer'
 import { Confirm } from './Confirm'
 import { Icono, type NombreIcono } from './Iconos'
 import { Logo } from './Logos'
+import { mientrasSeVe } from './recordado'
 import { Segmento } from './Segmento'
 import './Ideas.css'
 
@@ -1801,8 +1802,7 @@ function Propuestas(props: {
         setVivo(v)
       }, () => {})
     leer()
-    const i = setInterval(leer, 3000)
-    return () => clearInterval(i)
+    return mientrasSeVe(leer, 3000)
   }, [corriendo, d.canal.id])
   const [nota, setNota] = useState('')
   const [razon, setRazon] = useState<'demanda' | 'formatos' | null>(null)

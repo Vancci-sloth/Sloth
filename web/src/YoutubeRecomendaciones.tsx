@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { EstadoRecomendacionYoutube, VideoParaYoutube } from '../../shared/youtube'
 import { api } from './api'
+import { mientrasSeVe } from './recordado'
 
 /** Las sugerencias se guardan aparte: elegir un título exige volver a revisar la publicación. */
 export function YoutubeRecomendaciones({ video: v, cerrado, agente, tituloActual, descripcionActual, usarDescripcion, usarTitulo, verImagen }: { video: VideoParaYoutube; cerrado: boolean; agente?: { model: string; effort?: string }; tituloActual: string; descripcionActual: string; usarDescripcion(descripcion: string): void; usarTitulo(titulo: string): void; verImagen(src: string): void }) {
@@ -15,10 +16,10 @@ export function YoutubeRecomendaciones({ video: v, cerrado, agente, tituloActual
   useEffect(() => {
     if (!trabajando) return
     let vivo = true
-    const t = setInterval(() => {
+    const parar = mientrasSeVe(() => {
       api<EstadoRecomendacionYoutube | null>(`/api/youtube/recomendacion?${new URLSearchParams({ cardId: v.cardId, ruta: v.ruta })}`).then((r) => { if (vivo && r) { setEstado(r); setError('') } }, (e) => { if (vivo) setError(e.message) })
     }, 2000)
-    return () => { vivo = false; clearInterval(t) }
+    return () => { vivo = false; parar() }
   }, [trabajando, v.cardId, v.ruta])
   useEffect(() => {
     if (enviando || !rellenar.current || !estado || trabajando) return

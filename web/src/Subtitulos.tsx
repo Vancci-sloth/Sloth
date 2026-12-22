@@ -51,8 +51,9 @@ export function SubtitulosEntrega({ sessionId, finales }: { sessionId: string; f
   useEffect(() => {
     let vivo = true
     let reloj = 0
-    const mirar = () =>
-      api<TrabajoSubtitulos>(url)
+    // Con la ventana oculta no se pide: se mira al volver.
+    const mirar = (): unknown =>
+      document.hidden ? document.addEventListener('visibilitychange', mirar, { once: true }) : api<TrabajoSubtitulos>(url)
         .then((s) => {
           if (!vivo) return
           setEstado(s)
@@ -60,7 +61,7 @@ export function SubtitulosEntrega({ sessionId, finales }: { sessionId: string; f
         })
         .catch((e) => vivo && setError(mensaje(e)))
     void mirar()
-    return () => ((vivo = false), clearTimeout(reloj))
+    return () => ((vivo = false), clearTimeout(reloj), document.removeEventListener('visibilitychange', mirar))
   }, [url, final.t, estado?.estado === 'transcribiendo' || estado?.estado === 'grabando'])
 
   // Al terminar, las opciones y el texto son los que quedaron.

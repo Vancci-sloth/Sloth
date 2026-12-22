@@ -144,8 +144,9 @@ export function MagnificEntrega({ sessionId, finales }: { sessionId: string; fin
   useEffect(() => {
     let vivo = true
     let reloj = 0
-    const mirar = () =>
-      api<VideoMagnific>(url)
+    // Con la ventana oculta no se pide: se mira al volver.
+    const mirar = (): unknown =>
+      document.hidden ? document.addEventListener('visibilitychange', mirar, { once: true }) : api<VideoMagnific>(url)
         .then((v) => {
           if (!vivo) return
           setEstado(v)
@@ -153,7 +154,7 @@ export function MagnificEntrega({ sessionId, finales }: { sessionId: string; fin
         })
         .catch((e) => vivo && setError(mensaje(e)))
     void mirar()
-    return () => ((vivo = false), clearTimeout(reloj))
+    return () => ((vivo = false), clearTimeout(reloj), document.removeEventListener('visibilitychange', mirar))
   }, [url, final.t, ocupado])
 
   if (!estado) return null

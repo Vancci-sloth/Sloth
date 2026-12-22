@@ -60,21 +60,30 @@ export function useRecordado<T>(clave: string, inicial: T, cargar: () => Promise
 }
 
 /**
+ * Llama a `leer` cada `ms` mientras la ventana se ve: oculta no pide nada, y al volver lee enseguida. Da con qué pararlo.
+ * No sirve para lo que se espera de otra ventana (un permiso en el navegador): ahí se sigue mirando con esta oculta.
+ */
+export function mientrasSeVe(leer: () => unknown, ms: number): () => void {
+  const siSeVe = () => void (document.hidden || leer())
+  const t = setInterval(siSeVe, ms)
+  document.addEventListener('visibilitychange', siSeVe)
+  return () => (clearInterval(t), document.removeEventListener('visibilitychange', siSeVe))
+}
+
+/**
  * Lee una ruta del servidor y la vuelve a pedir mientras `cada(estado)` dé milisegundos (> 0), sin sondear si la pestaña
  * está oculta. Lo usan `Flow.tsx`, `Meta.tsx` y `Voz.tsx`.
  */
 export function useSondeo<T>(ruta: string, cada: (estado?: T) => number) {
   const [estado, setEstado] = useState<T>()
   const [error, setError] = useState<string>()
-  const recibir = (p: Promise<T>) => p.then((n) => (setEstado(n), setError(undefined)), (x: Error) => setError(x.message))
+  // Si contesta lo mismo, se queda el de antes: así no se vuelve a dibujar nada.
+  const recibir = (p: Promise<T>) => p.then((n) => (setEstado((v) => (JSON.stringify(v) === JSON.stringify(n) ? v : n)), setError(undefined)), (x: Error) => setError(x.message))
   useEffect(() => void recibir(api<T>(ruta)), [ruta])
   const ms = cada(estado)
   useEffect(() => {
     if (!ms) return
-    const t = setInterval(() => {
-      if (!document.hidden) void recibir(api<T>(ruta))
-    }, ms)
-    return () => clearInterval(t)
+    return mientrasSeVe(() => recibir(api<T>(ruta)), ms)
   }, [ruta, ms])
   return { estado, error, recibir, poner: setEstado, setError }
 }

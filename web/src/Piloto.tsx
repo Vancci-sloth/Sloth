@@ -4,6 +4,7 @@ import { api } from './api'
 import { Confirm } from './Confirm'
 import { Desplegable } from './Desplegable'
 import { Icono } from './Iconos'
+import { mientrasSeVe } from './recordado'
 import { rutaRedes } from './redes-ruta'
 import './Piloto.css'
 
@@ -33,8 +34,7 @@ export function Piloto() {
     // Lo que se hace cambia de estado solo: se mira cada medio minuto mientras esta pestaña está abierta.
     const leer = () => api<VistaPiloto>('/api/piloto').then((x) => (setV(x), setB((antes) => antes ?? x.config.brief)), (e) => setError(e.message))
     leer()
-    const t = setInterval(leer, 30_000)
-    return () => clearInterval(t)
+    return mientrasSeVe(leer, 30_000)
   }, [])
 
   async function hacer(ruta: string, datos: unknown, listo?: string) {
