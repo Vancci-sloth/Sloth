@@ -60,6 +60,46 @@ export interface AgentOptions {
 }
 
 /**
+ * Los trozos de texto y de pensamiento llegan de ~11 caracteres, uno por mensaje del agente, y cada evento es una línea en
+ * disco, un mensaje por el WebSocket y un redibujado de la app. Se juntan los seguidos del mismo bloque y salen cada
+ * 100 ms, o antes si llega cualquier otro evento (o con `soltar`): así nada se adelanta al texto que iba antes.
+ */
+export function juntarTrozos(onEvent: (event: AgentEvent) => void) {
+  let trozo: Extract<AgentEvent, { t: 'text' | 'thinking' }> | null = null
+  let reloj: ReturnType<typeof setTimeout> | undefined
+  const soltar = () => {
+    clearTimeout(reloj)
+    const listo = trozo
+    trozo = null
+    if (listo) onEvent(listo)
+  }
+  const emitir = (event: AgentEvent) => {
+    if ((event.t === 'text' || event.t === 'thinking') && trozo?.t === event.t && trozo.id === event.id && trozo.parent === event.parent) {
+      trozo.delta += event.delta
+      return
+    }
+    soltar()
+    if (event.t !== 'text' && event.t !== 'thinking') return onEvent(event)
+    trozo = { ...event }
+    reloj = setTimeout(soltar, 100)
+  }
+  return Object.assign(emitir, { soltar })
+}
+
+/** Las opciones de un agente que no junta sus trozos él mismo (todos menos Claude), para que salgan juntos. */
+export function conTrozosJuntos(opts: AgentOptions): AgentOptions {
+  const onEvent = juntarTrozos((e) => opts.onEvent(e))
+  return {
+    ...opts,
+    onEvent,
+    onExit(caida) {
+      onEvent.soltar()
+      opts.onExit?.(caida)
+    }
+  }
+}
+
+/**
  * Un agente que no puede arrancar (falta la cuenta o la llave): cada mensaje acaba su turno con `error`, sin mandar nada,
  * y el siguiente vuelve a intentarlo con un agente nuevo.
  */
