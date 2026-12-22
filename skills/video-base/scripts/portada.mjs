@@ -12,11 +12,12 @@ import { mkdtempSync, openSync, readSync, closeSync, renameSync, rmSync, writeFi
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { ffmpeg, ffmpegH264, opciones, probar, uso } from './ffmpeg.mjs'
+import { ajustesH264, ffmpeg, ffmpegH264, opciones, probar, uso } from './ffmpeg.mjs'
 
 const MARCA = 'sloth-portada'
-// Los presets de x264, del más usado al menos: el que da las mismas cabeceras que el vídeo es el suyo.
-const PRESETS = ['medium', 'slow', 'slower', 'fast', 'veryslow', 'faster', 'veryfast', 'superfast', 'ultrafast']
+// Los presets de x264, del más usado al menos: el que da las mismas cabeceras que el vídeo es el suyo. `veryfast` es el de
+// los renders de Sloth (final.py): con él al final se probaban siete, y cada prueba es un ffmpeg.
+const PRESETS = ['veryfast', 'medium', 'slow', 'slower', 'fast', 'veryslow', 'faster', 'superfast', 'ultrafast']
 
 const o = opciones()
 uso(o, 2, USO)
@@ -47,6 +48,8 @@ const extradata = (archivo) =>
  * (su crf, que x264 deja escrito en el archivo, y el preset cuyas cabeceras SPS/PPS salen idénticas), y se pega
  * delante; el audio se copia corrido un fotograma. Así el vídeo no pasa por una segunda compresión y tarda un segundo
  * en vez de recodificarlo entero. En un vídeo del explicativo, los 2451 fotogramas y el audio salieron idénticos.
+ * Lo que hizo la NVIDIA (render-kit.mjs: Motion Graphics y Low-Poly) no deja escritos sus ajustes: se prueban los de la
+ * base (`ajustesH264`), y con las mismas cabeceras se pega igual.
  * Devuelve false si no se puede (otro códec, otros ajustes, una portada de antes que sí recodificó): entonces se
  * recodifica como siempre.
  */
@@ -58,7 +61,8 @@ function sinRecodificar(salida, dir) {
   closeSync(f)
   const ajustes = /x264 - core .*?options: ([ -~]*)/s.exec(buf.toString('latin1'))?.[1] ?? ''
   const crf = /\brc=crf\b/.test(ajustes) && /\bcrf=([\d.]+)/.exec(ajustes)?.[1]
-  if (!crf) return false
+  const nvenc = !ajustes && /h264_nvenc/.test(v.tags?.encoder ?? '')
+  if (!crf && !nvenc) return false
   const llaves = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'packet=flags', '-of', 'csv=p=0', '-read_intervals', '%+#2', video], { encoding: 'utf8' })
     .stdout.trim().split(/\s+/)
   // Una portada puesta así es su propio fotograma clave y el vídeo sigue con otro: se quita sin recodificar.
@@ -81,15 +85,16 @@ function sinRecodificar(salida, dir) {
   // `center`) y el vídeo se recodificaba entero.
   const chromaloc = { left: 0, center: 1, topleft: 2, top: 3, bottomleft: 4, bottom: 5 }[v.chroma_location]
   const x264 = chromaloc === undefined ? [] : ['-x264-params', `chromaloc=${chromaloc}`]
-  const preset = PRESETS.find((p) => {
+  const candidatos = nvenc ? [14, 16].map((n) => ajustesH264('h264_nvenc', n)) : PRESETS.map((p) => ['-c:v', 'libx264', '-preset', p, '-crf', crf, ...x264])
+  const suyos = candidatos.find((codificar) => {
     ffmpeg(['-v', 'error', '-framerate', fps, '-i', imagen,
       '-vf', `${escalar},crop=${W}:${H},setsar=${(v.sample_aspect_ratio ?? '1:1').replace(':', '/')},format=${v.pix_fmt}` +
         (etiquetas ? `,setparams=${etiquetas}` : ''),
-      '-frames:v', '1', '-c:v', 'libx264', '-preset', p, '-crf', crf, ...x264, '-pix_fmt', v.pix_fmt, ...color, '-r', fps,
+      '-frames:v', '1', ...codificar, '-pix_fmt', v.pix_fmt, ...color, '-r', fps,
       '-video_track_timescale', v.time_base.split('/')[1], portada])
     return extradata(portada) === objetivo
   })
-  if (!preset) return false
+  if (!suyos) return false
 
   const resto = join(dir, 'resto.mp4')
   ffmpeg(['-v', 'error', '-i', video, '-map', '0:v', '-c', 'copy', ...(yaTenia ? ['-bsf:v', 'noise=drop=eq(n\\,0)'] : []), resto])
