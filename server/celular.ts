@@ -17,6 +17,8 @@ import { createServer, request, type IncomingHttpHeaders, type IncomingMessage, 
 import { connect, type Socket } from 'node:net'
 import { hostname, networkInterfaces } from 'node:os'
 import { dirname, join } from 'node:path'
+import { pipeline } from 'node:stream'
+import { createGzip } from 'node:zlib'
 import type { Celular, DireccionCelular } from '../shared/types.ts'
 import { guardar } from './disco.ts'
 import { cuerpo, json } from './http.ts'
@@ -92,6 +94,19 @@ const CORS = {
 /** Más de esto en 10 minutos desde una dirección, con la llave mal, y se le deja de contestar un rato. */
 const INTENTOS = 30
 
+/**
+ * Si una respuesta va comprimida al celular: solo JSON (el historial de un hilo largo pesa megas, y por datos o por
+ * Tailscale se nota) y no el muy corto. Un video, una imagen o un trozo pedido por rango van como están.
+ */
+function seComprime(req: IncomingMessage, vuelta: IncomingMessage): boolean {
+  const h = vuelta.headers
+  return (
+    vuelta.statusCode === 200 && req.method !== 'HEAD' && !req.headers.range && !h['content-encoding'] &&
+    /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')) && /^application\/json\b/.test(h['content-type'] ?? '') &&
+    Number(h['content-length'] ?? Infinity) > 1024
+  )
+}
+
 export function celular({ app, puerto, version }: { app: string; puerto: number; version: string }) {
   const archivo = join(app, 'data', 'celular.json')
   const suyo = puerto + 1
@@ -133,8 +148,11 @@ export function celular({ app, puerto, version }: { app: string; puerto: number;
 
   function reenviar(req: IncomingMessage, res: ServerResponse, ruta: string) {
     const ida = request({ host: '127.0.0.1', port: puerto, method: req.method, path: ruta, headers: cabecerasParaSloth(req.headers, puerto) }, (vuelta) => {
-      res.writeHead(vuelta.statusCode ?? 502, vuelta.headers)
-      vuelta.pipe(res)
+      if (!seComprime(req, vuelta)) return void vuelta.pipe(res.writeHead(vuelta.statusCode ?? 502, vuelta.headers))
+      const { 'content-length': _, ...cabeceras } = vuelta.headers
+      res.writeHead(200, { ...cabeceras, 'content-encoding': 'gzip', vary: 'accept-encoding' })
+      // Si una punta se corta, se cierran las dos: el celular no espera el resto de una respuesta que ya no llega.
+      pipeline(vuelta, createGzip(), res, () => {})
     })
     ida.on('error', () => {
       if (!res.headersSent) json(res, 502, { error: 'Sloth se está reiniciando en tu computadora. Intenta en unos segundos.' })
