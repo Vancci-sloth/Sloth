@@ -90,6 +90,9 @@ for (const s of skills) {
   try {
     cpSync(plantilla, tmp, { recursive: true, filter: (r) => !/[\\/](node_modules|out|\.cache)$/.test(r) })
     symlinkSync(nm, enlace, 'junction')
+    // El índice de sus poses, que `marca.py` copia de la skill al crear el video.
+    const poses = join(SKILLS, s, 'personaje', 'personaje.json')
+    if (existsSync(poses)) cpSync(poses, join(tmp, 'src', 'datos', 'personaje.json'))
     // Lo que el video trae de la plantilla de modelos-3d (el ícono 3D, la moneda, su `comun` y las `formas` orgánicas),
     // de la skill y no del proyecto: con la copia vieja de un proyecto, un cambio de los dos lados (el `apaga` del
     // ícono) no pasaba.
@@ -106,7 +109,7 @@ for (const s of skills) {
     // Lo que el script de crear un video le pone después (la moneda…) se toma del proyecto de esos node_modules: solo lo
     // que falta, y hasta que no falte nada que ese proyecto tenga. Si los node_modules son los compartidos
     // (%LOCALAPPDATA%\sloth-modulos), al lado no hay proyecto y no se puede traer nada: por eso lo que la plantilla
-    // necesita para compilar va de muestra en su `src/datos/`, como `personaje.json` del explicativo.
+    // necesita para compilar va de muestra en su `src/datos/`, como `voz.json` del explicativo.
     for (let vuelta = 0; vuelta < 6; vuelta++) {
       r = spawnSync(process.execPath, [tsc, '--noEmit', '--pretty', 'false', '-p', 'tsconfig.json'], { cwd: tmp, encoding: 'utf8' })
       const proyecto = dirname(nm)
