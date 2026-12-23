@@ -263,8 +263,10 @@ body .m3d-compositor.composer { --acento-modelo: var(--acento-imagen); margin: 0
 }
 .m3d-adjuntar, .m3d-ejemplos { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .m3d-adjuntar svg { width: 15px; height: 15px; }
-.m3d-ejemplos button { padding: 3px 8px; border: 1px solid var(--line); border-radius: 8px; }
-.m3d-ejemplos button.activa { color: var(--text); border-color: var(--acento-imagen); background: var(--amber-tinte); }
+.m3d-ejemplos { gap: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-wrap: nowrap; }
+.m3d-ejemplos button { padding: 4px 10px; border-radius: 0; }
+.m3d-ejemplos button + button { border-left: 1px solid var(--line); }
+.m3d-ejemplos button.activa { color: var(--amber-2); background: var(--amber-tinte); }
 .m3d-referencias { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .m3d-referencias li { position: relative; }
 .m3d-referencias img { display: block; width: 64px; height: 64px; border: 1px solid var(--line); border-radius: 8px; object-fit: cover; }

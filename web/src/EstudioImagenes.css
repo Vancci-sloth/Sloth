@@ -3,6 +3,8 @@
 .estudio-imagenes.fondo-ramas { --opacidad-ramas: .48; padding-block-start: 0; }
 .estudio-imagenes > .creacion-portada { margin-block-start: var(--imagen-margen); }
 .estudio-imagenes h2 { margin: 0 0 8px; }
+.imagen-galeria-titulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.imagen-galeria-titulo h2 { margin: 0; }
 .estudio-imagenes p { margin: 0; }
 .imagen-galeria article, .imagen-galeria-vacia { border: 1px solid var(--line); border-radius: var(--radio); background: var(--panel); }
 body .imagen-formulario.composer { --acento-modelo: var(--acento-imagen); width: 100%; margin: 0; padding: 14px 16px; box-sizing: border-box; }

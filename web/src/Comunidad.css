@@ -158,8 +158,8 @@
 
 /* Las secciones, como pestañas de texto con su icono, y el orden a la derecha. La elegida, en ámbar y subrayada. */
 .com-barra { display: flex; flex-direction: column; align-items: stretch; margin-top: 22px; }
-.com-secciones { display: flex; flex-wrap: wrap; gap: 0 2px; border-bottom: 1px solid var(--line); }
-.com-secciones button { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 9px; border-radius: 10px 10px 0 0; color: var(--com-suave); font-size: 14.5px; font-weight: 600; white-space: nowrap; transition: color 0.15s, background 0.15s; }
+.com-secciones { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0 2px; border-bottom: 1px solid var(--line); }
+.com-secciones button { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 7px; border-radius: 10px 10px 0 0; color: var(--com-suave); font-size: 14px; font-weight: 600; white-space: nowrap; transition: color 0.15s, background 0.15s; }
 .com-secciones button:hover { color: var(--text); background: var(--panel); }
 .com-secciones button.on { color: var(--amber); }
 .com-secciones button.on::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--amber); }

@@ -11,7 +11,7 @@ const TODOS = [
   { id: 'estilos', nombre: 'Estilos', icono: 'claqueta', ruta: '#/estilos' },
   { id: 'imagenes', nombre: 'Imágenes', icono: 'imagen', ruta: '#/imagenes' },
   { id: 'modelos3d', nombre: 'Modelos 3D', icono: 'cubo', ruta: '#/modelos-3d' },
-  { id: 'modelosugc', nombre: 'Modelos UGC', icono: 'personas', ruta: '#/modelos-ugc' },
+  { id: 'modelosugc', nombre: 'Modelos UGC', icono: 'microfono', ruta: '#/modelos-ugc' },
   { id: 'comunidad', nombre: 'Comunidad', icono: 'personas', ruta: '#/comunidad' }
 ] as const satisfies readonly { id: string; nombre: string; icono: NombreIcono; ruta: string }[]
 

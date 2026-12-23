@@ -358,8 +358,10 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
       </form>
     </div>
     <section aria-label="Galería de imágenes">
-      <BotonMedios />
-      <h2>Mis imágenes recientes</h2>
+      <div className="imagen-galeria-titulo">
+        <h2>Mis imágenes recientes</h2>
+        <BotonMedios />
+      </div>
       {estado && !estado.imagenes.length && !estado.pedidos.length && <div className="imagen-galeria-vacia"><Icono de="imagen" /><p>Tus imágenes generadas aparecerán aquí.</p></div>}
       <div className="imagen-galeria" ref={carga.contenedor}>
         {[...(estado?.pedidos ?? [])].reverse().map((imagen) => <article key={imagen.id}>
