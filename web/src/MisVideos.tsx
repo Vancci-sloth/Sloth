@@ -269,9 +269,10 @@ export function MisVideos({ cards, sessions, estilo, onEstilo, refDesplazamiento
     <div className={`mis-videos ${refDesplazamiento ? 'mis-videos-publicaciones' : 'fondo-ramas'}`}>
       {!refDesplazamiento && <CampoAscii variante="ramas" />}
       <header className="mis-videos-head">
-        <h1>
+        {/* En Redes → Publicaciones la pestaña ya dice dónde estás: sin el título repetido. */}
+        {!refDesplazamiento && <h1>
           Mis videos{todos && <span className="mis-total">{videos.length}</span>}
-        </h1>
+        </h1>}
         <label className="mis-buscar">
           <Icono de="buscar" />
           <input

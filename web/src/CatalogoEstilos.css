@@ -2,7 +2,7 @@
 .catalogo-estilos-contenido { max-width: 1080px; margin-inline: auto; display: grid; gap: 20px; }
 .catalogo-estilos-cabecera {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
-  padding: clamp(16px, 3vw, 28px);
+  padding: 0 0 4px;
 }
 .catalogo-estilos-cabecera h1 { margin: 0 0 4px; font-size: clamp(25px, 3vw, 34px); }
 .catalogo-estilos-cabecera p { margin: 0; color: var(--muted); }

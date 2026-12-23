@@ -20,7 +20,7 @@ const control = (id: string, accion: string, x?: number, y?: number) => api('/ap
 export function BotonMedios({ hilo, agente }: { hilo?: string; agente?: string }) {
   const [abierto, abrir] = useState(false)
   return <>
-    <button type="button" className="boton small" title="Actividad de Flow, voz y video" onClick={() => abrir(true)}><Icono de="video" /> Medios</button>
+    <button type="button" className="boton small" title="Actividad de Flow, voz y video" onClick={() => abrir(true)}><Icono de="carpeta" /> Medios</button>
     {abierto && createPortal(<Panel key={hilo} hilo={hilo} agente={agente} cerrar={() => abrir(false)} />, document.body)}
   </>
 }

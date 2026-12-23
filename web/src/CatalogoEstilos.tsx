@@ -23,8 +23,7 @@ export function CatalogoEstilos({ cards, puedeCrear, abrir }: {
   return <section className="catalogo-estilos fondo-ramas" aria-labelledby="catalogo-estilos-titulo">
     <CampoAscii variante="ramas" />
     <div className="catalogo-estilos-contenido">
-      <header className="catalogo-estilos-cabecera superficie-ascii">
-        <CampoAscii variante="orbita" />
+      <header className="catalogo-estilos-cabecera">
         <div>
           <h1 id="catalogo-estilos-titulo">Estilos</h1>
           <p>Elige un estilo para tu próximo video o crea uno con tus propias referencias.</p>

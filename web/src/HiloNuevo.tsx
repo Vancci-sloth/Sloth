@@ -538,7 +538,7 @@ const Carteles = memo(function Carteles({ cards, activa, sessions, acciones }: {
                       title={`Duplicar: sale una card nueva con la misma skill${c.skill ? ` /${c.skill}` : ''}, que puedes cambiar a tu gusto en cards.json`}
                       onClick={(e) => (e.stopPropagation(), acciones.duplicar(c))}
                     >
-                      ⧉
+                      <Icono de="copiar" className="icon-trazo" />
                     </span>
                   )}
                   {c.tuya && (
@@ -547,7 +547,7 @@ const Carteles = memo(function Carteles({ cards, activa, sessions, acciones }: {
                     </span>
                   )}
                   <span role="button" className="danger" title="Eliminar" onClick={(e) => (e.stopPropagation(), acciones.borrar(c))}>
-                    ✕
+                    <Icono de="basura" className="icon-trazo" />
                   </span>
                 </span>
               )}
@@ -569,7 +569,7 @@ const Carteles = memo(function Carteles({ cards, activa, sessions, acciones }: {
 /** Cuánto se usa una skill: los hilos que trabajan ahora, que es lo que más importa, o cuántos hay y cuándo fue el último. */
 function Uso({ hilos }: { hilos: SessionMeta[] }) {
   const trabajando = hilos.filter((s) => s.running).length
-  if (trabajando) return <span className="card-uso vivo">● {trabajando} trabajando</span>
+  if (trabajando) return <span className="card-uso vivo"><i className="card-uso-punto" aria-hidden />{trabajando} trabajando</span>
   if (!hilos.length) return null
   return (
     <span className="card-uso">

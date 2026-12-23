@@ -5,10 +5,10 @@
  */
 .mis-videos { --suave: color-mix(in srgb, var(--muted) 60%, var(--text)); position: relative; height: 100%; width: 100%; max-width: 1560px; margin: 0 auto; padding: 22px 40px 0; display: flex; flex-direction: column; gap: 12px; }
 .mis-videos-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 16px; border-bottom: 1px solid var(--linea-tarjeta); }
-.mis-videos-head h1 { flex: 0 0 100%; display: flex; align-items: center; gap: 10px; margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
-.mis-total { padding: 2px 8px; border: 1px solid var(--linea-tarjeta); border-radius: 8px; background: var(--panel); font-size: 13px; font-weight: 600; color: var(--suave); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.mis-videos-head h1 { flex: 0 0 100%; display: flex; align-items: baseline; gap: 10px; margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.mis-total { font-size: 20px; font-weight: 500; color: var(--suave); font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .mis-buscar { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); color: var(--suave); transition: border-color 0.15s; }
-.mis-buscar:focus-within { border-color: var(--amber); }
+.mis-buscar:focus-within { border-color: var(--line-hover); }
 .mis-buscar .ico { width: 16px; height: 16px; flex: none; }
 .mis-buscar input { flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--text); font-size: 14.5px; }
 .mis-buscar input::placeholder { color: var(--suave); }

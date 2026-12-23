@@ -98,6 +98,9 @@ body {
 }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
 button:disabled { cursor: default; opacity: 0.45; }
+/* Los enlaces sueltos van en la paleta, no en el azul del navegador. Sin peso: cualquier clase los cambia. */
+:where(a) { color: var(--amber); text-underline-offset: 3px; }
+:where(a):hover { color: var(--amber-2); }
 .vista-cargando { padding: 16px 24px; color: var(--muted); }
 .campo-ascii { position: absolute; inset: 0 0 0 auto; width: min(45%, 330px); height: 100%; pointer-events: none; color: var(--gris-500); mask-image: linear-gradient(to right, transparent, #000 55%); }
 .superficie-ascii { position: relative; isolation: isolate; overflow: hidden; border: 1px solid var(--linea-tarjeta); border-radius: var(--radio-tarjeta); background: radial-gradient(ellipse at top right, var(--panel-2), transparent 72%), var(--panel); }
@@ -374,6 +377,8 @@ a.estilo-importar { text-decoration: none; }
 .card-actions span.compartir { background: var(--ok); }
 .card-actions span.danger { background: var(--bad); }
 .card-actions span:hover { filter: brightness(1.12); }
+.card-actions .icon-trazo { width: 13px; height: 13px; }
+.card-uso-punto { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
 /* Un estilo elegido: sus videos en el sitio de las cards. */
 .estilo { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .estilo-volver { align-self: flex-start; color: var(--muted); font-size: 12.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); transition: color 0.15s, border-color 0.15s; }
