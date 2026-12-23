@@ -848,3 +848,12 @@ span.sub-avatar > .logo.chico svg { width: 13px; height: 13px; }
 @media (prefers-reduced-motion: reduce) { .dictado-ondas i, .dictado-giro { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .dictado-boton { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .movimiento-seleccion { display: none; } }
+
+/* Lo que Claude Code pide permitir en el hilo (`server/permisos.ts`). */
+.permiso { margin: 6px 0; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent); border-radius: 14px; background: var(--amber-tinte); }
+.permiso-titulo { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--amber-2); }
+.permiso-titulo svg { width: 15px; height: 15px; }
+.permiso-detalle { margin: 8px 0 0; padding: 8px 10px; max-height: 160px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 12px; border-radius: 10px; background: color-mix(in srgb, var(--sobre-ambar) 60%, transparent); border: 1px solid var(--cristal-borde); }
+.permiso .respuestas button.primary { background: var(--amber); color: var(--sobre-ambar); border-color: var(--amber); }
+.permiso-hecho code { font-family: var(--mono); font-style: normal; font-size: 11.5px; }
+.permiso-hecho.bad { color: var(--bad); }
