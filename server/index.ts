@@ -74,7 +74,7 @@ import { avisoAlLanzar, vigiaDeCarga } from './carga.ts'
 import { eventosEnVivo } from './eventos-en-vivo.ts'
 import { enviarCliente } from './enviar-cliente.ts'
 import { cuidarEstilos, mudarTuyas } from './estilos-perdidos.ts'
-import { usosDeEstilos } from './estilos-usos.ts'
+import { portadaChica, usosDeEstilos } from './estilos-usos.ts'
 import { carpetaSkill, configClaudeDev, enlazarSkills, enlazarSkillsCodex, readCards, SKILLS, skillRef } from './skills.ts'
 import { estaticos } from './estaticos.ts'
 import { cargarPreciosCodex } from './precios.ts'
@@ -463,7 +463,7 @@ revision = revisionDeEstilos({
 setTimeout(() => void revision?.ronda(), 90_000).unref()
 setInterval(() => void revision?.ronda(), CADA_REVISION).unref()
 // Los videos terminados con estilos de la comunidad cuentan en su tienda y en el fondo: al arrancar y al acabar cada turno.
-usosEstilos = usosDeEstilos(APP, { cards, videos: (card) => videosDe(card, sessions), prueba: comunidadApi.prueba, enviar: comunidadApi.usos })
+usosEstilos = usosDeEstilos(APP, { cards, videos: (card) => videosDe(card, sessions), prueba: comunidadApi.prueba, portada: async (video) => portadaChica(await cuadro(video)), enviar: comunidadApi.usos })
 setTimeout(() => void usosEstilos?.revisar(), 60_000).unref()
 // En qué fase va cada video y cuántas etapas lleva, para la barra lateral.
 avance = avances(sessions, cards, broadcast)

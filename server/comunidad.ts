@@ -630,9 +630,9 @@ export function comunidad(app: string, o: Opciones) {
     }
   }
 
-  /** Lo que se hizo aquí con estilos de la comunidad (`server/estilos-usos.ts`): cuenta en su tienda. */
-  async function usos(lista: UsoEstilo[]): Promise<void> {
-    await nubeJson('/comunidad/estilos/uso', { cuerpo: JSON.stringify({ usos: lista }) })
+  /** Lo que se hizo aquí con estilos de la comunidad (`server/estilos-usos.ts`): cuenta en su tienda. Da cuántos contaron. */
+  async function usos(lista: UsoEstilo[]): Promise<number> {
+    return (await nubeJson<{ contados: number }>('/comunidad/estilos/uso', { cuerpo: JSON.stringify({ usos: lista }) })).contados
   }
 
   /** La portada de un video, subida: la prueba de que se hizo, que solo ve el creador. Da su llave. */
