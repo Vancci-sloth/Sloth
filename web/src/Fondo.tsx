@@ -230,7 +230,8 @@ function Reglas() {
         quienes pusieron su Binance ID: un estilo con la mitad de los puntos se lleva la mitad del fondo. Participar es opcional.
       </p>
       <p>
-        Para que sea justo con todos: lo que haces con tu propio estilo no cuenta, ni desde tus otras cuentas; varias computadoras en la misma conexión son una persona; una
+        Para que sea justo con todos: lo que haces con tu propio estilo no cuenta, ni desde tus otras cuentas; varias computadoras en la misma conexión son una persona; volver a exportar
+        el mismo video no suma otra vez; una
         cuenta suma videos si apoya a Sloth y después de sus primeros {r.dias} días, y cada video manda su portada como prueba, que solo ve el creador de Sloth y revisa antes
         de pagar. Del video no sale nada más. Las descargas y los me gusta se ven, pero no dan puntos.
       </p>

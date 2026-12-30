@@ -50,6 +50,11 @@ que se compartan más estilos y para que más gente apoye. Sloth cobra con PayPa
   - El creador revisa las pruebas de cada estilo, agrupadas por persona, en la tienda («Revisar pruebas») y descarta
     lo falso antes de pagar: un video, o todo lo de una cuenta en el mes.
   - Solo suman los videos de cuentas que apoyan: cada persona falsa cuesta un apoyo de verdad.
+- **Un video rehecho cuenta una vez** (desde el 29 de diciembre de 2026). Al exportarlo otra vez cambia su huella y sumaba
+  otro punto: 133 de los 550 videos del primer reparto tenían la portada de otro ya contado de la misma computadora. La
+  app ya no avisa el que sale en la misma carpeta con la misma portada (`mismaPortada` en `server/estilos-usos.ts`). Si
+  la portada es casi lisa o cambió, cuenta: en la duda, a favor de quien hizo el estilo. Solo vale desde la versión de la
+  app que lo trae; no lo hace el Worker, que no puede leer la imagen.
 - **Y con el dinero:** un Binance ID va en una sola cuenta de Sloth (Binance pide identificación: una persona, un ID);
   solo lo ven su dueño, tapado, y el creador al pagar. Cada cambio queda anotado con su conexión cifrada, avisa por
   correo al dueño de la cuenta y tiene su tope al día. Al pagar, cada parte trae sus avisos: el ID cambiado en la
