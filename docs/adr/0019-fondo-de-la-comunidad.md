@@ -54,7 +54,8 @@ que se compartan más estilos y para que más gente apoye. Sloth cobra con PayPa
   otro punto: 133 de los 550 videos del primer reparto tenían la portada de otro ya contado de la misma computadora. La
   app ya no avisa el que sale en la misma carpeta con la misma portada (`mismaPortada` en `server/estilos-usos.ts`). Si
   la portada es casi lisa o cambió, cuenta: en la duda, a favor de quien hizo el estilo. Solo vale desde la versión de la
-  app que lo trae; no lo hace el Worker, que no puede leer la imagen.
+  app que lo trae; no lo hace el Worker, que no puede leer la imagen. Los que avisan las apps de antes los descarta el
+  creador, antes de cerrar el periodo, con `scripts/repetidos-fondo.mjs`.
 - **Y con el dinero:** un Binance ID va en una sola cuenta de Sloth (Binance pide identificación: una persona, un ID);
   solo lo ven su dueño, tapado, y el creador al pagar. Cada cambio queda anotado con su conexión cifrada, avisa por
   correo al dueño de la cuenta y tiene su tope al día. Al pagar, cada parte trae sus avisos: el ID cambiado en la
