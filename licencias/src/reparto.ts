@@ -24,7 +24,7 @@
  */
 import type { Autor, FondoComunidad, MiFondo, ParteReparto, RepartoFondo } from '../../shared/types.ts'
 import { conCupo, esCreador, type Miembro, miembros } from './comunidad.ts'
-import { esPeriodo, fondoDe, nombreDe, periodoFondo, periodosHasta, tramoDe } from './fondo.ts'
+import { diaDe, esPeriodo, fondoDe, nombreDe, periodoFondo, periodosHasta, tramoDe } from './fondo.ts'
 import { correo, type Env, Rechazo } from './index.ts'
 import { estimado, numerosActuales, numerosDe, olvidarNumeros, redDe } from './tienda.ts'
 
@@ -267,7 +267,7 @@ export async function cerrar(env: Env, yo: Miembro, c: Record<string, unknown>, 
   if (!esCreador(yo)) throw new Rechazo(403, 'Eso solo lo hace el creador de Sloth.')
   const periodo = String(c.periodo ?? '')
   if (!esPeriodo(periodo)) throw new Rechazo(400, 'Ese periodo no existe.')
-  if (tramoDe(periodo).hasta * 1000 > ahora) throw new Rechazo(400, `${nombreDe(periodo)} aún no termina: se cierra a partir del día 1.`)
+  if (tramoDe(periodo).hasta * 1000 > ahora) throw new Rechazo(400, `${nombreDe(periodo)} aún no termina: se cierra a partir del ${diaDe(tramoDe(periodo).hasta)}.`)
   const url = new URL(`https://x/?periodo=${periodo}`)
   if (await env.DB.prepare('SELECT 1 FROM repartos WHERE periodo = ?').bind(periodo).first()) return reparto(env, yo, url, ahora)
   // Sin leer el fondo no se cierra: se repartiría nada.
@@ -320,7 +320,7 @@ export async function pagado(env: Env, yo: Miembro, c: Record<string, unknown>):
         env,
         email,
         'Ya te mandamos tu parte del fondo de Sloth',
-        ['Hola:', `Te mandamos ${dinero(montos)} del fondo de la comunidad de ${nombreDe(periodo)}, por lo que la gente hizo con tus estilos.`, `Llegó al Binance ID que termina en ${parte.binance.slice(-4)}.${referencia ? ` Referencia: ${referencia}.` : ''}`, 'Gracias por compartir tus estilos.'],
+        ['Hola:', `Te mandamos ${dinero(montos)} del fondo de la comunidad (${nombreDe(periodo)}), por lo que la gente hizo con tus estilos.`, `Llegó al Binance ID que termina en ${parte.binance.slice(-4)}.${referencia ? ` Referencia: ${referencia}.` : ''}`, 'Gracias por compartir tus estilos.'],
         `fondo-${periodo}-${miembro}`
       ).catch((e) => console.error('Correo del pago del fondo', e instanceof Error ? e.message : e))
   }

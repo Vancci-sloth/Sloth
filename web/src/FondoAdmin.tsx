@@ -36,8 +36,8 @@ export function FondoAdmin() {
   return (
     <section className="admin-seccion admin-fondo">
       <p className="muted small">
-        La mitad de lo que entra con tarjeta se reparte entre quienes comparten estilos y pusieron su Binance ID, según los puntos de sus estilos. El primer reparto es el 1 de
-        enero y junta lo que entra desde el 15 de noviembre (lo cobrado antes no cuenta); después, cada mes. Antes de cerrar un periodo revisa las pruebas de cada estilo en Comunidad → Estilos: al cerrarlo queda fijo.
+        La mitad de lo que entra con tarjeta se reparte entre quienes comparten estilos y pusieron su Binance ID, según los puntos de sus estilos. El primer corte fue el 1 de
+        enero de 2027; el siguiente es el 25 de febrero y, de ahí, el 25 de cada mes. Antes de cerrar un periodo revisa las pruebas de cada estilo en Comunidad → Estilos: al cerrarlo queda fijo.
       </p>
       {error && <p className="bad small">{error}</p>}
       {r && (
@@ -56,7 +56,7 @@ export function FondoAdmin() {
               {r.cerrado && <p className="muted small">{porPagar ? `Faltan ${porPagar} por pagar.` : 'Todo pagado.'}</p>}
             </div>
             {!r.cerrado && (
-              <button className="primary" disabled={!r.termino || !r.fondo} title={r.termino ? undefined : 'Se cierra cuando el periodo termina, a partir del día 1'} onClick={() => setCerrando(true)}>
+              <button className="primary" disabled={!r.termino || !r.fondo} title={r.termino ? undefined : 'Se cierra cuando el periodo termina, el día 25'} onClick={() => setCerrando(true)}>
                 Cerrar el periodo
               </button>
             )}

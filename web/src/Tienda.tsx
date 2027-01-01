@@ -28,7 +28,7 @@ const ORDENES: { id: OrdenTienda; nombre: string }[] = [
   { id: 'favoritos', nombre: 'Favoritos de la comunidad' },
   { id: 'usados', nombre: 'Más usados' },
   { id: 'descargas', nombre: 'Más descargados' },
-  { id: 'ganando', nombre: 'Ganando este mes' },
+  { id: 'ganando', nombre: 'Ganando ahora' },
   { id: 'nuevos', nombre: 'Nuevos' }
 ]
 
@@ -759,7 +759,7 @@ function Pruebas({ e, onCerrar }: { e: EstiloTienda; onCerrar(): void }) {
           <div>
             <strong>Pruebas de «{e.publicacion.titulo || 'este estilo'}»</strong>
             <span>
-              {datos ? `${datos.videos.length} ${datos.videos.length === 1 ? 'video' : 'videos'} de ${personas.length} ${personas.length === 1 ? 'persona' : 'personas'} este mes. ` : 'Cargando… '}
+              {datos ? `${datos.videos.length} ${datos.videos.length === 1 ? 'video' : 'videos'} de ${personas.length} ${personas.length === 1 ? 'persona' : 'personas'} en este reparto. ` : 'Cargando… '}
               Un clic en una portada la descarta o la vuelve a contar.
             </span>
           </div>
@@ -768,7 +768,7 @@ function Pruebas({ e, onCerrar }: { e: EstiloTienda; onCerrar(): void }) {
           </button>
         </header>
         {error && <p className="tienda-error">{error}</p>}
-        {datos && !datos.videos.length && <p className="tienda-pruebas-vacio">Aún nadie termina un video con este estilo este mes.</p>}
+        {datos && !datos.videos.length && <p className="tienda-pruebas-vacio">Aún nadie termina un video con este estilo en este reparto.</p>}
         {personas.map((n) => {
           const suyos = datos!.videos.filter((v) => v.persona === n)
           const cuentas = [...new Map(suyos.map((v) => [v.autor.id, v.autor])).values()]

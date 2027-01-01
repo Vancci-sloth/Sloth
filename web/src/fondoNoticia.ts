@@ -55,8 +55,8 @@ export function vistoDe(fondo: FondoComunidad, ahora: number): Visto {
 }
 
 /**
- * Por dónde va el reparto, de 0 a 100: del día en que empieza a contar (`desde` en el primero; después, un mes antes de
- * su cierre) al día en que se reparte.
+ * Por dónde va el reparto, de 0 a 100: del día en que empieza a contar (`desde`; si el
+ * cobro no lo dice, un mes antes de su cierre) al día en que se reparte.
  */
 export function avanceDe(fondo: FondoComunidad, ahora: number): { desde: string; avance: number } {
   const fin = Date.parse(fondo.cierra)

@@ -1,14 +1,15 @@
 /**
  * El fondo de la comunidad: la mitad de los apoyos de Sloth que cobra Stripe (la tarjeta: las suscripciones, el año y el
- * apoyo de una vez, no otros cobros de la cuenta como un link de pago) en el mes de Ciudad de México, ya sin su
- * comisión, sin lo devuelto y sin el IVA, se reparte al cerrar el mes entre quienes comparten en Estilos lo que la gente
+ * apoyo de una vez, no otros cobros de la cuenta como un link de pago) de un corte al siguiente, ya sin su
+ * comisión, sin lo devuelto y sin el IVA, se reparte en cada corte entre quienes comparten en Estilos lo que la gente
  * usa (los puntos de `tienda.ts`) y quisieron participar con su Binance ID (`reparto.ts`). Lo decidió el creador el 13
  * de noviembre de 2026. Arriba de la comunidad sale cuánto va, en vivo, y el paso a paso para participar
  * (`web/src/Fondo.tsx`).
  *
  * El primer reparto es el 1 de enero de 2027 y junta lo que entra desde que el fondo se anunció (`DESDE`, el 15 de
  * noviembre de 2026): así quien quiera participar tiene tiempo de hacer su estilo. Lo que Stripe había cobrado antes no
- * cuenta: es del creador. De ahí en adelante, cada mes (`periodoFondo`).
+ * cuenta: es del creador. De ahí en adelante se corta y se reparte todo el día 25 (`CORTE`, `periodoFondo`): el segundo, el
+ * 25 de febrero de 2027, con lo que entra desde el 1 de enero; después, cada mes.
  *
  * - `GET /comunidad/fondo`: el periodo y lo que se lleva la comunidad, por moneda.
  *
@@ -22,7 +23,7 @@ import type { FondoComunidad } from '../../shared/types.ts'
 import { guardado } from './guardado.ts'
 import type { Env } from './index.ts'
 import { stripe } from './stripe.ts'
-import { mesDe, periodoVoz } from './voz-mensual.ts'
+import { mesDe } from './voz-mensual.ts'
 
 /** La parte de la comunidad. */
 export const PARTE = 0.5
@@ -137,23 +138,49 @@ export const PRIMER_PERIODO = '2026-12'
 export const DESDE = Date.UTC(2026, 10, 15, 20, 45) / 1000
 const PERIODO = /^\d{4}-(0[1-9]|1[0-2])$/
 
-/** El periodo del fondo al que cuenta una fecha: su mes de Ciudad de México o, antes del primer reparto, el primero. */
+/** El día de cada mes en que se corta el periodo y se reparte (decisión del creador, 1 de enero de 2027). */
+export const CORTE = 25
+/** El segundo periodo: del primer corte (el 1 de enero de 2027) al 25 de febrero. Desde ahí, de un 25 al siguiente. */
+const SEGUNDO_PERIODO = '2027-01'
+/** Las 00:00 de un día en Ciudad de México, en segundos. `mes` de 1 a 12; el 13 es enero del año siguiente. */
+const medianoche = (anio: number, mes: number, dia: number) => Date.UTC(anio, mes - 1, dia, 6) / 1000
+
+/**
+ * El periodo del fondo al que cuenta una fecha. Se llama como el mes en que empieza: `2027-02` va del 25 de febrero al 25
+ * de marzo. Los dos primeros no empiezan en 25: todo lo de antes del primer corte es `PRIMER_PERIODO`, y lo de ahí al
+ * 25 de febrero, `SEGUNDO_PERIODO`.
+ */
 export function periodoFondo(ahora = new Date()): string {
-  const p = periodoVoz(ahora)
-  return p < PRIMER_PERIODO ? PRIMER_PERIODO : p
+  if (ahora.getTime() / 1000 < inicioDelMes(SEGUNDO_PERIODO)) return PRIMER_PERIODO
+  const local = new Date(ahora.getTime() - 6 * 3600_000)
+  // Antes del corte, el periodo empezó el mes pasado.
+  const empezo = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth() - (local.getUTCDate() < CORTE ? 1 : 0), 1))
+  const p = empezo.toISOString().slice(0, 7)
+  return p < SEGUNDO_PERIODO ? SEGUNDO_PERIODO : p
 }
 
 /** Si es un periodo del fondo: un mes, del primero en adelante. */
 export const esPeriodo = (p: string) => PERIODO.test(p) && p >= PRIMER_PERIODO
 
-/** De cuándo a cuándo (en segundos) entra lo de un periodo: su mes; el primero, desde `DESDE`. */
+/** De cuándo a cuándo (en segundos) entra lo de un periodo: de un corte al siguiente, que es cuando se reparte. */
 export function tramoDe(periodo: string): { desde: number; hasta: number } {
   const [anio, mes] = periodo.split('-').map(Number)
-  return { desde: periodo === PRIMER_PERIODO ? DESDE : inicioDelMes(periodo), hasta: Date.UTC(anio, mes, 1, 6) / 1000 }
+  if (periodo === PRIMER_PERIODO) return { desde: DESDE, hasta: inicioDelMes(SEGUNDO_PERIODO) }
+  return { desde: periodo === SEGUNDO_PERIODO ? inicioDelMes(periodo) : medianoche(anio, mes, CORTE), hasta: medianoche(anio, mes + 1, CORTE) }
 }
 
-/** Cómo se llama un periodo: «enero de 2027»; el primero, «noviembre y diciembre de 2026». */
-export const nombreDe = (periodo: string) => (periodo === PRIMER_PERIODO ? `noviembre y ${mesDe(periodo)}` : mesDe(periodo))
+const enMexico = (segundos: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('es-MX', { ...o, timeZone: 'America/Mexico_City' }).format(new Date(segundos * 1000))
+/** «25 de febrero». */
+export const diaDe = (segundos: number) => enMexico(segundos, { day: 'numeric', month: 'long' })
+
+/** Cómo se llama un periodo, por sus días: «1 de enero al 24 de febrero de 2027»; el primero, «noviembre y diciembre de 2026». */
+export function nombreDe(periodo: string): string {
+  if (periodo === PRIMER_PERIODO) return `noviembre y ${mesDe(periodo)}`
+  const { desde, hasta } = tramoDe(periodo)
+  const ultimo = hasta - 1
+  const [a, b] = [desde, ultimo].map((s) => enMexico(s, { year: 'numeric' }))
+  return `${diaDe(desde)}${a === b ? '' : ` de ${a}`} al ${diaDe(ultimo)} de ${b}`
+}
 
 /** Los periodos del fondo, del primero al de `ahora`. */
 export function periodosHasta(ahora = new Date()): string[] {
@@ -253,7 +280,8 @@ export async function fondoDe(env: Env, periodo: string, ahora = new Date()): Pr
     montos: [],
     cuentas: [],
     cierra: new Date(tramo.hasta * 1000).toISOString(),
-    ...(periodo === PRIMER_PERIODO ? { primero: true, desde: new Date(tramo.desde * 1000).toISOString() } : {})
+    desde: new Date(tramo.desde * 1000).toISOString(),
+    ...(periodo === PRIMER_PERIODO ? { primero: true } : {})
   }
   if (!env.STRIPE_SECRET_KEY) return vacio
   return guardado(env, `fondo:${periodo}`, async () => {

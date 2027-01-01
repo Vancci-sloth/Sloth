@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cuentasDelFondo, deSloth, esPeriodo, inicioDelMes, montosDe, nombreDe, pagosDeSloth, periodoFondo, periodosHasta, PRIMER_PERIODO, proporcionDeImpuesto, tramoDe, type Factura, type Sesion } from './fondo.ts'
+import { cuentasDelFondo, deSloth, esPeriodo, fondoDe, inicioDelMes, montosDe, nombreDe, pagosDeSloth, periodoFondo, periodosHasta, PRIMER_PERIODO, proporcionDeImpuesto, tramoDe, type Factura, type Sesion } from './fondo.ts'
+import type { Env } from './index.ts'
 
 const cobro = (amount: number, fee: number, currency = 'usd') => ({ amount, fee, net: amount - fee, currency, reporting_category: 'charge' })
 
@@ -78,19 +79,38 @@ test('el mes empieza a medianoche de Ciudad de México, también en enero', () =
   assert.equal(new Date(inicioDelMes('2027-01') * 1000).toISOString(), '2027-01-01T06:00:00.000Z')
 })
 
-test('el primer reparto es el 1 de enero de 2027 y junta desde el 15 de noviembre, no lo cobrado antes; después, cada mes', () => {
+test('el primer corte es el 1 de enero de 2027 y junta desde el 15 de noviembre; el siguiente, el 25 de febrero, y de ahí cada 25', () => {
   const iso = (s: number) => new Date(s * 1000).toISOString()
+  const de = (cuando: string) => periodoFondo(new Date(cuando))
   // Todo lo de antes de enero cuenta para el primer periodo, también el 31 de diciembre por la noche en México.
-  for (const cuando of ['2026-11-15T12:00:00Z', '2026-12-01T12:00:00Z', '2027-01-01T05:59:00Z']) assert.equal(periodoFondo(new Date(cuando)), PRIMER_PERIODO)
-  assert.equal(periodoFondo(new Date('2027-01-01T06:00:00Z')), '2027-01')
-  assert.equal(periodoFondo(new Date('2027-03-10T12:00:00Z')), '2027-03')
-  // Lo que Stripe cobró del 1 al 15 de noviembre es del creador: el primer tramo empieza el 15 a las 14:45 de México.
+  for (const cuando of ['2026-11-15T12:00:00Z', '2026-12-01T12:00:00Z', '2026-12-28T12:00:00Z', '2027-01-01T05:59:59Z']) assert.equal(de(cuando), PRIMER_PERIODO)
+  // Del primer corte al 25 de febrero es uno solo: el 25 de enero no se corta.
+  for (const cuando of ['2027-01-01T06:00:00Z', '2027-01-25T12:00:00Z', '2027-02-10T12:00:00Z', '2027-02-25T05:59:59Z']) assert.equal(de(cuando), '2027-01')
+  assert.deepEqual(['2027-02-25T06:00:00Z', '2027-03-25T05:59:59Z', '2027-03-25T06:00:00Z', '2027-12-31T12:00:00Z', '2028-01-24T12:00:00Z', '2028-01-25T06:00:00Z'].map(de), ['2027-02', '2027-02', '2027-03', '2027-12', '2027-12', '2028-01'])
   assert.deepEqual([iso(tramoDe(PRIMER_PERIODO).desde), iso(tramoDe(PRIMER_PERIODO).hasta)], ['2026-11-15T20:45:00.000Z', '2027-01-01T06:00:00.000Z'])
-  assert.deepEqual([iso(tramoDe('2027-01').desde), iso(tramoDe('2027-01').hasta)], ['2027-01-01T06:00:00.000Z', '2027-02-01T06:00:00.000Z'])
-  assert.equal(nombreDe(PRIMER_PERIODO), 'noviembre y diciembre de 2026')
-  assert.equal(nombreDe('2027-01'), 'enero de 2027')
+  assert.deepEqual([iso(tramoDe('2027-01').desde), iso(tramoDe('2027-01').hasta)], ['2027-01-01T06:00:00.000Z', '2027-02-25T06:00:00.000Z'])
+  // Sin huecos ni días contados dos veces, y cada periodo es el de sus dos orillas.
+  const todos = periodosHasta(new Date('2028-04-01T12:00:00Z'))
+  assert.equal(todos.length, 16)
+  for (const [i, p] of todos.entries()) {
+    const { desde, hasta } = tramoDe(p)
+    if (i) assert.equal(desde, tramoDe(todos[i - 1]).hasta)
+    assert.deepEqual([periodoFondo(new Date(desde * 1000)), periodoFondo(new Date(hasta * 1000 - 1))], [p, p])
+  }
+  assert.deepEqual([PRIMER_PERIODO, '2027-01', '2027-02', '2027-12'].map(nombreDe), [
+    'noviembre y diciembre de 2026',
+    '1 de enero al 24 de febrero de 2027',
+    '25 de febrero al 24 de marzo de 2027',
+    '25 de diciembre de 2027 al 24 de enero de 2028'
+  ])
   assert.deepEqual(periodosHasta(new Date('2026-11-20T12:00:00Z')), ['2026-12'])
-  assert.deepEqual(periodosHasta(new Date('2027-02-03T12:00:00Z')), ['2026-12', '2027-01', '2027-02'])
+  assert.deepEqual(periodosHasta(new Date('2027-02-03T12:00:00Z')), ['2026-12', '2027-01'])
   // Noviembre de 2026 no es un periodo aparte, ni lo que no es un mes.
   assert.deepEqual(['2026-12', '2027-01', '2026-11', '2027-13', 'x'].map(esPeriodo), [true, true, false, false, false])
+})
+
+test('el fondo dice desde cuándo cuenta y cuándo se reparte, también a las apps de antes', async () => {
+  const f = await fondoDe({} as Env, '2027-01')
+  assert.deepEqual([f.desde, f.cierra, f.mes, f.primero], ['2027-01-01T06:00:00.000Z', '2027-02-25T06:00:00.000Z', '1 de enero al 24 de febrero de 2027', undefined])
+  assert.equal((await fondoDe({} as Env, PRIMER_PERIODO)).primero, true)
 })
