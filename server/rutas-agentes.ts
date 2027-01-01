@@ -11,6 +11,7 @@ import { conectarClaude, cuentaClaude, limitesClaude, quitarPerfilClaude, salirC
 import { cuerpo as body, json as send } from './http.ts'
 import { limitesMuse } from './muse.ts'
 import { guardarMeta, guardarYoutube, opciones } from './opciones.ts'
+import { permitirTodo } from './permisos.ts'
 import { ORIGINAL, perfilesAgente } from './perfiles-agentes.ts'
 import { OTROS, sinLimites } from './proveedores.ts'
 import { instalar, requisitos } from './requisitos.ts'
@@ -40,6 +41,14 @@ export function rutasAgentes(ctx: CtxAgentes) {
     }
 
     if (path === '/api/opciones' && method === 'GET') {
+      send(res, 200, opciones())
+      return true
+    }
+
+    // Opciones → Permisos: «Permitir todo» encendido o apagado.
+    if (path === '/api/opciones/permisos' && method === 'POST') {
+      const { todo } = await body<{ todo: boolean }>(req)
+      permitirTodo(todo === true)
       send(res, 200, opciones())
       return true
     }

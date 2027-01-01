@@ -32,6 +32,8 @@ export interface Opciones {
    * (`server/ideas/instagram.ts`). `caduca`, si Meta lo dice. No es el token de la nube, que publica.
    */
   meta: { final: string; caduca?: number } | null
+  /** «Permitir todo»: los agentes no preguntan permiso en ningún hilo (`server/permisos.ts`). */
+  permitirTodo: boolean
 }
 
 /**

@@ -15,6 +15,7 @@ import { llaveGuardada } from './acceso.ts'
 import { conSobreTi } from './sobre-ti.ts'
 import { proveedorDe } from '../shared/providers.ts'
 import { carpetaSkill, conSkill, porSuNombre, rutaSkill } from './skills.ts'
+import { cancelarPermisos, permisosDeHilo, textoNegados } from './permisos.ts'
 
 /** Las herramientas que lanzan un subagente. */
 const AGENTE = 'Agent|Task'
@@ -227,6 +228,8 @@ export function startClaude(opts: AgentOptions, consultar: typeof query = query)
       resume: opts.resume,
       permissionMode: 'bypassPermissions',
       allowDangerouslySkipPermissions: true,
+      // Lo que Claude Code aún pregunta en bypass sale en el hilo para que lo permitas (`server/permisos.ts`).
+      canUseTool: permisosDeHilo({ hilo: opts.hilo, lote: opts.lote, emit: (e) => emit(e) }),
       settingSources: ['user', 'project', 'local'],
       // Lo que su card nunca usó, fuera del contexto: un servidor entero (`mcp__openseo`) o una herramienta.
       disallowedTools: opts.sinHerramientas,
@@ -389,6 +392,7 @@ export function startClaude(opts: AgentOptions, consultar: typeof query = query)
     else if (turno) emit({ t: 'turn_end', at: Date.now(), ok: false, error, caida: true })
     else if (error) emit({ t: 'info', text: `El proceso de Claude se cerró (${error}). El siguiente mensaje lo vuelve a abrir.` })
     agentes.cerrar()
+    if (opts.hilo) cancelarPermisos(opts.hilo)
     // Antes de vaciar el segundo plano: la sesión todavía sabe qué se cortó. Lo que cortó Sloth, o lo que sigue en otra
     // sesión, no es una caída que haya que retomar.
     opts.onExit?.(error && !forzado && !perdida ? { error, turno } : undefined)
@@ -847,6 +851,8 @@ export function reader(opts: AgentOptions, state: { idle: boolean; max: number; 
         tokens: turno?.tokens,
         ...(perdida ? { caida: true, relevo: 'sigue' as const } : {})
       })
+      const negados = textoNegados(m.permission_denials)
+      if (negados) opts.onEvent({ t: 'info', text: negados })
     }
   }
 }
