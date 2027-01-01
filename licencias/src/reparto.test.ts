@@ -118,6 +118,8 @@ test('participar es de quien quiera, con un Binance ID por persona; el reparto s
   video('ea', 'dani', 'h3')
   video('eb', 'caro', 'h4')
   const diciembre = Date.parse('2026-12-15T18:00:00Z')
+  // Lo que mira la hora por su cuenta (`mio`) también está en diciembre, corra cuando corra esta prueba.
+  t.mock.timers.enable({ apis: ['Date'], now: diciembre })
   const enero = Date.parse('2027-01-02T18:00:00Z')
   const ver = (ahora: number) => reparto(env, creador, new URL('https://x/?periodo=2026-12'), ahora)
 
@@ -148,6 +150,8 @@ test('participar es de quien quiera, con un Binance ID por persona; el reparto s
   // No se cierra antes de que termine, ni un periodo que no existe.
   await assert.rejects(cerrar(env, creador, { periodo: '2026-12' }, diciembre), /aún no termina/)
   await assert.rejects(cerrar(env, creador, { periodo: '2026-11' }, enero), /no existe/)
+  // El siguiente se cierra hasta su corte, el 25 de febrero: el 1 de febrero todavía no.
+  await assert.rejects(cerrar(env, creador, { periodo: '2027-01' }, Date.parse('2027-02-01T18:00:00Z')), /1 de enero al 24 de febrero de 2027 aún no termina: se cierra a partir del 25 de febrero/)
 
   // Ana cambia su Binance ID a última hora: se le avisa por correo y el creador lo ve antes de pagar.
   suyo = await participar(pide('200.1.2.3'), env, ana, { binance: '87654321' })

@@ -53,7 +53,10 @@ test('la raya va del día en que empieza a contar al del reparto', () => {
   assert.deepEqual(avanceDe(fondo(1), Date.parse('2026-11-15T06:00:00.000Z')), { desde: '2026-11-15T06:00:00.000Z', avance: 0 })
   assert.equal(avanceDe(fondo(1), HOY).avance, 9.6)
   assert.equal(avanceDe(fondo(1), Date.parse('2027-01-02T06:00:00.000Z')).avance, 100)
-  // Un reparto de un mes empieza un mes antes de su cierre.
+  // El siguiente cuenta desde el primer corte hasta el 25 de febrero.
+  const segundo = fondo(1, { periodo: '2027-01', cierra: '2027-02-25T06:00:00.000Z', desde: '2027-01-01T06:00:00.000Z', primero: undefined })
+  assert.deepEqual(avanceDe(segundo, Date.parse('2027-01-28T18:00:00.000Z')), { desde: '2027-01-01T06:00:00.000Z', avance: 50 })
+  // Si el cobro no dice desde cuándo, empieza un mes antes de su cierre.
   const febrero = fondo(1, { periodo: '2027-02', cierra: '2027-02-01T06:00:00.000Z', desde: undefined, primero: undefined })
   assert.deepEqual(avanceDe(febrero, Date.parse('2027-01-16T18:00:00.000Z')), { desde: '2027-01-01T06:00:00.000Z', avance: 50 })
 })

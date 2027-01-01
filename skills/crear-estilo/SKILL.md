@@ -143,7 +143,8 @@ puede hacer con lo que `video-base` ya trae, mejor.
 Al terminar un estilo, dile en una línea que puede compartirlo en Comunidad → Estilos: la comunidad se reparte la mitad
 de los apoyos con tarjeta según cuánta gente usa cada estilo (personas que hacen videos con él, sus videos y sus
 variantes). Participar es opcional: si quiere su parte, pone su Binance ID en el recuadro del fondo, arriba de la
-comunidad, y ahí le llega. El primer reparto es el 1 de enero de 2027.
+comunidad, y ahí le llega. Se reparte todo el fondo el 25 de cada mes; el siguiente, el
+25 de febrero de 2027.
 
 ## Adaptar un estilo instalado
 

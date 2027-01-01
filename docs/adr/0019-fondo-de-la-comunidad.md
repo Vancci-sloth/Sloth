@@ -10,7 +10,7 @@ que se compartan más estilos y para que más gente apoye. Sloth cobra con PayPa
 
 ## Decisión
 
-- **La bolsa es la mitad de los apoyos de Sloth que cobra Stripe en el mes de Ciudad de México** (desde el 20-nov-2026, no
+- **La bolsa es la mitad de los apoyos de Sloth que cobra Stripe de un corte al siguiente** (desde el 20-nov-2026, no
   otros cobros de la cuenta, como un link de pago), ya sin la comisión de Stripe, sin lo
   devuelto y sin el IVA (`licencias/src/fondo.ts`). El IVA se saca de las sesiones y las facturas del mes, porque los
   precios lo llevan dentro. Arriba de la comunidad se ve en vivo (`web/src/Fondo.tsx`), con las cuentas ya hechas:
@@ -25,7 +25,11 @@ que se compartan más estilos y para que más gente apoye. Sloth cobra con PayPa
   y «Compartir» lo dice entre lo que sigue (`web/src/Estilos.tsx`). Sigue sin ser obligatorio.
 - **El primer reparto es el 1 de enero de 2027** y junta lo que entra desde el 15 de noviembre de 2026 a las 14:45 de
   Ciudad de México (`DESDE` en `fondo.ts`): hay tiempo para hacer un estilo y compartirlo. Lo que Stripe había cobrado
-  antes, también lo de noviembre, es del creador y no entra. Después, cada mes.
+  antes, también lo de noviembre, es del creador y no entra.
+- **Desde ahí se corta y se reparte todo el día 25** (decisión del creador, 1 de enero de 2027; `CORTE` en `fondo.ts`), a
+  las 00:00 de Ciudad de México. El segundo reparto es el 25 de febrero de 2027 y junta lo que entra desde el 1 de
+  enero; después, de un 25 al siguiente. Un periodo se llama como el mes en que empieza (`2027-01`, `2027-02`…), así lo
+  que las apps avisaron desde el 1 de enero no se movió.
 - **El creador cierra cada periodo en Administrador → Fondo** (`web/src/FondoAdmin.tsx`), cuando ya terminó y después
   de revisar las pruebas. Al cerrar queda una foto: el fondo, los puntos y el Binance ID de ese momento. Paga cada parte
   y la marca con su referencia, que le avisa por correo a quien cobró.
@@ -34,7 +38,7 @@ que se compartan más estilos y para que más gente apoye. Sloth cobra con PayPa
   buscador; al pulsar «Instalar» le sale la invitación a apoyar, y el cobro no le entrega el paquete. Antes no veía
   nada: la sección solo le decía cuántos había, y no sabía qué se perdía. Compartir un estilo sigue siendo de cualquiera.
 - **Los puntos de cada estilo son públicos** y se reparten por partes (`licencias/src/tienda.ts`, `PUNTOS`): 3 por
-  persona distinta que termina un video con él, 1 por video (hasta 10 por persona al mes) y 10 por variante aprobada de
+  persona distinta que termina un video con él, 1 por video (hasta 10 por persona en cada reparto) y 10 por variante aprobada de
   otra persona. Las descargas y los me gusta se ven, pero no dan puntos: se inflan fácil.
 - **La app mide** (`server/estilos-usos.ts`): al arrancar y al acabar cada turno, avisa los videos terminados de los
   estilos que vinieron de la comunidad, con cuál estilo, la huella del archivo y su portada. La descarga la avisa la

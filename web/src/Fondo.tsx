@@ -10,8 +10,7 @@ import './Fondo.css'
  * «Fondo de la comunidad», arriba de la comunidad (`licencias/src/fondo.ts`): lo que se lleva la comunidad en este
  * periodo, la mitad de cada apoyo con tarjeta, en vivo (se vuelve a pedir cada minuto), con sus cuentas ya hechas: lo
  * cobrado, la comisión de Stripe, lo devuelto y el IVA, lo que queda y la mitad. Dice cuándo se reparte: el primer
- * reparto es el 1 de enero de 2027 y junta lo que entra desde el 15 de noviembre (`desde`; lo de antes no cuenta), para
- * que haya tiempo de prepararse.
+ * corte fue el 1 de enero de 2027; el siguiente reparto, el 25 de febrero, y de ahí el 25 de cada mes.
  *
  * Casi siempre es un renglón: el monto sobre la raya del reparto, que va del día en que empieza a contar al día en que
  * se reparte, y lo que subió desde que lo abriste. Un clic lo abre entero. Sale en grande solo cuando trae noticia
@@ -27,6 +26,9 @@ const PAGINA = 'https://sloth.vancci.org'
 const dia = (iso: string) => new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'America/Mexico_City' }).format(new Date(iso))
 /** «15 nov», para los extremos de la raya. */
 const diaCorto = (iso: string) => new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' }).format(new Date(iso)).replace('.', '')
+
+/** El primer corte del fondo: desde ahí cuenta el segundo reparto. */
+const PRIMER_CORTE = Date.UTC(2027, 0, 1, 6)
 
 /** `onEstilos`: ir a la tienda de estilos (fuera de ella). */
 export function Fondo({ onEstilos }: { onEstilos?(): void }) {
@@ -55,6 +57,7 @@ export function Fondo({ onEstilos }: { onEstilos?(): void }) {
   alEntrar.current ??= !!noticiaDe(fondo, visto, ahora)
   const dias = diasPara(fondo, ahora)
   const reparto = dia(fondo.cierra)
+  const corte = fondo.desde && `${dia(fondo.desde) === dia(new Date(ahora).toISOString()) ? 'Hoy se hizo' : `El ${dia(fondo.desde)} se hizo`} el ${Date.parse(fondo.desde) === PRIMER_CORTE ? 'primer' : 'último'} corte. `
   const faltan = `Faltan ${dias} ${dias === 1 ? 'día' : 'días'}.`
   const monto = fondo.montos.length ? fondo.montos.map(dinero).join(' + ') : '$0.00'
   const subio = subioDe(fondo, visto)
@@ -100,7 +103,7 @@ export function Fondo({ onEstilos }: { onEstilos?(): void }) {
           <Icono de="cerrar" />
         </button>
       </p>
-      <h2 id="fondo-titulo">{fondo.primero ? 'Para el primer reparto, la comunidad lleva' : 'Este mes la comunidad se lleva'}</h2>
+      <h2 id="fondo-titulo">{fondo.primero ? 'Para el primer reparto, la comunidad lleva' : 'Para el siguiente reparto, la comunidad lleva'}</h2>
       <p className="fondo-monto">{monto}</p>
       {subio && <p className="fondo-noticia">{subio} desde la última vez que lo viste</p>}
       <Via fondo={fondo} ahora={ahora} />
@@ -112,7 +115,8 @@ export function Fondo({ onEstilos }: { onEstilos?(): void }) {
           </>
         ) : (
           <>
-            Es la mitad de lo que entra con tarjeta, y se reparte el {reparto} entre quienes comparten estilos que la gente usa.{' '}
+            {corte}Esta es la mitad de lo que ha entrado con tarjeta desde entonces. <b>El siguiente reparto es el {reparto}</b>, y de ahí el 25 de cada mes: se reparte todo el fondo entre
+            quienes comparten estilos que la gente usa.{' '}
             {fondo.montos.length ? faltan : 'Aún va en cero: el primer apoyo con tarjeta lo arranca.'}
           </>
         )}

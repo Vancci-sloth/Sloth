@@ -289,7 +289,7 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   `docs/agents/anuncios.md`. La rifa (`licencias/src/rifa.ts`): arriba de la comunidad «Participa en la rifa» (`Rifa.tsx`,
   solo quien usa Sloth gratis), en Administrador se arma y se sortea con la ruleta (`RifaAdmin.tsx`); el ganador recibe
   sus créditos de voz, un correo y el aviso a pantalla completa (`GanasteRifa.tsx`). Debajo, el fondo de la comunidad
-  (`licencias/src/fondo.ts`, `Fondo.tsx`, ADR 0019): la mitad de los apoyos que cobra Stripe en el mes, sin IVA, en vivo (casi siempre un
+  (`licencias/src/fondo.ts`, `Fondo.tsx`, ADR 0019): la mitad de los apoyos que cobra Stripe de un corte al siguiente, sin IVA, en vivo (casi siempre un
   renglón con la raya del reparto; en grande solo cuando trae noticia, `web/src/fondoNoticia.ts`), y el
   paso a paso para llevarse una parte con un estilo compartido. La sección Estilos es la tienda (`licencias/src/tienda.ts`,
   `Tienda.tsx`): llega entera y se filtra en la app, al instante (`web/src/tiendaFiltros.ts`: buscador, temas que salen
@@ -302,7 +302,7 @@ Cada módulo explica lo suyo en su comentario de cabecera, y los campos de una c
   (`Card.bloqueada`: candado, sin videos nuevos, `SinApoyo.tsx`) hasta que vuelve a apoyar. Su skill solo está en el disco
   mientras apoya (`server/estilos-apoyo.ts`, ADR 0030): sin apoyo se borra sin copia y vuelve sola de la tienda; no sale como
   archivo ni en el respaldo, y no se enlaza en `~/.claude/skills` ni en Codex: el agente la recibe por su ruta. El reparto (`licencias/src/reparto.ts`): participa quien pone su
-  Binance ID (en el recuadro del fondo), el primero es el 1 de enero de 2027 y el creador cierra cada periodo y marca
+  Binance ID (en el recuadro del fondo), el primer corte fue el 1 de enero de 2027, el siguiente es el 25 de febrero y de ahí el 25 de cada mes (`CORTE`), y el creador cierra cada periodo y marca
   lo pagado en Administrador → Fondo (`FondoAdmin.tsx`); el envío es a mano, desde Binance.
 - `server/modelos3d.ts` y `web/src/Modelos3D.tsx`: «Modelos 3D» enseña la biblioteca `skills/modelos-3d` que usan los
   agentes (la de `SKILLS`), que llenan los videos. Empieza vacía; la moneda de la plantilla

@@ -1,6 +1,6 @@
 /**
  * La tienda de estilos: la sección Estilos de la comunidad con lo que cada estilo lleva hecho, a la vista de todos, y
- * cuánto se lleva este mes del fondo de la comunidad (`fondo.ts`, ADR 0019). La ve `web/src/Tienda.tsx`.
+ * cuánto se lleva en este reparto del fondo de la comunidad (`fondo.ts`, ADR 0019). La ve `web/src/Tienda.tsx`.
  *
  * Qué se mide (migración 0028, `estilo_usos`), lo manda la app de quien usa el estilo (`server/estilos-usos.ts`):
  * - Una **descarga** por computadora: al instalarlo desde la comunidad.
@@ -21,8 +21,8 @@
  *   `comunidad.ts`): así cada persona falsa cuesta un apoyo de verdad. A quien no apoya la tienda se lo dice
  *   (`sinApoyo`, con cuántos estilos hay), para que la app le enseñe la invitación a apoyar al querer instalar uno.
  *
- * Los puntos del periodo (`puntosDelMes`; un mes, y el primero junta dos: `periodoFondo`) son públicos: `PUNTOS.persona` por persona que terminó un video con él,
- * `PUNTOS.video` por video (hasta `PUNTOS.tope` por persona al mes) y `PUNTOS.variante` por variante aprobada ese mes.
+ * Los puntos del periodo (`puntosDelMes`; de un corte al siguiente: `periodoFondo`) son públicos: `PUNTOS.persona` por persona que terminó un video con él,
+ * `PUNTOS.video` por video (hasta `PUNTOS.tope` por persona) y `PUNTOS.variante` por variante aprobada en él.
  * Cada estilo se lleva del fondo la parte de sus puntos.
  *
  * - `GET /comunidad/estilos?q=&orden=favoritos|usados|descargas|ganando|nuevos&autor=`: los estilos con sus números;
