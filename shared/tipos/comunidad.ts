@@ -257,22 +257,22 @@ export interface RifaGanada {
 
 /** El fondo de la comunidad (`licencias/src/fondo.ts`): `GET /api/comunidad/fondo`. */
 export interface FondoComunidad {
-  /** El periodo que se reparte junto: un mes ('2027-01'); el primero junta del 15 de noviembre al fin de diciembre de 2026. */
+  /** El periodo que se reparte junto: el mes en que empieza ('2027-02', del 25 de febrero al 25 de marzo); el primero junta del 15 de noviembre al fin de diciembre de 2026. */
   periodo: string
-  /** «enero de 2027»; el primero, «noviembre y diciembre de 2026». */
+  /** «25 de febrero al 24 de marzo de 2027»; el primero, «noviembre y diciembre de 2026». */
   mes: string
   /** El primer reparto, el 1 de enero de 2027: hay tiempo para prepararse. */
   primero?: true
-  /** En el primero, desde cuándo cuenta lo que entra, en ISO: lo cobrado antes no es del fondo. */
+  /** Desde cuándo cuenta lo que entra, en ISO: el corte anterior. Un cobro de antes de enero de 2027 solo lo decía en el primero. */
   desde?: string
-  /** Lo que se lleva la comunidad este mes, por moneda, en unidades y del mayor al menor. Vacío: aún nada. */
+  /** Lo que se lleva la comunidad en este periodo, por moneda, en unidades y del mayor al menor. Vacío: aún nada. */
   montos: { moneda: string; monto: number }[]
   /**
    * Las cuentas de cada moneda, ya hechas: lo cobrado con tarjeta, lo que se quedó Stripe, lo devuelto y el IVA; lo que
    * queda (`neto`) y la mitad para la comunidad. En unidades, todo positivo.
    */
   cuentas: { moneda: string; cobrado: number; comision: number; devuelto: number; impuesto: number; neto: number; comunidad: number }[]
-  /** Cuándo cierra el periodo y se reparte (00:00 del día 1 siguiente en Ciudad de México), en ISO. */
+  /** Cuándo cierra el periodo y se reparte (00:00 del día 25 en Ciudad de México; el primero, del 1 de enero de 2027), en ISO. */
   cierra: string
 }
 
